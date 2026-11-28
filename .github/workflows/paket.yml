@@ -127,7 +127,8 @@ jobs:
       - name: Sistem paketleri
         run: |
           sudo apt-get update
-          sudo apt-get install -y libfuse2 xvfb imagemagick file libgtk-3-0
+          # libegl1/libgles2: masaüstü dağıtımlarında Mesa ile gelir; çıplak CI makinesinde yok.
+          sudo apt-get install -y libfuse2 xvfb imagemagick file libgtk-3-0 libegl1 libgles2 libgl1
       - name: Python paketleri
         run: python -m pip install -r ../requirements.txt
       - uses: actions/download-artifact@v4

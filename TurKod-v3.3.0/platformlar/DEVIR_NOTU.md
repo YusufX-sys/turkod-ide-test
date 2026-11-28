@@ -339,6 +339,26 @@ Yukarıdaki "bilerek Windows'a özgü kalanlar" kapatıldı (CI'da derlenecek / 
 - CI: `testler` Windows'ta da; Linux/macOS'ta flutter analyze + test; paketli
   uygulamada arka uç başlamazsa iş düşer; AppImage `--turkod --surum` denenir.
 
+## 4e. Mac / Linux bilgisayar olmadan kurulum paketi (2026-11-28)
+Kullanıcının Mac'i yok. Linux ve macOS paketleri GitHub Actions'ta (test deposu)
+derlenir, manifest imzası Windows'ta atılır; özel anahtar CI'a hiç gitmez. İmza
+yalnızca manifest baytlarının üzerine atıldığı için derleme ve imza ayrılabilir.
+- İş akışı: `.github/workflows/paket.yml` ("Kurulum paketi"). `asama=hazirla`:
+  `build_linux.sh --imza-sonra` / `build_macos.sh --imza-sonra` → yarım paket
+  (`dist/*.yarim.tar.gz`) + imzasız liste (`dist/imza/<sistem>/`), Artifacts 7 gün.
+  `asama=tamamla` (`hazirla_no`, `imza_linux`, `imza_macos`): `--tamamla <yarım> --imza
+  <sig>` → imza konur, `manifest_imzala.py --dogrula` ile denetlenir, AppImage/.tar.gz/.dmg
+  üretilir; ardından **kurulum sınavı**: .dmg bağlanıp uygulama /Applications'a
+  kopyalanır, kurulu kopyada imza + `turkod` + uygulama açılışı + ekran görüntüsü;
+  Linux'ta AppImage ve .tar.gz için aynısı.
+- `manifest_imzala.py --liste-yaz` (anahtarsız, imzasız liste) ve `--imza-uret <liste>`
+  (anahtarla, .sig yanına).
+- Windows'tan tek komut: `platformlar/paket_imzala.ps1` (başlatır, bekler, imzalar,
+  tamamlatır, `dist/paketler/` içine indirir). Var olan derleme: `-Calistirma <no>`.
+- latest.json elle: `surum_imzala.py --platform linux-x86_64|macos-arm64 ... --mevcut`.
+- Sınırlar: macOS paketi yalnızca Apple Silicon (arm64; CI'da Intel Mac makinesi yok).
+  Apple Developer imzası/noterlik yok: kullanıcı ilk açılışta "Yine de Aç" der.
+
 ## 5. Çalışma kuralları (eski bilgisayardaki Claude hafızasından)
 
 Bunlar Claude'un eski bilgisayardaki hafızasında duruyordu. Yeni bilgisayarda
