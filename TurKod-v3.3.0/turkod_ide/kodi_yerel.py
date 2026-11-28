@@ -58,7 +58,10 @@ _TAKMA_ADLAR = {
     "view.split": [["editör", "böl"]],
     "learn.book": [["kitap"]],
     "learn.libraries": [["kütüphane", "rehber"]],
-    "learn.docs": [["dokümantasyon"], ["belge", "site"]],
+    # "programın sitesini aç", "TürKod'un sitesi": eskiden eşleşmiyor, yapay zekâ
+    # da adres uydurup türkod.com'u açıyordu.
+    "learn.docs": [["dokümantasyon"], ["belge", "site"], ["program", "site"],
+                   ["türkod", "site"], ["turkod", "site"], ["resmi", "site"]],
     "tools.shell": [["kabuk"]],
     "tools.local_models": [["yerel", "model"]],
     "tools.codesearch": [["kod", "arama"]],

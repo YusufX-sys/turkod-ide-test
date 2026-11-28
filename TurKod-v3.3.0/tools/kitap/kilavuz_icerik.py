@@ -493,7 +493,7 @@ SAYFALAR = [
         ("baslik", "Öğren"),
         ("maddeler", [
             "**TürKod ile Kodlama Macerası (Kitap)**: Şu an okuduğun bu kitabı yeni bir sekmede açar. Merhaba!",
-            "**Dokümantasyon Sitesi**: yusufx-sys.github.io/turkod-site adresini açar.",
+            "**Dokümantasyon Sitesi**: yusufx-sys.github.io/turkod-site adresini programın tarayıcısında açar.",
             "**Kütüphane Rehberi**: TürKod'un tanıdığı bütün kütüphaneleri tek tek anlatır (bkz. Kütüphane "
             "Rehberi sayfası).",
         ]),

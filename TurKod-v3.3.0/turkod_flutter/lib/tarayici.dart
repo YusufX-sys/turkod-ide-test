@@ -364,7 +364,7 @@ class TarayiciDurumu extends ChangeNotifier {
     if (c == null || !hazir || a == null) return;
     final kesikler = <Rect>[];
     final yaricaplar = <double>[];
-    for (final (liste, yaricap) in [(_ustOgeler, 14.0 * _dpr), (_keskinOgeler, 0.0)]) {
+    for (final (liste, yaricap) in [(_ustOgeler, 18.0 * _dpr), (_keskinOgeler, 0.0)]) {
       for (final o in liste) {
         if (!o.overlaps(a)) continue;
         kesikler.add(Rect.fromLTRB((o.left - a.left) * _dpr, (o.top - a.top) * _dpr,
@@ -389,7 +389,7 @@ class TarayiciDurumu extends ChangeNotifier {
       _altZamanlayici = null;
     } else if (_altZamanlayici == null) {
       _altZamanlayici =
-          Timer.periodic(const Duration(milliseconds: 1500), (_) => _altGoruntuAl());
+          Timer.periodic(const Duration(milliseconds: 400), (_) => _altGoruntuAl());
     }
     if (ilkKesik) _altGoruntuAl();
   }

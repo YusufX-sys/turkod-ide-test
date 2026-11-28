@@ -98,8 +98,8 @@
     },
     {
       "path": "kodi.py",
-      "sha256": "34d42b5384f766a44ffe1857d6bc5b700601732d1fe5d1b6486611d9f7693f33",
-      "size": 56849
+      "sha256": "4956776e312dc4ad91f8e9ba7e8400218584245cd827552fa5d9db3aba91c1d9",
+      "size": 57137
     },
     {
       "path": "kodi_goruntu.py",
@@ -113,8 +113,8 @@
     },
     {
       "path": "kodi_kilavuz.py",
-      "sha256": "b7f5d10e978b6c7f1f52ee57459f4acaeae3a525b0aadf769ee7c06946749863",
-      "size": 88252
+      "sha256": "da2e016b0b5c53f9c511faa3fe021263cb357b0eeb442eb4b445efce5be7a1aa",
+      "size": 88280
     },
     {
       "path": "kodi_ses.ps1",
@@ -128,8 +128,8 @@
     },
     {
       "path": "kodi_yerel.py",
-      "sha256": "8ccec93c9faf8617bde4decfb85bbd5bb56efa829ab32938868372be85f89146",
-      "size": 17317
+      "sha256": "1b9094f870624174ecbfbaee4af8ac678eb18227ce333fb313fef62a53494e5c",
+      "size": 17554
     },
     {
       "path": "kutuphane_aciklamalari.py",

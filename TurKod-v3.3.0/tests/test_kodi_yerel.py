@@ -53,6 +53,20 @@ def _coz(m):
 
 
 class YerelCozucuTestleri(unittest.TestCase):
+    def test_programin_sitesi_dokumantasyon_komutunu_acar(self):
+        # Eskiden eşleşmiyordu; yapay zekâ adres uydurup türkod.com'u açıyordu.
+        baglam = dict(BAGLAM, komutlar=BAGLAM["komutlar"] + [
+            {"id": "learn.docs", "ad": "Dokümantasyon Sitesi", "izinsiz": True}])
+        for m in ("programın sitesini aç", "TürKod'un sitesini aç",
+                  "turkod sitesini açar mısın", "dokümantasyon sitesini aç"):
+            r = kodi_yerel.coz(m, baglam)
+            self.assertIsNotNone(r, m)
+            self.assertEqual(r["eylemler"][0].get("id"), "learn.docs", m)
+        # Başka siteler eskisi gibi tarayıcıda adresleriyle açılır.
+        r = kodi_yerel.coz("youtube.com'u aç", baglam)
+        self.assertEqual(r["eylemler"][0], {"eylem": "tarayici", "islem": "ac",
+                                            "adres": "youtube.com"})
+
     def test_acik_komutlar_yerelde_cozulur(self):
         beklenen = {
             "Kod Parçacıkları eklentisini aktif et":

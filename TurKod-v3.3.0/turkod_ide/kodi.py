@@ -115,7 +115,9 @@ TEMEL BİLGİLER
 - TürKod IDE {surum}: Türkçe programlama dili TürKod'un editörü; dosyalar .trpy, kod Python'a \
 çevrilip çalışır. MIT lisanslı, ücretsiz, açık kaynak.
 - Yapımcı: {yapimci}, {eposta} (Yardım → İletişim). GitHub: {github}; hata / öneri: {hata} \
-(Yardım → Hata Bildir / Öneri Gönder). Site: {site}.
+(Yardım → Hata Bildir / Öneri Gönder). Programın sitesi (dokümantasyon): {site} (turkod.pages.dev adresine yönlendirir); "TürKod'un \
+sitesini / programın sitesini / dokümantasyonu aç" denince `learn.docs` komutunu çalıştır. TürKod \
+için bunlardan başka adres UYDURMA (türkod.com, turkod.com gibi siteler TürKod'un değil).
 - Kitap "{kitap}": Öğren menüsü ya da sol şeritteki kitap düğmesi, programın PDF sekmesinde \
 açılır. Bölümler: {icindekiler}. İstenirse o sayfada açarsın (kitap eylemi).
 - Sen sol şeritteki robot düğmesiyle ya da Yardım → Kodi ile Konuş ile gelirsin. Yapay zekân \

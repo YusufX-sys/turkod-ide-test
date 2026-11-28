@@ -19645,6 +19645,24 @@ void main(List<String> args) {
       return false;
     }
   };
+  // Siteler (Dokümantasyon, GitHub, Kodi'nin balonundaki bağlantılar ...)
+  // programın kendi tarayıcısında açılır; eskiden hep bilgisayarın tarayıcısı
+  // açılıyordu. Gömülü tarayıcı yoksa (Linux) ya da başlamazsa false: dışarıda açılır.
+  icTarayicidaAcici = (context, url) async {
+    if (!gomuluTarayiciVar() || !context.mounted) return false;
+    try {
+      final ed = context.read<EditorProvider>();
+      Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+      ed.openBrowser();
+      final t = kTarayici;
+      await t.baslat();
+      if (!t.hazir) return false;
+      await t.git(url);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
   // Düşük bellekli makineler (ör. 2 GB RAM): uygulama neredeyse hiç görsel
   // kullanmaz; varsayılan 100 MB / 1000 görsellik önbellek sınırı gereksizdir.
   PaintingBinding.instance.imageCache

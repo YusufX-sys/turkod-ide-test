@@ -2474,15 +2474,35 @@ class _KodiKatmaniState extends State<KodiKatmani>
   /// kutusu kesiliyor, çevresindeki boşlukta sayfanın 1,5 sn'de bir alınan,
   /// bayat ve birkaç piksel kaymış görüntüsü görünüyordu.
   Timer? _tarayiciZamanlayici;
+  double _kuyrukX = 26;
+  bool _kuyrukAltta = true;
   void _tarayiciyaBildir() {
     if (!mounted || !kTarayici.hazir) return;
     final balon = <Rect>[];
+    final kuyruk = <Rect>[];
     var robot = <Rect>[];
     // Giderken (el sallarken, ışınlanırken) de sayfanın üstünde görünür.
     if (!_kayma.isDismissed) {
       final b = _balonAnahtari.currentContext?.findRenderObject();
       if (b is RenderBox && b.hasSize && b.attached) {
-        balon.add((b.localToGlobal(Offset.zero) & b.size).inflate(1));
+        // Balonun gövdesi (köşeleri 18 yuvarlak) ve robota uzanan ucu ayrı
+        // kesilir. Eskiden bütün kutu (uç şeridi dahil, 14 yuvarlak) kesiliyor;
+        // köşelerde ve ucun çevresinde sayfanın eski bir görüntüsü görünüyordu.
+        final o = b.localToGlobal(Offset.zero);
+        final w = b.size.width, h = b.size.height;
+        const serit = 10.0;
+        final altta = _kuyrukAltta;
+        balon.add(Rect.fromLTWH(o.dx, o.dy + (altta ? 0 : serit), w, h - serit).inflate(1));
+        final x = o.dx + _kuyrukX;
+        // Uç: üçgene yakın üç dilim (geniş dipten sivri uca).
+        for (final (y0, y1, sol, sag) in const [
+          (0.0, 4.0, -12.0, 8.5),
+          (4.0, 8.0, -3.0, 9.5),
+          (8.0, 11.5, 3.0, 10.5),
+        ]) {
+          final ust = altta ? o.dy + h - serit - 1 + y0 : o.dy + serit + 1 - y1;
+          kuyruk.add(Rect.fromLTWH(x + sol, ust, sag - sol, y1 - y0));
+        }
       }
       final r = _robotAnahtari.currentContext?.findRenderObject();
       if (r is RenderBox && r.hasSize && r.attached) {
@@ -2501,7 +2521,70 @@ class _KodiKatmaniState extends State<KodiKatmani>
       _siluet = const [];
       _oncekiSiluet = const [];
     }
-    kTarayici.ustOgeleriBildir(balon, keskin: robot);
+    // Kodi'nin açtığı ipuçları ve menüler de sayfanın üstünde görünsün: eskiden
+    // robotun ipucu yalnızca robotun çizildiği yerlerde görünüyor, gerisi
+    // sayfanın altında kalıyordu.
+    kTarayici.ustOgeleriBildir(balon, keskin: [...robot, ...kuyruk, ..._bindirmeler()]);
+  }
+
+  /// Kodi'nin ağacındaki açık bindirmelerin (OverlayPortal ile çizilen ipucu,
+  /// açılır menü ...) ekrandaki kutuları (genel, mantıksal piksel).
+  List<Rect> _bindirmeler() {
+    final kutular = <Rect>[];
+    final ekran = MediaQuery.maybeSizeOf(context);
+    if (ekran == null) return kutular;
+    final ekranAlani = ekran.width * ekran.height;
+
+    // Bindirmenin kökü çoğu zaman bütün ekranı kaplayan bir yerleşim kutusudur;
+    // içindeki "küçük" kutuların (hedefin yeri, ipucu kutusu, yazısı ...)
+    // birleşimi alınır. Eskiden yalnızca ilki alınıyordu: o da ipucu değil,
+    // robot boyutundaki hedef kutusuydu.
+    Rect? icKutu(Element e) {
+      Rect? birlesim;
+      void ara(Element x) {
+        final r = x.renderObject;
+        if (x is RenderObjectElement &&
+            r is RenderBox && r.attached && r.hasSize && r.size.width > 0 &&
+            r.size.height > 0 && r.size.width * r.size.height < ekranAlani * 0.5) {
+          final k = r.localToGlobal(Offset.zero) & r.size;
+          birlesim = birlesim == null ? k : birlesim!.expandToInclude(k);
+        }
+        x.visitChildren(ara);
+      }
+
+      ara(e);
+      return birlesim;
+    }
+
+    // OverlayPortal dıştaki sarmalayıcıdır; asıl öğe altındaki ilk
+    // RenderObjectElement'tir: çocukları [asıl öğe, (açıksa) bindirme].
+    Element? icOge(Element e) {
+      Element? bulunan;
+      e.visitChildren((c) => bulunan ??= c is RenderObjectElement ? c : icOge(c));
+      return bulunan;
+    }
+
+    void gez(Element e) {
+      if (e.widget is OverlayPortal) {
+        final cocuklar = <Element>[];
+        (icOge(e) ?? e).visitChildren(cocuklar.add);
+        // İlk çocuk asıl öğe, ikincisi (varsa) açık olan bindirme.
+        if (cocuklar.length > 1) {
+          final k = icKutu(cocuklar[1]);
+          if (k != null) kutular.add(k.inflate(2));
+        }
+        if (cocuklar.isNotEmpty) gez(cocuklar.first);
+        return;
+      }
+      e.visitChildren(gez);
+    }
+
+    try {
+      (context as Element).visitChildren(gez);
+    } catch (_) {
+      // Ağaç o an yeniden kuruluyorsa sonraki turda yeniden bakılır.
+    }
+    return kutular;
   }
 
   /// Robotun son iki silüeti (genel, mantıksal piksel). İkisinin birleşimi
@@ -2735,6 +2818,9 @@ class _KodiKatmaniState extends State<KodiKatmani>
         final bw = sinirla(boyut?.width ?? 380, math.min(260, w - 16), w - 16);
         final bSol = sinirla(konum.dx + rw - bw + 6, 8, w - bw - 8);
         final kuyrukX = sinirla(konum.dx + rw / 2 - bSol, 26, bw - 26);
+        // Tarayıcı sayfasından balonun ucunu kesmek için (_tarayiciyaBildir).
+        _kuyrukX = kuyrukX;
+        _kuyrukAltta = ustte;
         final yer = ustte ? konum.dy - 6 : h - (konum.dy + rh) - 6;
         // Balonun en fazla yüksekliği: robotun yanındaki yer; yer çok azsa
         // en az 140 (pencere ona da yetmiyorsa pencere kadar). Eskiden yer
@@ -3115,20 +3201,14 @@ class _KodiCanliState extends State<_KodiCanli> {
     );
     // Masaüstü penceresinde ipucu baloncuğu tıklanabilir alanın dışına taşar.
     if (k.pencereKipi) return robot;
-    // Tarayıcı sayfası ayrı bir pencerede, Flutter'ın üstünde çizilir: ipucu
-    // baloncuğu sayfanın altında kalıp yarısı kesik görünüyordu. Sayfa
-    // görünürken ipucu çıkmaz (ağaç aynı kalır ki robotun animasyonu
-    // sıfırlanmasın).
-    return ListenableBuilder(
-      listenable: kTarayici,
-      builder: (context, cocuk) => Tooltip(
-        message: 'Kodi: üstüne basıp sürükleyerek taşıyabilirsin, '
-            'çift tıklayınca yerine döner',
-        waitDuration: kTarayici.sayfaGorunur
-            ? const Duration(days: 1)
-            : const Duration(milliseconds: 1200),
-        child: cocuk,
-      ),
+    // Tarayıcı sayfası ayrı bir pencerede çizilir; ipucu baloncuğu da (Kodi'nin
+    // öbür bindirmeleri gibi) o pencereden kesilir, sayfanın üstünde tam
+    // görünür (_KodiKatmaniState._bindirmeler). Eskiden sayfa görünürken ipucu hiç
+    // çıkmıyor, bazen de yarısı kesik çıkıyordu.
+    return Tooltip(
+      message: 'Kodi: üstüne basıp sürükleyerek taşıyabilirsin, '
+          'çift tıklayınca yerine döner',
+      waitDuration: const Duration(milliseconds: 1200),
       child: robot,
     );
   }

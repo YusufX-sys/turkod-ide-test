@@ -54,7 +54,19 @@ void _bildir(BuildContext context, String mesaj) {
       ?.showSnackBar(SnackBar(content: Text(mesaj)));
 }
 
+/// Ana uygulama kurar: web adresini programın kendi tarayıcı sekmesinde açar.
+/// Açtıysa true; gömülü tarayıcı yoksa (Linux) ya da başlayamazsa false.
+Future<bool> Function(BuildContext context, String url)? icTarayicidaAcici;
+
+/// Web adresleri önce programın tarayıcısında, olmazsa bilgisayarın
+/// tarayıcısında açılır; e-posta gibi diğer bağlantılar dışarıda açılır.
 Future<void> baglantiAc(BuildContext context, String url) async {
+  final acici = icTarayicidaAcici;
+  if (acici != null && RegExp(r'^https?://', caseSensitive: false).hasMatch(url) &&
+      await acici(context, url)) {
+    return;
+  }
+  if (!context.mounted) return;
   if (!await disaridaAc(url) && context.mounted) {
     _bildir(context, 'Açılamadı: $url');
   }
