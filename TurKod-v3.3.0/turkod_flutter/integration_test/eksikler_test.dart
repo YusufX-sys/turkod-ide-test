@@ -176,6 +176,10 @@ void main() {
 
     final sekmeOnce = ed.tabs.length;
     await _kisayol(t, LogicalKeyboardKey.keyW);
+    // Sekme kapanınca editör yeniden çizilsin: yavaş makinede (Linux CI) eski
+    // çizime tıklanıyor, editör kapanan sekmenin satırlarına göre konum
+    // hesaplayıp hata veriyordu (gerçek kullanıcı bir kare içinde tıklayamaz).
+    await _bekle(t, const Duration(milliseconds: 800));
     // Kaydedilmemiş sekmede "kaydet?" sorusu çıkabilir: o da kapatma girişimidir.
     final soru = find.byType(AlertDialog).evaluate().isNotEmpty;
     _yaz('Ctrl+W ile sekme kapatma', ed.tabs.length == sekmeOnce && !soru,

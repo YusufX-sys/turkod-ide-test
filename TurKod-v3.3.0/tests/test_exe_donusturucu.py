@@ -548,18 +548,27 @@ def _ileti_kutusunu_oku_ve_kapat(baslik, sure=90):
     while time.monotonic() < son:
         hwnd = u.FindWindowW(None, baslik)
         if hwnd:
-            metinler = []
+            # Kutu bulunduğu anda yazısı henüz yerleşmemiş olabilir (yavaş CI'da
+            # boş okunuyordu): yazı gelene dek (en çok 5 sn) yeniden okunur.
+            metin = ""
+            yazi_son = time.monotonic() + 5
+            while True:
+                metinler = []
 
-            @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
-            def cocuk(h, _):
-                n = u.GetWindowTextLengthW(h)
-                b = ctypes.create_unicode_buffer(n + 1)
-                u.GetWindowTextW(h, b, n + 1)
-                metinler.append(b.value)
-                return True
-            u.EnumChildWindows(hwnd, cocuk, 0)
+                @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+                def cocuk(h, _):
+                    n = u.GetWindowTextLengthW(h)
+                    b = ctypes.create_unicode_buffer(n + 1)
+                    u.GetWindowTextW(h, b, n + 1)
+                    metinler.append(b.value)
+                    return True
+                u.EnumChildWindows(hwnd, cocuk, 0)
+                metin = "\n".join(m for m in metinler if m)
+                if len(metin) > 20 or time.monotonic() > yazi_son:
+                    break
+                time.sleep(0.2)
             u.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
-            return "\n".join(metinler)
+            return metin
         time.sleep(0.3)
     return None
 
