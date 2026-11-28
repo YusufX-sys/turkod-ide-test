@@ -1687,8 +1687,15 @@ class _KaralamaDialog extends StatefulWidget {
 class _KaralamaDialogState extends State<_KaralamaDialog> {
   late final TextEditingController _ctrl = TextEditingController(
       text: context.read<SettingsProvider>().getString('karalama_notlari'));
+  SettingsProvider? _ayarlar;
   Timer? _kayit;
   String _durum = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _ayarlar = context.read<SettingsProvider>();
+  }
 
   void _degisti(String _) {
     _kayit?.cancel();
@@ -1710,11 +1717,16 @@ class _KaralamaDialogState extends State<_KaralamaDialog> {
   void dispose() {
     if (_kayit?.isActive ?? false) {
       _kayit!.cancel();
-      // Pencere kapanırken bekleyen değişiklik kaybolmasın.
-      context
-          .read<SettingsProvider>()
-          .setValue('karalama_notlari', _ctrl.text)
-          .catchError((_) {});
+      // Pencere kapanırken bekleyen değişiklik kaybolmasın. Ayarlar önceden
+      // alınmıştır: dispose içinde context.read hata veriyor, not kaydedilmiyordu.
+      // Kayıt bir sonraki mikro göreve ertelenir: ayarlar dinleyicilerine haber
+      // verir, ağaç kapanırken (kilitliyken) bu hata olur.
+      final ayarlar = _ayarlar;
+      final metin = _ctrl.text;
+      if (ayarlar != null) {
+        Future.microtask(() => ayarlar.setValue('karalama_notlari', metin))
+            .catchError((_) {});
+      }
     }
     _ctrl.dispose();
     super.dispose();

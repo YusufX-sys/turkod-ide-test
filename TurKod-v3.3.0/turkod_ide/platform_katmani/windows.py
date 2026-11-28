@@ -395,9 +395,15 @@ def _agac_sil(kok, anahtar):
 
 
 def _bossa_sil(kok, anahtar):
+    """Anahtarı yalnızca alt anahtarı da değeri de yoksa siler. DeleteKey değeri
+    olan anahtarı da siler: eskiden .trpy ilişkisi kapatılınca başka programların
+    "Birlikte aç" kayıtları (OpenWithProgids değerleri) da gidiyordu."""
     winreg = _winreg()
     try:
-        winreg.DeleteKey(kok, anahtar)   # alt anahtarı varsa OSError: dokunma
+        with winreg.OpenKey(kok, anahtar, 0, winreg.KEY_READ) as k:
+            alt_sayisi, deger_sayisi = winreg.QueryInfoKey(k)[:2]
+        if alt_sayisi == 0 and deger_sayisi == 0:
+            winreg.DeleteKey(kok, anahtar)
     except OSError:
         pass
 

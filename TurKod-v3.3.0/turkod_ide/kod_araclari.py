@@ -12,8 +12,23 @@ import tokenize
 
 try:
     from .converter import turkce_kodu_donustur
+    from . import dictionary as _sozluk
 except ImportError:
     from converter import turkce_kodu_donustur
+    import dictionary as _sozluk
+
+# Python anahtar kelimesine çevrilen TürKod kelimeleri (eğer, içinde, döndür,
+# değil ...). Doğru / Yanlış / Hiçbiri değerdir, anahtar kelime sayılmaz.
+_TURKCE_ANAHTARLAR = frozenset(
+    _sozluk._sozluk_kelime(d) for d, h in _sozluk.SOZLUK.items()
+    if h.strip() in _sozluk._PY_KEYWORDS and h.strip() not in ("True", "False", "None")
+) - {""}
+
+
+def _anahtar_mi(ad):
+    """Python ya da TürKod anahtar kelimesi mi? (Eskiden yalnızca Python'unkilere
+    bakılıyordu: 'eğer (a ve b)' -> 'eğer(a ve b)' oluyordu.)"""
+    return keyword.iskeyword(ad) or ad in _TURKCE_ANAHTARLAR
 
 GIRINTI = 4
 _VARSAYILAN_GIRINTI = GIRINTI
@@ -42,7 +57,7 @@ def _deger_mi(tok):
     if tok is None:
         return False
     if tok.type in _DEGER_TURLERI:
-        return not keyword.iskeyword(tok.string) or tok.string in ("True", "False", "None")
+        return not _anahtar_mi(tok.string) or tok.string in ("True", "False", "None")
     if tok.type in _FSTRING:
         return tok.string.endswith(("\"", "'")) or tok.type == getattr(tokenize, "FSTRING_END", -1)
     return tok.string in _KAPAYANLAR
@@ -72,19 +87,24 @@ def _bosluk(onceki, tok, ikinci_onceki, yigin):
         return "  "
     if a in _ACANLAR or b in _KAPAYANLAR:
         return ""
+    if a in (",", ";") and b not in (",", ";"):
+        # Virgülden sonra boşluk, ardından dilim gelse de: 'y[1:2, ::3]'.
+        return " "
     if b in (",", ";") or b == ":":
         return ""
     if b == "." or a == ".":
         return ""
-    if a in (",", ";"):
-        return " "
+    if a == "@" and (ikinci_onceki is None or ikinci_onceki.type in (
+            tokenize.NEWLINE, tokenize.NL, tokenize.INDENT, tokenize.DEDENT)):
+        # Satır başındaki @ dekoratördür ('@dekor'), işleç değil.
+        return ""
     if a == ":":
         # Dilim: liste[1:2]; sözlük / lambda / tek satırlık blok: 'a: b'.
         return "" if ic == "[" else " "
     if b in "([" and _deger_mi(onceki) and onceki.type != tokenize.NUMBER:
         # Çağrı / indeks: yazdır(...), liste[0]. Anahtar kelimeden sonra
         # (eğer (x), içinde [..]) boşluk korunur.
-        if onceki.type == tokenize.NAME and keyword.iskeyword(a):
+        if onceki.type == tokenize.NAME and _anahtar_mi(a):
             return " "
         return ""
     if _tekli_mi(onceki, ikinci_onceki):

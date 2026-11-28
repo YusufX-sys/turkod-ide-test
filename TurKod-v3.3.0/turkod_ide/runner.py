@@ -1000,7 +1000,8 @@ HATA_MESAJLARI = {
     r"cannot import name": "bu isim içe aktarılamadı!",
     r"no such file or directory": "dosya veya dizin bulunamadı!",
     r"permission denied": "dosyaya erişim izni yok!",
-    r"maximum recursion depth exceeded": "fonksiyon kendini çok fazla çağırdı (sonsuz döngü olabilir)!",
+    # ".*": iletinin İngilizce kuyruğu ("while calling a Python object") kalmasın.
+    r"maximum recursion depth exceeded.*": "fonksiyon kendini çok fazla çağırdı (sonsuz döngü olabilir)!",
     r"invalid literal for int\(\)": "bu değer tamsayıya dönüştürülemiyor!",
     r"invalid literal for float\(\)": "bu değer ondalık sayıya dönüştürülemiyor!",
     r"could not convert string to float": "metin ondalık sayıya dönüştürülemiyor!",
@@ -1050,6 +1051,14 @@ _BLOK_ADLARI = {
 }
 
 _TAM_MESAJLAR = [
+    # --- İndeks türü (liste["a"], metin[1.5]): yeni başlayanlarda çok sık; eskiden
+    # hiç çevrilmiyordu ---
+    (r"^(list|tuple) indices must be integers or slices, not (\w+)$",
+     lambda m: f"{'liste' if m.group(1) == 'list' else 'demet'} indeksi tamsayı olmalı, "
+               f"{_tur(m, 2)} verildi!"),
+    (r"^string indices must be integers(?:, not '?(\w+)'?)?$",
+     lambda m: "metin indeksi tamsayı olmalı"
+               + (f", {_tur(m, 1)} verildi!" if m.group(1) else "!")),
     # --- Python 3.12 yazım (sözdizimi) iletileri ---
     (r"^unexpected indent$", "bu satır gereksiz yere içeride (fazladan girinti var)!"),
     (r"^expected ':'$", "satırın sonunda ':' eksik!"),

@@ -2579,6 +2579,12 @@ def _isimleri_sakla(kod, tanimlar):
         onceki = _ONCEKI_AD.search(kod, max(0, i - 200), i)
         if not onceki:
             return False
+        # "fonksiyon __başlat__(kendisi, genişlik=70)" bir tanımdır, çağrı değil:
+        # __başlat__ sözlük kelimesi olduğundan parametre kütüphane argümanı
+        # sanılıyor, tanımda width'e çevrilip gövdede genişlik kalıyordu
+        # (NameError).
+        if re.search(r"\b(?:fonksiyon|def)\s+$", kod[max(0, onceki.start() - 40):onceki.start()]):
+            return False
         zincir = onceki.group(1).split(".")
         son = zincir[-1]
         if son in ("sözlük", "sozluk", "dict") or son in tanimlar:
@@ -3266,10 +3272,16 @@ def _regex_tabanli_ceviri(turkce_kod, tanimlar=None):
         gecici_kod
     )
 
-    gecici_kod = _TK_SABIT_DESEN.sub(
-        lambda m: TK_SABITLER.get(m.group(0), m.group(0)),
-        gecici_kod
-    )
+    # tkinter sabitleri (.pencere -> .Tk, .ilerleme_çubuğu -> .Progressbar ...)
+    # yalnızca dosyada tkinter (ya da üstüne kurulu customtkinter) varsa: eskiden
+    # "streamlit.ilerleme_çubuğu" -> "streamlit.Progressbar", "oyun.pencere" ->
+    # "oyun.Tk" oluyordu.
+    if re.search(r"\b(?:tkinter|tkinter_aray[üu]z|pencereli_aray[üu]z|customtkinter|"
+                 r"[öo]zel_tkinter)\b", gecici_kod):
+        gecici_kod = _TK_SABIT_DESEN.sub(
+            lambda m: TK_SABITLER.get(m.group(0), m.group(0)),
+            gecici_kod
+        )
 
     # Yalnızca "için i " -> "for i in " yapılır; aralık(...) sözlükle range(...)
     # olur. Eskiden "\(([^)]*)\)" ilk ')' ile bittiği için
@@ -3310,17 +3322,21 @@ def _regex_tabanli_ceviri(turkce_kod, tanimlar=None):
         r"[\1\2for\3\4\5in\6\7]",
         python_kodu
     )
-    _ISE_BLOK = (r"\b(?!(?:eğer|değilse_eğer|değilse|döngü|için|fonksiyon|sınıf|dene|"
-                 r"hata_yakala|sonunda|ile|ve|veya|değil)\b)")
+    # Türkçe harfsiz yazımlar da (eger, degil ...) dışlanır: eskiden "eger hazir
+    # ise:" -> "if == hazir:" oluyordu. "içinde" de bir ad değildir.
+    _ISE_BLOK = (r"\b(?!(?:eğer|eger|değilse_eğer|degilse_eger|değilse|degilse|döngü|dongu|"
+                 r"için|icin|fonksiyon|sınıf|sinif|dene|hata_yakala|sonunda|ile|ve|veya|"
+                 r"değil|degil|içinde|icinde)\b)")
     # "A değil ise:" -> "not A:"  (eskiden "A == not:" üretiliyordu)
     python_kodu = re.sub(
-        _ISE_BLOK + rf"({TR_ID})\s+değil\s+ise\s*:",
+        _ISE_BLOK + rf"({TR_ID})\s+de[gğ]il\s+ise\s*:",
         r"not \1:",
         python_kodu,
     )
     # "A B ise:" -> "A == B:"  (örn. "yaş 18 ise:" -> "yaş == 18:")
     python_kodu = re.sub(
-        _ISE_BLOK + rf"({TR_ID})\s+({TR_ID}|\d+(?:\.\d+)?)\s+ise\s*:",
+        # Sağ taraf metin de olabilir: "cevap 'evet' ise:" (eskiden "cevap 'evet':").
+        _ISE_BLOK + rf"({TR_ID})\s+({TR_ID}|\d+(?:\.\d+)?|\x00METIN_\d+\x00|\x00TKOR_\d+\x00)\s+ise\s*:",
         r"\1 == \2:",
         python_kodu,
     )

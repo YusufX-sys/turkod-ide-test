@@ -767,6 +767,11 @@ async def _handle_message(ws: WebSocket, raw: str):
             "error": "command alanı yok.",
         })
         return
+    # Metin olmayan komut adı (["ping"] gibi) eskiden "unhashable type" iletisi
+    # veriyordu.
+    if not isinstance(command, str):
+        await _send_json(ws, {"id": msg_id, "ok": False, "error": "Geçersiz komut."})
+        return
 
     try:
         if command == "duzelt":
@@ -826,6 +831,16 @@ async def _handle_message(ws: WebSocket, raw: str):
             "id": msg_id,
             "ok": False,
             "error": f"Eksik parametre: {e}",
+        })
+    except (TypeError, AttributeError) as e:
+        # Komuta yanlış türde bilgi geldi (metin yerine sayı, liste ...): eskiden
+        # kullanıcı "'list' object has no attribute 'strip'" gibi İngilizce bir
+        # Python iletisi görüyordu. Asıl hata günlüğe yazılır.
+        print(f"[TurKod] {command}: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+        await _send_json(ws, {
+            "id": msg_id,
+            "ok": False,
+            "error": f"Komuta geçersiz türde bilgi gönderildi ({command}).",
         })
     except Exception as e:
         await _send_json(ws, {

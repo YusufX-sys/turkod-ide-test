@@ -262,9 +262,11 @@ class _KutuphaneAyrintisiState extends State<_KutuphaneAyrintisi> {
     final ilkAd = adlar.isEmpty ? v['py'] : adlar.first;
     final uyeler = _ciftler('uyeler');
     final metotlar = _ciftler('metotlar');
-    final a = _uyeArama.trim().toLowerCase();
+    // Liste aramasıyla aynı anahtar: Türkçe büyük harf ve harfsiz yazım ("YAZI",
+    // "cember") da bulunur; eskiden düz toLowerCase ile bulunmuyordu.
+    final a = rehberAramaAnahtari(_uyeArama.trim());
     bool eslesir(List<String> c) =>
-        a.isEmpty || c.any((x) => x.toLowerCase().contains(a));
+        a.isEmpty || c.any((x) => rehberAramaAnahtari(x).contains(a));
     final uyeSuzulmus = uyeler.where(eslesir).toList();
     final metotSuzulmus = metotlar.where(eslesir).toList();
 

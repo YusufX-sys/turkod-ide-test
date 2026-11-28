@@ -180,6 +180,9 @@ def tokenize(kod: str, kullanici_adlari: Iterable[str] = ()) -> List[Token]:
     """
     kullanici_set = set(kullanici_adlari)
     tokenlar: List[Token] = []
+    # Dosya başındaki BOM ilk kelimenin parçası sayılıyordu ("﻿yazdır").
+    if kod.startswith("﻿"):
+        kod = kod[1:]
 
     try:
         py_tokenlar = py_tokenize.generate_tokens(io.StringIO(kod).readline)
@@ -196,9 +199,11 @@ def tokenize(kod: str, kullanici_adlari: Iterable[str] = ()) -> List[Token]:
         konum = hata.args[1] if len(hata.args) > 1 else None
         satir, sutun = (konum if isinstance(konum, tuple) and len(konum) == 2
                         else (None, None))
-        # TokenError sütunu 0 tabanlıdır; diğer yollar (SyntaxError.offset,
-        # Token.sutun) 1 tabanlı olduğu için eşitlenir.
-        if isinstance(sutun, int):
+        # Diğer yollar (SyntaxError.offset, Token.sutun) 1 tabanlıdır. Python
+        # 3.12'de kapanmamış metin gibi hatalar zaten 1 tabanlı gelir; yalnızca
+        # "EOF in multi-line statement" 0 tabanlıdır (eskiden her durumda +1
+        # eklenip sütun bir fazla gösteriliyordu).
+        if isinstance(sutun, int) and "multi-line statement" in str(mesaj):
             sutun += 1
         if "EOF" in str(mesaj):
             mesaj = ("kod eksik bitiyor: kapatılmamış parantez, köşeli "

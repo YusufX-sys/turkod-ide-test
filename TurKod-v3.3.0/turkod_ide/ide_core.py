@@ -208,6 +208,13 @@ def _umask():
     return _UMASK
 
 
+def _yol_mu(yol):
+    """Dosya / klasör yolu olarak kullanılabilir mi? Yalnızca boş olmayan metin.
+    Sayı yol sayılmaz: open(1) sunucunun kendi stdout'unu açıp kapatıyor,
+    os.path.exists(1) de "var" diyordu."""
+    return isinstance(yol, str) and bool(yol.strip())
+
+
 def _dosya_hatasi(e):
     """Dosya işlemi hatasının Türkçe açıklaması (eskiden kullanıcı
     "[Errno 2] No such file or directory: ..." görüyordu)."""
@@ -551,7 +558,7 @@ class IDECore:
 
     def proje_dizini_set(self, dizin):
         # Dosya yolu verilirse ağaç ve terminal (cwd) bozuluyordu.
-        if not dizin or not os.path.isdir(dizin):
+        if not _yol_mu(dizin) or not os.path.isdir(dizin):
             return {"ok": False, "hata": "Dizin bulunamadı."}
 
         self.proje_dizini = dizin
@@ -594,6 +601,8 @@ class IDECore:
             return ham.decode("cp1254", errors=_C1_HATA_ISLEYICI), "cp1254"
 
     def dosya_oku(self, yol):
+        if not _yol_mu(yol):
+            return {"ok": False, "hata": "Dosya yolu geçersiz."}
         try:
             with open(yol, "rb") as f:
                 ham = f.read()
@@ -687,6 +696,10 @@ class IDECore:
             return kilit
 
     def dosya_kaydet(self, yol, icerik):
+        if yol and not _yol_mu(yol):
+            return {"ok": False, "hata": "Dosya yolu geçersiz."}
+        if icerik is not None and not isinstance(icerik, str):
+            return {"ok": False, "hata": "Kaydedilecek içerik metin değil."}
         if not yol:
             return {
                 "ok": False,
@@ -927,7 +940,7 @@ class IDECore:
     def dosya_agaci(self, dizin=None):
         dizin = dizin or self.proje_dizini
 
-        if not dizin or not os.path.exists(dizin):
+        if not _yol_mu(dizin) or not os.path.exists(dizin):
             return {"ok": False, "hata": "Proje dizini yok."}
 
         try:
@@ -1299,6 +1312,8 @@ class IDECore:
         dizin = dizin or self.proje_dizini
         if not sorgu:
             return {"ok": True, "sonuclar": [], "kesildi": False}
+        if not _yol_mu(dizin) or not isinstance(sorgu, str):
+            return {"ok": False, "hata": "Arama için klasör ya da aranan metin geçersiz."}
         if not dizin or not os.path.isdir(dizin):
             return {"ok": False, "hata": "Önce bir proje klasörü açın."}
         desen = sorgu if regex else re.escape(sorgu)

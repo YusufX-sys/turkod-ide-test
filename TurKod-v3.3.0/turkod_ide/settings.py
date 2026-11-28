@@ -167,7 +167,7 @@ def ornek():
     def yukle(self):
         if os.path.exists(self.dosya_yolu):
             try:
-                with open(self.dosya_yolu, "r", encoding="utf-8") as f:
+                with open(self.dosya_yolu, "r", encoding="utf-8-sig") as f:
                     kayitli = json.load(f)
                 if isinstance(kayitli, dict):
                     self.ayarlar.update(self._gizlileri_coz(kayitli))
@@ -193,7 +193,7 @@ def ornek():
         (iki backend) her set()'te tüm anlık kopyasını yazdığından, eski
         pencere diğerinin kaydettiği API anahtarını / oturumu siliyordu."""
         try:
-            with open(self.dosya_yolu, "r", encoding="utf-8") as f:
+            with open(self.dosya_yolu, "r", encoding="utf-8-sig") as f:
                 disk = json.load(f)
             if isinstance(disk, dict):
                 self.ayarlar.update(self._gizlileri_coz(disk))

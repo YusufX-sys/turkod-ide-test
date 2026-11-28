@@ -27,7 +27,9 @@ List<MdBlok> markdownAyristir(String metin) {
     paragraf.clear();
   }
 
-  final baslikRe = RegExp(r'^(#{1,6})\s+(.*?)\s*#*\s*$');
+  // Kapanış #'leri yalnızca boşlukla ayrılmışsa atılır: "## Python ve C#"
+  // eskiden "Python ve C" görünüyordu.
+  final baslikRe = RegExp(r'^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$');
   final listeRe = RegExp(r'^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$');
   final cizgiRe = RegExp(r'^\s{0,3}([-*_])(\s*\1){2,}\s*$');
   final tabloAyiriciRe = RegExp(r'^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$');
@@ -220,7 +222,8 @@ List<InlineSpan> markdownSatirIci(String metin, TextStyle taban,
       r'(`+)(.+?)\1' // satır içi kod
       r'|\*\*(.+?)\*\*|__(.+?)__' // kalın
       r'|~~(.+?)~~' // çizili
-      r'|\[([^\]]+)\]\(([^)\s]+)\)' // bağlantı
+      // Adreste bir düzey parantez olabilir (Vikipedi: .../Python_(programlama_dili)).
+      r'|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)' // bağlantı
       r'|(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?!\w)' // italik *
       r'|(?<![\w_])_(?!\s)(.+?)(?<!\s)_(?![\w])' // italik _
       r'|(https?://[^\s<>()]+[^\s<>().,;:!?])', // çıplak bağlantı

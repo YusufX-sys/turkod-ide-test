@@ -1032,7 +1032,10 @@ void toggleComment(TextEditingController? c) {
   final t = c.text;
   final sel = c.selection;
   final start = sel.isValid ? sel.start : 0;
-  final end = sel.isValid ? sel.end : start;
+  var end = sel.isValid ? sel.end : start;
+  // Seçim alt satırın başında bitiyorsa (satırları seçince olduğu gibi) o satır
+  // seçime dahil değildir: eskiden o satır da yoruma alınıyordu.
+  if (end > start && end == _lineStart(t, end)) end--;
   final ls = _lineStart(t, start);
   final le = _lineEnd(t, end);
   final lines = t.substring(ls, le).split('\n');
@@ -1044,7 +1047,9 @@ void toggleComment(TextEditingController? c) {
     if (l.trim().isEmpty) {
       newLines.add(l);
     } else if (allCommented) {
-      newLines.add(l.replaceFirst(RegExp(r'^(\s*)#\s?'), r'$1'));
+      // replaceFirst '$1'i grup değil düz metin yazar: eskiden "# yazdır(1)"
+      // yorumdan çıkarılınca "$1yazdır(1)" oluyordu.
+      newLines.add(l.replaceFirstMapped(RegExp(r'^(\s*)#\s?'), (m) => m[1]!));
     } else {
       newLines.add('# $l');
     }
@@ -5870,10 +5875,11 @@ class OzelKisayollar {
     for (final e in _ozelTuslar.entries) {
       if (e.value == k) return e.key;
     }
+    // "ı" tuşu: Flutter keyLabel'ı büyük harfe çevirip "I" verir, i tuşuyla
+    // karışırdı; kimliğiyle (U+0131) tanınır.
+    if (k.keyId == 0x131) return 'ı';
     final etiket = k.keyLabel;
     if (etiket == '+') return 'Plus';
-    // "ı" büyütülünce "I" olur ve i tuşuyla karışır: olduğu gibi kalır.
-    if (etiket == 'ı') return etiket;
     return etiket.length == 1 ? etiket.toUpperCase() : etiket;
   }
 
@@ -5916,6 +5922,9 @@ class OzelKisayollar {
     if (parcalar.isEmpty || parcalar.last.isEmpty) return null;
     final tusMetni = parcalar.removeLast();
     LogicalKeyboardKey? tus = _ozelTuslar[tusMetni];
+    // "ı" bilinen tuşlarla aranmaz: 'ı'.toUpperCase() == 'I' olduğundan i tuşu
+    // bulunuyordu (Ctrl+ı, Ctrl+i'de çalışıyordu).
+    if (tus == null && tusMetni == 'ı') tus = const LogicalKeyboardKey(0x131);
     if (tus == null) {
       for (final k in LogicalKeyboardKey.knownLogicalKeys) {
         if (k.keyLabel.toUpperCase() == tusMetni.toUpperCase()) {

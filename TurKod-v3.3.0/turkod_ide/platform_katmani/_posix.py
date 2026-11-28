@@ -346,7 +346,10 @@ def kabuk_dosyalari(kabuk=None):
     """Kabuğa göre PATH satırının yazılacağı açılış dosyaları."""
     ad = os.path.basename(kabuk or giris_kabugu())
     if ad == "zsh":
-        return [_ev(".zprofile")]
+        # .zprofile yalnızca giriş kabuğunda okunur; Linux terminallerinin çoğu
+        # zsh'yi giriş kabuğu olarak açmaz, yalnızca .zshrc'yi okur (eskiden orada
+        # `turkod` komutu bulunamıyordu). macOS Terminal'i ikisini de okur.
+        return [_ev(".zprofile"), _ev(".zshrc")]
     if ad == "bash":
         dosyalar = [_ev(".bashrc"), _ev(".profile")]
         # ~/.bash_profile varsa giriş kabuğu ~/.profile'ı okumaz (macOS Terminal'i hep
@@ -360,13 +363,15 @@ def kabuk_dosyalari(kabuk=None):
 
 
 def _tum_kabuk_dosyalari():
-    return [_ev(".zprofile"), _ev(".bashrc"), _ev(".profile"), _ev(".bash_profile"),
-            _fish_dosyasi()]
+    return [_ev(".zprofile"), _ev(".zshrc"), _ev(".bashrc"), _ev(".profile"),
+            _ev(".bash_profile"), _fish_dosyasi()]
 
 
 def _oku(yol):
     try:
-        with open(yol, encoding="utf-8", errors="replace", newline="") as f:
+        # surrogateescape: UTF-8 olmayan baytlar (eski ISO-8859-9 yorumlar) yazarken
+        # aynen geri konur; eskiden kaldırırken U+FFFD'ye dönüp dosyayı bozuyordu.
+        with open(yol, encoding="utf-8", errors="surrogateescape", newline="") as f:
             return f.read()
     except OSError:
         return None
@@ -429,7 +434,7 @@ def _satiri_kaldir(dosya):
     if dosya == _fish_dosyasi() and not yeni.strip():
         os.remove(dosya)
         return
-    with open(dosya, "w", encoding="utf-8", newline="") as f:
+    with open(dosya, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
         f.write(yeni)
 
 

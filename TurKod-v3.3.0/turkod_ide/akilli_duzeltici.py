@@ -1111,7 +1111,15 @@ class AkilliDuzeltici:
             # Komut gibi çağrılan eksik yazılmış bileşik kelime: 'girdi(...)'
             # -> 'girdi_al'. Çalışma anındaki hata mesajı da bunu önerir;
             # eskiden harf benzerliği 'girdiler' (inputs) seçip kodu bozuyordu.
-            if re.search(rf"(?<![\w.]){re.escape(eski)}\s*\(", maskeli):
+            # Ama sözlük önerisi aynı kelimenin alt çizgisiz / harf farkıyla
+            # yazılmışıysa ('tam_sayı' -> 'tamsayı') o öneri doğrudur: eskiden
+            # 'tam_sayı_demeti' seçiliyor, program tanımsız adla çöküyordu.
+            ayni_kelime = (_normalize(eski).replace("_", "")
+                           == _normalize(dogru).replace("_", ""))
+            yakin_oneri = difflib.SequenceMatcher(
+                None, _normalize(eski), _normalize(dogru)).ratio() >= 0.85
+            if not (ayni_kelime or yakin_oneri) and \
+                    re.search(rf"(?<![\w.]){re.escape(eski)}\s*\(", maskeli):
                 bilesik = [k for k in _sozluk_kelimeleri()
                            if k.startswith(eski + "_")]
                 if bilesik:

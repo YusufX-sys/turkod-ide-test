@@ -13,8 +13,8 @@
     },
     {
       "path": "akilli_duzeltici.py",
-      "sha256": "bd304fb55e32fea198b81a578f237feb5aabb274da4aa611adcdc17299d187f9",
-      "size": 158310
+      "sha256": "2f9dbe093e1dcc18f572d4ffa13d34fcca09ac0e998325c232f799b790df50f3",
+      "size": 158875
     },
     {
       "path": "ast_katmani.py",
@@ -33,8 +33,8 @@
     },
     {
       "path": "converter.py",
-      "sha256": "2d6e99d97481c0d24aeb27c84f56c46a064eeaaa0d2334302faebe58fd0610f5",
-      "size": 157431
+      "sha256": "3edace3232595e1d914116e855fa2bd88f93b08cb76c39248934db1b81ee1c52",
+      "size": 158634
     },
     {
       "path": "debugger.py",
@@ -48,8 +48,8 @@
     },
     {
       "path": "dictionary.py",
-      "sha256": "d3212b0591c95334bcd91a7d3d47784baa2d9b2685432e7b23fbd7608397e187",
-      "size": 62035
+      "sha256": "462e2ce6f772b3252d29070807279adcccf87d2d20eeb0081f0b7ff4c5954e9f",
+      "size": 62744
     },
     {
       "path": "editor-logo.ico",
@@ -78,8 +78,8 @@
     },
     {
       "path": "ide_core.py",
-      "sha256": "cbac03a621936145388cbb1f4f537a6ccabac6dfd25460c6fd97c13a1a962e64",
-      "size": 283206
+      "sha256": "c983a41c681ec22fc467be5bd9898fb29935bb218a1ecb9203cca4531d037cfc",
+      "size": 284000
     },
     {
       "path": "kabuk.py",
@@ -93,8 +93,8 @@
     },
     {
       "path": "kod_araclari.py",
-      "sha256": "41c36bb64be3e22817fd3ec789bbb6407ea03a97b0adf961504bae271b007fb8",
-      "size": 22504
+      "sha256": "fdbeae6c0826c20417e37508c67e63296177061eaec2996a9b40df22b16bb50f",
+      "size": 23504
     },
     {
       "path": "kodi.py",
@@ -178,8 +178,8 @@
     },
     {
       "path": "platform_katmani/_posix.py",
-      "sha256": "4add93589940fa58abdcad4807c5430adbe097f2a09ed53ea3e6d3b43c429492",
-      "size": 17582
+      "sha256": "0e05270b5470f7d9e778d4592d1656c88c99a244b1f9cae2d05f4f613989f85e",
+      "size": 18068
     },
     {
       "path": "platform_katmani/linux.py",
@@ -193,8 +193,8 @@
     },
     {
       "path": "platform_katmani/windows.py",
-      "sha256": "933db3983ef12a65bbd0a163277bded2e86da26d85ac724fbb69e06df5e7b5f5",
-      "size": 18748
+      "sha256": "ac0edc5434dd9539da0068b20212f04a3f9b981a9009e7c3a1b7e857bc6090b7",
+      "size": 19146
     },
     {
       "path": "program-logo.ico",
@@ -208,23 +208,23 @@
     },
     {
       "path": "runner.py",
-      "sha256": "9126da1da8b3e05ec63d14f3f3c34147c0abdcb7e24caf501fab8875355c6698",
-      "size": 88219
+      "sha256": "a982dc61e6da471ce38a7b0685bf1211cf894287031e3dd7a0ca994819c41221",
+      "size": 88813
     },
     {
       "path": "server.py",
-      "sha256": "ba1a36da8ee70747b33df0225c612adbeacaf05200e1da000005266c4a173254",
-      "size": 34170
+      "sha256": "043aef7a823837f5eb7a2cbc866da170d8ccaf842337173d5c8740946d4afaad",
+      "size": 34956
     },
     {
       "path": "settings.py",
-      "sha256": "b94e6b0068b7281ba338f971f340f3e6f782b29da5538a9e4098916ee94aa780",
-      "size": 11765
+      "sha256": "9de8d34cfac35435f1a35ac2614c6177098423ac4dec943293ff103472ac0d00",
+      "size": 11773
     },
     {
       "path": "signing.py",
-      "sha256": "22a29dc60cfee63b99cf3acf001307687af30d3478b644c574a2852afd8eb522",
-      "size": 11462
+      "sha256": "bb55e17d69864212d8debb35828b8bb940e221ff6835e76b19d1dfca97bc661e",
+      "size": 11675
     },
     {
       "path": "surec_izleyici.py",
@@ -248,8 +248,8 @@
     },
     {
       "path": "tokenizer.py",
-      "sha256": "e2661a8a6523c6fc1decbc3d0c1916fa5860d4c925c58e5593b28c2c3bf7aeb7",
-      "size": 7325
+      "sha256": "b310e75bfa60684084e918d29f5bee30a6ef28d8059b7e2f6f91fad0b8d59b1d",
+      "size": 7657
     },
     {
       "path": "turkod.ico",

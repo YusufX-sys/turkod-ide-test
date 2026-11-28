@@ -274,7 +274,10 @@ xvvIld3r3ekTlqCvBE0ueTZN2LAmwxJ8fxR+pxYqvSMr4z/zSUC6CEZXur4bfH7/
         # 2) Hash geçişi: çok dosyada paralel (hashlib GIL'i bırakır).
         def _kontrol(item):
             rel, target, st, beklenen = item
-            return rel, cls._sha256_cached(target, st) == beklenen
+            # zorla: hash önbelleği de atlanır (aynı boyut ve zamanla değiştirilmiş
+            # dosya önbellekten "doğru" görünüyordu).
+            ozet = cls._sha256_file(target) if zorla else cls._sha256_cached(target, st)
+            return rel, ozet == beklenen
 
         if len(hedefler) >= cls._PARALEL_ESIK:
             isci = min(8, os.cpu_count() or 2, len(hedefler))

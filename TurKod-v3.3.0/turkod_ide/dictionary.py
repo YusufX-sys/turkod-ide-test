@@ -75,6 +75,7 @@ def _sozluk_ascii_takma_adlari(sozluk):
     """Türkçe anahtarların ASCII takma adlarını döner; kanonik yazım korunur."""
     eklenen = {}
     uyari = []
+    cakisan = set()
     for anahtar in list(sozluk.keys()):
         if not isinstance(anahtar, str):
             continue
@@ -97,10 +98,16 @@ def _sozluk_ascii_takma_adlari(sozluk):
         if takma in eklenen:
             mevcut = eklenen[takma]
             if mevcut != sozluk[anahtar]:
+                # İki anlamlı harfsiz yazım (dondurulmus: dondurulmuş = frozen,
+                # döndürülmüş = rotated): hiçbirine bağlanmaz. Eskiden ilk gelen
+                # kazanıyor, "dondurulmus" rastgele birine çevriliyordu.
+                cakisan.add(takma)
                 continue
             uyari.append(f"{anahtar} -> {takma}")
             continue
         eklenen[takma] = sozluk[anahtar]
+    for takma in cakisan:
+        eklenen.pop(takma, None)
     return eklenen, uyari
 
 
@@ -1350,7 +1357,11 @@ def yalniz_oznitelik_adlari(kod):
     oz = set(re.findall(rf'\b(?:self|kendisi)\.({KIMLIK})\b', kod))
     if not oz:
         return set()
-    return oz - kullanici_tanimlari(kod, oznitelikler=False)
+    # Python kodundaki (Python -> TürKod çevirisi) "def count(self)" de bir
+    # tanımdır: eskiden yalnızca TürKod sözdizimine bakılıyor, "self.count()"
+    # çağrısı "yalnızca öznitelik" sayılıp tanımıyla farklı çevriliyordu.
+    python_tanimlari = set(re.findall(rf'\b(?:def|class)\s+({KIMLIK})\b', kod))
+    return oz - kullanici_tanimlari(kod, oznitelikler=False) - python_tanimlari
 
 
 def kullanici_tanimlari(kod, oznitelikler=True):

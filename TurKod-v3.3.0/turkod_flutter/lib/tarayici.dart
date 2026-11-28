@@ -18,6 +18,13 @@ String tarayiciAdresi(String yazi) {
   final s = yazi.trim();
   if (s.isEmpty) return kTarayiciAnaSayfa;
   if (RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://').hasMatch(s)) return s;
+  // Yerel sunucu (localhost:8000, 127.0.0.1:5000/sayfa): eskiden Google'da
+  // aranıyordu.
+  if (RegExp(r'^(?:localhost|\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?(?:[/?#].*)?$',
+          caseSensitive: false)
+      .hasMatch(s)) {
+    return 'http://$s';
+  }
   if (!s.contains(' ') && RegExp(r'^[^\s/]+\.[a-zA-Z]{2,}(?:[/:?#].*)?$').hasMatch(s)) {
     return 'https://$s';
   }
