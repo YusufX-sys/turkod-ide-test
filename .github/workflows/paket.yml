@@ -1,0 +1,265 @@
+# TürKod — Linux ve macOS kurulum paketleri (Mac ya da Linux bilgisayar olmadan).
+#
+# Özel anahtar BURAYA KONMAZ. Paketin dosya listesi (manifest) Windows bilgisayarda
+# imzalanır; imza (gizli olmayan, kısa bir metin) bu iş akışına geri verilir.
+#
+#   1) asama = hazirla : Linux ve macOS'ta derlenir. Yarım paket ve imzasız dosya
+#                        listesi "Artifacts" altında 7 gün durur.
+#   2) Windows'ta:      python manifest_imzala.py --imza-uret turkod_ide.manifest.json
+#                          --ozel-anahtar C:\gizli\turkod_private.pem
+#   3) asama = tamamla : hazirla_no = 1. adımın çalıştırma numarası, imza_linux /
+#                        imza_macos = .sig dosyalarının içeriği. İmza pakete konup
+#                        doğrulanır, AppImage / .tar.gz / .dmg üretilir, paket
+#                        kurulup açılarak denenir (kurulum sınavı).
+#
+# 2. ve 3. adımı (ve sonuçları indirmeyi) Windows'ta tek komut yapar:
+#     powershell -File TurKod-v3.3.0\platformlar\paket_imzala.ps1 -Calistirma <no>
+name: Kurulum paketi
+
+on:
+  workflow_dispatch:
+    inputs:
+      asama:
+        description: "Aşama"
+        type: choice
+        options: [hazirla, tamamla]
+        default: hazirla
+      hazirla_no:
+        description: "tamamla: hazirla çalıştırmasının numarası"
+        required: false
+        default: ""
+      imza_linux:
+        description: "tamamla: Linux listesinin imzası (.sig içeriği; boşsa Linux atlanır)"
+        required: false
+        default: ""
+      imza_macos:
+        description: "tamamla: macOS listesinin imzası (.sig içeriği; boşsa macOS atlanır)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read     # tamamla: hazirla çalıştırmasının dosyalarını indirmek için
+
+defaults:
+  run:
+    shell: bash
+    working-directory: TurKod-v3.3.0
+
+env:
+  PYTHONUTF8: "1"
+  FLUTTER_SURUMU: "3.47.4"
+
+jobs:
+  # ===========================================================================
+  hazirla-linux:
+    if: inputs.asama == 'hazirla'
+    runs-on: ubuntu-22.04   # eski glibc: AppImage daha çok dağıtımda açılır
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Sistem paketleri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev file
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_SURUMU }}
+          cache: true
+      - name: Python paketleri
+        run: python -m pip install -r ../requirements.txt
+      - name: Derle (imza bekleyen yarım paket)
+        run: bash platformlar/linux/build_linux.sh --imza-sonra
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-yarim
+          path: TurKod-v3.3.0/dist/*.yarim.tar.gz
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-liste
+          path: TurKod-v3.3.0/dist/imza/linux/turkod_ide.manifest.json
+          retention-days: 7
+
+  hazirla-macos:
+    if: inputs.asama == 'hazirla'
+    runs-on: macos-latest   # Apple Silicon (arm64)
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_SURUMU }}
+          cache: true
+      - name: Python paketleri
+        run: python -m pip install -r ../requirements.txt
+      - name: Derle (imza bekleyen yarım paket)
+        run: bash platformlar/macos/build_macos.sh --imza-sonra
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-yarim
+          path: TurKod-v3.3.0/dist/*.yarim.tar.gz
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-liste
+          path: TurKod-v3.3.0/dist/imza/macos/turkod_ide.manifest.json
+          retention-days: 7
+
+  # ===========================================================================
+  tamamla-linux:
+    if: inputs.asama == 'tamamla' && inputs.imza_linux != ''
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Sistem paketleri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfuse2 xvfb imagemagick file libgtk-3-0
+      - name: Python paketleri
+        run: python -m pip install -r ../requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-yarim
+          path: TurKod-v3.3.0/dist
+          run-id: ${{ inputs.hazirla_no }}
+          github-token: ${{ github.token }}
+      - name: İmzayı koy ve paketleri üret
+        env:
+          IMZA: ${{ inputs.imza_linux }}
+        run: |
+          printf '%s' "$IMZA" | tr -d ' \r\n' > ../imza-linux.sig
+          YARIM="$(ls dist/*.yarim.tar.gz | head -n 1)"
+          bash platformlar/linux/build_linux.sh --tamamla "$YARIM" --imza ../imza-linux.sig
+          rm -f dist/*.yarim.tar.gz
+      # ---- Kurulum sınavı: kullanıcının indireceği dosyalar açılıp denenir ----
+      - name: "Kurulum sınavı: AppImage"
+        run: |
+          SURUM="$(tr -d ' \r\n' < surum.txt)"
+          APPIMAGE="$(ls dist/TurKod-*.AppImage | head -n 1)"
+          chmod +x "$APPIMAGE"
+          "$APPIMAGE" --appimage-extract-and-run --turkod --surum | tee /dev/stderr | grep -q "$SURUM"
+          ( cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/TurKod-v3.3.0/$APPIMAGE" --appimage-extract >/dev/null )
+          python3 manifest_imzala.py --dogrula "$RUNNER_TEMP/squashfs-root/usr/lib/turkod/backend"
+      - name: "Kurulum sınavı: .tar.gz açılıp uygulama çalıştırılır"
+        run: |
+          mkdir -p ../sonuc "$RUNNER_TEMP/tar"
+          tar -C "$RUNNER_TEMP/tar" -xzf "$(ls dist/TurKod-*-linux-*.tar.gz | head -n 1)"
+          UYG="$RUNNER_TEMP/tar/TurKod"
+          python3 manifest_imzala.py --dogrula "$UYG/backend"
+          printf 'yazdır("merhaba", 6 * 7)\n' > "$RUNNER_TEMP/deneme.trpy"
+          "$UYG/backend/turkod" "$RUNNER_TEMP/deneme.trpy" | grep -q "merhaba 42"
+          Xvfb :99 -screen 0 1400x900x24 >/dev/null 2>&1 &
+          sleep 2
+          DISPLAY=:99 nohup "$UYG/turkod_flutter" > ../sonuc/uygulama-linux.log 2>&1 &
+          GUNLUK="$HOME/.local/share/TurKod/backend.log"
+          for i in $(seq 1 60); do
+            if grep -q "backend başlıyor" "$GUNLUK" 2>/dev/null; then
+              echo "Arka uç başladı (${i}. saniye)."; sleep 25
+              DISPLAY=:99 import -window root ../sonuc/ekran-linux.png || true
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "HATA: kurulan uygulamanın arka ucu başlamadı." >&2
+          tail -n 50 "$GUNLUK" >&2 2>/dev/null || true
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-sinav
+          path: sonuc/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-paketler
+          path: |
+            TurKod-v3.3.0/dist/*.AppImage
+            TurKod-v3.3.0/dist/*.tar.gz
+          retention-days: 7
+
+  tamamla-macos:
+    if: inputs.asama == 'tamamla' && inputs.imza_macos != ''
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python paketleri
+        run: python -m pip install -r ../requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-yarim
+          path: TurKod-v3.3.0/dist
+          run-id: ${{ inputs.hazirla_no }}
+          github-token: ${{ github.token }}
+      - name: İmzayı koy ve .dmg üret
+        env:
+          IMZA: ${{ inputs.imza_macos }}
+        run: |
+          printf '%s' "$IMZA" | tr -d ' \r\n' > ../imza-macos.sig
+          YARIM="$(ls dist/*.yarim.tar.gz | head -n 1)"
+          bash platformlar/macos/build_macos.sh --tamamla "$YARIM" --imza ../imza-macos.sig
+          rm -f dist/*.yarim.tar.gz
+      # ---- Kurulum sınavı: .dmg bağlanır, uygulama Uygulamalar'a kopyalanıp açılır ----
+      - name: "Kurulum sınavı: .dmg → Uygulamalar"
+        run: |
+          DMG="$(ls dist/*.dmg | head -n 1)"
+          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg"
+          ls "$RUNNER_TEMP/dmg"
+          [ -L "$RUNNER_TEMP/dmg/Applications" ] || { echo "HATA: .dmg'de Uygulamalar kısayolu yok" >&2; exit 1; }
+          rm -rf /Applications/TurKod.app
+          cp -R "$RUNNER_TEMP/dmg/TurKod.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          codesign --verify --strict --verbose=2 /Applications/TurKod.app
+          python3 manifest_imzala.py --dogrula /Applications/TurKod.app/Contents/Resources/backend
+          SURUM="$(tr -d ' \r\n' < surum.txt)"
+          /Applications/TurKod.app/Contents/Resources/backend/turkod --surum | grep -q "$SURUM"
+          printf 'yazdır("merhaba", 6 * 7)\n' > "$RUNNER_TEMP/deneme.trpy"
+          /Applications/TurKod.app/Contents/Resources/backend/turkod "$RUNNER_TEMP/deneme.trpy" | grep -q "merhaba 42"
+          # Apple Developer imzası olmadan Gatekeeper reddeder: kullanıcı ilk açılışta
+          # "Yine de Aç" der. Burada yalnızca bilgi olarak yazılır.
+          spctl --assess --type execute --verbose=2 /Applications/TurKod.app \
+            || echo "BİLGİ: Gatekeeper onayı yok (Apple Developer imzası/noterlik yok)."
+      - name: "Kurulum sınavı: uygulama açılır"
+        run: |
+          mkdir -p ../sonuc
+          open /Applications/TurKod.app
+          GUNLUK="$HOME/Library/Application Support/TurKod/backend.log"
+          for i in $(seq 1 90); do
+            if grep -q "backend başlıyor" "$GUNLUK" 2>/dev/null; then
+              echo "Arka uç başladı (${i}. saniye)."; sleep 25
+              screencapture -x ../sonuc/ekran-macos.png || true
+              osascript -e 'tell application id "org.turkod.TurKod" to quit' || true
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "HATA: kurulan uygulamanın arka ucu başlamadı." >&2
+          tail -n 50 "$GUNLUK" >&2 2>/dev/null || true
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-sinav
+          path: sonuc/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-paketler
+          path: TurKod-v3.3.0/dist/*.dmg
+          retention-days: 7

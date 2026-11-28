@@ -20,6 +20,16 @@
 #     --mevcut-latest <yol>  Diğer sistemlerin paketlerini içeren latest.json; bu paket
 #                            ona eklenir (Windows paketi her zaman bulunmalı).
 #
+# İmza başka bilgisayarda (Mac'siz yayın; özel anahtar CI'a hiç gitmez):
+#     --imza-sonra           Derler, imzasız dosya listesini yazar ve yarım paketi
+#                            (dist/TurKod-X.Y.Z-macos-<mimari>.yarim.tar.gz) + listeyi
+#                            (dist/imza/macos/) bırakır; .dmg üretmez.
+#     --tamamla <yarım.tar.gz> --imza <turkod_ide.manifest.json.sig>
+#                            Yarım paketi açar, imzayı koyar, doğrular ve .dmg'yi üretir.
+#     Ara adım (anahtarın durduğu bilgisayarda):
+#         python manifest_imzala.py --imza-uret turkod_ide.manifest.json --ozel-anahtar <pem>
+#     Windows'tan hepsini birden: platformlar/paket_imzala.ps1
+#
 # Gerekenler: Xcode + komut satırı araçları, flutter (macOS masaüstü açık),
 # python3 + pyinstaller ve backend bağımlılıkları, curl.
 #
@@ -38,6 +48,7 @@ IZINLER_APP="$FLUTTER_DIZINI/macos/Runner/Release.entitlements"
 IZINLER_BACKEND="$KOK/platformlar/macos/backend.entitlements"
 
 OZEL_ANAHTAR=""; SURUM=""; IMZASIZ=0; KIMLIK=""; NOTER=""; INDIRME_URL=""; MEVCUT_LATEST=""
+IMZA_SONRA=0; TAMAMLA=""; IMZA_DOSYASI=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --ozel-anahtar)  OZEL_ANAHTAR="$2"; shift 2 ;;
@@ -47,6 +58,9 @@ while [ $# -gt 0 ]; do
         --noter-profili) NOTER="$2"; shift 2 ;;
         --indirme-url)   INDIRME_URL="$2"; shift 2 ;;
         --mevcut-latest) MEVCUT_LATEST="$2"; shift 2 ;;
+        --imza-sonra)    IMZA_SONRA=1; shift ;;
+        --tamamla)       TAMAMLA="$2"; shift 2 ;;
+        --imza)          IMZA_DOSYASI="$2"; shift 2 ;;
         *) echo "Bilinmeyen seçenek: $1" >&2; exit 2 ;;
     esac
 done
@@ -59,21 +73,46 @@ adim "0/8 Ön kontrol"
 [ "$(uname -s)" = "Darwin" ] || hata "Bu betik yalnızca macOS'ta çalışır."
 [ -n "$SURUM" ] || SURUM="$(tr -d ' \r\n' < "$KOK/surum.txt")"
 [ -n "$SURUM" ] || hata "Sürüm bulunamadı (surum.txt boş)."
-if [ "$IMZASIZ" -eq 0 ]; then
+if [ -n "$TAMAMLA" ]; then
+    [ "$IMZA_SONRA" -eq 0 ] || hata "--tamamla ile --imza-sonra birlikte kullanılamaz."
+    [ -f "$TAMAMLA" ] || hata "Yarım paket bulunamadı: $TAMAMLA"
+    [ -n "$IMZA_DOSYASI" ] && [ -f "$IMZA_DOSYASI" ] || hata "--tamamla için --imza <.sig dosyası> gerekli."
+elif [ "$IMZASIZ" -eq 0 ] && [ "$IMZA_SONRA" -eq 0 ]; then
     [ -n "$OZEL_ANAHTAR" ] || hata "--ozel-anahtar gerekli (denemek için --imzasiz)."
     [ -f "$OZEL_ANAHTAR" ] || hata "Özel anahtar bulunamadı: $OZEL_ANAHTAR"
+fi
+if [ -n "$INDIRME_URL" ] && { [ -n "$TAMAMLA" ] || [ "$IMZA_SONRA" -eq 1 ]; }; then
+    hata "--indirme-url ile kullanılamaz: latest.json, anahtarın durduğu bilgisayarda imzalanır."
 fi
 [ -z "$NOTER" ] || [ -n "$KIMLIK" ] || hata "--noter-profili için --kimlik gerekli."
 if [ -n "$INDIRME_URL" ]; then
     [ "$IMZASIZ" -eq 0 ] || hata "--indirme-url imzasız derlemeyle kullanılamaz."
     [ -n "$NOTER" ] || hata "--indirme-url için noterlik (--noter-profili) gerekir: noterliksiz .dmg'yi başka Mac'ler açmaz."
 fi
-for k in flutter python3 pyinstaller codesign hdiutil curl file; do
+ARACLAR="flutter python3 pyinstaller codesign hdiutil curl file"
+[ -z "$TAMAMLA" ] || ARACLAR="python3 codesign hdiutil file"
+for k in $ARACLAR; do
     command -v "$k" >/dev/null || hata "'$k' bulunamadı."
 done
 MIMARI="$(uname -m)"   # arm64 (Apple Silicon) ya da x86_64 (Intel): paket bu Mac'e göre üretilir
 echo "Sürüm: $SURUM | Mimari: $MIMARI | İmza: ${KIMLIK:-yerel (ad-hoc)}"
 
+APP="$DIST/TurKod.app"
+KAYNAK="$APP/Contents/Resources"
+if [ -n "$KIMLIK" ]; then
+    IMZA=(--force --timestamp --options runtime --sign "$KIMLIK")
+else
+    IMZA=(--force --sign -)
+fi
+
+if [ -n "$TAMAMLA" ]; then
+adim "1-5/8 Yarım paket açılıyor (derleme başka makinede yapıldı)"
+rm -rf "$APP"
+mkdir -p "$DIST"
+tar -C "$DIST" -xzf "$TAMAMLA"
+[ -x "$APP/Contents/MacOS/TurKod" ] || hata "Arşivde TurKod.app yok: $TAMAMLA"
+[ -f "$KAYNAK/backend/turkod_ide.manifest.json" ] || hata "Yarım pakette dosya listesi yok."
+else
 # --- 1. Flutter --------------------------------------------------------------------
 adim "1/8 Flutter (macos, release)"
 rm -rf "$FLUTTER_DIZINI/.dart_tool/flutter_build"
@@ -140,10 +179,23 @@ fi
 # c) Uygulamanın kendisi (en son; içeriği mühürler).
 codesign "${IMZA[@]}" --entitlements "$IZINLER_APP" "$APP"
 codesign --verify --strict --verbose=2 "$APP"
+fi   # tamamla değilse (adım 1-5)
 
 # --- 6. Manifest + 7. duman testi --------------------------------------------------
 adim "6/8 Manifest imzası"
-if [ "$IMZASIZ" -eq 1 ]; then
+if [ -n "$TAMAMLA" ]; then
+    # Başka bilgisayarda atılan imza konur; dosya listesi ve imza birlikte doğrulanır.
+    cp "$IMZA_DOSYASI" "$KAYNAK/backend/turkod_ide.manifest.json.sig"
+    python3 "$KOK/manifest_imzala.py" --dogrula "$KAYNAK/backend" \
+        || hata "İmza bu paketin dosya listesiyle eşleşmiyor (başka bir derlemenin imzası olabilir)."
+    codesign "${IMZA[@]}" --entitlements "$IZINLER_APP" "$APP"
+    codesign --verify --strict --verbose=2 "$APP"
+elif [ "$IMZA_SONRA" -eq 1 ]; then
+    python3 "$KOK/manifest_imzala.py" --liste-yaz --dizin "$KAYNAK/backend" --surum "$SURUM" \
+        --haric "_internal/python_embed/*"
+    codesign "${IMZA[@]}" --entitlements "$IZINLER_APP" "$APP"
+    codesign --verify --strict --verbose=2 "$APP"
+elif [ "$IMZASIZ" -eq 1 ]; then
     echo "UYARI: --imzasiz: manifest imzalanmadı (yalnızca deneme)." >&2
 else
     python3 "$KOK/manifest_imzala.py" --dizin "$KAYNAK/backend" --surum "$SURUM" \
@@ -161,6 +213,18 @@ printf 'yazdır("turkod_ok", 2 + 3)\n' > "$DENEME/deneme.trpy"
     || hata "turkod bir .trpy dosyasını çalıştıramadı."
 rm -rf "$DENEME"
 echo "turkod komutu bir .trpy dosyasını çalıştırdı."
+
+if [ "$IMZA_SONRA" -eq 1 ]; then
+    adim "8/8 Yarım paket (imza bekliyor)"
+    YARIM="$KOK/dist/TurKod-$SURUM-macos-$MIMARI.yarim.tar.gz"
+    rm -f "$YARIM"
+    tar -C "$DIST" -czf "$YARIM" TurKod.app
+    mkdir -p "$KOK/dist/imza/macos"
+    cp "$KAYNAK/backend/turkod_ide.manifest.json" "$KOK/dist/imza/macos/"
+    echo "Hazır: $YARIM"
+    echo "İmzalanacak liste: $KOK/dist/imza/macos/turkod_ide.manifest.json"
+    exit 0
+fi
 
 # --- 8. .dmg + noterlik ------------------------------------------------------------
 adim "8/8 .dmg"

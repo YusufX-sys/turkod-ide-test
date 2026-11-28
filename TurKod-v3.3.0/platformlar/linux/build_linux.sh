@@ -14,6 +14,16 @@
 #     --mevcut-latest <yol>  Diğer sistemlerin paketlerini içeren latest.json; bu paket
 #                            ona eklenir (Windows paketi her zaman bulunmalı).
 #
+# İmza başka bilgisayarda (özel anahtar CI'a hiç gitmez):
+#     --imza-sonra           Derler, imzasız dosya listesini yazar ve yarım paketi
+#                            (dist/TurKod-X.Y.Z-linux-<mimari>.yarim.tar.gz) + listeyi
+#                            (dist/imza/linux/) bırakır; AppImage / .tar.gz üretmez.
+#     --tamamla <yarım.tar.gz> --imza <turkod_ide.manifest.json.sig>
+#                            Yarım paketi açar, imzayı koyar, doğrular, paketleri üretir.
+#     Ara adım (anahtarın durduğu bilgisayarda):
+#         python manifest_imzala.py --imza-uret turkod_ide.manifest.json --ozel-anahtar <pem>
+#     Windows'tan hepsini birden: platformlar/paket_imzala.ps1
+#
 # Gerekenler: flutter (linux masaüstü açık: `flutter config --enable-linux-desktop`),
 # clang, cmake, ninja-build, pkg-config, libgtk-3-dev, python3 + pyinstaller ve
 # backend bağımlılıkları (nasıl-build-edilir.txt'deki pip listesi), curl.
@@ -34,6 +44,7 @@ DIST="$KOK/dist/linux"
 CIKIS="$DIST/TurKod"
 
 OZEL_ANAHTAR=""; SURUM=""; IMZASIZ=0; APPIMAGE=1; INDIRME_URL=""; MEVCUT_LATEST=""
+IMZA_SONRA=0; TAMAMLA=""; IMZA_DOSYASI=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --ozel-anahtar) OZEL_ANAHTAR="$2"; shift 2 ;;
@@ -42,6 +53,9 @@ while [ $# -gt 0 ]; do
         --appimage-yok) APPIMAGE=0; shift ;;
         --indirme-url)  INDIRME_URL="$2"; shift 2 ;;
         --mevcut-latest) MEVCUT_LATEST="$2"; shift 2 ;;
+        --imza-sonra)   IMZA_SONRA=1; shift ;;
+        --tamamla)      TAMAMLA="$2"; shift 2 ;;
+        --imza)         IMZA_DOSYASI="$2"; shift 2 ;;
         *) echo "Bilinmeyen seçenek: $1" >&2; exit 2 ;;
     esac
 done
@@ -54,15 +68,24 @@ adim "0/7 Ön kontrol"
 [ "$(uname -s)" = "Linux" ] || hata "Bu betik yalnızca Linux'ta (ya da WSL2'de) çalışır."
 [ -n "$SURUM" ] || SURUM="$(tr -d ' \r\n' < "$KOK/surum.txt")"
 [ -n "$SURUM" ] || hata "Sürüm bulunamadı (surum.txt boş)."
-if [ "$IMZASIZ" -eq 0 ]; then
+if [ -n "$TAMAMLA" ]; then
+    [ "$IMZA_SONRA" -eq 0 ] || hata "--tamamla ile --imza-sonra birlikte kullanılamaz."
+    [ -f "$TAMAMLA" ] || hata "Yarım paket bulunamadı: $TAMAMLA"
+    [ -n "$IMZA_DOSYASI" ] && [ -f "$IMZA_DOSYASI" ] || hata "--tamamla için --imza <.sig dosyası> gerekli."
+elif [ "$IMZASIZ" -eq 0 ] && [ "$IMZA_SONRA" -eq 0 ]; then
     [ -n "$OZEL_ANAHTAR" ] || hata "--ozel-anahtar gerekli (denemek için --imzasiz)."
     [ -f "$OZEL_ANAHTAR" ] || hata "Özel anahtar bulunamadı: $OZEL_ANAHTAR"
+fi
+if [ -n "$INDIRME_URL" ] && { [ -n "$TAMAMLA" ] || [ "$IMZA_SONRA" -eq 1 ]; }; then
+    hata "--indirme-url ile kullanılamaz: latest.json, anahtarın durduğu bilgisayarda imzalanır."
 fi
 if [ -n "$INDIRME_URL" ]; then
     [ "$IMZASIZ" -eq 0 ] || hata "--indirme-url imzasız derlemeyle kullanılamaz."
     [ "$APPIMAGE" -eq 1 ] || hata "--indirme-url için AppImage gerekir (.tar.gz kendini güncelleyemez)."
 fi
-for k in flutter python3 pyinstaller curl tar; do
+ARACLAR="flutter python3 pyinstaller curl tar"
+[ -z "$TAMAMLA" ] || ARACLAR="python3 curl tar"
+for k in $ARACLAR; do
     command -v "$k" >/dev/null || hata "'$k' bulunamadı."
 done
 case "$(uname -m)" in
@@ -72,6 +95,14 @@ case "$(uname -m)" in
 esac
 echo "Sürüm: $SURUM | Mimari: $AI_MIMARI"
 
+if [ -n "$TAMAMLA" ]; then
+adim "1-4/7 Yarım paket açılıyor (derleme başka makinede yapıldı)"
+rm -rf "$CIKIS"
+mkdir -p "$DIST"
+tar -C "$DIST" -xzf "$TAMAMLA"
+[ -x "$CIKIS/turkod_flutter" ] || hata "Arşivde TurKod/turkod_flutter yok: $TAMAMLA"
+[ -f "$CIKIS/backend/turkod_ide.manifest.json" ] || hata "Yarım pakette dosya listesi yok."
+else
 # --- 1. Flutter --------------------------------------------------------------------
 adim "1/7 Flutter (linux, release)"
 # Simge yazı tipi önbelleği (Windows betiğindeki aynı sorun): yeni simgeler boş kare görünmesin.
@@ -103,10 +134,19 @@ if [ -d "$KOK/belgeler" ]; then
 else
     echo "UYARI: belgeler/ yok; kitap ve lisanslar pakete girmeyecek." >&2
 fi
+fi   # tamamla değilse (adım 1-4)
 
 # --- 5. Manifest imzası ------------------------------------------------------------
 adim "5/7 Manifest imzası"
-if [ "$IMZASIZ" -eq 1 ]; then
+if [ -n "$TAMAMLA" ]; then
+    # Başka bilgisayarda atılan imza konur; dosya listesi ve imza birlikte doğrulanır.
+    cp "$IMZA_DOSYASI" "$CIKIS/backend/turkod_ide.manifest.json.sig"
+    python3 "$KOK/manifest_imzala.py" --dogrula "$CIKIS/backend" \
+        || hata "İmza bu paketin dosya listesiyle eşleşmiyor (başka bir derlemenin imzası olabilir)."
+elif [ "$IMZA_SONRA" -eq 1 ]; then
+    python3 "$KOK/manifest_imzala.py" --liste-yaz --dizin "$CIKIS/backend" --surum "$SURUM" \
+        --haric "_internal/python_embed/*"
+elif [ "$IMZASIZ" -eq 1 ]; then
     echo "UYARI: --imzasiz: manifest imzalanmadı (yalnızca deneme)." >&2
 else
     python3 "$KOK/manifest_imzala.py" --dizin "$CIKIS/backend" --surum "$SURUM" \
@@ -122,6 +162,18 @@ printf 'yazdır("turkod_ok", 2 + 3)\n' > "$DENEME/deneme.trpy"
     || hata "turkod bir .trpy dosyasını çalıştıramadı."
 rm -rf "$DENEME"
 echo "turkod komutu bir .trpy dosyasını çalıştırdı."
+
+if [ "$IMZA_SONRA" -eq 1 ]; then
+    adim "7/7 Yarım paket (imza bekliyor)"
+    YARIM="$KOK/dist/TurKod-$SURUM-linux-$AI_MIMARI.yarim.tar.gz"
+    rm -f "$YARIM"
+    tar -C "$DIST" -czf "$YARIM" TurKod
+    mkdir -p "$KOK/dist/imza/linux"
+    cp "$CIKIS/backend/turkod_ide.manifest.json" "$KOK/dist/imza/linux/"
+    echo "Hazır: $YARIM"
+    echo "İmzalanacak liste: $KOK/dist/imza/linux/turkod_ide.manifest.json"
+    exit 0
+fi
 
 # --- 7. Paketler -------------------------------------------------------------------
 adim "7/7 Paketler"

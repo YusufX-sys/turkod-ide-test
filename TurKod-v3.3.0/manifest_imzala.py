@@ -213,7 +213,10 @@ def hashleri_hesapla(dosyalar, onbellek, isci_sayisi):
 # İmzalama / doğrulama
 # ----------------------------------------------------------------------------
 def imzala(dizin, surum, ozel_anahtar, haric, tam=False, isci=None,
-           onbellek_yolu=ONBELLEK_VARSAYILAN, kuru=False):
+           onbellek_yolu=ONBELLEK_VARSAYILAN, kuru=False, yalniz_liste=False):
+    """yalniz_liste: anahtar kullanılmaz; imzasız manifest yazılır, eski imza silinir.
+    İmza sonra başka bir bilgisayarda --imza-uret ile atılır (CI'da derleme,
+    anahtarın durduğu bilgisayarda imza: anahtar hiç CI'a gitmez)."""
     t0 = time.perf_counter()
     kok = Path(dizin).resolve()
     if not kok.is_dir():
@@ -222,7 +225,7 @@ def imzala(dizin, surum, ozel_anahtar, haric, tam=False, isci=None,
     # Anahtar ve eşleşme ÖNCE: yanlış anahtarla saniyelerce hash'leyip sonra
     # hata vermek yerine hemen dur. Parola yalnızca bir kez sorulur.
     anahtar = None
-    if not kuru:
+    if not kuru and not yalniz_liste:
         anahtar = _ozel_anahtar_yukle(ozel_anahtar)
         if _anahtar_eslesiyor_mu(anahtar) is False:
             sys.exit("HATA: Bu özel anahtar signing.py'deki public key'in eşi değil.")
@@ -251,6 +254,16 @@ def imzala(dizin, surum, ozel_anahtar, haric, tam=False, isci=None,
         print("[kuru çalıştırma] " + ozet + " — hiçbir dosya yazılmadı.")
         return
 
+    if yalniz_liste:
+        m_gecici = kok / (MANIFEST_ADI + ".tmp")
+        m_gecici.write_bytes(manifest_bayt)
+        os.replace(m_gecici, kok / MANIFEST_ADI)
+        (kok / SIG_ADI).unlink(missing_ok=True)
+        _onbellek_yaz(onbellek_yolu, yeni_onbellek)
+        print(f"İmzasız manifest yazıldı: sürüm {surum}. {ozet}")
+        print(f"  {kok / MANIFEST_ADI}\n  İmza için: manifest_imzala.py --imza-uret <bu dosya>")
+        return
+
     imza = anahtar.sign(manifest_bayt, _PSS, hashes.SHA256())
     anahtar.public_key().verify(imza, manifest_bayt, _PSS, hashes.SHA256())  # öz-doğrulama
 
@@ -266,6 +279,32 @@ def imzala(dizin, surum, ozel_anahtar, haric, tam=False, isci=None,
     _onbellek_yaz(onbellek_yolu, yeni_onbellek)
     print(f"Manifest imzalandı: sürüm {surum}. {ozet}, toplam {time.perf_counter() - t0:.2f} sn")
     print(f"  {kok / MANIFEST_ADI}\n  {kok / SIG_ADI}")
+
+
+def imza_uret(manifest_yolu, ozel_anahtar, cikti=None):
+    """Var olan (imzasız) bir manifest dosyasını imzalar: imza, dosyanın baytları
+    üzerine atılır; program dosyalarının kendisine gerek yoktur. İmza dosyası
+    (base64) gizli değildir, CI'a geri verilebilir."""
+    yol = Path(manifest_yolu)
+    if not yol.is_file():
+        sys.exit(f"Manifest yok: {yol}")
+    manifest_bayt = yol.read_bytes()
+    try:
+        veri = json.loads(manifest_bayt.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as e:
+        sys.exit(f"Manifest okunamadı (bozuk JSON): {e}")
+    if not isinstance(veri, dict) or not isinstance(veri.get("files"), list) or not veri["files"]:
+        sys.exit("Manifest beklenen biçimde değil (dosya listesi yok).")
+    anahtar = _ozel_anahtar_yukle(ozel_anahtar)
+    if _anahtar_eslesiyor_mu(anahtar) is False:
+        sys.exit("HATA: Bu özel anahtar signing.py'deki public key'in eşi değil.")
+    imza = anahtar.sign(manifest_bayt, _PSS, hashes.SHA256())
+    anahtar.public_key().verify(imza, manifest_bayt, _PSS, hashes.SHA256())  # öz-doğrulama
+    hedef = Path(cikti) if cikti else yol.with_name(yol.name + ".sig")
+    hedef.write_text(base64.b64encode(imza).decode("ascii"), encoding="utf-8")
+    print(f"İmzalandı: sürüm {veri.get('version', '?')}, {len(veri['files'])} dosya.")
+    print(f"  {hedef}")
+    return hedef
 
 
 def dogrula(dizin):
@@ -317,6 +356,11 @@ if __name__ == "__main__":
     ap.add_argument("--tam", action="store_true", help="önbelleği yok say, her şeyi yeniden hash'le")
     ap.add_argument("--is-parcacigi", type=int, default=None, help="paralel hash iş parçacığı sayısı")
     ap.add_argument("--onbellek", default=str(ONBELLEK_VARSAYILAN), help="hash önbellek dosyası")
+    ap.add_argument("--liste-yaz", action="store_true",
+                    help="--dizin için imzasız manifest yaz (anahtar gerekmez; imza sonra --imza-uret ile)")
+    ap.add_argument("--imza-uret", metavar="MANIFEST",
+                    help="var olan manifest dosyasını --ozel-anahtar ile imzala (.sig yanına yazılır)")
+    ap.add_argument("--cikti", metavar="SIG", help="--imza-uret: imza dosyasının yolu")
     ap.add_argument("--kuru", action="store_true",
                     help="yalnızca tara ve hash'le, hiçbir şey yazma (süre ölçmek için)")
     a = ap.parse_args()
@@ -327,6 +371,13 @@ if __name__ == "__main__":
         anahtar_kontrol(a.anahtar_kontrol)
     elif a.dogrula:
         dogrula(a.dogrula)
+    elif a.imza_uret:
+        if not a.ozel_anahtar:
+            ap.error("--imza-uret için --ozel-anahtar gerekli")
+        imza_uret(a.imza_uret, a.ozel_anahtar, a.cikti)
+    elif a.dizin and a.liste_yaz:
+        imzala(a.dizin, a.surum, None, a.haric, tam=a.tam, isci=a.is_parcacigi,
+               onbellek_yolu=Path(a.onbellek), yalniz_liste=True)
     elif a.dizin and (a.ozel_anahtar or a.kuru):
         imzala(a.dizin, a.surum, a.ozel_anahtar, a.haric, tam=a.tam, isci=a.is_parcacigi,
                onbellek_yolu=Path(a.onbellek), kuru=a.kuru)
