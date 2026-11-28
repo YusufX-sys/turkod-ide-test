@@ -17,6 +17,9 @@ betikler yolları kendi konumlarına göre bulur:
 
 Çıktı: dist\TurKod-Setup-4.0.0.exe (sürüm surum.txt'den okunur).
 
+Üç sistem (Windows + Linux + macOS) için yayın, latest.json ve GitHub
+yayını: bölüm 8 (Mac ya da Linux bilgisayar gerekmez).
+
 
 ---------------------------------------------------------------------
  1) GEREKLİ PROGRAMLAR (bir kez kurulur)
@@ -249,3 +252,181 @@ betikler yolları kendi konumlarına göre bulur:
 
   * Derleme bir adımda durursa, ekrandaki "=== n/8" satırı hangi adımda
     durduğunu gösterir; hata mesajıyla birlikte o adımı yeniden dene.
+
+
+---------------------------------------------------------------------
+ 8) ÜÇ SİSTEM İÇİN YAYIN (Windows + Linux + macOS), BAŞTAN SONA
+---------------------------------------------------------------------
+
+Bu bölüm yeni bir sürümü (ör. 4.1.0) üç sistem için yayınlamayı sırasıyla
+anlatır. Windows paketi bu bilgisayarda, Linux ve macOS paketleri GitHub
+Actions'ta (test deposu YusufX-sys/turkod-ide-test) derlenir. Mac ya da Linux
+bilgisayar GEREKMEZ. Özel anahtar bu bilgisayardan hiç çıkmaz: CI'a yalnızca
+imza (gizli olmayan kısa bir metin) gider.
+
+Süre: hazırlık 15 dk, Windows derlemesi 10-25 dk, Linux + macOS 25-35 dk,
+yayın 10 dk.
+
+  8.1 Sürüm numarası (dört yer, hepsi AYNI olmalı)
+
+         surum.txt                                       4.1.0
+         turkod_flutter\pubspec.yaml                     version: 4.1.0
+         turkod.iss                                      #define Surum "4.1.0"
+         turkod_flutter\integration_test\duzeltmeler_test.dart
+                                                         ...contains('4.1.0')...
+
+      Kontrol:
+
+         Select-String -Path surum.txt, turkod_flutter\pubspec.yaml, turkod.iss, `
+             turkod_flutter\integration_test\duzeltmeler_test.dart -Pattern '4\.1\.0'
+
+  8.2 Yayından önceki kontroller
+
+      a) Testler yerelde geçmeli:
+
+         python -m unittest discover -s tests -p "test_*.py"
+         cd turkod_flutter; flutter analyze; flutter test; cd ..
+
+      b) Kaynak manifesti yeniden imzalanmalı (turkod_ide\ altında her
+         değişiklikten sonra; imzalayıcı CRLF satır sonu kabul etmez):
+
+         python kaynak_imzala.py --imzala --surum 4.1.0 --ozel-anahtar C:\gizli\turkod_private.pem
+         python kaynak_imzala.py --dogrula
+
+      c) Üç sistemde CI (test deposuna gönderip "Platform denemesi" iş akışı;
+         ayrıntı: CLAUDE.md "Nasıl denenir"): hepsi, arayuz-linux,
+         arayuz-macos, arayuz-windows yeşil olmalı.
+
+      d) Kitap (belgeler\TurKod_ile_Kodlama_Macerasi.pdf) ve sürüm notları
+         güncel olmalı (bkz. belgeler\KITAP_BAKIM.md).
+
+      e) Değişiklikler test deposunun main dalına gönderilmiş olmalı:
+         Linux / macOS paketleri oradaki koddan derlenir.
+
+  8.3 Windows paketi (bu bilgisayarda)
+
+      Yayın adresleri GitHub yayınının etiketine (v4.1.0) göre şöyledir:
+
+         https://github.com/YusufX-sys/turkod-ide/releases/download/v4.1.0/<dosya adı>
+
+         powershell -ExecutionPolicy Bypass -File .\hazirla_ve_derle.ps1 `
+             -Imzali -SignToolArgs @('/sha1','SERTIFIKA_PARMAK_IZI') `
+             -IndirmeUrl 'https://github.com/YusufX-sys/turkod-ide/releases/download/v4.1.0/TurKod-Setup-4.1.0.exe'
+
+      (Sertifika yoksa -Imzali ve -SignToolArgs olmadan; Windows SmartScreen
+      bu durumda "tanınmayan uygulama" uyarısı gösterir.)
+
+      Çıktı: dist\TurKod-Setup-4.1.0.exe, dist\latest.json, dist\latest.json.sig
+
+  8.4 Linux ve macOS paketleri (CI'da derlenir, bu bilgisayarda imzalanır)
+
+         powershell -ExecutionPolicy Bypass -File platformlar\paket_imzala.ps1
+
+      Betik sırasıyla:
+        1. "Kurulum paketi" iş akışını (.github\workflows\paket.yml) hazirla
+           aşamasıyla başlatır, bitmesini bekler (Linux + macOS derlemesi).
+        2. İki paketin dosya listesini indirip C:\gizli\turkod_private.pem ile
+           BU BİLGİSAYARDA imzalar.
+        3. İmzaları tamamla aşamasına verir: CI imzayı pakete koyup doğrular,
+           AppImage / .tar.gz / .dmg üretir ve KURULUM SINAVI yapar (.dmg
+           bağlanıp uygulama Uygulamalar'a kopyalanır, imza kurulu kopyada
+           doğrulanır, uygulama açılır; Linux'ta AppImage ve .tar.gz için aynısı).
+        4. Paketleri dist\paketler\ içine, sınavın ekran görüntülerini
+           dist\paketler\sinav\ içine indirir.
+
+      Seçenekler:
+         -Calistirma <no>   Daha önce bitmiş bir hazirla çalıştırmasını kullan
+                            (derleme yeniden yapılmaz; ör. tamamla düştüyse).
+         -OzelAnahtar <pem> Anahtar başka yerdeyse.
+
+      Çıktı (sürüm 4.1.0 için):
+         dist\paketler\TurKod-4.1.0-x86_64.AppImage
+         dist\paketler\TurKod-4.1.0-linux-x86_64.tar.gz
+         dist\paketler\TurKod-4.1.0-macos-arm64.dmg
+
+      Sınav ekran görüntülerine bak: iki sistemde de TürKod açılmış olmalı.
+
+      Elle (betik olmadan) aynı akış:
+         a) GitHub → test deposu → Actions → "Kurulum paketi" → Run workflow,
+            asama = hazirla. Bitince Artifacts'tan linux-liste ve macos-liste.
+         b) python manifest_imzala.py --imza-uret <indirilen turkod_ide.manifest.json> `
+                --ozel-anahtar C:\gizli\turkod_private.pem
+         c) Run workflow, asama = tamamla, hazirla_no = (a)'nın numarası,
+            imza_linux / imza_macos = .sig dosyalarının içeriği.
+         d) Artifacts'tan linux-paketler ve macos-paketler.
+
+  8.5 latest.json (güncelleme bildirimi; üç sistem TEK dosyada)
+
+      Programın içindeki güncelleyici bu dosyayı okur. Her paket aynı
+      dosyaya SIRAYLA eklenir; surum_imzala.py dosyayı kurulum dosyasının
+      YANINA yazar:
+
+         # 1) Windows: 8.3 zaten dist\latest.json üretti.
+         # 2) Linux (dist\latest.json'a eklenir, dist\paketler\latest.json yazılır):
+         python surum_imzala.py --platform linux-x86_64 `
+             --kurulum dist\paketler\TurKod-4.1.0-x86_64.AppImage `
+             --url https://github.com/YusufX-sys/turkod-ide/releases/download/v4.1.0/TurKod-4.1.0-x86_64.AppImage `
+             --ozel-anahtar C:\gizli\turkod_private.pem --mevcut dist\latest.json
+         # 3) macOS (bir önceki dosyaya eklenir; notlar da burada verilir):
+         python surum_imzala.py --platform macos-arm64 `
+             --kurulum dist\paketler\TurKod-4.1.0-macos-arm64.dmg `
+             --url https://github.com/YusufX-sys/turkod-ide/releases/download/v4.1.0/TurKod-4.1.0-macos-arm64.dmg `
+             --ozel-anahtar C:\gizli\turkod_private.pem --mevcut dist\paketler\latest.json `
+             --notlar "Yeni sürümde neler var (kısa)"
+
+      SON dosya: dist\paketler\latest.json ve dist\paketler\latest.json.sig.
+      İçinde "platforms" altında windows, linux-x86_64, macos-arm64 olmalı:
+
+         Get-Content dist\paketler\latest.json
+
+      .tar.gz kendini güncelleyemez; latest.json'a eklenmez.
+
+  8.6 GitHub yayını (ana depo: YusufX-sys/turkod-ide)
+
+      Releases → Draft a new release → etiket v4.1.0 → başlık ve sürüm
+      notları. Şu dosyaları AYNI yayına yükle (adlar URL'lerdekiyle aynı):
+
+         dist\TurKod-Setup-4.1.0.exe
+         dist\paketler\TurKod-4.1.0-x86_64.AppImage
+         dist\paketler\TurKod-4.1.0-linux-x86_64.tar.gz
+         dist\paketler\TurKod-4.1.0-macos-arm64.dmg
+         dist\paketler\latest.json          (dist\latest.json DEĞİL)
+         dist\paketler\latest.json.sig
+
+      "Set as the latest release" işaretli olmalı, taslak (draft) ya da ön
+      sürüm (pre-release) OLMAMALI: güncelleyici
+      releases/latest/download/latest.json adresini okur.
+
+  8.7 Yayından sonra
+
+      - Eski bir sürümü kurup "Güncelleştirmeler → Güncelleştirmeleri
+        Denetle" ile yeni sürümün bulunduğunu ve kurulduğunu dene.
+      - Setup dosyasını temiz bir Windows sanal makinesinde kur (bkz. 5).
+      - İstersen AppImage'ı bir Linux sanal makinesinde (Ubuntu 24.04) aç.
+
+  8.8 Bilinen sınırlar
+
+      - macOS paketi yalnızca Apple Silicon (M1 ve sonrası) içindir; GitHub'da
+        Intel Mac makinesi olmadığı için Intel Mac paketi çıkmaz.
+      - Apple Developer hesabı (yıllık 99 $) olmadan macOS kullanıcıları ilk
+        açılışta "doğrulanamayan geliştirici" uyarısı görür: Sistem Ayarları →
+        Gizlilik ve Güvenlik → "Yine de Aç". Hesap alınırsa build_macos.sh
+        --kimlik ve --noter-profili seçenekleriyle bu kalkar.
+      - Linux için 64 bit (x86_64) paket çıkar; ARM Linux (linux-aarch64)
+        paketi şimdilik yok.
+      - CI artifact'ları 7 gün durur; hazirla çalıştırması eskidiyse betiği
+        -Calistirma olmadan yeniden çalıştır.
+
+  8.9 Sorun çıkarsa
+
+      * "İmza bu paketin dosya listesiyle eşleşmiyor": tamamla aşamasına
+        başka bir hazirla çalıştırmasının imzası verilmiş. Betiği
+        -Calistirma ile doğru numara için yeniden çalıştır.
+      * hazirla düştü: Actions'taki günlüğe bak (gh run view <no> --log-failed);
+        çoğu zaman kod ya da bağımlılık hatasıdır, önce 8.2'deki CI yeşil olmalı.
+      * tamamla'nın kurulum sınavı düştü: paket üretilmiştir ama kurulduktan
+        sonra açılmıyordur; yayınlama, dist\paketler\sinav\ günlüklerine bak.
+      * Actions saniyeler içinde düşüyorsa aylık ücretsiz dakika bitmiş
+        olabilir (her ayın 1'inde yenilenir; macOS dakikaları daha pahalıdır).
+      * "--mevcut başka bir sürüme ait": latest.json eski sürümden kalmış;
+        8.3'ü yeni sürüm için yeniden çalıştır.

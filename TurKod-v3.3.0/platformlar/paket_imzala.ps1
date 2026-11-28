@@ -112,4 +112,5 @@ Write-Host ""
 Write-Host "Tamam. Kurulum sınavının ekran görüntüleri: $Cikti\sinav" -ForegroundColor Green
 Write-Host "Yayın için latest.json (her paket için, Windows'unkinden sonra):"
 Write-Host "  python surum_imzala.py --platform linux-x86_64 --kurulum <AppImage> --url <yayın adresi> --ozel-anahtar $OzelAnahtar --mevcut dist\latest.json"
-Write-Host "  python surum_imzala.py --platform macos-arm64 --kurulum <dmg> --url <yayın adresi> --ozel-anahtar $OzelAnahtar --mevcut dist\latest.json"
+Write-Host "  python surum_imzala.py --platform macos-arm64 --kurulum <dmg> --url <yayın adresi> --ozel-anahtar $OzelAnahtar --mevcut dist\paketler\latest.json"
+Write-Host "Son dosya: dist\paketler\latest.json (+ .sig). Ayrıntı: nasıl-build-edilir.txt, bölüm 8."
