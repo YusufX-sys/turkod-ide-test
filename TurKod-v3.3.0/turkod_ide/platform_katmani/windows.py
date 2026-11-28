@@ -17,8 +17,18 @@ import tempfile
 import threading
 import time
 import wave
+import ntpath
 
-from ._ortak import PlatformHatasi, ayni_yol, paketli_mi
+from ._ortak import PlatformHatasi, paketli_mi
+
+
+def _ayni_windows_yolu(a, b):
+    """İki Windows yolu aynı klasör mü? (büyük/küçük harf, eğik çizgi yönü ve
+    sondaki ayraç önemsiz). Windows kuralı açıkça (ntpath) kullanılır: kayıt
+    defterindeki PATH her zaman Windows yoludur; os.path'e bağlı kalınca sonuç
+    sisteme göre değişiyordu."""
+    return (ntpath.normcase(a.strip().rstrip("\\/"))
+            == ntpath.normcase(b.strip().rstrip("\\/")))
 
 CREATE_NO_WINDOW = 0x08000000
 CREATE_NEW_CONSOLE = 0x00000010
@@ -321,7 +331,7 @@ def _path_oku(kok, anahtar):
 
 
 def _path_iceriyor(deger, dizin):
-    return any(ayni_yol(p, dizin) for p in deger.split(";") if p.strip())
+    return any(_ayni_windows_yolu(p, dizin) for p in deger.split(";") if p.strip())
 
 
 def _ortam_degisti_bildir():
@@ -340,7 +350,7 @@ def _path_ayarla(ekle):
     winreg = _winreg()
     dizin = _yollar()["backend_dizini"]
     eski, tur = _path_oku(winreg.HKEY_CURRENT_USER, _ORTAM_ANAHTARI)
-    parcalar = [p for p in eski.split(";") if p.strip() and not ayni_yol(p, dizin)]
+    parcalar = [p for p in eski.split(";") if p.strip() and not _ayni_windows_yolu(p, dizin)]
     if ekle:
         parcalar.append(dizin)
     yeni = ";".join(parcalar)

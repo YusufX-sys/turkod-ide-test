@@ -378,7 +378,10 @@ class IndirmeYarisiTestleri(_Taban):
         self.assertEqual(d["durum"], "bitti", d)
         self.assertEqual(updater.kurulum_dogrula(d["yol"]), {"ok": True})
         # Büyük/küçük harf ve göreli yol farkı aynı dosya sayılır (Windows).
-        self.assertEqual(updater.kurulum_dogrula(os.path.relpath(d["yol"])), {"ok": True})
+        # (Göreli yol yerine "klasör/./dosya" yazımı: CI'da geçici klasör başka
+        # sürücüde olunca relpath hata veriyordu.)
+        dolayli = os.path.join(os.path.dirname(d["yol"]), ".", os.path.basename(d["yol"]))
+        self.assertEqual(updater.kurulum_dogrula(dolayli), {"ok": True})
         self.assertFalse(updater.kurulum_dogrula(d["yol"] + ".baska")["ok"])
         self.assertFalse(updater.kurulum_dogrula("")["ok"])
         Path(d["yol"]).write_bytes(b"KURULUM")

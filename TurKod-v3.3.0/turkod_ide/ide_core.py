@@ -3285,7 +3285,10 @@ class IDECore:
     def kodi_imlec_konumu():
         """Farenin ekrandaki yeri (Kodi pencerenin dışına bırakıldığı an)."""
         if not platform_katmani.windows_mu():
-            return {"ok": False}
+            # Linux/macOS'ta arayüz farenin yerini kendisi bilir; açıklamasız
+            # "başarısız" yerine nedeni söylenir.
+            return {"ok": False,
+                    "hata": "Farenin ekrandaki yeri yalnızca Windows'ta buradan okunur."}
         import ctypes
         import ctypes.wintypes as wt
         nokta = wt.POINT()

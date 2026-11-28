@@ -78,8 +78,8 @@
     },
     {
       "path": "ide_core.py",
-      "sha256": "c983a41c681ec22fc467be5bd9898fb29935bb218a1ecb9203cca4531d037cfc",
-      "size": 284000
+      "sha256": "f9b6d307ee6730648ebfa729bdfd079b5af4d56af955656abcc27568e39c27cc",
+      "size": 284227
     },
     {
       "path": "kabuk.py",
@@ -193,8 +193,8 @@
     },
     {
       "path": "platform_katmani/windows.py",
-      "sha256": "ac0edc5434dd9539da0068b20212f04a3f9b981a9009e7c3a1b7e857bc6090b7",
-      "size": 19146
+      "sha256": "d39424817bb23cf3b1856f6182c60f708366efd933cbd2abbf02b9fa3174aecf",
+      "size": 19608
     },
     {
       "path": "program-logo.ico",
