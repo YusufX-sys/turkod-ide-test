@@ -1057,6 +1057,11 @@ if not SOZLUK:
     print("[TurKod] UYARI: Sözlük dosyası bulunamadı veya boş!")
 
 TERS_SOZLUK_ONCELIK = {
+    # Satranç notasyon metotları: sözlükte "fen" kelimesi kendisine de gider
+    # (kullanıcının "fen" değişkeni bozulmasın); ters çeviride Türkçe ad seçilir.
+    "fen": "fen_metni",
+    "san": "san_metni",
+    "uci": "uci_metni",
     # Genel dosya/metin metotları: eskiden "dosya.write" -> "dosya.zip_yaz",
     # "','.join" -> "','.katılım_bekle" gibi yanıltıcı karşılıklara gidiyordu.
     "write": "yaz",

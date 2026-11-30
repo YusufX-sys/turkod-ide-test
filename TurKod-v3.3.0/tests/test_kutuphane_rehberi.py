@@ -199,7 +199,7 @@ class TurkceKutuphaneAdlari(unittest.TestCase):
 
 
     def test_aciklamanin_kod_parcalari_turkcelesir(self):
-        import ast
+        import keyword
         import re
         a = rehber.kutuphane_ayrintisi("chess")
         self.assertIn("`satranç.Tahta()`", a["aciklama_turkod"])
@@ -213,25 +213,43 @@ class TurkceKutuphaneAdlari(unittest.TestCase):
                 if asil == tr:
                     continue
                 with self.subTest(py=py, parca=asil):
-                    # Parça, okuyucunun programındaki gibi (içe aktarmalar ve
-                    # kendi değişkenleri tanımlıyken) TürKod'dan geri
-                    # çevrilince aslına dönmeli.
-                    gecti = False
-                    for baglam in (rehber._ice_aktarma_baglami(py), []):
-                        baglam = baglam + [f"{ad} = None"
-                                           for ad in rehber._serbest_adlar(asil, baglam)]
-                        tr_baglam = rehber._turkce_modul_adiyla(
-                            python_kodu_turkceye_cevir("\n".join(baglam)), py).strip("\n")
-                        kod = (tr_baglam + "\n" if baglam else "") + tr
-                        try:
-                            geri = turkce_kodu_donustur(kod)
-                            if ast.dump(ast.parse(geri)) == ast.dump(
-                                    ast.parse("\n".join(baglam + [asil]))):
-                                gecti = True
-                                break
-                        except SyntaxError:
-                            pass
-                    self.assertTrue(gecti, f"{asil} -> {tr}")
+                    if keyword.iskeyword(asil):
+                        # `try`, `and`: tek anahtar kelime TürKod karşılığını alır.
+                        self.assertEqual(turkce_kodu_donustur(tr).strip(), asil)
+                        continue
+                    self.assertTrue(self._parca_geri_doner(py, asil, tr), f"{asil} -> {tr}")
+
+    @staticmethod
+    def _parca_geri_doner(py, asil, tr):
+        """Parça, okuyucunun programındaki gibi (içe aktarmalar ve kendi
+        değişkenleri tanımlıyken) TürKod'dan geri çevrilince aslına dönmeli.
+        Tek başına yöntem (`get()`) ve parametre (`axis=1`) parçaları bir
+        nesnenin yöntemi ya da bir çağrının parametresi olarak denenir."""
+        import ast
+        if asil.startswith("self.") and tr.startswith("kendisi."):
+            # Kalıtılan yöntem (self.assertEqual): nesne yöntemi gibi sınanır.
+            return TurkceKutuphaneAdlari._parca_geri_doner(py, asil[5:], tr[8:])
+        for sargi in ("{}", "_n_.{}", "_f_({})", "_f_({}0)"):
+            py_parca = sargi.format(asil)
+            tr_parca = sargi.format(tr)
+            try:
+                ast.parse(py_parca)
+            except SyntaxError:
+                continue
+            for baglam in (rehber._ice_aktarma_baglami(py), []):
+                baglam = baglam + [rehber._serbest_ad_baglami(py, py_parca, ad)
+                                   for ad in rehber._serbest_adlar(py_parca, baglam)]
+                tr_baglam = rehber._turkce_modul_adiyla(
+                    python_kodu_turkceye_cevir("\n".join(baglam)), py).strip("\n")
+                kod = (tr_baglam + "\n" if baglam else "") + tr_parca
+                try:
+                    geri = turkce_kodu_donustur(kod)
+                    if ast.dump(ast.parse(geri)) == ast.dump(
+                            ast.parse("\n".join(baglam + [py_parca]))):
+                        return True
+                except SyntaxError:
+                    pass
+        return False
 
 
 class CocukKutuphaneleri(unittest.TestCase):
@@ -359,6 +377,97 @@ class TurkcePip(unittest.TestCase):
         with mock.patch.object(sys, "platform", "win32"):
             self.assertTrue(self.cevir("pip listele").startswith('set "PYTHONPATH=PAKET"'))
             self.assertIn("findstr", self.cevir("pip ara numpy"))
+
+
+class KutuphaneCevirisiTamligi(unittest.TestCase):
+    """2026-11-30: kütüphanelerde İngilizce kalan adlar (örnekte
+    yorumlayici.runsource, nn.Linear, self.assertEqual ...)."""
+
+    def gidis_donus(self, py):
+        tr = python_kodu_turkceye_cevir(py)
+        self.assertEqual(turkce_kodu_donustur(tr).strip(), py.strip())
+        return tr
+
+    def test_code_ornegi_tamamen_turkce(self):
+        tr = rehber.kutuphane_ayrintisi("code")["ornek_turkod"]
+        self.assertIn("içe_aktar etkileşimli_kod", tr)
+        self.assertNotIn("içe_aktar kod\n", tr)
+        self.assertIn("yorumlayici.kaynağı_çalıştır(", tr)
+        self.assertNotIn("runsource", tr)
+        # Yorumdaki kod da çevrilir; çalıştırılan metin (Python kodu) değişmez.
+        self.assertIn("# etkileşimli_kod.etkileşimli_başlat(", tr)
+        self.assertIn("\"print('Merhaba', isim)\"", tr)
+
+    def test_from_import_alt_modul_iki_yonde(self):
+        tr = self.gidis_donus("from torch import nn\nm = nn.Linear(1, 1)\nk = nn.MSELoss()\n")
+        self.assertIn("sinir_ağı.Doğrusal(1, 1)", tr)
+        tr = self.gidis_donus("from torch import nn as sa\nm = sa.Linear(1, 1)\n")
+        self.assertIn("sa.Doğrusal(1, 1)", tr)
+        py = turkce_kodu_donustur(
+            "den derin_öğrenme içe_aktar sinir_ağı\nm = sinir_ağı.Doğrusal(1, 1)\n")
+        self.assertIn("nn.Linear(1, 1)", py)
+        self.gidis_donus("from tensorflow import keras\n"
+                         "m = keras.Sequential([keras.layers.Dense(1)])\n")
+        self.gidis_donus("from selenium.webdriver.common.by import By\nb = By.TAG_NAME\n")
+
+    def test_kalitilan_kutuphane_metodu(self):
+        py = ("import unittest\n\nclass T(unittest.TestCase):\n"
+              "    def test_a(self):\n        self.assertEqual(1, 1)\n")
+        tr = self.gidis_donus(py)
+        self.assertIn("kendisi.eşit_mi_iddia_et(1, 1)", tr)
+        # Kütüphaneden türemeyen sınıfta self.X kullanıcının adıdır.
+        tr = self.gidis_donus("class A:\n    def f(self):\n        self.assertEqual(1)\n")
+        self.assertIn("kendisi.assertEqual(1)", tr)
+        # Dosyada tanımlanan metot da kullanıcınındır.
+        tr = self.gidis_donus("import unittest\n\nclass T(unittest.TestCase):\n"
+                              "    def clear(self):\n        pass\n"
+                              "    def test_a(self):\n        self.clear()\n")
+        self.assertIn("kendisi.clear()", tr)
+
+    def test_yeni_modul_uyeleri_gidis_donus(self):
+        for py in ("import heapq\nh = []\nheapq.heappush(h, 3)\nprint(heapq.heappop(h))\n",
+                   "from decimal import Decimal, ROUND_HALF_UP, getcontext\n"
+                   "getcontext().prec = 40\n"
+                   "x = Decimal('1.25').quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)\n",
+                   "import bisect\nbisect.insort([1, 3], 2)\n",
+                   "import uuid\nu = uuid.uuid5(uuid.NAMESPACE_DNS, 'a')\n",
+                   "from zoneinfo import ZoneInfo\nz = ZoneInfo('Europe/Istanbul')\n",
+                   "import configparser\nc = configparser.ConfigParser()\n"
+                   "c.read_string('[a]')\n",
+                   "import queue\nq = queue.Queue()\nprint(q.qsize())\n"
+                   "try:\n    q.get_nowait()\nexcept queue.Empty:\n    pass\n"):
+            with self.subTest(py=py):
+                tr = self.gidis_donus(py)
+                for ingilizce in ("heappush", "Decimal", "quantize", "insort",
+                                  "NAMESPACE_DNS", "ZoneInfo", "ConfigParser",
+                                  "qsize", "Empty"):
+                    self.assertNotIn(ingilizce, tr)
+
+    def test_tum_aciklama_parcalari_geri_doner(self):
+        import keyword
+        import re
+        desen = re.compile(r"`([^`\n]+)`")
+        for py in ACIKLAMALAR:
+            d = rehber.kutuphane_ayrintisi(py)
+            for asil, tr in zip(desen.findall(d["aciklama"]),
+                                desen.findall(d["aciklama_turkod"])):
+                if asil == tr:
+                    continue
+                with self.subTest(py=py, parca=asil):
+                    if keyword.iskeyword(asil):
+                        self.assertEqual(turkce_kodu_donustur(tr).strip(), asil)
+                    else:
+                        self.assertTrue(TurkceKutuphaneAdlari._parca_geri_doner(py, asil, tr),
+                                        f"{asil} -> {tr}")
+
+    def test_tek_basina_yontem_ve_parametre_parcalari(self):
+        self.assertEqual(rehber._kod_parcasini_cevir("get()", "queue"), "getir()")
+        self.assertEqual(rehber._kod_parcasini_cevir("runsource(\"kod\")", "code"),
+                         "kaynağı_çalıştır(\"kod\")")
+        self.assertEqual(rehber._kod_parcasini_cevir("for", "code"), "için")
+        self.assertEqual(rehber._kod_parcasini_cevir("self.assertEqual(a, b)", "unittest"),
+                         "kendisi.eşit_mi_iddia_et(a, b)")
+        self.assertNotIn("KMeans", rehber._kod_parcasini_cevir("KMeans(n_clusters=3)", "sklearn"))
 
 
 if __name__ == "__main__":

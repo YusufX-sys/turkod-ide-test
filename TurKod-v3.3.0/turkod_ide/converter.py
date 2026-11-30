@@ -1700,6 +1700,18 @@ def _iki_argumanli_int_cagrilarini_cevir(kod, tablo, yer_tutucu):
     return desen.sub(degistir, kod)
 
 
+_ALT_MODUL_ONBELLEK = {}
+
+
+def _alt_modul_uyesi_var(anahtar):
+    """MODUL_METOT_TABLO'da "anahtar." ile başlayan bir madde var mı
+    ("derin_öğrenme.sinir_ağı" -> "derin_öğrenme.sinir_ağı.Doğrusal")."""
+    if anahtar not in _ALT_MODUL_ONBELLEK:
+        on = anahtar + "."
+        _ALT_MODUL_ONBELLEK[anahtar] = any(k.startswith(on) for k in MODUL_METOT_TABLO)
+    return _ALT_MODUL_ONBELLEK[anahtar]
+
+
 def _ice_aktarilan_adlari_cevir(kod, tanimlar, yer_tutucu):
     """"den X içe_aktar Y" / "içe_aktar Y den X" satırlarındaki ve koddaki
     çıplak Y adlarını X'in modül tablosuna göre Python adına çevirir.
@@ -1750,6 +1762,15 @@ def _ice_aktarilan_adlari_cevir(kod, tanimlar, yer_tutucu):
             py = _turkce_modul_adi_karsiligi(modul_tr, ad)
             if not py:
                 continue
+            # "den derin_öğrenme içe_aktar sinir_ağı" bir alt modül getirir:
+            # koddaki "sinir_ağı.Doğrusal" -> "nn.Linear". Eskiden yalnızca
+            # modül adı çevrilip "nn.Doğrusal" (AttributeError) çıkıyordu.
+            alt_anahtar = f"{modul_tr}.{ad}"
+            alt_py = MODUL_METOT_TABLO.get(alt_anahtar)
+            kullanilan = takma or ad
+            if (alt_py and (takma or kullanilan not in tanimlar)
+                    and _alt_modul_uyesi_var(alt_anahtar)):
+                alt_moduller[kullanilan] = (alt_anahtar, alt_py, takma or py)
             degisen = True
             yeni = re.sub(rf"(?<![\w.]){re.escape(ad)}(?!\w)", lambda _m, p=py: yer_tutucu(p), yeni, count=1)
             if takma is None and ad not in tanimlar:
@@ -1773,7 +1794,25 @@ def _ice_aktarilan_adlari_cevir(kod, tanimlar, yer_tutucu):
     # anlaşılmaz "int() can't convert non-string with explicit base"
     # hatası veriyordu. Bu çağrılar modülün işlevine (randint) gider.
     int_cakisanlar = {}
+    alt_moduller = {}
     kod = _DEN_ICE_AKTAR_SATIRI.sub(satiri_cevir, kod)
+    if alt_moduller:
+        en_cok_alt = _MODUL_METOT_EN_COK_PARCA + 1
+
+        def alt_zinciri(m):
+            parcalar = m.group(0).split(".")
+            bilgi = alt_moduller.get(parcalar[0])
+            if bilgi is None:
+                return m.group(0)
+            anahtar, on_py, ad_py = bilgi
+            for j in range(min(len(parcalar), en_cok_alt), 1, -1):
+                py = MODUL_METOT_TABLO.get(anahtar + "." + ".".join(parcalar[1:j]))
+                if py and py.startswith(on_py + "."):
+                    return (yer_tutucu(f"{ad_py}.{py[len(on_py) + 1:]}")
+                            + "".join("." + p for p in parcalar[j:]))
+            return m.group(0)
+
+        kod = re.sub(r"(?<![\w.\x00])\w+(?:\.\w+)+", alt_zinciri, kod)
     if int_cakisanlar:
         kod = _iki_argumanli_int_cagrilarini_cevir(kod, int_cakisanlar, yer_tutucu)
     if golgeleyen:
@@ -1890,6 +1929,11 @@ def _from_import_adlarini_cevir(kod, tanimlar, ters_tablo, yer_tutucu):
             tr = py_karsiligi(modul_py, ad)
             if not tr:
                 continue
+            # "from torch import nn" bir alt modül getirir: "nn.Linear" ->
+            # "sinir_ağı.Doğrusal" (takma adla: "sa.Linear" -> "sa.Doğrusal").
+            tam = ters_tablo.get(f"{modul_py}.{ad}")
+            if tam and (takma or ad not in tanimlar) and _modul_uye_tersleri(tam):
+                alt_moduller[takma or ad] = (f"{modul_py}.{ad}", tam, takma or tr)
             yeni = re.sub(rf"(?<![\w.]){re.escape(ad)}(?!\w)", lambda _m, t=tr: yer_tutucu(t), yeni, count=1)
             # "from random import randint": içe aktarma satırı "tamsayı" olur,
             # ama koddaki çıplak randint "tamsayı" olursa int ile karışır;
@@ -1898,7 +1942,26 @@ def _from_import_adlarini_cevir(kod, tanimlar, ters_tablo, yer_tutucu):
                 ciplak.setdefault(ad, tr)
         return m.group(0)[:bas] + yeni
 
+    alt_moduller = {}
     kod = _FROM_IMPORT_SATIRI.sub(satiri_cevir, kod)
+    if alt_moduller:
+        en_cok = _MODUL_METOT_EN_COK_PARCA + 2
+
+        def alt_zinciri(m):
+            parcalar = m.group(0).split(".")
+            bilgi = alt_moduller.get(parcalar[0])
+            if bilgi is None:
+                return m.group(0)
+            modul_py, modul_tr, ad_tr = bilgi
+            uyeler = _modul_uye_tersleri(modul_tr)
+            for j in range(min(len(parcalar), en_cok), 1, -1):
+                tr = uyeler.get(modul_py + "." + ".".join(parcalar[1:j]))
+                if tr is not None:
+                    return (yer_tutucu(f"{ad_tr}.{tr}")
+                            + "".join("." + p for p in parcalar[j:]))
+            return m.group(0)
+
+        kod = re.sub(r"(?<![\w.\x00])\w+(?:\.\w+)+", alt_zinciri, kod)
     if ciplak:
         kod = _ciplak_adlari_degistir(kod, ciplak, yer_tutucu)
     return kod
@@ -2812,6 +2875,61 @@ def _import_takma_adlarini_cevir(kod, yer_tutucu):
     return re.sub(r"(?<![\w.])\w+(?:\.\w+)+", zinciri_cevir, kod)
 
 
+_PY_SINIF_SATIRI = re.compile(r"^([ \t]*)class[ \t]+\w+[ \t]*\(([^)]*)\)[ \t]*:", re.M)
+
+
+def _kalitilan_kutuphane_uyeleri(kod):
+    """Python kodunda yalnızca kütüphane sınıfından türeyen sınıfların içinde
+    "self.X" olarak kullanılan ve dosyada hiç tanımlanmayan (def X, self.X =)
+    adlar: bunlar kalıtılan kütüphane metotlarıdır (self.assertEqual,
+    self.clear). Düz sözlükte karşılığı olmayanlar alınmaz."""
+    if "class" not in kod or "self." not in kod:
+        return set()
+    moduller = set(MODUL_CEVIRILERI.values())
+    kutuphane_adlari = set()
+    for m in re.finditer(r"^[ \t]*import[ \t]+([^\n#;]+)", kod, re.M):
+        for ad, takma in _ice_aktarma_ogeleri(m.group(1)):
+            if ad.split(".")[0] in moduller or ad in moduller:
+                kutuphane_adlari.add(takma or ad.split(".")[0])
+    for m in re.finditer(r"^[ \t]*from[ \t]+([\w.]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n#;]*)", kod, re.M):
+        if m.group(1).split(".")[0] in moduller:
+            for ad, takma in _ice_aktarma_ogeleri(m.group(2)):
+                kutuphane_adlari.add(takma or ad)
+    if not kutuphane_adlari:
+        return set()
+    satirlar = kod.split("\n")
+    satir_baslari = [0]
+    for s in satirlar:
+        satir_baslari.append(satir_baslari[-1] + len(s) + 1)
+    bolgeler = []
+    for m in _PY_SINIF_SATIRI.finditer(kod):
+        tabanlar = [t.strip().split(".")[0] for t in m.group(2).split(",") if t.strip()]
+        if not any(t in kutuphane_adlari for t in tabanlar):
+            continue
+        girinti = len(m.group(1).expandtabs())
+        sat = kod.count("\n", 0, m.start())
+        son = len(satirlar)
+        for j in range(sat + 1, len(satirlar)):
+            s = satirlar[j]
+            if s.strip() and len(s) - len(s.lstrip()) <= girinti:
+                son = j
+                break
+        bolgeler.append((satir_baslari[sat], satir_baslari[son]))
+    if not bolgeler:
+        return set()
+    tanimli = set(re.findall(rf"\bdef\s+({TR_ID})", kod))
+    tanimli.update(re.findall(rf"\bself\.({TR_ID})\s*(?:=(?!=)|:|[-+*/%&|^]=)", kod))
+    sonuc, disarida = set(), set()
+    for m in re.finditer(rf"\bself\.({TR_ID})", kod):
+        ad = m.group(1)
+        if any(b <= m.start() < s for b, s in bolgeler):
+            sonuc.add(ad)
+        else:
+            disarida.add(ad)
+    return {ad for ad in sonuc - disarida - tanimli
+            if isinstance(TERS_SOZLUK.get(ad), str) and TERS_SOZLUK.get(ad) != ad}
+
+
 def python_kodu_turkceye_cevir(python_kodu):
     # Satır sonu "[ \t]*$" desenleri '\r' önünde eşleşmiyor, CRLF'li kodda
     # "while x in y:" bile "döngü x içinde y:" (yani for) oluyordu.
@@ -2910,7 +3028,12 @@ def python_kodu_turkceye_cevir(python_kodu):
     for grup in re.findall(
             rf'\bfor\s+\(?((?:{PY_ID}\s*,\s*)*{PY_ID})\)?\s+in\b', gecici_kod):
         tanimlar.update(p.strip() for p in grup.split(','))
-    tanimlar.update(re.findall(rf'\bself\.({PY_ID})', gecici_kod))
+    # self.X kullanıcı adı sayılır; yalnızca kütüphane sınıfından türeyen
+    # sınıflarda kalıtılan (dosyada tanımlanmayan) metotlar çevrilir:
+    # "class T(unittest.TestCase): ... self.assertEqual" ->
+    # "kendisi.eşit_mi_iddia_et". İleri çeviri aynı durumda geri çevirir.
+    tanimlar.update(set(re.findall(rf'\bself\.({PY_ID})', gecici_kod))
+                    - _kalitilan_kutuphane_uyeleri(gecici_kod))
     # Fonksiyon / sınıf adları, takma adlar (import/with/except ... as X),
     # global / nonlocal bildirimleri.
     tanimlar.update(re.findall(rf'\bdef\s+({PY_ID})', gecici_kod))
