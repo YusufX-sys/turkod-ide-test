@@ -1,0 +1,235 @@
+"""TYD → GDScript üretici (oyun alanı, Godot 4).
+
+`kullan oyun` içeren programdan Godot projesinin `main.gd` betiğini üretir. Değer anlamı
+`tyd.gd` (T) çalışma kitaplığından gelir; oyun nesneleri ve API `tyd_oyun.gd`'dedir (O).
+Program değerleri betik değişkenidir, komutlar işlevdir, `hesapla` işlevdir; olay komutları
+(`her_kare`, `tuşa_basılınca`) Godot'un `_process` / `_unhandled_input` işlevlerinden
+çağrılır. Her deyimden önce `T.satir` yazılır: hata iletisi kaynak satırını söyler.
+
+Adlar ASCII'ye kodlanır (GDScript adlarında Türkçe harf kullanılmaz): ş → _u15f_.
+"""
+from typing import List, Set
+
+from .agac import Dugum
+from .denetci import YERLESIKLER, Bilgi
+from .uretici import _yerel_atamalar
+
+YOK = '"\\u0001tyd_yok"'
+
+
+def gd_kodla(ad: str) -> str:
+    return "".join(c if (c.isascii() and (c.isalnum() or c == "_")) else f"_u{ord(c):x}_"
+                   for c in ad)
+
+
+def gd_yazi(metin: str) -> str:
+    kacis = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+    return '"' + "".join(kacis.get(c, c) for c in metin) + '"'
+
+
+def _sayi(deger) -> str:
+    if isinstance(deger, float):
+        r = repr(deger)
+        return r if ("." in r or "e" in r) else r + ".0"
+    return str(deger)
+
+
+class GdUretici:
+    def __init__(self, agac: Dugum, bilgi: Bilgi, dizin: str = ""):
+        self.agac = agac
+        self.b = bilgi
+        self.dizin = dizin
+        self.yereller: List[Set[str]] = []
+        self.sayac = 0
+
+    def _yeni(self, onek):
+        self.sayac += 1
+        return f"{onek}{self.sayac}"
+
+    def yerel_mi(self, ad):
+        return any(ad in k for k in self.yereller)
+
+    def komut_mu(self, ad):
+        return (ad in self.b.islevler and not self.yerel_mi(ad)
+                and ad not in self.b.program_degerleri)
+
+    def ad(self, ad: str) -> str:
+        if self.yerel_mi(ad):
+            return "v_" + gd_kodla(ad)
+        if ad in self.b.hesaplananlar:
+            return f"h_{gd_kodla(ad)}()"
+        if ad in self.b.program_degerleri or any(a[0] == ad for a in self.b.alanlar):
+            return "v_" + gd_kodla(ad)
+        if ad in self.b.islevler:
+            return f'Callable(self, "k_{gd_kodla(ad)}")'
+        if ad in YERLESIKLER:
+            return f"T.yer({gd_yazi(ad)})"
+        return "v_" + gd_kodla(ad)
+
+    # ----------------------------------------------------------- ifadeler
+    def ifade(self, d: Dugum) -> str:
+        t = d.tur
+        if t == "Sayi":
+            return _sayi(d.deger)
+        if t == "Yazi":
+            return gd_yazi(d.deger)
+        if t == "Sabit":
+            return {True: "true", False: "false", None: "null"}[d.deger]
+        if t == "Ad":
+            return self.ad(d.ad)
+        if t == "Paren":
+            return f"({self.ifade(d.ic)})"
+        if t == "Tekli":
+            return f"T.{'eksi' if d.op == '-' else 'degil'}({self.ifade(d.ic)})"
+        if t == "Ikili":
+            if d.op in ("ve", "veya"):
+                return (f"(T.kosul({self.ifade(d.sol)}) {'and' if d.op == 've' else 'or'} "
+                        f"T.kosul({self.ifade(d.sag)}))")
+            return f"T.islem({gd_yazi(d.op)}, {self.ifade(d.sol)}, {self.ifade(d.sag)})"
+        if t == "Cagri":
+            return self.cagri(d)
+        if t == "Uye":
+            return f"T.uye({self.ifade(d.nesne)}, {gd_yazi(d.ad)})"
+        raise ValueError(f"Çevrilemeyen düğüm: {t}")
+
+    def cagri(self, d: Dugum) -> str:
+        h = d.hedef
+        konumlu = [self.ifade(a) for a in d.argumanlar]
+        adli = {ab.metin: a for ab, a in (d.adli or [])}
+        if h.tur == "Ad" and self.komut_mu(h.ad):
+            f = self.b.islevler[h.ad]
+            parcalar = list(konumlu)
+            for g in f.girdiler[len(parcalar):]:
+                parcalar.append(self.ifade(adli[g.ad]) if g.ad in adli else YOK)
+            while parcalar and parcalar[-1] == YOK:
+                parcalar.pop()
+            return f"k_{gd_kodla(h.ad)}({', '.join(parcalar)})"
+        sozluk = "{" + ", ".join(f"{gd_yazi(k)}: {self.ifade(v)}" for k, v in adli.items()) + "}"
+        if h.tur == "Ad" and h.ad in YERLESIKLER and not self.yerel_mi(h.ad) \
+                and h.ad not in self.b.program_degerleri:
+            return f"T.yer_cagir({gd_yazi(h.ad)}, [{', '.join(konumlu)}])"
+        if h.tur == "Uye":
+            return (f"T.uye_cagir({self.ifade(h.nesne)}, {gd_yazi(h.ad)}, "
+                    f"[{', '.join(konumlu)}], {sozluk})")
+        return f"T.cagir({self.ifade(h)}, [{', '.join(konumlu)}])"
+
+    # ----------------------------------------------------------- deyimler
+    def govde(self, deyimler, g: int) -> List[str]:
+        satirlar = []
+        for d in deyimler:
+            satirlar += self.deyim(d, g)
+        return satirlar or ["\t" * g + "pass"]
+
+    def deyim(self, d: Dugum, g: int) -> List[str]:
+        t = d.tur
+        i = "\t" * g
+        satir = d.ilk().satir if d.ilk() else 0
+        on = f"{i}T.satir = {satir}"
+        if t == "Atama":
+            h = d.hedef
+            if h.tur == "Uye":
+                return [on, f"{i}T.ata({self.ifade(h.nesne)}, {gd_yazi(h.ad)}, {self.ifade(d.deger)})"]
+            return [on, f"{i}{self.ad(h.ad)} = {self.ifade(d.deger)}"]
+        if t in ("Hesapla", "Islev"):
+            return []
+        if t == "KullanAlan":
+            ad = d.takma or d.alan_adi
+            return [on, f"{i}v_{gd_kodla(ad)} = O.Oyun.new(self)"]
+        if t == "Yazdir":
+            return [on, f"{i}T.yazdir([{', '.join(self.ifade(x) for x in d.degerler)}])"]
+        if t == "Dondur":
+            return [on, f"{i}return {self.ifade(d.deger) if d.deger is not None else 'null'}"]
+        if t == "Dur":
+            return [f"{i}break"]
+        if t == "Sonraki":
+            return [f"{i}continue"]
+        if t == "IfadeDeyim":
+            return [on, f"{i}{self.ifade(d.ifade)}"]
+        if t == "Eger":
+            sonuc = [on]
+            for n, (kosul, govde) in enumerate(d.kollar):
+                if kosul is None:
+                    sonuc.append(f"{i}else:")
+                else:
+                    sonuc.append(f"{i}{'if' if n == 0 else 'elif'} T.kosul({self.ifade(kosul)}):")
+                sonuc += self.govde(govde.deyimler, g + 1)
+            return sonuc
+        if t == "Tekrar":
+            s = self._yeni("_i")
+            return ([on, f"{i}for {s} in range(T.kez({self.ifade(d.sayi)})):"]
+                    + self.govde(d.govde.deyimler, g + 1))
+        if t == "Her":
+            e = self._yeni("_e")
+            return ([on, f"{i}for {e} in T.gez({self.ifade(d.liste)}):",
+                     f"{i}\t{self.ad(d.degisken)} = {e}"]
+                    + self.govde(d.govde.deyimler, g + 1))
+        if t == "Iken":
+            return ([on, f"{i}while T.kosul({self.ifade(d.kosul)}):"]
+                    + self.govde(d.govde.deyimler, g + 1))
+        raise ValueError(f"Oyunda kullanılamayan deyim: {t}")
+
+    def komut(self, d: Dugum) -> List[str]:
+        globaller = set(self.b.islev_globalleri.get(id(d), []))
+        parametreler = []
+        for g in d.girdiler:
+            p = f"v_{gd_kodla(g.ad)}"
+            parametreler.append(p if g.varsayilan is None else f"{p} = {YOK}")
+        girdi_adlari = {g.ad for g in d.girdiler}
+        yereller = _yerel_atamalar(d.govde, globaller) - girdi_adlari
+        satirlar = [f"func k_{gd_kodla(d.ad)}({', '.join(parametreler)}):"]
+        for g in d.girdiler:
+            if g.varsayilan is not None:
+                p = f"v_{gd_kodla(g.ad)}"
+                satirlar.append(f"\tif typeof({p}) == TYPE_STRING and {p} == {YOK}: "
+                                f"{p} = {self.ifade(g.varsayilan)}")
+        for y in sorted(yereller):
+            satirlar.append(f"\tvar v_{gd_kodla(y)} = null")
+        self.yereller.append(girdi_adlari | yereller)
+        satirlar += self.govde(d.govde.deyimler, 1)
+        self.yereller.pop()
+        satirlar += ["\treturn null", ""]
+        return satirlar
+
+    def uret(self) -> str:
+        out = ["# TürKod tarafından TYD programından üretildi; elle değiştirmeyin.",
+               "extends Node2D", "",
+               'const T = preload("res://tyd.gd")',
+               'const O = preload("res://tyd_oyun.gd")', ""]
+        adlar = sorted(set(self.b.program_degerleri) | {a[0] for a in self.b.alanlar})
+        for ad in adlar:
+            out.append(f"var v_{gd_kodla(ad)} = null")
+        out.append("")
+        for d in self.agac.deyimler:
+            if d.tur == "Hesapla":
+                out += [f"func h_{gd_kodla(d.ad)}():", f"\treturn {self.ifade(d.deger)}", ""]
+            elif d.tur == "Islev":
+                out += self.komut(d)
+        out += ["func _ready():", "\tT.kok = self", f"\tT.dizin = {gd_yazi(self.dizin)}"]
+        out += self.govde(self.agac.deyimler, 1)
+        out.append("")
+        if "her_kare" in self.b.islevler:
+            out += ["func _process(delta):", "\tif T.durdu: return",
+                    f"\tk_{gd_kodla('her_kare')}(delta)", ""]
+        out += ["func _physics_process(delta):", "\tif T.durdu: return",
+                "\tT.fizik_adimi(delta)", ""]
+        if "çarpışınca" in self.b.islevler:
+            # tyd.gd çarpışmayı ana düğümün "tyd_carpisma" işleviyle bildirir
+            out += ["func tyd_carpisma(a, b):", "\tif T.durdu: return",
+                    f"\tk_{gd_kodla('çarpışınca')}(a, b)", ""]
+        # oyun.sahne("ad"): ekran temizlenince aynı adlı (girdisiz) komut çalışır.
+        sahneler = [ad for ad, f in self.b.islevler.items()
+                    if all(g.varsayilan is not None for g in f.girdiler)]
+        if sahneler:
+            out += ["func tyd_sahne(ad):", "\tmatch ad:"]
+            for ad in sahneler:
+                out += [f"\t\t{gd_yazi(ad)}:", f"\t\t\tk_{gd_kodla(ad)}()", "\t\t\treturn true"]
+            out += ["\treturn false", ""]
+        if "tuşa_basılınca" in self.b.islevler:
+            out += ["func _unhandled_input(olay):", "\tif T.durdu: return",
+                    "\tif olay is InputEventKey and olay.pressed and not olay.echo:",
+                    f"\t\tk_{gd_kodla('tuşa_basılınca')}(T.tus_adi(olay))", ""]
+        return "\n".join(out) + "\n"
+
+
+def gdscripte(agac: Dugum, bilgi: Bilgi, dizin: str = "") -> str:
+    return GdUretici(agac, bilgi, dizin).uret()

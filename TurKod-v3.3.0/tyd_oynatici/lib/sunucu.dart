@@ -1,0 +1,104 @@
+// Sunucu kipi: programın mantığı Python'da çalışır (yapay zekâ, kullan, Python kapısı);
+// oynatıcı yalnızca çizer. Python ekranı satır satır JSON olarak stdin'den gönderir,
+// oynatıcı olayları ve iki yönlü bağları stdout'tan bildirir (calisma.py:_tyd_arayuz_baslat).
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import 'cizici.dart';
+import 'yorumlayici.dart';
+
+void _yaz(Map<String, Object?> m) => stdout.writeln(jsonEncode(m));
+
+class UzakEkran implements EkranKaynagi {
+  final Map veri;
+  UzakEkran(this.veri);
+
+  Map<String, Object?> _harita(Object? m) =>
+      m is Map ? {for (final e in m.entries) e.key as String: e.value} : {};
+
+  @override
+  String get temaAdi => ((veri['tema'] as Map?)?['ad'] as String?) ?? 'canlı';
+
+  @override
+  Map<String, Object?> temaAyarlari() => _harita((veri['tema'] as Map?)?['ayarlar']);
+
+  @override
+  Map<String, Object?> pencereAyarlari() => _harita(veri['pencere']);
+
+  @override
+  List<SanalOge> ogeler() => [for (final o in (veri['ogeler'] as List? ?? const [])) _oge(o as Map, 0)];
+
+  SanalOge _oge(Map o, int sira) {
+    final k = o['k'] as String;
+    final olaylar = <String, void Function()>{
+      for (final ad in (o['olaylar'] as List? ?? const []))
+        ad as String: () => _yaz({'olay': k, 'ad': ad}),
+    };
+    final cocuklar = (o['cocuklar'] as List? ?? const []);
+    return SanalOge(
+      o['ad'] as String,
+      o['deger'],
+      _harita(o['ayarlar']),
+      cocuklar: [for (var i = 0; i < cocuklar.length; i++) _oge(cocuklar[i] as Map, i)],
+      olaylar: olaylar,
+      bag: o['bag'] == true ? (v) => _yaz({'bag': k, 'deger': v}) : null,
+      satir: (o['s'] as int?) ?? 0,
+      sira: sira,
+    );
+  }
+}
+
+class SunucuUygulamasi extends StatefulWidget {
+  final String dizin;
+  const SunucuUygulamasi({super.key, required this.dizin});
+  @override
+  State<SunucuUygulamasi> createState() => _SunucuUygulamasiState();
+}
+
+class _SunucuUygulamasiState extends State<SunucuUygulamasi> {
+  Map? _veri;
+  StreamSubscription<String>? _abone;
+
+  @override
+  void initState() {
+    super.initState();
+    _abone = stdin.transform(utf8.decoder).transform(const LineSplitter()).listen((satir) {
+      try {
+        final m = jsonDecode(satir);
+        if (m is Map && mounted) setState(() => _veri = m);
+      } catch (_) {}
+    }, onDone: () => exit(0));   // Python bitti: pencere de kapanır
+  }
+
+  @override
+  void dispose() {
+    _abone?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = _veri;
+    if (v == null) return const ColoredBox(color: Color(0xFF241046));
+    return TydPencere(
+      key: const ValueKey('sunucu'),
+      kaynak: UzakEkran(v),
+      dizin: widget.dizin,
+      hataBildir: (h) => stderr.writeln('Hata (${h.satir}. satır): ${h.mesaj}'),
+    );
+  }
+}
+
+void sunucuKipi(List<String> args) {
+  final dizin = args
+      .firstWhere((a) => a.startsWith('--dizin='), orElse: () => '--dizin=${Directory.current.path}')
+      .substring(8);
+  tydSatir = 0;
+  runApp(MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: SunucuUygulamasi(dizin: dizin),
+  ));
+}

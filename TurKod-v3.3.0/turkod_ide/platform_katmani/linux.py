@@ -123,6 +123,7 @@ _MIME_XML = """<?xml version="1.0" encoding="UTF-8"?>
     <comment>TürKod programı</comment>
     <sub-class-of type="text/plain"/>
     <glob pattern="*.trpy"/>
+    <glob pattern="*.tyd"/>
   </mime-type>
 </mime-info>
 """
@@ -348,3 +349,20 @@ def entegrasyon_durumu():
         "iliski_sistemde": False,
         "path_dizini": _posix.kullanici_bin_dizini(),
     }
+
+
+# TYD oynatıcı: (paketli, geliştirme) göreli yolları.
+TYD_OYNATICI_PAKETLI = "tyd_oynatici/tyd_oynatici"
+# Flutter Linux çıktısı mimariye göre: build/linux/x64 ya da build/linux/arm64.
+import platform as _platform  # noqa: E402
+_FL_MIMARI = "arm64" if _platform.machine().lower() in ("aarch64", "arm64") else "x64"
+TYD_OYNATICI_GELISTIRME = f"tyd_oynatici/build/linux/{_FL_MIMARI}/release/bundle/tyd_oynatici"
+# TYD programını Flutter ile derleme: hedef, çıktı klasörü, program uzantısı.
+TYD_FLUTTER_HEDEF = "linux"
+TYD_FLUTTER_CIKTI = f"build/linux/{_FL_MIMARI}/release/bundle"
+TYD_PROGRAM_UZANTISI = ""
+TYD_EK_DOSYALAR = ()
+GODOT_ADLARI = ("Godot*.x86_64", "Godot*.arm64", "godot")
+GODOT_PAKETI = "Godot_v{surum}_linux." + ("arm64" if _FL_MIMARI == "arm64" else "x86_64") + ".zip"
+GODOT_SABLONU = "templates/linux_release." + ("arm64" if _FL_MIMARI == "arm64" else "x86_64")
+GODOT_DISA_AKTARMA = "Linux"

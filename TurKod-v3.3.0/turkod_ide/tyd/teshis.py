@@ -1,0 +1,146 @@
+"""TYD teşhisleri: hata/uyarı/bilgi kayıtları, Türkçe iletiler ve öneriler.
+
+İletilerin tonu: birinci tekil, sıcak ve saygılı; suçlayan ya da teknik
+kelime yok. Her kodun açıklaması IDE'de gösterilebilir.
+"""
+from dataclasses import dataclass, field
+from typing import List, Optional, Sequence, Tuple
+
+from . import turkce
+
+ILETILER = {
+    # 00xx — sözcük
+    "TYD0001": "Bu karakteri tanıyamadım: \"{karakter}\".",
+    "TYD0003": "Girinti için sekme yerine boşluk kullanın (4 boşluk).",
+    "TYD0004": "Bu satırın girintisi önceki satırların hiçbiriyle hizalı değil.",
+    "TYD0005": "Bu yazının tırnağı kapanmamış; satırın sonuna \" ekleyin.",
+    "TYD0006": "Yazıları çift tırnakla yazın: \"{icerik}\".",
+    "TYD0007": "Ondalık sayılarda nokta kullanın: {oneri}.",
+    # 01xx — sözdizimi
+    "TYD0100": "Burayı anlayamadım: {beklenen} bekliyordum, \"{bulunan}\" geldi.",
+    "TYD0101": "Eşitlik için tek = yeter: a = b.",
+    "TYD0102": "\"Eşit değil\" için <> yazın: a <> b.",
+    "TYD0103": "Köşeli ve süslü parantez yok; liste için liste(...) yazın.",
+    "TYD0104": "Bu parantez kapanmamış; bir ) eksik.",
+    "TYD0105": "Karşılaştırmaları zincirleyemezsiniz; ikiye bölüp ve ile birleştirin: 1 < x ve x < 5.",
+    "TYD0106": "ve ile veya birlikte kullanılınca hangisinin önce yapılacağını parantezle belirtin.",
+    "TYD0107": "Bu satırın sonunda : eksik; bloktan önce : gelir.",
+    "TYD0108": "Bu satırdan sonra girintili bir blok bekliyordum.",
+    "TYD0109": "Burada beklenmedik bir girinti var.",
+    "TYD0110": "Koşulun içinde değer verilemez; karşılaştırma için = zaten yeter.",
+    "TYD0111": "Değer yalnızca bir ada verilebilir: ad = ifade.",
+    "TYD0112": "Burası çok derin iç içe; kodu daha küçük parçalara (komutlara) bölün.",
+    "TYD0113": "Adlı girdilerden sonra adsız girdi gelemez; adsızları başa yazın.",
+    # 02xx — adlar
+    "TYD0201": "\"{ad}\" adında bir şey bulamadım.",
+    "TYD0202": "\"{ad}\" TYD'nin kendi sözcüklerinden; başka bir ad seçin.",
+    "TYD0203": "\"{ad}\" yalnızca bir komutun içinde kullanılabilir.",
+    "TYD0204": "\"{ad}\" TYD'de ileride kullanılacak bir sözcük; şimdilik başka bir ad seçin.",
+    "TYD0205": "\"{ad}\" adında bir komut zaten var.",
+    "TYD0206": "Bu dosyalar birbirini çember gibi kullanıyor: {cember}.",
+    "TYD0207": "\"{dosya}\" dosyasını bulamadım.",
+    "TYD0208": "\"{ad}\" yalnızca bir döngünün içinde kullanılabilir.",
+    "TYD0209": "\"{ad}\" diye bir tür yok; sayı, yazı, mantık, liste ya da herhangi olabilir.",
+    "TYD0210": "\"{ad}\" diye bir alan yok; şunlar var: {liste}. Bir dosya kullanmak için adını tırnakla yazın.",
+    # 03xx — türler
+    "TYD0301": "{sol} ile {sag} arasında {islem} yapamam.",
+    "TYD0302": "Koşul doğru ya da yanlış olmalı; burada {tur} var.",
+    "TYD0303": "\"{ad}\" {beklenen} girdi alıyor, burada {verilen} verildi.",
+    "TYD0304": "Bu komut {beklenen} vermeli ama burada {verilen} veriyor.",
+    "TYD0305": "\"{ad}\" çağrılabilen bir şey değil.",
+    "TYD0306": "{tur} türünde \"{uye}\" diye bir şey yok.",
+    "TYD0307": "Tekrar sayısı bir sayı olmalı; burada {tur} var.",
+    "TYD0308": "\"{islev}\" için \"{ad}\" diye bir girdi yok; şunlar olabilir: {liste}.",
+    "TYD0309": "\"{ad}\" girdisi iki kez verildi.",
+    "TYD0315": "Bir tarihin \"{ad}\" değeri değiştirilemez; yenisi için ekle(...) ya da "
+               "tarih.oluştur(...) kullan.",
+    "TYD0314": "\"{ad}\" özelliği {beklenen} ister; burada {verilen} var.",
+    "TYD0313": "\"{ad}\" bir yöntem; değer verilemez, çağrılır: {ad}(...).",
+    "TYD0312": "\"{islev}\" için \"{ad}\" girdisi verilmedi.",
+    "TYD0311": "\"{deger}\" diye bir seçenek yok; şunlardan biri olabilir: {liste}.",
+    # 04xx — hesaplanan değerler
+    "TYD0401": "\"{ad}\" hesaplanan bir değer; kendiliğinden hesaplanır, elle değiştirilemez.",
+    "TYD0402": "Hesaplanan değerin içinde {ad} kullanılamaz; yalnızca hesap yapılabilir.",
+    "TYD0403": "Hesaplanan değerler birbirine çember gibi bağlı: {cember}.",
+    "TYD0404": "hesapla yalnızca programın en dışında kullanılabilir.",
+    # 05xx — ekran
+    "TYD0501": "Ekran bloğunda yalnızca öğeler (yazı, düğme ...), eğer ve döngüler olur; değer değiştirmek için tıklanınca gibi bir olay bloğu kullanın.",
+    "TYD0502": "\"{ad}\" diye bir ekran öğesi ya da olayı yok.",
+    "TYD0503": "{oge} için \"{ad}\" diye bir ayar yok.",
+    "TYD0504": "\"{deger}\" diye bir {tur} yok; şunlardan biri olabilir: {liste}.",
+    "TYD0505": "\"{ad}\" adında bir stil bulamadım.",
+    "TYD0506": "{oge} için \"{olay}\" olayı yok; {liste} olabilir.",
+    "TYD0507": "{oge} bir program değerine bağlanır; önce programın başında \"{ad} = {ornek}\" yazın.",
+    "TYD0508": "Programda yalnızca bir pencere olabilir.",
+    "TYD0509": "{ad} yalnızca programın en dışında yazılır.",
+    "TYD0510": "Olay blokları yalnızca bir öğenin altında yazılır; örneğin düğmenin altında tıklanınca:.",
+    "TYD0511": "\"{ad}\" ayarı bir değer istiyor: {ad} {ornek}.",
+    "TYD0512": "\"{ad}\" diye bir tema yok; canlı ya da rahat olabilir.",
+    "TYD0513": "{oge} içine başka öğe konamaz; öğeleri dizmek için satır, sütun ya da kutu kullanın.",
+    "TYD0514": "\"{ad}\" ayarı {beklenen} ister; burada {verilen} var.",
+    "TYD0515": "{oge} için bir değer adı yazın; örneğin: {oge} ad.",
+    "TYD0516": "Pencereli programlarda kullan şimdilik yok; kodu aynı dosyaya yazın.",
+    "TYD0519": "içerik yalnızca bir öğe tanımının (öğe Ad(...):) içinde kullanılır.",
+    "TYD0520": "\"{ad}\" bir komut; ekranda yalnızca öğeler kullanılır. Öğe yapmak için: öğe {ad}(...):",
+    "TYD0521": "\"{ad}\" sahnesi için girdisiz bir komut gerekir: komut {ad}():",
+    "TYD0518": "Oyun programında pencere, yapay zekâ, Python kapısı ve başka dosya kullanılamaz; oyun kendi başına çalışır.",
+    "TYD0517": "Pencereli programlarda yapay zekâ ve Python kapısı şimdilik yok; bunları penceresiz bir programda kullanın.",
+    # 09xx — bilgi
+    "TYD0901": "\"{yazilan}\" yerine \"{dogru}\" yazılır; ikisi de çalışır.",
+    "TYD0902": "\"{ad}\" TYD dışı bir modül; içindekileri denetleyemiyorum.",
+    "TYD0903": "Python kapısı: \"{ad}\" modülü denetlenmez; adları ve girdileri program çalışınca anlaşılır.",
+}
+
+_ONEMLER = {"09": "bilgi"}
+
+
+def ileti(kod: str, **degerler) -> str:
+    return ILETILER[kod].format(**degerler)
+
+
+@dataclass
+class Teshis:
+    kod: str
+    satir: int
+    sutun: int
+    bitis_satir: int
+    bitis_sutun: int
+    ileti: str
+    onem: str = ""
+    etiketler: List[Tuple[Tuple[int, int, int, int], str]] = field(default_factory=list)
+    notlar: List[str] = field(default_factory=list)
+    oneriler: List[Tuple[Tuple[int, int, int, int], str, str]] = field(default_factory=list)
+
+    def __post_init__(self):
+        if not self.onem:
+            self.onem = _ONEMLER.get(self.kod[3:5], "hata")
+
+    def metin(self) -> str:
+        parcalar = [f"{self.satir}. satırda: {self.ileti}"]
+        parcalar += self.notlar
+        return " ".join(parcalar)
+
+    def __str__(self) -> str:
+        return self.metin()
+
+
+def _uygun(ad: str, aday: str) -> bool:
+    sinir = max(1, len(ad) // 3)
+    if turkce.mesafe(ad, aday) <= sinir:
+        return True
+    if turkce.mesafe(turkce.kucuk(ad), turkce.kucuk(aday)) <= sinir:
+        return True
+    return turkce.ascii_katla(turkce.kucuk(ad)) == turkce.ascii_katla(turkce.kucuk(aday))
+
+
+def oner(ad: str, adaylar: Sequence[str]) -> Optional[str]:
+    """En yakın adı döndürür; yakın bir aday yoksa None."""
+    en_iyi, en_iyi_puan = None, None
+    katli = turkce.ascii_katla(turkce.kucuk(ad))
+    for aday in adaylar:
+        if aday == ad or not _uygun(ad, aday):
+            continue
+        puan = turkce.mesafe(katli, turkce.ascii_katla(turkce.kucuk(aday)))
+        if en_iyi_puan is None or puan < en_iyi_puan:
+            en_iyi, en_iyi_puan = aday, puan
+    return en_iyi

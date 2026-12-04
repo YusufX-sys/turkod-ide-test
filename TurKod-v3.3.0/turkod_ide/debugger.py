@@ -67,6 +67,10 @@ sys.argv = [_AYAR.get("program_yolu") or _KOD_DOSYASI] + list(_AYAR.get("arguman
 for _yol in reversed(_AYAR.get("yollar") or []):
     if _yol not in sys.path:
         sys.path.insert(1, _yol)
+try:  # TYD programlarinin calisma kitapligi (yoksa etkisiz)
+    import _tyd_calisma  # noqa: F401
+except ImportError:
+    pass
 
 _sock = socket.create_connection(("127.0.0.1", _PORT), timeout=15)
 _sock.settimeout(None)
@@ -141,8 +145,15 @@ _GIZLI_KURESELLER = set()
 def _degiskenler(ad_alani, kuresel_mi=False):
     sonuc = []
     for ad, deger in list(ad_alani.items()):
-        if ad.startswith("__") or ad.startswith("_tk_"):
+        if ad.startswith("__") or ad.startswith("_tk_") or ad.startswith("_tyd_"):
             continue
+        if ad.startswith("_h_") and callable(deger):
+            # TYD hesaplanan değeri: adıyla ve o anki değeriyle gösterilir.
+            ad = ad[3:]
+            try:
+                deger = deger()
+            except Exception:
+                continue
         if isinstance(deger, types.ModuleType):
             continue
         if kuresel_mi and ad in _GIZLI_KURESELLER:

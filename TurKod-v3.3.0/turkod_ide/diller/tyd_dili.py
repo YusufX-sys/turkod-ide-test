@@ -1,0 +1,371 @@
+"""TYD dili (.tyd) bağdaştırıcısı."""
+import os
+import shutil
+
+try:
+    from ..ast_katmani import DogrulamaHatasi, DogrulamaSonucu
+    from ..tyd.cozumleyici import cozumle
+    from ..tyd.denetci import denetle
+    from ..tyd.uretici import Uretici, pythona
+    from ..tyd.teshis import Teshis, ileti
+    from . import Dil
+except ImportError:  # paketsiz çalıştırma
+    from ast_katmani import DogrulamaHatasi, DogrulamaSonucu  # type: ignore
+    from tyd.cozumleyici import cozumle  # type: ignore
+    from tyd.denetci import denetle  # type: ignore
+    from tyd.uretici import Uretici, pythona  # type: ignore
+    from tyd.teshis import Teshis, ileti  # type: ignore
+    from diller import Dil  # type: ignore
+
+_CALISMA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "tyd", "calisma.py")
+# Alan kitaplıkları (kullan yapay_zekâ): çalıştırma klasörüne _tyd_<ad>.py olarak kopyalanır.
+_KITAPLIK = os.path.join(os.path.dirname(_CALISMA), "kitaplik")
+_KITAPLIKLAR = {"yapay_zeka.py": "_tyd_yapay_zeka.py", "standart.py": "_tyd_standart.py"}
+
+
+def _cozumle_denetle(kod, dizin=None):
+    try:
+        agac, teshisler = cozumle(kod or "")
+    except RecursionError:          # son çare: çözümleyici sınırı zaten koruyor
+        agac, _ = cozumle("")
+        teshisler = [Teshis("TYD0112", 1, 1, 1, 2, ileti("TYD0112"))]
+    bilgi, ek = denetle(agac, dizin)
+    teshisler = teshisler + ek
+    teshisler.sort(key=lambda t: (t.satir, t.sutun))
+    return agac, bilgi, teshisler
+
+
+def _teshis_sozlugu(t):
+    return {
+        "kod": t.kod,
+        "onem": t.onem,
+        "satir": t.satir,
+        "sutun": t.sutun,
+        "bitis_satir": t.bitis_satir,
+        "bitis_sutun": t.bitis_sutun,
+        "mesaj": " ".join([t.ileti] + t.notlar),
+        "oneriler": [{"aralik": list(a), "metin": m, "aciklama": ac}
+                     for a, m, ac in t.oneriler],
+    }
+
+
+def dogrula(kod, dizin=None):
+    agac, bilgi, teshisler = _cozumle_denetle(kod, dizin)
+    hatalar = [t for t in teshisler if t.onem == "hata"]
+    sonuc = DogrulamaSonucu(
+        basarili=not hatalar,
+        hatalar=[DogrulamaHatasi(" ".join([t.ileti] + t.notlar), t.satir, t.sutun)
+                 for t in hatalar],
+        python_kodu=pythona(agac, bilgi) if not hatalar else "",
+    )
+    sonuc.teshisler = [_teshis_sozlugu(t) for t in teshisler]
+    return sonuc
+
+
+def pythona_cevir(kod, yerel_moduller=None):
+    agac, bilgi, teshisler = _cozumle_denetle(kod)
+    hatalar = [t for t in teshisler if t.onem == "hata"]
+    if hatalar:
+        raise ValueError(hatalar[0].metin())
+    return pythona(agac, bilgi)
+
+
+def ifade_cevir(ifade, baglam=""):
+    """Hata ayıklayıcının izleme/koşul ifadesini Python ifadesine çevirir."""
+    ifade = " ".join((ifade or "").split())
+    if not ifade:
+        return ""
+    kaynak = (baglam or "").rstrip("\n") + "\nizlenen_ifade__ = " + ifade + "\n"
+    try:
+        agac, _ = cozumle(kaynak)
+        bilgi, _ = denetle(agac)
+        son = agac.deyimler[-1]
+        if son.tur != "Atama":
+            return ifade
+        return Uretici(agac, bilgi).ifade(son.deger)
+    except Exception:
+        return ifade
+
+
+def hazirla(kod, kaynak_dizin, hedef_dizin):
+    """Çalıştırma klasörünü hazırlar: çalışma kitaplığı ve `kullan` edilen
+    yerel .tyd / .trpy dosyalarının Python karşılıkları."""
+    try:
+        shutil.copyfile(_CALISMA, os.path.join(hedef_dizin, "_tyd_calisma.py"))
+        for kaynak, hedef in _KITAPLIKLAR.items():
+            shutil.copyfile(os.path.join(_KITAPLIK, kaynak), os.path.join(hedef_dizin, hedef))
+    except OSError as e:
+        return None, f"Çalışma kitaplığı hazırlanamadı: {e}"
+    agac, bilgi, teshisler = _cozumle_denetle(kod, kaynak_dizin)
+    if bilgi.oyun and not [t for t in teshisler if t.onem == "hata"]:
+        return _oyun_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin)
+    sunucu = bilgi.pencereler and (bilgi.alanlar or bilgi.moduller)
+    if bilgi.pencereler and not sunucu and not [t for t in teshisler if t.onem == "hata"]:
+        return _pencereli_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin)
+    gorulen = set()
+    try:
+        python = _derle(kod, kaynak_dizin, hedef_dizin, gorulen, [])
+    except _HazirlikHatasi as e:
+        return None, str(e)
+    if sunucu:
+        # Sunucu kipi: mantık bu Python programında çalışır, TYD oynatıcı yalnızca çizer.
+        try:
+            from .. import platform_katmani
+        except ImportError:
+            import platform_katmani  # type: ignore
+        oynatici = platform_katmani.tyd_oynatici_yolu()
+        if not oynatici:
+            return None, ("Pencereli TYD programlarını çalıştıran TYD oynatıcı bulunamadı. "
+                          "TürKod'u yeniden kurmayı deneyin.")
+        python += (f"_tyd_arayuz_baslat(_tyd_ekran, {oynatici!r}, "
+                   f"{(kaynak_dizin or os.getcwd())!r})\n")
+    return python, None
+
+
+def _pencereli_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin):
+    """Pencereli program TYD oynatıcısında (Flutter) çalışır: ara temsil
+    program.tydj'ye yazılır; dönen Python kodu yalnızca oynatıcıyı başlatır,
+    çıktısını ve çıkış kodunu aynen geçirir."""
+    try:
+        from ..tyd.ara_temsil import ara_temsil
+        from .. import platform_katmani
+    except ImportError:
+        from tyd.ara_temsil import ara_temsil  # type: ignore
+        import platform_katmani  # type: ignore
+    oynatici = platform_katmani.tyd_oynatici_yolu()
+    if not oynatici:
+        return None, ("Pencereli TYD programlarını çalıştıran TYD oynatıcı bulunamadı. "
+                      "TürKod'u yeniden kurmayı deneyin.")
+    kaynak = os.path.join(kaynak_dizin, "program.tyd") if kaynak_dizin else ""
+    ir = ara_temsil(agac, bilgi, kaynak)
+    ir_yolu = os.path.join(hedef_dizin, "program.tydj")
+    import json
+    with open(ir_yolu, "w", encoding="utf-8") as f:
+        json.dump(ir, f, ensure_ascii=False)
+    argumanlar = [oynatici, ir_yolu] + _pencere_argumanlari(ir)
+    python = _BASLATICI.replace("ARGUMANLAR", repr(argumanlar))
+    return python, None
+
+
+# Grafik uygulaması (Windows) çıktı kanallarını yalnızca açıkça verilirse alır:
+# çıktı ve hata satırları borudan okunup IDE'nin terminaline aynen aktarılır.
+_BASLATICI = """import os, subprocess, sys, threading
+def _aktar(kaynak, hedef):
+    motor = False   # motorun açılış satırlarından hemen sonraki boş satır da atlanır
+    for satir in iter(kaynak.readline, b""):
+        if satir.startswith((b"[IMPORTANT:flutter/", b"Godot Engine v", b"OpenGL API ",
+                             b"Vulkan ", b"WARNING: ", b"     at: ", b"   at: ",
+                             b"ERROR: BUG: Unreferenced static string")) \\
+                or (satir.startswith(b"ERROR: ") and b" at exit" in satir):
+            motor = True
+            continue
+        if motor and not satir.strip():
+            motor = False
+            continue
+        motor = False
+        hedef.write(satir.decode("utf-8", "replace").replace("\\r\\n", "\\n"))
+        hedef.flush()
+_p = subprocess.Popen(ARGUMANLAR, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                      stderr=subprocess.PIPE,
+                      creationflags=0x08000000 if os.name == "nt" else 0)
+_t = [threading.Thread(target=_aktar, args=(_p.stdout, sys.stdout), daemon=True),
+      threading.Thread(target=_aktar, args=(_p.stderr, sys.stderr), daemon=True)]
+for _x in _t:
+    _x.start()
+_kod = _p.wait()
+for _x in _t:
+    _x.join(1)
+sys.exit(_kod)
+"""
+
+
+_OYUN_KITAPLIGI = os.path.join(os.path.dirname(_CALISMA), "kitaplik", "oyun")
+
+_PROJE = """; TürKod tarafından TYD oyunundan üretildi.
+config_version=5
+
+[application]
+config/name="TYD oyunu"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.3")
+config/windows_native_icon="res://simge.ico"
+
+[display]
+window/size/viewport_width=960
+window/size/viewport_height=540
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+"""
+
+_SAHNE = """[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1"]
+
+[node name="Oyun" type="Node2D"]
+script = ExtResource("1")
+"""
+
+
+def _oyun_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin):
+    """Oyun programı Godot 4'te çalışır: çalıştırma klasöründe bir Godot projesi kurulur
+    (main.gd TYD'den üretilir); dönen Python kodu Godot'u başlatıp çıktısını aktarır."""
+    try:
+        from ..tyd.gdscript_uretici import gdscripte
+        from .. import platform_katmani
+    except ImportError:
+        from tyd.gdscript_uretici import gdscripte  # type: ignore
+        import platform_katmani  # type: ignore
+    godot = platform_katmani.godot_bul()
+    if not godot:
+        return None, ("TYD oyunları Godot oyun motoruyla çalışır ama Godot henüz kurulu "
+                      "değil. Kurmak için terminale şunu yazın: turkod godot kur "
+                      "(TürKod Kabuğu'nda: godot kur). Yaklaşık 80 MB indirilir, bir kez yeter.")
+    proje = os.path.join(hedef_dizin, "oyun")
+    try:
+        oyun_projesi_yaz(agac, bilgi, proje, (kaynak_dizin or "").replace("\\", "/"))
+    except ValueError as e:
+        return None, str(e)
+    python = _BASLATICI.replace("ARGUMANLAR", repr([godot, "--path", proje]))
+    return python, None
+
+
+def oyun_projesi_yaz(agac, bilgi, proje, dizin):
+    """Godot projesini kurar: project.godot, main.tscn, TYD'den main.gd ve kitaplıklar.
+    dizin: resim/ses dosyalarının aranacağı klasör ("" ise oyunun EXE'sinin yanı)."""
+    try:
+        from ..tyd.gdscript_uretici import gdscripte
+    except ImportError:
+        from tyd.gdscript_uretici import gdscripte  # type: ignore
+    os.makedirs(proje, exist_ok=True)
+    main = gdscripte(agac, bilgi, dizin)
+    for ad, icerik in (("project.godot", _PROJE), ("main.tscn", _SAHNE), ("main.gd", main)):
+        with open(os.path.join(proje, ad), "w", encoding="utf-8", newline="\n") as f:
+            f.write(icerik)
+    for ad in ("tyd.gd", "tyd_oyun.gd"):
+        shutil.copyfile(os.path.join(_OYUN_KITAPLIGI, ad), os.path.join(proje, ad))
+    # Pencere simgesi TürKod'un program simgesi: Windows'ta .ico (project.godot), diğer
+    # sistemlerde PNG baytları (simge.dat; .png olsaydı Godot onu dokuya çevirirdi).
+    for kaynak, hedef in (("program-logo.ico", "simge.ico"), ("program-logo.png", "simge.dat")):
+        yol = program_simgesi(kaynak)
+        if yol:
+            shutil.copyfile(yol, os.path.join(proje, hedef))
+
+
+def program_simgesi(ad="program-logo.ico"):
+    """TürKod program simgesi: geliştirmede turkod_ide/, paketli derlemede <_MEIPASS>/."""
+    paket = os.path.dirname(os.path.dirname(_CALISMA))
+    for kok in (paket, os.path.dirname(paket)):
+        yol = os.path.join(kok, ad)
+        if os.path.isfile(yol):
+            return yol
+    return None
+
+
+def _pencere_argumanlari(ir):
+    """Başlık ve boyut düz değerse yerel pencereye baştan verilir."""
+    pencere = next((d for d in ir["govde"] if d["t"] == "pencere"), None)
+    if pencere is None:
+        return []
+    sonuc = []
+    b = pencere.get("baslik")
+    if b and b.get("t") == "yazı":
+        sonuc.append("--baslik=" + b["v"])
+    for a in pencere.get("ayarlar", []):
+        d = a.get("deger") or {}
+        if a["ad"] in ("genişlik", "yükseklik") and d.get("t") == "sayı":
+            sonuc.append(("--genislik=" if a["ad"] == "genişlik" else "--yukseklik=")
+                         + str(int(d["v"])))
+    return sonuc
+
+
+class _HazirlikHatasi(Exception):
+    pass
+
+
+def _derle(kod, kaynak_dizin, hedef_dizin, gorulen, zincir):
+    agac, bilgi, teshisler = _cozumle_denetle(kod, kaynak_dizin)
+    hatalar = [t for t in teshisler if t.onem == "hata"]
+    if hatalar:
+        onek = f"{zincir[-1]}: " if zincir else ""
+        raise _HazirlikHatasi(onek + hatalar[0].metin())
+    for _ad, dosya, _d in bilgi.moduller:
+        uzanti = os.path.splitext(dosya)[1].lower()
+        if uzanti not in (".tyd", ".trpy") or not kaynak_dizin:
+            continue
+        yol = os.path.normpath(os.path.join(kaynak_dizin, dosya))
+        if yol in zincir:
+            raise _HazirlikHatasi("Bu dosyalar birbirini çember gibi kullanıyor: "
+                                  + " → ".join(os.path.basename(z) for z in zincir + [yol]))
+        if yol in gorulen:
+            continue
+        gorulen.add(yol)
+        try:
+            with open(yol, encoding="utf-8-sig") as f:
+                icerik = f.read()
+        except OSError:
+            raise _HazirlikHatasi(f"\"{dosya}\" dosyasını bulamadım.") from None
+        hedef = os.path.join(hedef_dizin, os.path.splitext(os.path.basename(dosya))[0] + ".py")
+        if uzanti == ".tyd":
+            py = _derle(icerik, os.path.dirname(yol), hedef_dizin, gorulen, zincir + [yol])
+            open(hedef[:-3] + ".tydmod", "w").close()   # hata iletisinde .tyd adı için
+        else:
+            try:
+                from ..converter import turkce_kodu_donustur
+            except ImportError:
+                from converter import turkce_kodu_donustur  # type: ignore
+            py = turkce_kodu_donustur(icerik)
+        with open(hedef, "w", encoding="utf-8") as f:
+            f.write(py)
+    return pythona(agac, bilgi)
+
+
+def bicimlendir(kod, girinti=4):
+    try:
+        from ..tyd.bicimleyici import BicimHatasi, bicimlendir as _b
+        from ..kod_araclari import BicimlendirmeHatasi
+    except ImportError:
+        from tyd.bicimleyici import BicimHatasi, bicimlendir as _b  # type: ignore
+        from kod_araclari import BicimlendirmeHatasi  # type: ignore
+    try:
+        return _b(kod or "", girinti)
+    except BicimHatasi as e:
+        raise BicimlendirmeHatasi(str(e)) from None
+
+
+DIL = Dil("tyd", "TYD", (".tyd",), "--", True,
+          dogrula=dogrula, pythona_cevir=pythona_cevir, ifade_cevir=ifade_cevir,
+          bicimlendir=bicimlendir, hazirla=hazirla)
+
+
+def onizleme(kod, dosya=None):
+    """Canlı önizleme için: {"ir": ara temsil ya da None, "hatalar": [...],
+    "pencereli": bool}. Hata varsa ara temsil üretilmez (önizleme son doğru hâlini
+    göstermeyi sürdürür)."""
+    try:
+        from ..tyd.ara_temsil import ara_temsil
+    except ImportError:
+        from tyd.ara_temsil import ara_temsil  # type: ignore
+    dizin = os.path.dirname(dosya) if dosya and not str(dosya).startswith("untitled:") else None
+    agac, bilgi, teshisler = _cozumle_denetle(kod, dizin)
+    hatalar = [{"satir": t.satir, "mesaj": " ".join([t.ileti] + t.notlar)}
+               for t in teshisler if t.onem == "hata"]
+    if not hatalar and bilgi.moduller:
+        return {"ir": None, "hatalar": [], "pencereli": bool(bilgi.pencereler),
+                "bilgi": "Başka dosya kullanan (kullan) programlar önizlemede çalışmaz; "
+                         "programı Çalıştır (F5) ile deneyin."}
+    ir = None
+    if not hatalar and bilgi.oyun:
+        return {"ir": None, "hatalar": [], "pencereli": False,
+                "bilgi": "Oyunlar önizlemede çalışmaz; oynamak için Çalıştır'a (F5) basın."}
+    if not hatalar and bilgi.alanlar:
+        try:
+            from ..tyd.ara_temsil import ONIZLEMESIZ
+        except ImportError:
+            from tyd.ara_temsil import ONIZLEMESIZ  # type: ignore
+        return {"ir": None, "hatalar": [], "pencereli": False, "bilgi": ONIZLEMESIZ}
+    if not hatalar:
+        ir = ara_temsil(agac, bilgi, os.path.join(dizin, "program.tyd") if dizin else "")
+    return {"ir": ir, "hatalar": hatalar, "pencereli": bool(bilgi.pencereler)}

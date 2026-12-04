@@ -4280,6 +4280,7 @@ class _KodiDusunuyorState extends State<_KodiDusunuyor> {
 const _kKodiPanelAdlari = {
     'gezgin': 'Gezgin',
     'eklentiler': 'Eklenti Özellikleri',
+    'ogrenme': 'Öğrenme',
     'ai': 'AI Asistan',
     'terminal': 'Terminal',
   };
@@ -4306,7 +4307,7 @@ Future<void> kodiEylemUygula(BuildContext context, KodiEylemi e, {String? hedef}
         case 'panel':
           final p = e.veri['panel'].toString();
           final ac = e.veri['durum'] != 'kapat';
-          if (p == 'gezgin' || p == 'eklentiler') {
+          if (p == 'gezgin' || p == 'eklentiler' || p == 'ogrenme') {
             final acikMi = ui.showExplorer && ui.solPanel == p;
             if (acikMi != ac) ui.solPanelSec(p);
           } else if (p == 'ai') {
@@ -4581,6 +4582,7 @@ Map<String, dynamic> kodiBaglami(BuildContext context) {
       'paneller': {
         'gezgin': ui.showExplorer && ui.solPanel == 'gezgin',
         'eklentiler': ui.showExplorer && ui.solPanel == 'eklentiler',
+        'ogrenme': ui.showExplorer && ui.solPanel == 'ogrenme',
         'ai': ui.showAi,
         'terminal': ui.showTerminal,
       },

@@ -24,6 +24,9 @@ dependencies:
   webview_windows:
     path: third_party/webview_windows
   webview_flutter: ^4.14.1
+  # TYD canlı önizleme: TYD oynatıcının yorumlayıcısı ve çizicisi (depodaki yerel paket).
+  tyd_oynatici:
+    path: ../tyd_oynatici
 
 dev_dependencies:
   flutter_test:

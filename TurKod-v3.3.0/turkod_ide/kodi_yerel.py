@@ -74,6 +74,7 @@ _TAKMA_ADLAR = {
 _PANELLER = {
     "gezgin": [["gezgin"], ["dosya", "gezgin"]],
     "eklentiler": [["eklenti", "özellik"], ["eklentiler", "panel"]],
+    "ogrenme": [["öğrenme"], ["görev", "panel"]],
     "ai": [["ai", "asistan"], ["ai", "panel"], ["yapay", "zeka", "panel"], ["asistan"]],
     "terminal": [["terminal"]],
 }

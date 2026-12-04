@@ -1,4 +1,5 @@
-"""Kitabın "TürKod IDE tam kılavuzu" bölümünü (kilavuz_icerik.py) ve kitabın
+"""Kitabın "TürKod IDE tam kılavuzu" (kilavuz_icerik.py) ve "TYD: Türkçe Yazılım
+Dili" (tyd_icerik.py) bölümlerini ve kitabın
 içindekiler sayfasını Kodi'nin bilgi dosyasına (turkod_ide/kodi_kilavuz.py)
 çevirir.
 
@@ -19,6 +20,7 @@ KOK = os.path.dirname(os.path.dirname(BURASI))
 sys.path.insert(0, BURASI)
 
 import kilavuz_icerik  # noqa: E402
+import tyd_icerik  # noqa: E402
 
 HEDEF = os.path.join(KOK, "turkod_ide", "kodi_kilavuz.py")
 KITAP = os.path.join(KOK, "belgeler", "TurKod_ile_Kodlama_Macerasi.pdf")
@@ -82,17 +84,19 @@ def kilavuz_sayfalari(doc, basliklar, baslangic):
 def main():
     doc = pymupdf.open(KITAP)
     icindekiler = kitap_icindekiler(doc)
-    kilavuz_bas = next((p for ad, p in icindekiler if ad.startswith("21.")), 1)
-    basliklar = [sade(s[0]) for s in kilavuz_icerik.SAYFALAR]
-    sayfalar = kilavuz_sayfalari(doc, basliklar, kilavuz_bas - 1)
-
     bolumler = []
-    for (baslik, alt, bloklar), sayfa in zip(kilavuz_icerik.SAYFALAR, sayfalar):
-        parcalar = [p for p in (blok_metni(b) for b in bloklar) if p]
-        bolumler.append((sade(baslik), sade(alt), "\n".join(parcalar), sayfa))
+    # Bölüm 21 (TürKod IDE kılavuzu) ve Bölüm 22 (TYD) Kodi'nin bilgisine girer.
+    for modul in (kilavuz_icerik, tyd_icerik):
+        bas = next((p for ad, p in icindekiler if ad.startswith(f"{modul.BOLUM_NO}.")), 1)
+        basliklar = [sade(s[0]) for s in modul.SAYFALAR]
+        sayfalar = kilavuz_sayfalari(doc, basliklar, bas - 1)
+        for (baslik, alt, bloklar), sayfa in zip(modul.SAYFALAR, sayfalar):
+            parcalar = [p for p in (blok_metni(b) for b in bloklar) if p]
+            bolumler.append((sade(baslik), sade(alt), "\n".join(parcalar), sayfa))
     with open(HEDEF, "w", encoding="utf-8", newline="\n") as f:
-        f.write('"""Kodi\'nin program bilgisi: kitabın "TürKod IDE tam kılavuzu"\n'
-                'bölümü ve içindekiler sayfasından üretildi. Elle düzenleme;\n'
+        f.write('"""Kodi\'nin program bilgisi: kitabın "TürKod IDE tam kılavuzu" ve\n'
+                '"TYD: Türkçe Yazılım Dili" bölümleri ile içindekiler sayfasından\n'
+                'üretildi. Elle düzenleme;\n'
                 'tools/kitap/kodi_bilgisi_uret.py ile yeniden üret."""\n\n')
         f.write("# (bölüm adı, kitaptaki sayfa)\n")
         f.write("KITAP_BOLUMLERI = [\n")

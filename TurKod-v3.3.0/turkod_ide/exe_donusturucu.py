@@ -962,6 +962,13 @@ def _boyut_mb(yol):
 def exe_yap(dosya, ayar, yaz=print, kod=None):
     """dosya: .trpy yolu (kod verilirse yalnızca ad ve klasör için kullanılır).
     Döndürür: oluşan EXE'nin yolu ya da None."""
+    if str(dosya).lower().endswith(".tyd"):
+        # TYD programı Dart'a çevrilip Flutter / Dart ile derlenir (tyd_exe.py).
+        try:
+            from .tyd_exe import tyd_exe_yap
+        except ImportError:
+            from tyd_exe import tyd_exe_yap
+        return tyd_exe_yap(dosya, ayar, yaz, kod)
     def baslik(metin):
         yaz(f"[EXE] {metin}")
 

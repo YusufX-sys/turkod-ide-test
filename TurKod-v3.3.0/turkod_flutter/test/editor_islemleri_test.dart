@@ -8,6 +8,21 @@ TextEditingController _c(String t, int bas, [int? son]) => TextEditingController
     TextEditingValue(text: t, selection: TextSelection(baseOffset: bas, extentOffset: son ?? bas)));
 
 void main() {
+  group('Yorum işareti dile göre', () {
+    test('toggleComment yorum isareti yok: metin değişmez', () {
+      final c = _c('a', 0);
+      toggleComment(c, yorumIsareti: null);
+      expect(c.text, 'a');
+    });
+    test('toggleComment ozel isaret', () {
+      final c = _c('a', 0);
+      toggleComment(c, yorumIsareti: '--');
+      expect(c.text, '-- a');
+      toggleComment(c, yorumIsareti: '--');
+      expect(c.text, 'a');
+    });
+  });
+
   group('Yorum satırı yap / kaldır', () {
     test('tek satır: başına "# " eklenir, tekrar basınca kalkar', () {
       final c = _c('yazdır(1)', 3);

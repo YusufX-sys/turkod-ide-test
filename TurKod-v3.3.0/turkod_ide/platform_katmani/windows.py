@@ -418,8 +418,14 @@ def _bossa_sil(kok, anahtar):
         pass
 
 
+# TürKod'un açtığı dosya türleri: TürKod dili ve TYD.
+_UZANTILAR = (".trpy", ".tyd")
+
+
 def _iliski_etkin_mi(kok, on_ek):
     """kok\\on_ek altında .trpy -> TurKod.Program ve çalıştırma komutu kayıtlı mı?"""
+    # Yalnızca .trpy'ye bakılır: eski kurulumlarda (ve yönetici kurulumunda)
+    # .tyd kaydı olmayabilir; ilişki açılıp kapatılınca ikisi birlikte yazılır.
     if _deger_oku(kok, on_ek + ".trpy") != _PROGID:
         return False
     komut = _deger_oku(kok, on_ek + _PROGID + r"\shell\open\command")
@@ -440,10 +446,11 @@ def _iliskilendir(ac):
     hk = winreg.HKEY_CURRENT_USER
     if ac:
         ikon = y["ikon"] + ",0"
-        _yaz(".trpy", "", _PROGID)
-        _yaz(".trpy", "Content Type", "text/plain")
-        _yaz(".trpy", "PerceivedType", "text")
-        _yaz(r".trpy\OpenWithProgids", _PROGID, "")
+        for uz in _UZANTILAR:
+            _yaz(uz, "", _PROGID)
+            _yaz(uz, "Content Type", "text/plain")
+            _yaz(uz, "PerceivedType", "text")
+            _yaz(uz + r"\OpenWithProgids", _PROGID, "")
         _yaz(_PROGID, "", "TürKod Programı")
         _yaz(_PROGID + r"\DefaultIcon", "", ikon)
         _yaz(_PROGID + r"\shell", "", "open")
@@ -451,42 +458,47 @@ def _iliskilendir(ac):
         _yaz(_PROGID + r"\shell\open", "Icon", ikon)
         _yaz(_PROGID + r"\shell\open\command", "", f'"{y["backend_exe"]}" --terminal "%1"')
         _yaz(r"Applications\turkod_flutter.exe", "FriendlyAppName", "TürKod Editör")
-        _yaz(r"Applications\turkod_flutter.exe\SupportedTypes", ".trpy", "")
+        for uz in _UZANTILAR:
+            _yaz(r"Applications\turkod_flutter.exe\SupportedTypes", uz, "")
         _yaz(r"Applications\turkod_flutter.exe\shell\open\command", "",
              f'"{y["editor_exe"]}" "%1"')
-        _yaz(r"SystemFileAssociations\.trpy\shell\TurKod.Editor", "", "Editör ile aç")
-        _yaz(r"SystemFileAssociations\.trpy\shell\TurKod.Editor", "Icon",
-             y["editor_exe"] + ",0")
-        _yaz(r"SystemFileAssociations\.trpy\shell\TurKod.Editor\command", "",
-             f'"{y["editor_exe"]}" "%1"')
+        for uz in _UZANTILAR:
+            sfa = "SystemFileAssociations\\" + uz + r"\shell\TurKod.Editor"
+            _yaz(sfa, "", "Editör ile aç")
+            _yaz(sfa, "Icon", y["editor_exe"] + ",0")
+            _yaz(sfa + r"\command", "", f'"{y["editor_exe"]}" "%1"')
     else:
         s = _SINIFLAR + "\\"
-        if _deger_oku(hk, s + ".trpy") == _PROGID:
-            with winreg.OpenKey(hk, s + ".trpy", 0, winreg.KEY_SET_VALUE) as k:
-                for ad in ("", "Content Type", "PerceivedType"):
-                    try:
-                        winreg.DeleteValue(k, ad)
-                    except FileNotFoundError:
-                        pass
-        try:
-            with winreg.OpenKey(hk, s + r".trpy\OpenWithProgids", 0, winreg.KEY_SET_VALUE) as k:
-                winreg.DeleteValue(k, _PROGID)
-        except FileNotFoundError:
-            pass
-        _bossa_sil(hk, s + r".trpy\OpenWithProgids")
+        for uz in _UZANTILAR:
+            if _deger_oku(hk, s + uz) == _PROGID:
+                with winreg.OpenKey(hk, s + uz, 0, winreg.KEY_SET_VALUE) as k:
+                    for ad in ("", "Content Type", "PerceivedType"):
+                        try:
+                            winreg.DeleteValue(k, ad)
+                        except FileNotFoundError:
+                            pass
+            try:
+                with winreg.OpenKey(hk, s + uz + r"\OpenWithProgids", 0,
+                                    winreg.KEY_SET_VALUE) as k:
+                    winreg.DeleteValue(k, _PROGID)
+            except FileNotFoundError:
+                pass
+            _bossa_sil(hk, s + uz + r"\OpenWithProgids")
         _agac_sil(hk, s + _PROGID)
         _agac_sil(hk, s + r"Applications\turkod_flutter.exe")
-        _agac_sil(hk, s + r"SystemFileAssociations\.trpy\shell\TurKod.Editor")
-        _bossa_sil(hk, s + r"SystemFileAssociations\.trpy\shell")
-        _bossa_sil(hk, s + r"SystemFileAssociations\.trpy")
-        # Değeri kalmamış boş .trpy anahtarı da gitsin.
-        try:
-            with winreg.OpenKey(hk, s + ".trpy", 0, winreg.KEY_READ) as k:
-                bos = winreg.QueryInfoKey(k)[1] == 0
-            if bos:
-                _bossa_sil(hk, s + ".trpy")
-        except FileNotFoundError:
-            pass
+        for uz in _UZANTILAR:
+            sfa = s + "SystemFileAssociations\\" + uz
+            _agac_sil(hk, sfa + r"\shell\TurKod.Editor")
+            _bossa_sil(hk, sfa + r"\shell")
+            _bossa_sil(hk, sfa)
+            # Değeri kalmamış boş uzantı anahtarı da gitsin.
+            try:
+                with winreg.OpenKey(hk, s + uz, 0, winreg.KEY_READ) as k:
+                    bos = winreg.QueryInfoKey(k)[1] == 0
+                if bos:
+                    _bossa_sil(hk, s + uz)
+            except FileNotFoundError:
+                pass
     _dosya_turu_bildir()
 
 
@@ -535,3 +547,24 @@ def dosya_iliskisi_kur():
 
 def dosya_iliskisi_kaldir():
     _iliskilendir(False)
+
+
+# TYD oynatıcı (pencereli TYD programlarını çalıştıran Flutter uygulaması):
+# (paketli uygulamada backend'e göre, geliştirmede depo köküne göre) göreli yol.
+TYD_OYNATICI_PAKETLI = "tyd_oynatici/tyd_oynatici.exe"
+TYD_OYNATICI_GELISTIRME = "tyd_oynatici/build/windows/x64/runner/Release/tyd_oynatici.exe"
+# TYD programını Flutter ile derleme (EXE'ye Dönüştür): hedef, derleme çıktısı
+# (proje klasörüne göre) ve komut satırı programının uzantısı.
+TYD_FLUTTER_HEDEF = "windows"
+TYD_FLUTTER_CIKTI = "build/windows/x64/runner/Release"
+TYD_PROGRAM_UZANTISI = ".exe"
+# Flutter programının başka bilgisayarda açılması için yanına konan VC++ çalışma dosyaları
+# (kurulumda TYD oynatıcının yanında bulunur).
+TYD_EK_DOSYALAR = ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")
+# Godot (TYD oyunları): aranacak çalıştırılabilir adlar; çıktısı için konsol sürümü önce.
+GODOT_ADLARI = ("Godot*_console.exe", "Godot*.exe", "godot.exe")
+# Godot indirme paketi (GitHub sürüm sayfasındaki dosya adı; {surum} ör. 4.6.2-stable).
+GODOT_PAKETI = "Godot_v{surum}_win64.exe.zip"
+# Godot dışa aktarma: şablon paketindeki (.tpz) bu sistemin oyun çalıştırıcısı ve hedef adı.
+GODOT_SABLONU = "templates/windows_release_x86_64.exe"
+GODOT_DISA_AKTARMA = "Windows Desktop"

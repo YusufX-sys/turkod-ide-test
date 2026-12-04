@@ -711,8 +711,11 @@ def _yerel_modul_adi(yol, dosya_adi):
         if yol and os.path.isabs(dosya_adi):
             ad = os.path.basename(yol)
             if (ad.endswith(".py") and "runner" not in ad and ad != os.path.basename(dosya_adi)
+                    and not ad.startswith("_tyd_")      # TYD kitaplıkları kullanıcı kodu değil
                     and _tk_gercek_klasor(yol) == _tk_gercek_klasor(dosya_adi)):
-                sonuc = ad[:-3] + ".trpy"
+                # TYD modülleri yanlarına "<ad>.tydmod" işareti bırakır.
+                uzanti = ".tyd" if os.path.exists(yol[:-3] + ".tydmod") else ".trpy"
+                sonuc = ad[:-3] + uzanti
     except Exception:
         sonuc = None
     _TK_YEREL_MODUL_ONBELLEK[anahtar] = sonuc
@@ -968,6 +971,10 @@ def _hata_turu_tr(tur):
         modul = getattr(tur, "__module__", "") or ""
         if modul in ("builtins", "__main__") or modul.endswith("turkce_kod_calisma"):
             return HATA_ISIMLERI.get(ad, ad) if modul == "builtins" else ad
+        if modul.startswith("_tyd_"):      # TYD kitaplıkları: iletinin kendisi Türkçe
+            return {"YapayZekaHatasi": "Yapay Zekâ Hatası", "DosyaHatasi": "Dosya Hatası",
+                    "TarihHatasi": "Tarih Hatası", "InternetHatasi": "İnternet Hatası",
+                    "VeritabaniHatasi": "Veritabanı Hatası"}.get(ad, "Hata")
         kok = modul.split(".")[0]
         gorunen = _KUTUPHANE_GORUNEN_ADLAR.get(kok, kok)
         tr = _tek_tur_tr(tur)
@@ -1399,8 +1406,8 @@ def _hata_detayi(e):
     """Hata nesnesinin Türkçe açıklaması (yazdır(hata) ve [HATA] çıktısı)."""
     tur = type(e)
     modul = getattr(tur, "__module__", "") or ""
-    if modul == "__main__" or modul.endswith("turkce_kod_calisma"):
-        return str(e)  # kullanıcının kendi hata sınıfı: mesajı olduğu gibi
+    if modul == "__main__" or modul.endswith("turkce_kod_calisma") or modul.startswith("_tyd_"):
+        return str(e)  # kullanıcının kendi hata sınıfı / TYD kitaplığı: mesajı olduğu gibi
     try:
         detay = _ozel_aciklama(e)
     except Exception:
@@ -1623,6 +1630,12 @@ RUNNER_ORTAK = RUNNER_ORTAK.replace(
 
 
 RUNNER_KODU = RUNNER_ORTAK + r'''
+# TYD programlarinin calisma kitapligi (yalnizca TYD calistirmasinda klasorde
+# bulunur; TurKod programlarinda etkisi yoktur).
+try:
+    import _tyd_calisma
+except ImportError:
+    pass
 try:
     with open("turkce_kod_calisma.py", "r", encoding="utf-8") as f:
         kod = f.read()

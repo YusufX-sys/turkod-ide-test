@@ -305,13 +305,18 @@ class Hazirlik:
         import io
         with contextlib.redirect_stdout(io.StringIO()):
             try:
-                from .ast_katmani import dogrula
                 from .converter import turkce_kodu_donustur, yerel_modulleri_hazirla
+                from .diller import dil_bul
             except ImportError:
-                from ast_katmani import dogrula
                 from converter import turkce_kodu_donustur, yerel_modulleri_hazirla
+                from diller import dil_bul
 
-        sonuc = dogrula(kod)
+        # Dil dosya uzantısından seçilir (.trpy TürKod, .tyd TYD, .py Python).
+        dil = dil_bul(self.yol)
+        if not dil.calistirilabilir:
+            self.hatalar.append("Bu dosya türü çalıştırılamaz.")
+            return False
+        sonuc = dil.dogrula(kod)
         if not sonuc.basarili:
             self.hatalar.extend(str(h) for h in sonuc.hatalar)
             return False
@@ -327,19 +332,29 @@ class Hazirlik:
             self.hatalar.append(f"Geçici dosyalar yazılamadı: {e}")
             return False
         gecici_sahiplen(self._gecici)
-        # Aynı klasördeki, içe aktarılan .trpy dosyaları da çevrilir.
-        yerel, _yazilan, modul_hatalari = yerel_modulleri_hazirla(
-            kod, self.cwd, self._gecici)
-        if modul_hatalari:
-            self.hatalar.extend(modul_hatalari)
-            self.temizle()
-            return False
-        try:
-            python_kodu = turkce_kodu_donustur(kod, yerel_moduller=yerel)
-        except Exception as e:  # noqa: BLE001 - çevirici hatası kullanıcıya gösterilir
-            self.hatalar.append(f"Çeviri hatası: {e}")
-            self.temizle()
-            return False
+        if dil.hazirla is not None:
+            # TYD: çalışma kitaplığı ve `kullan` edilen dosyalar hazırlanır.
+            python_kodu, hata = dil.hazirla(kod, self.cwd, self._gecici)
+            if python_kodu is None:
+                self.hatalar.append(hata)
+                self.temizle()
+                return False
+        elif dil.kimlik == "turkod":
+            # Aynı klasördeki, içe aktarılan .trpy dosyaları da çevrilir.
+            yerel, _yazilan, modul_hatalari = yerel_modulleri_hazirla(
+                kod, self.cwd, self._gecici)
+            if modul_hatalari:
+                self.hatalar.extend(modul_hatalari)
+                self.temizle()
+                return False
+            try:
+                python_kodu = turkce_kodu_donustur(kod, yerel_moduller=yerel)
+            except Exception as e:  # noqa: BLE001 - çevirici hatası kullanıcıya gösterilir
+                self.hatalar.append(f"Çeviri hatası: {e}")
+                self.temizle()
+                return False
+        else:
+            python_kodu = dil.pythona_cevir(kod, None)
 
         try:
             kod_yolu = os.path.join(self._gecici, "turkce_kod_calisma.py")
@@ -408,6 +423,7 @@ Kod araçları:
 EXE'ye dönüştürme:
   turkod exe_yap <dosya.trpy> [seçenekler]  Programı her bilgisayarda çalışan EXE yapar
   turkod exe_yap --yardim                   EXE seçeneklerini gösterir
+  turkod godot kur | durum | kaldır         TYD oyunları için Godot oyun motorunu yönetir
   turkod kaynak <program.exe> [--kaydet]    EXE'nin TürKod kodunu gösterir (--kaynak-acik ile yapıldıysa)
 
 Diğer:
@@ -542,7 +558,7 @@ def _dosyaya_yaz(yol, icerik):
 def dosya_kontrol(yol, yaz=_yazdir):
     """Sözdizimi denetimi. Çıkış kodu: 0 hatasız, 1 hata."""
     kod = _dosya_oku(yol)
-    sonuc = _cekirdek().syntax_kontrol(kod)
+    sonuc = _cekirdek().syntax_kontrol(kod, yol)
     hatalar = sonuc.get("hatalar") or []
     uyarilar = sonuc.get("uyarilar") or []
     if not hatalar:
@@ -686,6 +702,13 @@ def cli_main(argv):
         neden = platform_katmani.son_terminal_hatasi()
         print("Kabuk penceresi açılamadı." + (f" {neden}" if neden else ""), file=sys.stderr)
         return 1
+    if ilk.lower() == "godot":
+        _konsol_hazirla()
+        try:
+            from . import godot_yoneticisi
+        except ImportError:
+            import godot_yoneticisi
+        return godot_yoneticisi.komut(argv[1:], lambda m="": print(m, flush=True))
     if ilk.lower() in EXE_KOMUTLARI or ilk.lower() in KAYNAK_KOMUTLARI:
         _konsol_hazirla()
         exe = _exe_modulu()

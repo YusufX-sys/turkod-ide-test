@@ -47,6 +47,10 @@ $Dist   = Join-Path $Kok "dist"
 $Cikis  = Join-Path $Dist "TurKod"
 $Flutter = Join-Path $Kok "turkod_flutter"
 $FlutterCikti = Join-Path $Flutter "build\windows\x64\runner\Release"
+# TYD oynatıcı: pencereli TYD programlarını çalıştıran ayrı Flutter uygulaması
+# (paketlenince backend\tyd_oynatici\; EXE derleme şablonu backend\tyd_oynatici_kaynak\).
+$Oynatici = Join-Path $Kok "tyd_oynatici"
+$OynaticiCikti = Join-Path $Oynatici "build\windows\x64\runner\Release"
 
 function Adim($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 
@@ -126,6 +130,15 @@ if ($SadeceInno) {
     Remove-Item -Recurse -Force (Join-Path $FlutterWinBuild "x64\runner\Release\data\flutter_assets") -ErrorAction SilentlyContinue
     Push-Location $Flutter
     try { Calistir "flutter" @("build", "windows", "--release") } finally { Pop-Location }
+    # TYD oynatıcı (simgesi TürKod'un program simgesi).
+    $onceki = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    & python (Join-Path $Kok "ikon_kucult.py") (Join-Path $Kok "turkod_ide\editor-logo.ico") (Join-Path $Oynatici "windows\runner\resources\app_icon.ico")
+    if ($LASTEXITCODE -ne 0) { Write-Warning "TYD oynatıcı simgesi üretilemedi; mevcut dosya kullanılacak." }
+    $ErrorActionPreference = $onceki; $global:LASTEXITCODE = 0
+    Get-ChildItem -Path (Join-Path $Oynatici "build\windows") -Recurse -Filter "Runner.res" -ErrorAction SilentlyContinue |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+    Push-Location $Oynatici
+    try { Calistir "flutter" @("build", "windows", "--release") } finally { Pop-Location }
 
     # --- 2. PyInstaller (onedir) --------------------------------------------
     Adim "2/7 PyInstaller onedir"
@@ -188,6 +201,14 @@ if ($SadeceInno) {
     # ~110 MB) pakete girmesin: release uygulama yalnızca data\app.so'yu kullanır.
     Remove-Item (Join-Path $Cikis "data\flutter_assets\kernel_blob.bin") -Force -ErrorAction SilentlyContinue
     Copy-Item (Join-Path $Dist "backend") (Join-Path $Cikis "backend") -Recurse -Force
+    # TYD oynatıcı ve EXE derleme şablonu (backend'in yanında aranır: platform_katmani,
+    # tyd_exe.sablon_dizini). Manifest backend\ altını kapsadığı için ikisi de imzalanır.
+    $OynaticiHedef = Join-Path $Cikis "backend\tyd_oynatici"
+    New-Item -ItemType Directory -Path $OynaticiHedef -Force | Out-Null
+    Copy-Item "$OynaticiCikti\*" $OynaticiHedef -Recurse -Force
+    Remove-Item (Join-Path $OynaticiHedef "data\flutter_assets\kernel_blob.bin") -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path (Join-Path $OynaticiHedef "tyd_oynatici.exe"))) { throw "TYD oynatıcı pakete konamadı." }
+    Calistir "python" @((Join-Path $Kok "tools\tyd_sablon_kopyala.py"), (Join-Path $Cikis "backend\tyd_oynatici_kaynak"), "windows")
     # Lisans, sorumluluk reddi, üçüncü taraf lisansları ve öğrenme kitabı
     # (Öğren / Yardım menüleri ve Yardım -> Lisanslar bunları <kurulum>\belgeler\ altında arar).
     $Belgeler = Join-Path $Kok "belgeler"
@@ -202,6 +223,7 @@ if ($SadeceInno) {
     if ($VcCrtDizini -and (Test-Path $VcCrtDizini)) {
         foreach ($dll in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
             Copy-Item (Join-Path $VcCrtDizini $dll) $Cikis -Force   # Flutter exe için app-local VC++ runtime
+            Copy-Item (Join-Path $VcCrtDizini $dll) (Join-Path $Cikis "backend\tyd_oynatici") -Force   # TYD oynatıcı için de
         }
     } else {
         Write-Warning "VC++ runtime DLL'leri eklenmedi; temiz makinede Flutter exe açılmayabilir."
@@ -216,7 +238,8 @@ if ($SadeceInno) {
     } else {
         $hedef = @(Get-ChildItem $Cikis -Filter *.exe -File | ForEach-Object FullName) +
                  @(Join-Path $Cikis "backend\turkod_backend.exe") +
-                 @(Join-Path $Cikis "backend\turkod.exe")
+                 @(Join-Path $Cikis "backend\turkod.exe") +
+                 @(Join-Path $Cikis "backend\tyd_oynatici\tyd_oynatici.exe")
     }
     Imzala $hedef
     if (-not $ImzasizTest) {

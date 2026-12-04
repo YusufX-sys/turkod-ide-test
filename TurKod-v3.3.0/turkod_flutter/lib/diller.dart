@@ -1,0 +1,175 @@
+/// Dil kaydı (arayüz tarafı): bir sekmenin hangi dille işleneceğini dosya
+/// uzantısından seçer. Arka uçtaki `turkod_ide/diller` ile aynı kurallar:
+/// kaydedilmemiş sekmeler TürKod; tanınmayan dosyalar ("duz") renklendirilmez,
+/// denetlenmez, çalıştırılmaz.
+library;
+
+class Dil {
+  final String kimlik;
+  final String ad;
+  final List<String> uzantilar;
+  final String? yorumIsareti;
+  final bool renklendir;
+  final bool denetle;
+  final bool calistirilabilir;
+
+  const Dil({
+    required this.kimlik,
+    required this.ad,
+    required this.uzantilar,
+    required this.yorumIsareti,
+    required this.renklendir,
+    required this.denetle,
+    required this.calistirilabilir,
+  });
+}
+
+const turkodDili = Dil(
+  kimlik: 'turkod',
+  ad: 'TürKod',
+  uzantilar: ['.trpy'],
+  yorumIsareti: '#',
+  renklendir: true,
+  denetle: true,
+  calistirilabilir: true,
+);
+
+/// Python dosyaları çevrilmeden denetlenir ve çalıştırılır; TürKod
+/// kelimeleriyle boyanmaz.
+const pythonDili = Dil(
+  kimlik: 'python',
+  ad: 'Python',
+  uzantilar: ['.py', '.pyw'],
+  yorumIsareti: '#',
+  renklendir: false,
+  denetle: true,
+  calistirilabilir: true,
+);
+
+const duzDil = Dil(
+  kimlik: 'duz',
+  ad: 'Düz metin',
+  uzantilar: [],
+  yorumIsareti: null,
+  renklendir: false,
+  denetle: false,
+  calistirilabilir: false,
+);
+
+/// TYD: TürKod IDE'nin ikinci dili (Türkçe Yazılım Dili).
+const tydDili = Dil(
+  kimlik: 'tyd',
+  ad: 'TYD',
+  uzantilar: ['.tyd'],
+  yorumIsareti: '--',
+  renklendir: true,
+  denetle: true,
+  calistirilabilir: true,
+);
+
+const diller = [turkodDili, pythonDili, tydDili];
+
+String? _uzanti(String ad) {
+  final nokta = ad.lastIndexOf('.');
+  if (nokta <= 0) return null;
+  return ad.substring(nokta).toLowerCase();
+}
+
+Dil dilBul(String path) {
+  if (path.isEmpty) return turkodDili;
+  if (path.startsWith('untitled:')) {
+    // Kaydedilmemiş sekme ("untitled:Adsız-3.tyd"): adın uzantısı varsa o dil.
+    final u = _uzanti(path.substring('untitled:'.length));
+    for (final d in diller) {
+      if (u != null && d.uzantilar.contains(u)) return d;
+    }
+    return turkodDili;
+  }
+  final u = _uzanti(path.replaceAll('\\', '/').split('/').last);
+  if (u == null) return duzDil;
+  for (final d in diller) {
+    if (d.uzantilar.contains(u)) return d;
+  }
+  return duzDil;
+}
+
+// ---------------------------------------------------------------------------
+// TYD renklendirme (satır satır, eşzamanlı). Anahtar sözcükler arka uçtaki
+// turkod_ide/tyd/sozcuk.py ANAHTARLAR listesiyle aynıdır (test denetler).
+// ---------------------------------------------------------------------------
+
+const tydAnahtarlar = [
+  'eğer', 'değilse', 'iken', 'kez', 'tekrarla', 'içindeki', 'her', 'için', 'dur',
+  'sonraki', 'komut', 'ver', 'hesapla', 'kullan', 'olarak', 've',
+  'veya', 'değil', 'doğru', 'yanlış', 'yok', 'yazdır', 'pencere', 'stil', 'tema', 'öğe',
+];
+
+const tydTurler = ['sayı', 'yazı', 'mantık', 'liste', 'herhangi'];
+
+const tydYerlesikler = [
+  'uzunluk', 'liste', 'sayıya', 'yazıya', 'girdi', 'rastgele', 'aralık',
+  'yuvarla', 'mutlak', 'en_büyük', 'en_küçük', 'toplam',
+  // ekran öğeleri ve olaylar (pencere bloğunda)
+  'düğme', 'giriş', 'onay', 'resim', 'sütun', 'satır', 'kutu',
+  'tıklanınca', 'değişince', 'gönderilince',
+];
+
+String _asciiKatla(String s) {
+  const tablo = {
+    'ç': 'c', 'ğ': 'g', 'ı': 'i', 'ö': 'o', 'ş': 's', 'ü': 'u',
+    'Ç': 'C', 'Ğ': 'G', 'İ': 'I', 'Ö': 'O', 'Ş': 'S', 'Ü': 'U',
+  };
+  return s.split('').map((c) => tablo[c] ?? c).join();
+}
+
+final Set<String> _tydAnahtarKumesi = {
+  ...tydAnahtarlar,
+  ...tydAnahtarlar.map(_asciiKatla),
+};
+
+/// Renklendirme parçası: [bas, son) aralığı ve türü
+/// (anahtar, yazi, sayi, not, tur, yerlesik, islev, isaret, duz).
+class TydParca {
+  final int bas;
+  final int son;
+  final String tur;
+  const TydParca(this.bas, this.son, this.tur);
+}
+
+final RegExp _tydDesen = RegExp(
+  r'(--(?=\s|$).*)|("(?:[^"\\]|\\.)*"?)|(\d[\d_]*(?:\.\d[\d_]*)?)'
+  r'|([A-Za-z_À-ɏ][A-Za-z0-9_À-ɏ]*)'
+  r'|(<>|<=|>=|[-+*/%=<>(),.:])',
+  unicode: true,
+);
+
+List<TydParca> tydParcalari(String satir) {
+  final sonuc = <TydParca>[];
+  for (final m in _tydDesen.allMatches(satir)) {
+    String tur;
+    if (m.group(1) != null) {
+      tur = 'not';
+    } else if (m.group(2) != null) {
+      tur = 'yazi';
+    } else if (m.group(3) != null) {
+      tur = 'sayi';
+    } else if (m.group(4) != null) {
+      final k = m.group(4)!;
+      if (_tydAnahtarKumesi.contains(k)) {
+        tur = 'anahtar';
+      } else if (tydTurler.contains(k)) {
+        tur = 'tur';
+      } else if (tydYerlesikler.contains(k)) {
+        tur = 'yerlesik';
+      } else if (m.end < satir.length && satir[m.end] == '(') {
+        tur = 'islev';
+      } else {
+        tur = 'duz';
+      }
+    } else {
+      tur = 'isaret';
+    }
+    sonuc.add(TydParca(m.start, m.end, tur));
+  }
+  return sonuc;
+}

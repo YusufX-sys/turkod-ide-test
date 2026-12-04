@@ -1,0 +1,442 @@
+"""TYD → Dart üretici (EXE'ye Dönüştür için).
+
+Denetlenmiş ağaçtan tek bir `main.dart` üretir. Değer anlamı TYD oynatıcının
+çalışma kitaplığındaki (tyd_oynatici/lib/yorumlayici.dart) `tyd...` işlevleriyle
+sağlanır; pencereli programın ekranı oynatıcının çizicisiyle (cizici.dart) çizilir.
+Böylece IDE'de oynatıcıyla çalışan program ile derlenen program aynı davranır.
+
+Adlar: program değerleri ve yerel adlar `v_`, komutlar `k_`, hesaplanan değerler
+`h_` (her okunuşta yeniden hesaplanan getter), stiller `s_` önekini alır; Türkçe
+harfler `$<onaltılık>$` biçiminde kodlanır (Dart adları ASCII'dir).
+"""
+from typing import List, Optional, Set
+
+from . import arayuz_sozluk as AS
+from .agac import Dugum
+from .denetci import YERLESIKLER, Bilgi
+from .uretici import _yerel_atamalar
+
+
+def _kodla(ad: str) -> str:
+    return "".join(c if (c.isascii() and (c.isalnum() or c == "_")) else f"${ord(c):x}$"
+                   for c in ad)
+
+
+def dart_yazi(metin: str) -> str:
+    kacis = {"\\": "\\\\", "'": "\\'", "$": "\\$", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+    return "'" + "".join(kacis.get(c, c) for c in metin) + "'"
+
+
+def _sayi(deger) -> str:
+    if isinstance(deger, float):
+        r = repr(deger)
+        return r if ("." in r or "e" in r) else r + ".0"
+    return str(deger)
+
+
+class DartUretici:
+    def __init__(self, agac: Dugum, bilgi: Bilgi):
+        self.agac = agac
+        self.b = bilgi
+        self.yereller: List[Set[str]] = []   # iç içe yerel ad kümeleri
+        self.sayac = 0
+
+    # ----------------------------------------------------------- adlar
+    def _yeni(self, onek="_t"):
+        self.sayac += 1
+        return f"{onek}{self.sayac}"
+
+    def yerel_mi(self, ad):
+        return any(ad in k for k in self.yereller)
+
+    def ad(self, ad: str) -> str:
+        if self.yerel_mi(ad):
+            return "v_" + _kodla(ad)
+        if ad in self.b.hesaplananlar:
+            return "h_" + _kodla(ad)
+        if ad in self.b.program_degerleri or ad in self.b.baglar:
+            return "v_" + _kodla(ad)
+        if ad in self.b.islevler:
+            return "k_" + _kodla(ad)
+        if ad in YERLESIKLER:
+            return f"tydYerlesikler[{dart_yazi(ad)}]"
+        return "v_" + _kodla(ad)
+
+    # ----------------------------------------------------------- ifadeler
+    def ifade(self, d: Dugum) -> str:
+        t = d.tur
+        if t == "Sayi":
+            return _sayi(d.deger)
+        if t == "Yazi":
+            return dart_yazi(d.deger)
+        if t == "Sabit":
+            return {True: "true", False: "false", None: "null"}[d.deger]
+        if t == "Ad":
+            return self.ad(d.ad)
+        if t == "Paren":
+            return f"({self.ifade(d.ic)})"
+        if t == "Tekli":
+            return f"tyd{'Eksi' if d.op == '-' else 'Degil'}({self.ifade(d.ic)})"
+        if t == "Ikili":
+            if d.op in ("ve", "veya"):
+                return (f"(tydKosul({self.ifade(d.sol)}) {'&&' if d.op == 've' else '||'} "
+                        f"tydKosul({self.ifade(d.sag)}))")
+            return f"tydIslem({dart_yazi(d.op)}, {self.ifade(d.sol)}, {self.ifade(d.sag)})"
+        if t == "Cagri":
+            h = d.hedef
+            komut = (h.tur == "Ad" and not self.yerel_mi(h.ad) and h.ad in self.b.islevler
+                     and h.ad not in self.b.program_degerleri)
+            if d.adli and not komut:
+                raise ValueError("Adlı girdiler EXE'de yalnızca kendi komutlarında kullanılabilir.")
+            if komut:
+                f = self.b.islevler[h.ad]
+                parcalar = [self.ifade(a) for a in d.argumanlar]
+                adli = {ab.metin: a for ab, a in (d.adli or [])}
+                if adli:
+                    for g in f.girdiler[len(parcalar):]:
+                        parcalar.append(self.ifade(adli[g.ad]) if g.ad in adli else "tydYok")
+                    while parcalar and parcalar[-1] == "tydYok":
+                        parcalar.pop()
+                return f"k_{_kodla(h.ad)}({', '.join(parcalar)})"
+            arg = ", ".join(self.ifade(a) for a in d.argumanlar)
+            return f"tydCagir({self.ifade(h)}, [{arg}])"
+        if t == "Uye":
+            return f"tydUye({self.ifade(d.nesne)}, {dart_yazi(d.ad)})"
+        raise ValueError(f"Çevrilemeyen düğüm: {t}")
+
+    def kosul(self, d: Dugum) -> str:
+        return f"tydKosul({self.ifade(d)})"
+
+    # ----------------------------------------------------------- deyimler
+    def govde(self, deyimler, g: int, olayda=False) -> List[str]:
+        satirlar = []
+        for d in deyimler:
+            satirlar += self.deyim(d, g, olayda)
+        return satirlar
+
+    def deyim(self, d: Dugum, g: int, olayda=False) -> List[str]:
+        t = d.tur
+        i = "  " * g
+        satir = d.ilk().satir if d.ilk() else 0
+        on = f"{i}tydSatir = {satir};"
+        if t == "Atama":
+            h = d.hedef
+            if h.tur != "Ad":
+                return [on, f"{i}throw TydHata('Bu değer değiştirilemiyor.');"]
+            return [on, f"{i}{self.ad(h.ad)} = {self.ifade(d.deger)};"]
+        if t in ("Hesapla", "Islev", "Tema", "Stil", "Pencere", "OgeTanim"):
+            return []                                # üst düzeyde tanımlanır
+        if t == "Yazdir":
+            return [on, f"{i}tydYazdir([{', '.join(self.ifade(x) for x in d.degerler)}]);"]
+        if t == "Dondur":
+            if olayda:
+                ek = [f"{i}{self.ifade(d.deger)};"] if d.deger is not None else []
+                return [on] + ek + [f"{i}return;"]
+            return [on, f"{i}return {self.ifade(d.deger) if d.deger is not None else 'null'};"]
+        if t == "Dur":
+            return [f"{i}break;"]
+        if t == "Sonraki":
+            return [f"{i}continue;"]
+        if t == "IfadeDeyim":
+            return [on, f"{i}{self.ifade(d.ifade)};"]
+        if t == "Eger":
+            sonuc = [on]
+            for n, (kosul, govde) in enumerate(d.kollar):
+                if kosul is None:
+                    sonuc.append(f"{i}}} else {{")
+                else:
+                    bas = "if" if n == 0 else "} else if"
+                    sonuc.append(f"{i}{bas} ({self.kosul(kosul)}) {{")
+                sonuc += self.govde(govde.deyimler, g + 1, olayda)
+            sonuc.append(f"{i}}}")
+            return sonuc
+        if t == "Tekrar":
+            s = self._yeni("_i")
+            return ([on, f"{i}for (var {s} = 0, {s}n = tydKez({self.ifade(d.sayi)}); "
+                     f"{s} < {s}n; {s}++) {{"]
+                    + self.govde(d.govde.deyimler, g + 1, olayda) + [f"{i}}}"])
+        if t == "Her":
+            e = self._yeni("_e")
+            return ([on, f"{i}for (final {e} in tydGez({self.ifade(d.liste)})) {{",
+                     f"{i}  {self.ad(d.degisken)} = {e};"]
+                    + self.govde(d.govde.deyimler, g + 1, olayda) + [f"{i}}}"])
+        if t == "Iken":
+            return ([on, f"{i}while ({self.kosul(d.kosul)}) {{"]
+                    + self.govde(d.govde.deyimler, g + 1, olayda) + [f"{i}}}"])
+        if t == "Kullan":
+            raise ValueError("kullan ile kullanılan dosyalar EXE'ye henüz dönüştürülemiyor; "
+                             "kodu aynı dosyaya yazın.")
+        if t == "KullanAlan":
+            raise ValueError("Yapay zekâ, hazır kitaplık ve Python kapısı kullanan programlar EXE'ye henüz "
+                             "dönüştürülemiyor.")
+        raise ValueError(f"Çevrilemeyen deyim: {t}")
+
+    # ----------------------------------------------------------- tanımlar
+    def komut(self, d: Dugum) -> List[str]:
+        globaller = set(self.b.islev_globalleri.get(id(d), []))
+        zorunlu = [g for g in d.girdiler if g.varsayilan is None]
+        secimli = [g for g in d.girdiler if g.varsayilan is not None]
+        parametreler = ", ".join(f"Object? v_{_kodla(g.ad)}" for g in zorunlu)
+        if secimli:
+            ek = ", ".join(f"Object? v_{_kodla(g.ad)} = tydYok" for g in secimli)
+            parametreler = f"{parametreler}, [{ek}]" if parametreler else f"[{ek}]"
+        girdi_adlari = {g.ad for g in d.girdiler}
+        yereller = (_yerel_atamalar(d.govde, globaller) - girdi_adlari)
+        satirlar = [f"Object? k_{_kodla(d.ad)}({parametreler}) {{"]
+        for g in secimli:
+            satirlar.append(f"  if (identical(v_{_kodla(g.ad)}, tydYok)) "
+                            f"v_{_kodla(g.ad)} = {self.ifade(g.varsayilan)};")
+        for y in sorted(yereller):
+            satirlar.append(f"  Object? v_{_kodla(y)};")
+        self.yereller.append(girdi_adlari | yereller)
+        satirlar += self.govde(d.govde.deyimler, 1)
+        self.yereller.pop()
+        satirlar += ["  return null;", "}", ""]
+        return satirlar
+
+    def ayar_haritasi(self, ayarlar, tablo=None) -> str:
+        parcalar = []
+        for a in ayarlar:
+            if a.ad == "stil" and a.sabit:
+                parcalar.insert(0, f"...s_{_kodla(a.sabit)}()")
+        for a in ayarlar:
+            if a.ad == "stil":
+                continue
+            anahtar = dart_yazi(a.ad)
+            if a.deger is None:
+                parcalar.append(f"{anahtar}: true")
+                continue
+            secenekler = AS.RENKLER.keys() | set(AS.HIZALAR) | set(AS.DIKEYLER)
+            if a.sabit is not None and a.sabit in secenekler and not self.yerel_mi(a.sabit) \
+                    and a.sabit not in self.b.program_degerleri:
+                parcalar.append(f"{anahtar}: {dart_yazi(a.sabit)}")
+            else:
+                parcalar.append(f"{anahtar}: {self.ifade(a.deger)}")
+        return "<String, Object?>{" + ", ".join(parcalar) + "}"
+
+    # ----------------------------------------------------------- ekran
+    def ekran(self, ogeler, liste: str, g: int) -> List[str]:
+        i = "  " * g
+        sonuc = []
+        for d in ogeler:
+            t = d.tur
+            satir = d.ilk().satir if d.ilk() else 0
+            sonuc.append(f"{i}tydSatir = {satir};")
+            if t == "Oge":
+                sonuc += self.oge(d, liste, g)
+            elif t == "OgeCagri":
+                tanim = self.b.ogeler[d.ad]
+                icerik = "const <SanalOge>[]"
+                if d.govde is not None:
+                    icerik = self._yeni("_c")
+                    sonuc.append(f"{i}final {icerik} = <SanalOge>[];")
+                    sonuc += self.ekran(d.govde.deyimler, icerik, g)
+                parcalar = [icerik] + [self.ifade(a) for a in d.cagri.argumanlar]
+                adli = {ab.metin: a for ab, a in (d.cagri.adli or [])}
+                for gi in tanim.girdiler[len(d.cagri.argumanlar):]:
+                    parcalar.append(self.ifade(adli[gi.ad]) if gi.ad in adli else "tydYok")
+                while parcalar[-1] == "tydYok":
+                    parcalar.pop()
+                sonuc.append(f"{i}{liste}.addAll(o_{_kodla(d.ad)}({', '.join(parcalar)}));")
+            elif t == "Icerik":
+                sonuc.append(f"{i}{liste}.addAll(icerik);")
+            elif t == "EkranEger":
+                for n, (kosul, govde) in enumerate(d.kollar):
+                    if kosul is None:
+                        sonuc.append(f"{i}}} else {{")
+                    else:
+                        bas = "if" if n == 0 else "} else if"
+                        sonuc.append(f"{i}{bas} ({self.kosul(kosul)}) {{")
+                    sonuc += self.ekran(govde.deyimler, liste, g + 1)
+                sonuc.append(f"{i}}}")
+            elif t == "EkranHer":
+                self.yereller.append({d.degisken})
+                sonuc.append(f"{i}for (var v_{_kodla(d.degisken)} in "
+                             f"tydGez({self.ifade(d.liste)})) {{")
+                sonuc += self.ekran(d.govde.deyimler, liste, g + 1)
+                sonuc.append(f"{i}}}")
+                self.yereller.pop()
+            elif t == "EkranTekrar":
+                s = self._yeni("_i")
+                sonuc.append(f"{i}for (var {s} = 0, {s}n = tydKez({self.ifade(d.sayi)}); "
+                             f"{s} < {s}n; {s}++) {{")
+                sonuc += self.ekran(d.govde.deyimler, liste, g + 1)
+                sonuc.append(f"{i}}}")
+        return sonuc
+
+    def oge(self, d: Dugum, liste: str, g: int) -> List[str]:
+        i = "  " * g
+        satir = d.ilk().satir
+        cocuklar = [c for c in (d.govde.deyimler if d.govde else []) if c.tur != "Olay"]
+        olaylar = [c for c in (d.govde.deyimler if d.govde else []) if c.tur == "Olay"]
+        sonuc = []
+        c_ad = None
+        if cocuklar:
+            c_ad = self._yeni("_c")
+            sonuc.append(f"{i}final {c_ad} = <SanalOge>[];")
+            sonuc += self.ekran(cocuklar, c_ad, g)
+            sonuc.append(f"{i}tydSatir = {satir};")
+        deger = self.ifade(d.deger) if d.deger is not None else "null"
+        argumanlar = [dart_yazi(d.ad), deger, self.ayar_haritasi(d.ayarlar)]
+        if c_ad:
+            argumanlar.append(f"cocuklar: {c_ad}")
+        if olaylar:
+            parcalar = []
+            for o in olaylar:
+                globaller = set(self.b.islev_globalleri.get(id(o), []))
+                yereller = _yerel_atamalar(o.govde, globaller) - {
+                    a for k in self.yereller for a in k}
+                govde = [f"{i}    Object? v_{_kodla(y)};" for y in sorted(yereller)]
+                self.yereller.append(yereller)
+                govde += self.govde(o.govde.deyimler, g + 2, olayda=True)
+                self.yereller.pop()
+                parcalar.append(f"{dart_yazi(o.ad)}: () {{\n" + "\n".join(govde) + f"\n{i}  }}")
+            argumanlar.append("olaylar: {\n" + f"{i}  " + f",\n{i}  ".join(parcalar) + "\n" + i + "}")
+        if d.deger is not None and d.deger.tur == "Ad" and d.deger.ad in self.b.baglar:
+            argumanlar.append(f"bag: (v) {{ {self.ad(d.deger.ad)} = v; }}")
+        argumanlar += [f"satir: {satir}", f"sira: {liste}.length"]
+        sonuc.append(f"{i}{liste}.add(SanalOge({', '.join(argumanlar)}));")
+        return sonuc
+
+    def oge_tanimi(self, d: Dugum) -> List[str]:
+        """öğe Ad(girdiler): → List<SanalOge> o_Ad(icerik, girdiler...) (çağıranın alt öğeleri
+        "icerik" olarak gelir; varsayılan değerli girdiler isteğe bağlıdır)."""
+        zorunlu = [g for g in d.girdiler if g.varsayilan is None]
+        secimli = [g for g in d.girdiler if g.varsayilan is not None]
+        params = ["List<SanalOge> icerik"] + [f"Object? v_{_kodla(g.ad)}" for g in zorunlu]
+        if secimli:
+            params.append("[" + ", ".join(f"Object? v_{_kodla(g.ad)} = tydYok" for g in secimli) + "]")
+        out = [f"List<SanalOge> o_{_kodla(d.ad)}({', '.join(params)}) {{"]
+        for g in secimli:
+            out.append(f"  if (identical(v_{_kodla(g.ad)}, tydYok)) "
+                       f"v_{_kodla(g.ad)} = {self.ifade(g.varsayilan)};")
+        out.append("  final _c0 = <SanalOge>[];")
+        self.yereller.append({g.ad for g in d.girdiler})
+        out += self.ekran(d.govde.deyimler, "_c0", 1)
+        self.yereller.pop()
+        out += ["  return _c0;", "}", ""]
+        return out
+
+    # ----------------------------------------------------------- dosya
+    def uret(self, pencereli: bool, sonda_bekle: bool = False) -> str:
+        deyimler = self.agac.deyimler
+        out = ["// TürKod tarafından TYD programından üretildi; elle değiştirmeyin.",
+               "// ignore_for_file: non_constant_identifier_names, unused_local_variable, "
+               "dead_code, unnecessary_this, unused_element, prefer_final_locals",
+               "import 'dart:convert';",
+               "import 'dart:io';",
+               ""]
+        if pencereli:
+            out += ["import 'package:flutter/material.dart';", "",
+                    "import 'cizici.dart';"]
+        else:
+            out.append("import 'dart:ffi';")
+        out += ["import 'yorumlayici.dart';", ""]
+        for ad in sorted(self.b.program_degerleri | self.b.baglar):
+            out.append(f"Object? v_{_kodla(ad)};")
+        out.append("")
+        for d in deyimler:
+            if d.tur == "Hesapla":
+                out.append(f"Object? get h_{_kodla(d.ad)} => {self.ifade(d.deger)};")
+            elif d.tur == "Islev":
+                out += self.komut(d)
+            elif d.tur == "Stil":
+                out.append(f"Map<String, Object?> s_{_kodla(d.ad)}() => "
+                           f"{self.ayar_haritasi(d.ayarlar)};")
+            elif d.tur == "OgeTanim":
+                out += self.oge_tanimi(d)
+        out += ["", "void _program() {"] + self.govde(deyimler, 1) + ["}", ""]
+        if pencereli:
+            out += self._ekran_sinifi() + _PENCERELI_MAIN.splitlines()
+        else:
+            out += _KONSOL_MAIN.replace("SONDA_BEKLE", "true" if sonda_bekle else "false") \
+                .splitlines()
+        return "\n".join(out) + "\n"
+
+    def _ekran_sinifi(self) -> List[str]:
+        tema = next((d for d in self.agac.deyimler if d.tur == "Tema"), None)
+        pencere = next(d for d in self.agac.deyimler if d.tur == "Pencere")
+        out = ["class _Ekran implements EkranKaynagi {",
+               "  @override",
+               f"  String get temaAdi => {dart_yazi(tema.ad if tema else 'canlı')};",
+               "  @override",
+               "  Map<String, Object?> temaAyarlari() => "
+               f"{self.ayar_haritasi(tema.ayarlar) if tema else '{}'};",
+               "  @override",
+               f"  Map<String, Object?> pencereAyarlari() => {self.ayar_haritasi(pencere.ayarlar)};",
+               "  @override",
+               "  List<SanalOge> ogeler() {",
+               "    final _c0 = <SanalOge>[];"]
+        out += self.ekran(pencere.govde.deyimler, "_c0", 2)
+        out += ["    return _c0;", "  }", "}", ""]
+        return out
+
+
+_KONSOL_MAIN = r"""void _utf8Konsol() {
+  if (!Platform.isWindows) return;
+  try {
+    final k = DynamicLibrary.open('kernel32.dll');
+    final f = k.lookupFunction<Int32 Function(Uint32), int Function(int)>('SetConsoleOutputCP');
+    final g = k.lookupFunction<Int32 Function(Uint32), int Function(int)>('SetConsoleCP');
+    f(65001);
+    g(65001);
+  } catch (_) {}
+}
+
+void main() {
+  _utf8Konsol();
+  tydGirdi = (soru) {
+    stdout.write(soru);
+    return stdin.readLineSync(encoding: utf8) ?? '';
+  };
+  try {
+    _program();
+  } catch (e) {
+    final h = e is TydHata ? e : TydHata('Beklenmedik bir sorun: $e');
+    if (h.satir == 0) h.satir = tydSatir;
+    stderr.writeln('Hata (${h.satir}. satır): ${h.mesaj}');
+    exitCode = 1;
+  }
+  if (SONDA_BEKLE) {
+    stdout.write('\nKapatmak için Enter tuşuna basın...');
+    stdin.readLineSync();
+  }
+}"""
+
+_PENCERELI_MAIN = r"""void _hataPenceresi(String ileti) {
+  runApp(MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('Program çalışırken bir sorun çıktı.\n\n$ileti',
+              style: const TextStyle(fontSize: 16)),
+        ),
+      ),
+    ),
+  ));
+}
+
+void main() {
+  try {
+    _program();
+  } catch (e) {
+    final h = e is TydHata ? e : TydHata('Beklenmedik bir sorun: $e');
+    if (h.satir == 0) h.satir = tydSatir;
+    _hataPenceresi(h.toString());
+    return;
+  }
+  runApp(MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: TydPencere(
+      kaynak: _Ekran(),
+      dizin: File(Platform.resolvedExecutable).parent.path,
+      hataBildir: (h) => stderr.writeln('Hata (${h.satir}. satır): ${h.mesaj}'),
+    ),
+  ));
+}"""
+
+
+def darta(agac: Dugum, bilgi: Bilgi, sonda_bekle: bool = False) -> str:
+    return DartUretici(agac, bilgi).uret(bool(bilgi.pencereler), sonda_bekle)

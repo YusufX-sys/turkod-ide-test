@@ -1,0 +1,587 @@
+"""Öğrenme kipi: TYD'yi adım adım öğreten görevler ve denetimleri.
+
+Her görevin bir anlatımı, başlangıç kodu, ipuçları ve çözümü vardır. Çocuk kodu
+yazıp "Denetle"ye basınca kod TürKod'un kendi çalıştırma yoluyla (calistirici.Hazirlik)
+ayrı bir süreçte, süre sınırıyla çalıştırılır; çıktı ve kodun yapısı görevin
+kurallarıyla karşılaştırılır. Pencereli ve oyun görevleri çalıştırılmaz, yalnızca
+yapıları denetlenir (pencere açılmasın).
+
+İlerleme ve görev dosyaları: <veri klasörü>/ogrenme/ (ilerleme.json, <kimlik>.tyd).
+Görevler kitabın Bölüm 22'sini izler ("kitap" alanı sayfa başlığıdır; sayfa
+numarası kodi_kilavuz'dan bulunur). tests/test_ogrenme.py her çözümün kendi
+denetiminden geçtiğini sınar.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+
+try:
+    from . import platform_katmani
+except ImportError:  # pragma: no cover
+    import platform_katmani  # type: ignore
+
+# --------------------------------------------------------------------- görevler
+# kurallar:
+#   cikti: beklenen çıktı satırları (tam)          icerir: çıktıda geçmesi gereken yazılar
+#   kullanir: koddaki düğüm türleri ("Tekrar", "Her", "Iken", "Eger", "Islev", "Dondur",
+#             "Hesapla", "EkranEger", "Pencere", "Olay") ya da "op:*", "uye:ekle", "alan:oyun",
+#             "komut:her_kare", "oge:düğme:Artır", "baslik:Sayaç"
+#   en_cok: {"Yazdir": 1} gibi en çok sayılar      degistir: [({ad: değer}, [çıktı]), ...]
+#   calistirma: False → yalnızca yapı denetlenir (pencere, oyun)
+GOREVLER = [
+    # ------------------------------------------------------------- İlk adımlar
+    {
+        "kimlik": "merhaba", "unite": "İlk adımlar", "baslik": "Merhaba Dünya",
+        "kitap": "İlk TYD programın",
+        "anlatim": "Her programcının ilk işi dünyaya merhaba demektir! `yazdır` komutu "
+                   "ekrana bir şey yazar.\n\n**Görev:** Ekrana tam olarak `Merhaba Dünya!` yazdır.",
+        "baslangic": "-- İlk programım: aşağıya yaz\n",
+        "kurallar": {"cikti": ["Merhaba Dünya!"]},
+        "ipuclari": ["`yazdır` komutunu kullan.",
+                     "Yazılar çift tırnak içinde olur: `\"Merhaba Dünya!\"`"],
+        "cozum": "yazdır \"Merhaba Dünya!\"\n",
+    },
+    {
+        "kimlik": "carpim", "unite": "İlk adımlar", "baslik": "Bilgisayar hesap yapsın",
+        "kitap": "İlk TYD programın",
+        "anlatim": "`yazdır` virgülle ayrılmış birkaç şeyi yan yana yazar; hesapları da "
+                   "kendisi yapar.\n\n**Görev:** Ekrana `10 x 7 = 70` yazdır. Ama 70'i sen "
+                   "yazma, bilgisayar `10 * 7` ile hesaplasın!",
+        "baslangic": "",
+        "kurallar": {"cikti": ["10 x 7 = 70"], "kullanir": ["op:*"]},
+        "ipuclari": ["Çarpma işareti yıldızdır: `10 * 7`.",
+                     "Önce yazıyı, sonra virgülle hesabı yaz: `yazdır \"10 x 7 =\", ...`"],
+        "cozum": "yazdır \"10 x 7 =\", 10 * 7\n",
+    },
+    {
+        "kimlik": "degerler", "unite": "İlk adımlar", "baslik": "Değerlere isim ver",
+        "kitap": "Değerler ve hesaplar",
+        "anlatim": "Bir değere isim verip onu sonra kullanabilirsin: `ad = \"Ece\"`. "
+                   "Yazıları `+` ile birleştirirsin.\n\n**Görev:** `ad` ve `yaş` değerlerini "
+                   "kullanarak ekrana `Ece 9 yaşında` yazdır.",
+        "baslangic": "ad = \"Ece\"\nyaş = 9\n",
+        "kurallar": {"cikti": ["Ece 9 yaşında"], "kullanir": ["ad:ad", "ad:yaş"]},
+        "ipuclari": ["`ad` ve `yaş` adlarını `yazdır` satırında kullan, \"Ece\" yazma.",
+                     "Arada boşluk olmalı: `ad + \" \" + yaş + \" yaşında\"`"],
+        "cozum": "ad = \"Ece\"\nyaş = 9\nyazdır ad + \" \" + yaş + \" yaşında\"\n",
+    },
+    {
+        "kimlik": "hesapla", "unite": "İlk adımlar", "baslik": "Sihirli kutu: hesapla",
+        "kitap": "Değerler ve hesaplar",
+        "anlatim": "`hesapla` ile yazılan değer, her bakışında yeniden hesaplanır.\n\n"
+                   "**Görev:** `kenar = 5` ve `hesapla alan = kenar * kenar` yaz, alanı yazdır. "
+                   "Sonra `kenar = 8` deyip alanı yeniden yazdır. Çıktı `25` ve `64` olmalı.",
+        "baslangic": "kenar = 5\n",
+        "kurallar": {"cikti": ["25", "64"], "kullanir": ["Hesapla"]},
+        "ipuclari": ["`hesapla alan = kenar * kenar` satırını ekle.",
+                     "`yazdır alan`, sonra `kenar = 8`, sonra yine `yazdır alan`."],
+        "cozum": "kenar = 5\nhesapla alan = kenar * kenar\nyazdır alan\nkenar = 8\nyazdır alan\n",
+    },
+    # ------------------------------------------------------------- Kararlar
+    {
+        "kimlik": "sicaklik", "unite": "Kararlar", "baslik": "Hava nasıl?",
+        "kitap": "Karar vermek: eğer",
+        "anlatim": "`eğer` bir soru sorar; cevap doğruysa altındaki satırlar çalışır, "
+                   "değilse `değilse:` bloğu.\n\n**Görev:** `sıcaklık` 30'dan büyükse "
+                   "`Çok sıcak!`, değilse `Güzel hava` yazdır. TürKod programını farklı "
+                   "sıcaklıklarla da deneyecek!",
+        "baslangic": "sıcaklık = 35\n",
+        "kurallar": {"kullanir": ["Eger"],
+                     "degistir": [({"sıcaklık": "35"}, ["Çok sıcak!"]),
+                                  ({"sıcaklık": "20"}, ["Güzel hava"]),
+                                  ({"sıcaklık": "30"}, ["Güzel hava"])]},
+        "ipuclari": ["`eğer sıcaklık > 30:` ile başla; alt satırı 4 boşluk içeriden yaz.",
+                     "Sonra en başa `değilse:` yaz ve altına öbür cevabı."],
+        "cozum": "sıcaklık = 35\neğer sıcaklık > 30:\n    yazdır \"Çok sıcak!\"\ndeğilse:\n"
+                 "    yazdır \"Güzel hava\"\n",
+    },
+    {
+        "kimlik": "karne", "unite": "Kararlar", "baslik": "Karne notu",
+        "kitap": "Karar vermek: eğer",
+        "anlatim": "Birden çok seçenek varsa `değilse eğer` kullanırsın.\n\n**Görev:** `puan` "
+                   "90 ya da üstüyse `Pekiyi`, 70 ya da üstüyse `İyi`, değilse `Çalışmalısın` yazdır.",
+        "baslangic": "puan = 85\n",
+        "kurallar": {"kullanir": ["Eger"],
+                     "degistir": [({"puan": "95"}, ["Pekiyi"]), ({"puan": "90"}, ["Pekiyi"]),
+                                  ({"puan": "85"}, ["İyi"]), ({"puan": "70"}, ["İyi"]),
+                                  ({"puan": "40"}, ["Çalışmalısın"])]},
+        "ipuclari": ["\"Ya da üstü\" demek `>=` demektir: `puan >= 90`.",
+                     "Sıra önemli: önce `eğer puan >= 90:`, sonra `değilse eğer puan >= 70:`, "
+                     "en son `değilse:`."],
+        "cozum": "puan = 85\neğer puan >= 90:\n    yazdır \"Pekiyi\"\ndeğilse eğer puan >= 70:\n"
+                 "    yazdır \"İyi\"\ndeğilse:\n    yazdır \"Çalışmalısın\"\n",
+    },
+    {
+        "kimlik": "kulup", "unite": "Kararlar", "baslik": "Çocuk kulübü",
+        "kitap": "Karar vermek: eğer",
+        "anlatim": "`ve` iki soruyu birleştirir: ikisi de doğruysa sonuç doğrudur.\n\n"
+                   "**Görev:** `yaş` 7 ile 12 arasındaysa (7 ve 12 de olur) "
+                   "`Kulübe hoş geldin!`, değilse `Üzgünüm` yazdır.",
+        "baslangic": "yaş = 9\n",
+        "kurallar": {"kullanir": ["Eger", "op:ve"],
+                     "degistir": [({"yaş": "9"}, ["Kulübe hoş geldin!"]),
+                                  ({"yaş": "7"}, ["Kulübe hoş geldin!"]),
+                                  ({"yaş": "12"}, ["Kulübe hoş geldin!"]),
+                                  ({"yaş": "13"}, ["Üzgünüm"]), ({"yaş": "5"}, ["Üzgünüm"])]},
+        "ipuclari": ["İki soru: `yaş >= 7` ve `yaş <= 12`.",
+                     "`eğer yaş >= 7 ve yaş <= 12:`"],
+        "cozum": "yaş = 9\neğer yaş >= 7 ve yaş <= 12:\n    yazdır \"Kulübe hoş geldin!\"\n"
+                 "değilse:\n    yazdır \"Üzgünüm\"\n",
+    },
+    # ------------------------------------------------------------- Döngüler
+    {
+        "kimlik": "hurra", "unite": "Döngüler", "baslik": "Hip hip hurra!",
+        "kitap": "Tekrar tekrar",
+        "anlatim": "Aynı şeyi defalarca yazmak yerine bilgisayara tekrarlat: `3 kez tekrarla:`\n\n"
+                   "**Görev:** Ekrana 5 kez `Hip hip hurra!` yazdır. Ama yalnızca **bir** "
+                   "`yazdır` satırı kullanabilirsin!",
+        "baslangic": "",
+        "kurallar": {"cikti": ["Hip hip hurra!"] * 5, "kullanir": ["Tekrar"],
+                     "en_cok": {"Yazdir": 1}},
+        "ipuclari": ["`5 kez tekrarla:` yaz.",
+                     "`yazdır` satırını bir alt satıra, 4 boşluk içeriden yaz."],
+        "cozum": "5 kez tekrarla:\n    yazdır \"Hip hip hurra!\"\n",
+    },
+    {
+        "kimlik": "ciftler", "unite": "Döngüler", "baslik": "Çift sayılar",
+        "kitap": "Tekrar tekrar",
+        "anlatim": "`aralık(1, 10)` 1'den 10'a sayıların listesidir. `içindeki her ... için:` "
+                   "her birine sırayla bakar. `%` bölümden kalanı verir: `7 % 2` 1'dir.\n\n"
+                   "**Görev:** 1'den 10'a kadar çift sayıları alt alta yazdır.",
+        "baslangic": "",
+        "kurallar": {"cikti": ["2", "4", "6", "8", "10"], "kullanir": ["Her"],
+                     "en_cok": {"Yazdir": 1}},
+        "ipuclari": ["`aralık(1, 10) içindeki her sayı için:`",
+                     "Çift sayının 2'ye bölümünden kalan 0'dır: `eğer sayı % 2 = 0:`"],
+        "cozum": "aralık(1, 10) içindeki her sayı için:\n    eğer sayı % 2 = 0:\n"
+                 "        yazdır sayı\n",
+    },
+    {
+        "kimlik": "katlar", "unite": "Döngüler", "baslik": "Bin'i geçene kadar",
+        "kitap": "Tekrar tekrar",
+        "anlatim": "`iken` bir şey doğru olduğu sürece tekrarlar.\n\n**Görev:** `sayı = 1` ile "
+                   "başla; sayı 1000 ya da daha küçük olduğu sürece onu 3 ile çarp. Döngü bitince "
+                   "sayıyı yazdır.",
+        "baslangic": "sayı = 1\n",
+        "kurallar": {"cikti": ["2187"], "kullanir": ["Iken"]},
+        "ipuclari": ["`sayı <= 1000 iken:`",
+                     "Döngünün içinde `sayı = sayı * 3`; `yazdır sayı` döngünün dışında (başta) olsun."],
+        "cozum": "sayı = 1\nsayı <= 1000 iken:\n    sayı = sayı * 3\nyazdır sayı\n",
+    },
+    # ------------------------------------------------------------- Listeler
+    {
+        "kimlik": "notlar", "unite": "Listeler", "baslik": "Not listesi",
+        "kitap": "Listeler ve yazılar",
+        "anlatim": "Listenin komutları noktayla çağrılır: `notlar.ekle(60)`, `notlar.sırala()`. "
+                   "`en_küçük` ve `en_büyük` listedeki en küçük ve en büyük sayıyı verir.\n\n"
+                   "**Görev:** Listeye 60'ı ekle, sonra `En küçük: 60 En büyük: 95` yazdır.",
+        "baslangic": "notlar = liste(70, 95, 82)\n",
+        "kurallar": {"cikti": ["En küçük: 60 En büyük: 95"], "kullanir": ["uye:ekle"]},
+        "ipuclari": ["`notlar.ekle(60)`",
+                     "`yazdır \"En küçük:\", en_küçük(notlar), \"En büyük:\", en_büyük(notlar)`"],
+        "cozum": "notlar = liste(70, 95, 82)\nnotlar.ekle(60)\n"
+                 "yazdır \"En küçük:\", en_küçük(notlar), \"En büyük:\", en_büyük(notlar)\n",
+    },
+    {
+        "kimlik": "ortalama", "unite": "Listeler", "baslik": "Ortalama",
+        "kitap": "TYD'nin hazır komutları",
+        "anlatim": "Ortalama = toplam / kaç tane. `toplam(liste)` ve `uzunluk(liste)` hazır "
+                   "komutlardır.\n\n**Görev:** Notların ortalamasını yazdır (`76.75` çıkmalı).",
+        "baslangic": "notlar = liste(70, 95, 82, 60)\n",
+        "kurallar": {"cikti": ["76.75"], "kullanir": ["ad:notlar"]},
+        "ipuclari": ["`toplam(notlar)` notların toplamını verir.",
+                     "`yazdır toplam(notlar) / uzunluk(notlar)`"],
+        "cozum": "notlar = liste(70, 95, 82, 60)\nyazdır toplam(notlar) / uzunluk(notlar)\n",
+    },
+    # ------------------------------------------------------------- Komutlar
+    {
+        "kimlik": "alan", "unite": "Komutlar", "baslik": "Kendi komutun",
+        "kitap": "Kendi komutunu yaz",
+        "anlatim": "`komut ad(girdiler):` ile kendi komutunu yaparsın; `ver` cevabı geri verir.\n\n"
+                   "**Görev:** `alan(en, boy)` komutunu yaz; dikdörtgenin alanını versin. "
+                   "Aşağıdaki iki satır `12` ve `30` yazmalı.",
+        "baslangic": "-- komutunu buraya yaz\n\nyazdır alan(3, 4)\nyazdır alan(5, 6)\n",
+        "kurallar": {"cikti": ["12", "30"], "kullanir": ["Islev", "Dondur"]},
+        "ipuclari": ["`komut alan(en, boy):` ile başla.",
+                     "İçine 4 boşluk içeriden `ver en * boy` yaz."],
+        "cozum": "komut alan(en, boy):\n    ver en * boy\n\nyazdır alan(3, 4)\nyazdır alan(5, 6)\n",
+    },
+    {
+        "kimlik": "selamla", "unite": "Komutlar", "baslik": "Varsayılan girdi",
+        "kitap": "Kendi komutunu yaz",
+        "anlatim": "Bir girdiye varsayılan değer verebilirsin: `selam = \"Merhaba\"`. Çağırırken "
+                   "verilmezse o kullanılır.\n\n**Görev:** `selamla(ad, selam = \"Merhaba\")` "
+                   "komutunu yaz. Çıktı `Merhaba, Ali!` ve `Günaydın, Ayşe!` olmalı.",
+        "baslangic": "-- komutunu buraya yaz\n\nyazdır selamla(\"Ali\")\n"
+                     "yazdır selamla(\"Ayşe\", \"Günaydın\")\n",
+        "kurallar": {"cikti": ["Merhaba, Ali!", "Günaydın, Ayşe!"], "kullanir": ["Islev"]},
+        "ipuclari": ["`komut selamla(ad, selam = \"Merhaba\"):`",
+                     "`ver selam + \", \" + ad + \"!\"`"],
+        "cozum": "komut selamla(ad, selam = \"Merhaba\"):\n    ver selam + \", \" + ad + \"!\"\n\n"
+                 "yazdır selamla(\"Ali\")\nyazdır selamla(\"Ayşe\", \"Günaydın\")\n",
+    },
+    # ------------------------------------------------------------- Pencereler
+    {
+        "kimlik": "pencere", "unite": "Pencereler", "baslik": "İlk pencere",
+        "kitap": "İlk pencere",
+        "anlatim": "`pencere` bloğuna ekranda görünecekleri yukarıdan aşağı yazarsın. Değer "
+                   "değişince ekran kendiliğinden güncellenir.\n\n**Görev:** Başlığı `Sayaç` "
+                   "olan bir pencere yap. İçinde puanı gösteren bir `yazı` ve basınca puanı 1 "
+                   "artıran `Artır` düğmesi olsun. Önizlemede dene!",
+        "baslangic": "puan = 0\n",
+        "kurallar": {"calistirma": False,
+                     "kullanir": ["Pencere", "baslik:Sayaç", "oge:yazı", "oge:düğme:Artır",
+                                  "Olay"]},
+        "ipuclari": ["`pencere \"Sayaç\":` ile başla; içine `yazı \"Puan: \" + puan`.",
+                     "Düğme: `düğme \"Artır\":`, içine `tıklanınca:`, onun içine `puan = puan + 1`."],
+        "cozum": "puan = 0\npencere \"Sayaç\":\n    yazı \"Puan: \" + puan\n    düğme \"Artır\":\n"
+                 "        tıklanınca:\n            puan = puan + 1\n",
+    },
+    {
+        "kimlik": "harika", "unite": "Pencereler", "baslik": "Harika!",
+        "kitap": "İlk pencere",
+        "anlatim": "Pencerede de `eğer` kullanılır: koşul doğruysa öğe görünür.\n\n**Görev:** "
+                   "Sayaç penceresine bir de `Sıfırla` düğmesi ekle (puanı 0 yapsın). Puan 5 ya da "
+                   "daha büyükse `Harika!` yazısı görünsün.",
+        "baslangic": "puan = 0\npencere \"Sayaç\":\n    yazı \"Puan: \" + puan\n    düğme \"Artır\":\n"
+                     "        tıklanınca:\n            puan = puan + 1\n",
+        "kurallar": {"calistirma": False,
+                     "kullanir": ["Pencere", "oge:düğme:Artır", "oge:düğme:Sıfırla", "EkranEger",
+                                  "oge:yazı:Harika!"]},
+        "ipuclari": ["`düğme \"Sıfırla\":` → `tıklanınca:` → `puan = 0`.",
+                     "Pencerenin içinde: `eğer puan >= 5:` ve altında `yazı \"Harika!\"`."],
+        "cozum": "puan = 0\npencere \"Sayaç\":\n    yazı \"Puan: \" + puan\n    düğme \"Artır\":\n"
+                 "        tıklanınca:\n            puan = puan + 1\n    düğme \"Sıfırla\":\n"
+                 "        tıklanınca:\n            puan = 0\n    eğer puan >= 5:\n"
+                 "        yazı \"Harika!\"\n",
+    },
+    {
+        "kimlik": "oyun", "unite": "Pencereler", "baslik": "İlk oyun",
+        "kitap": "Oyun yap",
+        "anlatim": "`kullan oyun` ile oyun yaparsın. `her_kare` komutu saniyede 60 kez kendiliğinden "
+                   "çalışır.\n\n**Görev:** Bir oyun ekranı aç, bir `daire` (top) koy ve `her_kare` "
+                   "içinde topu aşağı düşür. Oynamak için Çalıştır'a bas (Godot kurulu olmalı).",
+        "baslangic": "kullan oyun\noyun.ekran(\"Düşen top\", genişlik: 400, yükseklik: 400)\n",
+        "kurallar": {"calistirma": False,
+                     "kullanir": ["alan:oyun", "uye:daire", "komut:her_kare"]},
+        "ipuclari": ["`top = oyun.daire(200, 0, yarıçap: 15, renk: \"sarı\")`",
+                     "`komut her_kare(süre):` ve içinde `top.y = top.y + 150 * süre`."],
+        "cozum": "kullan oyun\noyun.ekran(\"Düşen top\", genişlik: 400, yükseklik: 400)\n"
+                 "top = oyun.daire(200, 0, yarıçap: 15, renk: \"sarı\")\n"
+                 "komut her_kare(süre):\n    top.y = top.y + 150 * süre\n",
+    },
+]
+
+_SURE = 8  # bir çalıştırmanın en çok süresi (saniye)
+
+
+def _gorev(kimlik):
+    for g in GOREVLER:
+        if g["kimlik"] == kimlik:
+            return g
+    raise ValueError(f"\"{kimlik}\" diye bir görev yok.")
+
+
+# --------------------------------------------------------------------- ilerleme
+def klasor():
+    k = os.path.join(platform_katmani.veri_klasoru(), "ogrenme")
+    os.makedirs(k, exist_ok=True)
+    return k
+
+
+def _ilerleme_yolu():
+    return os.path.join(klasor(), "ilerleme.json")
+
+
+def ilerleme_oku():
+    try:
+        with open(_ilerleme_yolu(), encoding="utf-8") as f:
+            v = json.load(f)
+        if isinstance(v, dict):
+            v.setdefault("tamam", [])
+            v.setdefault("ipucu", {})
+            return v
+    except (OSError, ValueError):
+        pass
+    return {"tamam": [], "ipucu": {}}
+
+
+def _ilerleme_yaz(v):
+    gecici = _ilerleme_yolu() + ".tmp"
+    with open(gecici, "w", encoding="utf-8") as f:
+        json.dump(v, f, ensure_ascii=False, indent=1)
+    os.replace(gecici, _ilerleme_yolu())
+
+
+def _kitap_sayfasi(baslik):
+    try:
+        from .kodi_kilavuz import BOLUMLER
+    except ImportError:  # pragma: no cover
+        try:
+            from kodi_kilavuz import BOLUMLER  # type: ignore
+        except ImportError:
+            return None
+    for b in BOLUMLER:
+        if b[0] == baslik:
+            return b[3]
+    return None
+
+
+def liste():
+    """Görevler (ünite sırasıyla), hangileri bitti, sıradaki görev."""
+    il = ilerleme_oku()
+    gorevler = [{"kimlik": g["kimlik"], "unite": g["unite"], "baslik": g["baslik"],
+                 "tamam": g["kimlik"] in il["tamam"]} for g in GOREVLER]
+    sonraki = next((g["kimlik"] for g in gorevler if not g["tamam"]), None)
+    return {"gorevler": gorevler, "sonraki": sonraki,
+            "tamam": sum(1 for g in gorevler if g["tamam"]), "toplam": len(gorevler)}
+
+
+def gorev(kimlik):
+    """Görevin anlatımı ve dosyası (yoksa başlangıç koduyla açılır)."""
+    g = _gorev(kimlik)
+    dosya = os.path.join(klasor(), kimlik + ".tyd")
+    if not os.path.isfile(dosya):
+        with open(dosya, "w", encoding="utf-8", newline="\n") as f:
+            f.write(g["baslangic"])
+    il = ilerleme_oku()
+    acilan = int(il["ipucu"].get(kimlik, 0))
+    sira = [x["kimlik"] for x in GOREVLER].index(kimlik)
+    return {"kimlik": kimlik, "baslik": g["baslik"], "unite": g["unite"],
+            "anlatim": g["anlatim"], "dosya": dosya, "tamam": kimlik in il["tamam"],
+            "ipuclari": g["ipuclari"][:acilan], "ipucu_kaldi": len(g["ipuclari"]) - acilan,
+            "cozum": g["cozum"] if acilan > len(g["ipuclari"]) else None,
+            "kitap": g.get("kitap"), "kitap_sayfa": _kitap_sayfasi(g.get("kitap")),
+            "no": sira + 1, "toplam": len(GOREVLER),
+            "sonraki": GOREVLER[sira + 1]["kimlik"] if sira + 1 < len(GOREVLER) else None}
+
+
+def ipucu(kimlik):
+    """Bir ipucu daha açar; ipuçları bitince çözümü açar."""
+    g = _gorev(kimlik)
+    il = ilerleme_oku()
+    il["ipucu"][kimlik] = min(int(il["ipucu"].get(kimlik, 0)) + 1, len(g["ipuclari"]) + 1)
+    _ilerleme_yaz(il)
+    return gorev(kimlik)
+
+
+def sifirla():
+    _ilerleme_yaz({"tamam": [], "ipucu": {}})
+    return liste()
+
+
+# --------------------------------------------------------------------- denetim
+def _dugumler(d):
+    yield d
+    for c in getattr(d, "cocuklar", ()):
+        if hasattr(c, "tur"):
+            yield from _dugumler(c)
+
+
+def _yazi_degeri(d):
+    return d.deger if d is not None and getattr(d, "tur", None) == "Yazi" else None
+
+
+def _yapi_eksikleri(agac, bilgi, kurallar):
+    """Koddaki yapılar: eksik olanların Türkçe açıklamaları."""
+    hepsi = list(_dugumler(agac))
+    turler = {}
+    for d in hepsi:
+        turler[d.tur] = turler.get(d.tur, 0) + 1
+    eksik = []
+    anlat = {
+        "Tekrar": "`kez tekrarla` döngüsü", "Her": "`içindeki her ... için` döngüsü",
+        "Iken": "`iken` döngüsü", "Eger": "`eğer`", "Islev": "kendi komutun (`komut`)",
+        "Dondur": "`ver`", "Hesapla": "`hesapla`", "EkranEger": "pencerenin içinde `eğer`",
+        "Pencere": "`pencere`", "Olay": "`tıklanınca:` bloğu",
+    }
+    for k in kurallar.get("kullanir", ()):
+        tur, _, deger = k.partition(":")
+        if tur in anlat:
+            if not turler.get(tur):
+                eksik.append(f"Kodda {anlat[tur]} kullanılmalı.")
+        elif tur == "op":
+            if not any(d.tur == "Ikili" and d.op == deger for d in hepsi):
+                eksik.append(f"Kodda `{deger}` işlemi kullanılmalı.")
+        elif tur == "ad":
+            if not any(d.tur == "Ad" and d.ad == deger for d in hepsi
+                       if not (d.tur == "Ad" and _atama_hedefi(hepsi, d))):
+                eksik.append(f"`{deger}` değerini kullanmalısın.")
+        elif tur == "uye":
+            if not any(d.tur == "Uye" and d.ad == deger for d in hepsi):
+                eksik.append(f"Kodda `.{deger}(...)` kullanılmalı.")
+        elif tur == "alan":
+            if not any(a[1].alan_adi == deger for a in bilgi.alanlar):
+                eksik.append(f"Kodun başında `kullan {deger}` olmalı.")
+        elif tur == "komut":
+            if deger not in bilgi.islevler:
+                eksik.append(f"`komut {deger}(...):` yazmalısın.")
+        elif tur == "baslik":
+            if not any(d.tur == "Pencere" and _yazi_degeri(d.baslik) == deger for d in hepsi):
+                eksik.append(f"Pencerenin başlığı \"{deger}\" olmalı: `pencere \"{deger}\":`")
+        elif tur == "oge":
+            ad, _, metin = deger.partition(":")
+            if not any(d.tur == "Oge" and d.ad == ad
+                       and (not metin or _yazi_degeri(d.deger) == metin) for d in hepsi):
+                eksik.append(f"Pencerede `{ad} \"{metin}\"` olmalı." if metin
+                             else f"Pencerede bir `{ad}` olmalı.")
+    for tur, en_cok in kurallar.get("en_cok", {}).items():
+        if turler.get(tur, 0) > en_cok:
+            ad = {"Yazdir": "`yazdır`"}.get(tur, tur)
+            eksik.append(f"En çok {en_cok} {ad} satırı kullanabilirsin; döngüyle dene.")
+    return eksik
+
+
+def _atama_hedefi(hepsi, ad_dugumu):
+    return any(d.tur == "Atama" and d.hedef is ad_dugumu for d in hepsi)
+
+
+def _cozumle(kod):
+    try:
+        from .tyd.cozumleyici import cozumle
+        from .tyd.denetci import denetle
+    except ImportError:  # pragma: no cover
+        from tyd.cozumleyici import cozumle  # type: ignore
+        from tyd.denetci import denetle  # type: ignore
+    agac, t = cozumle(kod)
+    bilgi, t2 = denetle(agac)
+    return agac, bilgi, [x for x in t + t2 if x.onem == "hata"]
+
+
+def _calistir(kod, girdi=""):
+    """Kodu TürKod'un çalıştırma yoluyla ayrı süreçte çalıştırır: (çıktı satırları, hata)."""
+    try:
+        from . import calistirici
+    except ImportError:  # pragma: no cover
+        import calistirici  # type: ignore
+    dizin = tempfile.mkdtemp(prefix="turkod_ogrenme_")
+    try:
+        yol = os.path.join(dizin, "gorev.tyd")
+        with open(yol, "w", encoding="utf-8", newline="\n") as f:
+            f.write(kod)
+        h = calistirici.Hazirlik(yol)
+        if not h.hazirla():
+            return [], " ".join(h.hatalar)
+        try:
+            r = subprocess.run(h.komut, cwd=h.cwd, input=girdi, capture_output=True,
+                               encoding="utf-8", errors="replace", timeout=_SURE,
+                               env=calistirici._ortam(),
+                               **platform_katmani.gizli_surec_ayarlari())
+        except subprocess.TimeoutExpired:
+            return [], ("Program çok uzun sürdü; bitmeyen bir döngü olabilir mi? "
+                        "(`iken` koşulu hiç yanlış olmuyor olabilir.)")
+        finally:
+            h.temizle()
+        satirlar = r.stdout.replace("\r\n", "\n").split("\n")
+        while satirlar and not satirlar[-1].strip():
+            satirlar.pop()
+        if "[HATA]" in r.stdout or (r.returncode != 0 and r.stderr.strip()):
+            bas = next((i for i, s in enumerate(satirlar) if s.startswith("=====")), len(satirlar))
+            hata = _hata_ozeti(satirlar[bas:] or r.stderr.splitlines())
+            return satirlar[:bas], hata
+        return [s.rstrip() for s in satirlar], None
+    finally:
+        shutil.rmtree(dizin, ignore_errors=True)
+
+
+def _hata_ozeti(satirlar):
+    satir = aciklama = None
+    for s in satirlar:
+        if s.startswith("Satır Numarası:"):
+            satir = s.split(":", 1)[1].strip()
+        elif s.startswith("Açıklama:"):
+            aciklama = s.split(":", 1)[1].strip()
+    if aciklama:
+        return f"{satir}. satırda hata: {aciklama}" if satir and satir != "?" else aciklama
+    return " ".join(s for s in satirlar if s.strip() and not s.startswith("====="))[:400]
+
+
+def _degistir(kod, degerler):
+    """İlk `ad = ...` satırındaki değeri değiştirir (görevi farklı değerlerle denemek için)."""
+    for ad, deger in degerler.items():
+        kod, n = re.subn(rf"(?m)^({re.escape(ad)}\s*=\s*).*$",
+                         lambda m, d=deger: m.group(1) + d, kod, count=1)
+        if not n:
+            return None
+    return kod
+
+
+def denetle(kimlik, kod, kaydet=True):
+    """Görevi denetler. {"basarili", "ileti", "ayrinti": [..], "cikti": [..]}"""
+    g = _gorev(kimlik)
+    k = g["kurallar"]
+    if not kod.strip():
+        return {"basarili": False, "ileti": "Daha bir şey yazmadın. Haydi başla!",
+                "ayrinti": [], "cikti": []}
+    agac, bilgi, hatalar = _cozumle(kod)
+    if hatalar:
+        h = hatalar[0]
+        return {"basarili": False, "ileti": "Kodda bir yanlış var; önce onu düzeltelim.",
+                "ayrinti": [f"{h.satir}. satır: {' '.join([h.ileti] + list(h.notlar))}"],
+                "cikti": []}
+    eksik = _yapi_eksikleri(agac, bilgi, k)
+    cikti = []
+    if k.get("calistirma", True) and (bilgi.pencereler or bilgi.oyun or bilgi.alanlar
+                                       or bilgi.moduller):
+        # Pencere / oyun açılmasın, internete çıkılmasın: bu görev yalnızca yazdırır.
+        return {"basarili": False, "ileti": "Bu görevde pencere, oyun ya da `kullan` gerekmiyor.",
+                "ayrinti": ["Yalnızca `yazdır` ile ekrana yazan bir program yeter."], "cikti": []}
+    if k.get("calistirma", True):
+        cikti, hata = _calistir(kod)
+        if hata:
+            return {"basarili": False, "ileti": "Program çalışırken bir sorun çıktı.",
+                    "ayrinti": [hata], "cikti": cikti}
+        if "cikti" in k and cikti != k["cikti"]:
+            eksik.insert(0, _cikti_farki(k["cikti"], cikti))
+        for parca in k.get("icerir", ()):
+            if not any(parca in s for s in cikti):
+                eksik.insert(0, f"Çıktıda \"{parca}\" görünmeli.")
+        for degerler, beklenen in k.get("degistir", ()):
+            deneme = _degistir(kod, degerler)
+            ad, deger = next(iter(degerler.items()))
+            if deneme is None:
+                eksik.insert(0, f"Kodda `{ad} = ...` satırı kalmalı; TürKod onu değiştirip deniyor.")
+                break
+            c2, h2 = _calistir(deneme)
+            if h2 or c2 != beklenen:
+                eksik.insert(0, f"{ad} {deger} olunca çıktı {_satirlar(beklenen)} olmalıydı, "
+                                f"{_satirlar(c2) if not h2 else 'hata'} oldu.")
+                break
+    if eksik:
+        return {"basarili": False, "ileti": "Az kaldı! Şunlara bir bak:", "ayrinti": eksik,
+                "cikti": cikti}
+    if kaydet:
+        il = ilerleme_oku()
+        if kimlik not in il["tamam"]:
+            il["tamam"].append(kimlik)
+            _ilerleme_yaz(il)
+    return {"basarili": True, "ileti": "Harika, görev tamam!", "ayrinti": [], "cikti": cikti}
+
+
+def _satirlar(lst):
+    if not lst:
+        return "boş"
+    return " / ".join(f"\"{s}\"" for s in lst)
+
+
+def _sade(metin):
+    """Büyük/küçük harf, boşluk ve noktalama farkı gözetmeden karşılaştırma için."""
+    metin = metin.replace("I", "ı").replace("İ", "i").lower()
+    return "".join(c for c in metin if c.isalnum())
+
+
+def _cikti_farki(beklenen, cikti):
+    if not cikti:
+        return f"Program hiçbir şey yazdırmadı; {_satirlar(beklenen)} yazmalı."
+    if len(cikti) != len(beklenen):
+        return (f"Çıktı {len(beklenen)} satır olmalı, senin programın {len(cikti)} satır yazdı: "
+                f"{_satirlar(cikti[:6])}{' ...' if len(cikti) > 6 else ''}")
+    for b, c in zip(beklenen, cikti):
+        if b != c:
+            if _sade(b) == _sade(c):
+                return f"Neredeyse! \"{c}\" yerine tam olarak \"{b}\" olmalı (büyük harfe, boşluklara ve işaretlere dikkat)."
+            return f"Çıktıda \"{c}\" yerine \"{b}\" olmalı."
+    return "Çıktı beklenenden farklı."

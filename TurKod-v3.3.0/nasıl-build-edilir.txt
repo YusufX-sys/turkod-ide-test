@@ -117,7 +117,7 @@ yayını: bölüm 8 (Mac ya da Linux bilgisayar gerekmez).
         5. Inno Setup'ı bulur (yoksa kurar)
         6. Özel anahtarı signing.py ile eşleştirir
         7. build_release.ps1'i çalıştırır:
-             Flutter release -> PyInstaller (backend) -> python_embed ->
+             Flutter release (editör + TYD oynatıcı) -> PyInstaller (backend) -> python_embed ->
              paket düzeni -> (Authenticode) -> manifest imzası ->
              sihirbaz görselleri -> Inno Setup
         8. Çıkan paketi test eder (backend açılıyor mu, imza doğru mu,
@@ -176,6 +176,13 @@ yayını: bölüm 8 (Mac ya da Linux bilgisayar gerekmez).
                                 .trpy çift tıklandığında açılan TürKod
                                 terminal penceresi (turkod_ide\calistirici.py;
                                 simge: turkod_ide\editor-logo.ico)
+  dist\TurKod\backend\tyd_oynatici\
+                                TYD oynatıcı: pencereli .tyd programlarını
+                                çalıştıran Flutter uygulaması (tyd_oynatici\)
+  dist\TurKod\backend\tyd_oynatici_kaynak\
+                                TYD programını EXE'ye dönüştürme şablonu
+                                (tools\tyd_sablon_kopyala.py; kullanıcıda Flutter
+                                SDK varsa bununla derlenir)
   dist\TurKod\backend\turkod_ide.manifest.json(.sig)
                                 Dosya bütünlüğü manifesti ve imzası
   dist\latest.json(.sig)        Güncelleme bildirimi (-IndirmeUrl ile)

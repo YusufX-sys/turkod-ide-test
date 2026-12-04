@@ -1,0 +1,395 @@
+"""TYD çalışma kitaplığı.
+
+Bu dosya tek başına çalışır (turkod_ide paketini içe aktarmaz): çalıştırma
+sırasında programın klasörüne `_tyd_calisma.py` adıyla kopyalanır. İçe
+aktarılınca `_tyd_` önekli yardımcıları Python'un yerleşiklerine kaydeder;
+TYD'den üretilen Python kodu bunları doğrudan çağırır.
+"""
+import builtins
+import importlib
+import os
+import random
+
+_KUCUGE = str.maketrans({"I": "ı", "İ": "i"})
+_BUYUGE = str.maketrans({"i": "İ", "ı": "I"})
+
+
+def _tyd_yazi(x):
+    if x is True:
+        return "doğru"
+    if x is False:
+        return "yanlış"
+    if x is None:
+        return "yok"
+    if isinstance(x, float):
+        if x != x or x in (float("inf"), float("-inf")):
+            return "tanımsız"
+        if x == int(x) and abs(x) < 1e15:
+            return str(int(x))
+        return "%.12g" % x
+    if isinstance(x, list):
+        return "liste(" + ", ".join(
+            '"%s"' % e if isinstance(e, str) else _tyd_yazi(e) for e in x) + ")"
+    return str(x)
+
+
+def _tyd_yazdir(*degerler):
+    print(" ".join(_tyd_yazi(d) for d in degerler))
+
+
+def _tyd_topla(a, b):
+    if isinstance(a, str) or isinstance(b, str):
+        return _tyd_yazi(a) + _tyd_yazi(b)
+    if isinstance(a, list) and isinstance(b, list):
+        return a + b
+    if isinstance(a, bool) or isinstance(b, bool):
+        raise TypeError("doğru/yanlış değerleriyle toplama yapılamaz.")
+    return a + b
+
+
+def _tyd_bol(a, b):
+    if b == 0:
+        raise ZeroDivisionError("Sıfıra bölünemez.")
+    return a / b
+
+
+def _tyd_mod(a, b):
+    if b == 0:
+        raise ZeroDivisionError("Sıfıra bölünemez.")
+    return a % b
+
+
+def _tyd_kez(n):
+    if isinstance(n, bool) or not isinstance(n, (int, float)):
+        raise TypeError("Tekrar sayısı bir sayı olmalı.")
+    return range(max(0, int(n)))
+
+
+def _tyd_gez(x):
+    if isinstance(x, (int, float)) and not isinstance(x, bool):
+        raise TypeError("Bir sayının içinde gezilemez; liste ya da yazı olmalı.")
+    return x
+
+
+def _tyd_liste(*ogeler):
+    return list(ogeler)
+
+
+def _tyd_uzunluk(x):
+    return len(x)
+
+
+def _tyd_sayıya(x):
+    if isinstance(x, (int, float)) and not isinstance(x, bool):
+        return x
+    metin = str(x).strip().replace(",", ".")
+    try:
+        return int(metin)
+    except ValueError:
+        try:
+            return float(metin)
+        except ValueError:
+            raise ValueError(f"\"{x}\" bir sayıya çevrilemiyor.") from None
+
+
+def _tyd_yazıya(x):
+    return _tyd_yazi(x)
+
+
+def _tyd_girdi(soru=""):
+    return input(_tyd_yazi(soru))
+
+
+def _tyd_rastgele(a, b):
+    return random.randint(int(a), int(b))
+
+
+def _tyd_aralık(a, b=None):
+    if b is None:
+        a, b = 1, a
+    return list(range(int(a), int(b) + 1))
+
+
+def _tyd_yuvarla(x, basamak=0):
+    sonuc = round(x, int(basamak))
+    return int(sonuc) if int(basamak) == 0 else sonuc
+
+
+def _tyd_mutlak(x):
+    return abs(x)
+
+
+def _tyd_en_büyük(*degerler):
+    return max(degerler[0]) if len(degerler) == 1 else max(degerler)
+
+
+def _tyd_en_küçük(*degerler):
+    return min(degerler[0]) if len(degerler) == 1 else min(degerler)
+
+
+def _tyd_toplam(liste):
+    return sum(liste)
+
+
+def _liste_oge(liste):
+    def oge(sira):
+        if not isinstance(sira, int) or isinstance(sira, bool) or not 1 <= sira <= len(liste):
+            raise IndexError(f"Listede {_tyd_yazi(sira)}. öğe yok, listede {len(liste)} öğe var.")
+        return liste[sira - 1]
+    return oge
+
+
+def _liste_cikar(liste):
+    def cikar(x):
+        if x not in liste:
+            raise ValueError(f"{_tyd_yazi(x)} listede yok; çıkarılamadı.")
+        liste.remove(x)
+    return cikar
+
+
+_LISTE = {
+    "ekle": lambda l: l.append,
+    "çıkar": _liste_cikar,
+    "içerir": lambda l: (lambda x: x in l),
+    "sırala": lambda l: l.sort,
+    "ters": lambda l: l.reverse,
+    "öğe": _liste_oge,
+}
+_YAZI = {
+    "büyük": lambda s: (lambda: s.translate(_BUYUGE).upper()),
+    "küçük": lambda s: (lambda: s.translate(_KUCUGE).lower()),
+    "böl": lambda s: (lambda ayrac=None: s.split(ayrac)),
+    "içerir": lambda s: (lambda x: _tyd_yazi(x) in s),
+    "değiştir": lambda s: (lambda eski, yeni: s.replace(_tyd_yazi(eski), _tyd_yazi(yeni))),
+    "kırp": lambda s: s.strip,
+}
+
+
+def _tyd_alan(ad):
+    """kullan yapay_zekâ: alanın çalışma kitaplığı (programın klasörüne kopyalanır)."""
+    if ad == "yapay_zekâ":
+        return importlib.import_module("_tyd_yapay_zeka")
+    # Hazır kitaplıklar: dosya, tarih, internet, veritabanı
+    return getattr(importlib.import_module("_tyd_standart"), ad)
+
+
+def _tyd_python(modul):
+    """Python kapısı: herhangi bir Python modülü (denetlenmez)."""
+    try:
+        return importlib.import_module(modul)
+    except ModuleNotFoundError as e:
+        kok = (e.name or modul).split(".")[0]
+        raise ModuleNotFoundError(
+            f"\"{kok}\" adında bir Python kütüphanesi kurulu değil. Kurmak için terminale "
+            f"şunu yazın: pip yükle {kok}") from None
+
+
+def _python_oge(nesne):
+    def oge(sira):
+        try:
+            return nesne[sira - 1] if isinstance(sira, int) and sira >= 1 else nesne[sira]
+        except (IndexError, KeyError):
+            raise IndexError(f"{_tyd_yazi(sira)}. öğe yok.") from None
+    return oge
+
+
+def _tyd_uye(nesne, ad):
+    tablo = _LISTE if isinstance(nesne, list) else _YAZI if isinstance(nesne, str) else None
+    if tablo is not None:
+        if ad in tablo:
+            return tablo[ad](nesne)
+        tur = "liste" if isinstance(nesne, list) else "yazı"
+        raise AttributeError(f"{tur} türünde \"{ad}\" diye bir şey yok.")
+    try:
+        return getattr(nesne, ad)
+    except AttributeError:
+        if ad == "öğe" and hasattr(nesne, "__getitem__"):
+            return _python_oge(nesne)      # Python dizileri de 1'den sayılır
+        raise AttributeError(f"\"{ad}\" diye bir şey bulamadım.") from None
+
+
+def _tyd_kullan(dosya):
+    ad = os.path.splitext(os.path.basename(dosya))[0]
+    return importlib.import_module(ad)
+
+
+# ------------------------------------------------------------------ ekran (sunucu kipi)
+# Pencereli program Python gerektiriyorsa (yapay zekâ, kullan, Python kapısı) mantık burada
+# çalışır; TYD oynatıcı (Flutter) yalnızca çizer. İkisi satır satır JSON konuşur:
+#   Python → oynatıcı: {"tema": {...}, "pencere": {...}, "ogeler": [öğe, ...]}
+#   oynatıcı → Python: {"olay": kimlik, "ad": "tıklanınca"} | {"bag": kimlik, "deger": v}
+_EKRAN = {"tema": ("canlı", None), "stiller": {}}
+
+
+def _tyd_ekran_tema(ad, ayarlar):
+    _EKRAN["tema"] = (ad, ayarlar)
+
+
+def _tyd_ekran_stil(ad, ayarlar):
+    _EKRAN["stiller"][ad] = ayarlar
+
+
+def _tyd_stil_al(ad):
+    f = _EKRAN["stiller"].get(ad)
+    return dict(f()) if f else {}
+
+
+class _Oge:
+    def __init__(self, kurucu, ad, deger, ayarlar, olaylar, bag, satir):
+        self.kurucu = kurucu
+        self.ad, self.deger, self.ayarlar = ad, deger, ayarlar
+        self.olay_adlari, self.bag, self.satir = olaylar or {}, bag, satir
+        self.olaylar = {}
+        self.cocuklar = []
+
+    def __enter__(self):
+        self.kurucu.yigin.append(self.cocuklar)
+        return self
+
+    def __exit__(self, tur, _deger, _iz):
+        self.kurucu.yigin.pop()
+        if tur is None and self.olay_adlari:
+            # Olay işlevleri blokta tanımlandı: adlarıyla çağıranın yerellerinden alınır.
+            import sys
+            yereller = sys._getframe(1).f_locals
+            for olay, ad in self.olay_adlari.items():
+                if ad in yereller:
+                    self.olaylar[olay] = yereller[ad]
+        return False
+
+
+class _Kurucu:
+    def __init__(self):
+        self.kok = []
+        self.yigin = [self.kok]
+
+    def oge(self, ad, deger, ayarlar, olaylar=None, bag=None, satir=0):
+        o = _Oge(self, ad, deger, ayarlar, olaylar, bag, satir)
+        self.yigin[-1].append(o)
+        return o
+
+    def icerik_ekle(self, icerik):
+        self.yigin[-1].extend(icerik)
+
+    def icerikli(self, oge_islevi, *arg, **adli):
+        """Kendi öğen alt öğelerle: blok içindekiler toplanır, kapanınca öğeye verilir."""
+        kurucu = self
+
+        class _Icerikli:
+            def __enter__(self):
+                self.cocuklar = []
+                kurucu.yigin.append(self.cocuklar)
+                return self
+
+            def __exit__(self, tur, _d, _i):
+                kurucu.yigin.pop()
+                if tur is None:
+                    oge_islevi(kurucu, *arg, _icerik=self.cocuklar, **adli)
+                return False
+
+        return _Icerikli()
+
+
+def _json_deger(x):
+    if x is None or isinstance(x, (bool, int, float, str)):
+        return x
+    return _tyd_yazi(x)
+
+
+def _tyd_arayuz_baslat(ekran, oynatici, dizin):
+    """Pencereyi açar: oynatıcıyı başlatır, her olaydan sonra ekranı yeniden kurup gönderir."""
+    import json
+    import os
+    import subprocess
+    import sys
+    import threading
+    import traceback
+
+    program_dosyasi = ekran.__code__.co_filename
+    isleyiciler = {}
+
+    def kur():
+        k = _Kurucu()
+        ekran(k)
+        isleyiciler.clear()
+
+        def cevir(o, yol):
+            isleyiciler[yol] = o
+            deger = o.deger
+            if o.ad == "onay":
+                deger = deger is True
+            elif o.ad != "resim" or deger is not None:
+                deger = "" if (o.ad == "giriş" and deger is None) else _tyd_yazi(deger)
+            return {"ad": o.ad, "deger": deger, "k": yol, "s": o.satir,
+                    "ayarlar": {a: _json_deger(v) for a, v in o.ayarlar.items()},
+                    "olaylar": sorted(o.olaylar), "bag": o.bag is not None,
+                    "cocuklar": [cevir(c, f"{yol}.{i}") for i, c in enumerate(o.cocuklar)]}
+
+        ogeler = [cevir(o, str(i)) for i, o in enumerate(k.kok)]
+        _baslik, pencere = ekran.__defaults__[0]()
+        tema_ad, tema_ayar = _EKRAN["tema"]
+        return {"tema": {"ad": tema_ad, "ayarlar": {a: _json_deger(v) for a, v in
+                                                     (tema_ayar() if tema_ayar else {}).items()}},
+                "pencere": {a: _json_deger(v) for a, v in pencere.items()}, "ogeler": ogeler}
+
+    def hata_yaz(e):
+        satir = 0
+        for cerceve in traceback.extract_tb(e.__traceback__):
+            if cerceve.filename == program_dosyasi:
+                satir = cerceve.lineno
+        print(f"Hata ({satir}. satır): {e}", file=sys.stderr, flush=True)
+
+    baslik, pencere = ekran.__defaults__[0]()
+    argumanlar = [oynatici, "--sunucu", f"--dizin={dizin}"]
+    if baslik is not None:
+        argumanlar.append(f"--baslik={_tyd_yazi(baslik)}")
+    for ad, arg in (("genişlik", "--genislik="), ("yükseklik", "--yukseklik=")):
+        if isinstance(pencere.get(ad), (int, float)):
+            argumanlar.append(arg + str(int(pencere[ad])))
+    p = subprocess.Popen(argumanlar, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE,
+                         creationflags=0x08000000 if os.name == "nt" else 0)
+
+    def hatalari_aktar():
+        for satir in iter(p.stderr.readline, b""):
+            if not satir.startswith((b"[IMPORTANT:flutter/", b"[ERROR:flutter/")):
+                sys.stderr.write(satir.decode("utf-8", "replace").replace("\r\n", "\n"))
+                sys.stderr.flush()
+
+    threading.Thread(target=hatalari_aktar, daemon=True).start()
+
+    def gonder():
+        try:
+            veri = kur()
+        except Exception as e:      # ekran kurulamadı: önceki hâl kalır
+            hata_yaz(e)
+            return
+        try:
+            p.stdin.write((json.dumps(veri, ensure_ascii=False) + "\n").encode("utf-8"))
+            p.stdin.flush()
+        except OSError:
+            pass
+
+    gonder()
+    for satir in iter(p.stdout.readline, b""):
+        try:
+            m = json.loads(satir.decode("utf-8"))
+        except ValueError:
+            continue
+        o = isleyiciler.get(m.get("bag") or m.get("olay"))
+        if o is None:
+            continue
+        try:
+            if "bag" in m and o.bag:
+                ekran.__globals__[o.bag] = m.get("deger")
+            elif "olay" in m and m.get("ad") in o.olaylar:
+                o.olaylar[m["ad"]]()
+        except Exception as e:      # olaydaki hata pencereyi kapatmaz
+            hata_yaz(e)
+        gonder()
+    p.wait()
+
+
+for _ad, _deger in list(globals().items()):
+    if _ad.startswith("_tyd_"):
+        setattr(builtins, _ad, _deger)

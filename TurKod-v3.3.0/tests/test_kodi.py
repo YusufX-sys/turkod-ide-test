@@ -222,7 +222,8 @@ class CekirdekTestleri(unittest.TestCase):
                   "terminal": "NameError: x", "son_hata": "x tanımlı değil",
                   "sorunlar": ["Satır 3: ':' bekleniyor"]}
         m = kodi.sistem_mesaji("EXE nasıl yapılır?", baglam=baglam)
-        self.assertIn("12. döngü: tekrar tekrar yapmak s.35", m)
+        self.assertIn("12. döngü: tekrar tekrar yapmak s.36", m)
+        self.assertIn("22. TYD: Türkçe Yazılım Dili s.141", m)
         s = kodi.soru_mesaji("x", {}, kilavuz=kodi.kilavuz_bolumleri(["Programını EXE yapmak"]))
         self.assertRegex(s, r"## Programını EXE yapmak \(kitapta s\.\d+\)")
         # Bağlam, sorunun kelimelerine bakılmadan her istekte aynı yapıda gider.

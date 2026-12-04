@@ -186,11 +186,62 @@ def _cmd_fold_bolgeleri(params):
 
 
 def _cmd_syntax_kontrol(params):
-    return core.syntax_kontrol(params.get("kod", ""))
+    return core.syntax_kontrol(params.get("kod", ""), params.get("dosya"), params.get("dil"))
+
+
+def _cmd_tyd_onizleme(params):
+    """Canlı önizleme: TYD kodunun ara temsili (hata varsa yalnızca hatalar)."""
+    try:
+        from .diller.tyd_dili import onizleme
+    except ImportError:
+        from diller.tyd_dili import onizleme
+    return onizleme(params.get("kod", ""), params.get("dosya"))
+
+
+def _ogrenme():
+    try:
+        from . import ogrenme
+    except ImportError:
+        import ogrenme
+    return ogrenme
+
+
+def _cmd_ogrenme_listesi(params):
+    """Öğrenme kipi: görevler ve ilerleme."""
+    return _ogrenme().liste()
+
+
+def _cmd_ogrenme_gorev(params):
+    return _ogrenme().gorev(str(params.get("kimlik") or ""))
+
+
+def _cmd_ogrenme_ipucu(params):
+    return _ogrenme().ipucu(str(params.get("kimlik") or ""))
+
+
+def _cmd_ogrenme_denetle(params):
+    """Görevi denetler: kod ayrı süreçte, süre sınırıyla çalıştırılır."""
+    kod = params.get("kod")
+    return _ogrenme().denetle(str(params.get("kimlik") or ""), kod if isinstance(kod, str) else "")
+
+
+def _cmd_ogrenme_sifirla(params):
+    return _ogrenme().sifirla()
+
+
+def _cmd_dil_listesi(params):
+    try:
+        from .diller import kayitli_diller
+    except ImportError:
+        from diller import kayitli_diller
+    return [{"kimlik": d.kimlik, "ad": d.ad, "uzantilar": list(d.uzantilar),
+             "yorum_isareti": d.yorum_isareti,
+             "calistirilabilir": d.calistirilabilir} for d in kayitli_diller()]
 
 
 def _cmd_duzelt_riskleri(params):
-    return {"riskler": core.calistirma_riskleri(params.get("kod", ""))}
+    return {"riskler": core.calistirma_riskleri(
+        params.get("kod", ""), params.get("dosya"), params.get("dil"))}
 
 
 def _cmd_tamamlama_onerileri(params):
@@ -212,7 +263,7 @@ def _cmd_ad_degistir(params):
 
 
 def _cmd_kodu_bicimlendir(params):
-    return core.kodu_bicimlendir(params.get("kod", ""))
+    return core.kodu_bicimlendir(params.get("kod", ""), params.get("dosya"), params.get("dil"))
 
 
 def _cmd_tanim_bul(params):
@@ -455,6 +506,13 @@ SYNC_COMMANDS = {
     "todo_bul": _cmd_todo_bul,
     "fold_bolgeleri": _cmd_fold_bolgeleri,
     "syntax_kontrol": _cmd_syntax_kontrol,
+    "dil_listesi": _cmd_dil_listesi,
+    "tyd_onizleme": _cmd_tyd_onizleme,
+    "ogrenme_listesi": _cmd_ogrenme_listesi,
+    "ogrenme_gorev": _cmd_ogrenme_gorev,
+    "ogrenme_ipucu": _cmd_ogrenme_ipucu,
+    "ogrenme_denetle": _cmd_ogrenme_denetle,
+    "ogrenme_sifirla": _cmd_ogrenme_sifirla,
     "duzelt_riskleri": _cmd_duzelt_riskleri,
     "tamamlama_onerileri": _cmd_tamamlama_onerileri,
     "tanim_bul": _cmd_tanim_bul,
@@ -571,6 +629,8 @@ _UZUN_KOMUTLAR = frozenset({
     "yerel_ai_sil", "yerel_ai_motor_durumu", "yerel_ai_model_dizini",
     # Motor kurulumu / kaldırma dakikalar sürebilir (pip, büyük dosyalar).
     "yerel_ai_motor_kur", "yerel_ai_motor_kaldir",
+    # Öğrenme kipi denetimi kodu ayrı süreçte çalıştırır (birkaç saniye).
+    "ogrenme_denetle",
 })
 _UZUN_HAVUZ = ThreadPoolExecutor(max_workers=16, thread_name_prefix="turkod-uzun")
 
@@ -594,6 +654,8 @@ async def _cmd_duzelt(ws: WebSocket, msg_id, params):
         params.get("kod", ""),
         _progress,
         izin if isinstance(izin, bool) else None,
+        params.get("dosya"),
+        params.get("dil"),
     )
 
     await _send_json(ws, {
@@ -634,6 +696,7 @@ async def _cmd_calistir(ws: WebSocket, msg_id, params):
         params.get("dosya"),
         params.get("argumanlar"),
         bool(params.get("akis_kontrolu", False)),
+        params.get("dil"),
     )
 
     await _send_json(ws, {
@@ -701,6 +764,7 @@ async def _cmd_debug_baslat(ws: WebSocket, msg_id, params):
         params.get("izlenenler"),
         akis_kontrolu,
         params.get("isabetler"),
+        params.get("dil"),
     )
 
     await _send_json(ws, {

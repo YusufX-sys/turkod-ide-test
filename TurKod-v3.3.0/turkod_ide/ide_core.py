@@ -24,6 +24,7 @@ import traceback
 
 try:
     from .ast_katmani import dogrula
+    from .diller import dil_bul
     from .converter import (MODUL_CEVIRILERI, MODUL_METOTLARI, _tanim_icin_maskele, _trpy_oku,
                             python_kodu_turkceye_cevir, turkce_kodu_donustur,
                             yerel_modulleri_hazirla)
@@ -52,6 +53,7 @@ try:
     from .ai import AI_MODELLERI, AIIstekHatasi, saglayici_kimligi
 except ImportError:
     from ast_katmani import dogrula
+    from diller import dil_bul
     from converter import (MODUL_CEVIRILERI, MODUL_METOTLARI, _tanim_icin_maskele, _trpy_oku,
                            python_kodu_turkceye_cevir, turkce_kodu_donustur,
                            yerel_modulleri_hazirla)
@@ -1220,11 +1222,15 @@ class IDECore:
             return {"ok": False, "hata": f"Kodda '{eski}' adı bulunamadı."}
         return {"ok": True, "kod": yeni_kod, "sayi": sayi}
 
-    def kodu_bicimlendir(self, kod):
+    def kodu_bicimlendir(self, kod, dosya=None, dil=None):
+        secili_dil = dil_bul(dosya, dil)
+        if secili_dil.bicimlendir is None:
+            return {"ok": True, "kod": kod or "", "degisti": False}
+        bicimlendir = secili_dil.bicimlendir
         try:
-            from .kod_araclari import BicimlendirmeHatasi, bicimlendir
+            from .kod_araclari import BicimlendirmeHatasi
         except ImportError:
-            from kod_araclari import BicimlendirmeHatasi, bicimlendir
+            from kod_araclari import BicimlendirmeHatasi
         try:
             try:
                 girinti = int(self.ayarlar.get("girinti_boyutu", 4))
@@ -2153,8 +2159,11 @@ class IDECore:
                       f"değişken adı olarak kullanılamaz"),
         }
 
-    def syntax_kontrol(self, kod):
+    def syntax_kontrol(self, kod, dosya=None, dil=None):
         kod = kod or ""
+        secili_dil = dil_bul(dosya, dil)
+        if secili_dil.dogrula is None:
+            return {"ok": True, "basarili": True, "hatalar": [], "uyarilar": []}
 
         if not kod.strip():
             return {
@@ -2176,8 +2185,17 @@ class IDECore:
             }
 
         try:
-            sonuc = dogrula(kod)
+            sonuc = secili_dil.dogrula(kod)
+            turkod_mu = secili_dil.kimlik == "turkod"
             hatalar = []
+            teshisler = getattr(sonuc, "teshisler", None)
+            if teshisler is not None:
+                return {
+                    "ok": True,
+                    "basarili": sonuc.basarili,
+                    "hatalar": [t for t in teshisler if t["onem"] == "hata"],
+                    "uyarilar": [t for t in teshisler if t["onem"] != "hata"],
+                }
 
             for h in sonuc.hatalar:
                 hatalar.append({
@@ -2188,7 +2206,7 @@ class IDECore:
 
             # Hata, bir TürKod anahtar kelimesinin ad olarak kullanılmasından
             # kaynaklanıyorsa ham "geçersiz sözdizimi" yerine nedenini söyle.
-            if not sonuc.basarili:
+            if turkod_mu and not sonuc.basarili:
                 try:
                     ilk_satir = hatalar[0].get("satir") if hatalar else None
                     neden = self._anahtar_kelime_tanimi(kod, ilk_satir)
@@ -2212,10 +2230,10 @@ class IDECore:
                     pass
 
             try:
-                uyarilar = self._golgeleme_uyarilari(kod)
+                uyarilar = self._golgeleme_uyarilari(kod) if turkod_mu else []
             except Exception:
                 uyarilar = []
-            if sonuc.basarili and sonuc.agac is not None:
+            if turkod_mu and sonuc.basarili and sonuc.agac is not None:
                 try:
                     uyarilar += self._tanimsiz_ad_uyarilari(kod, sonuc.agac)
                 except Exception:
@@ -4620,8 +4638,10 @@ class IDECore:
             return any(c in kip.value for c in "wax+")
         return True
 
-    def calistirma_riskleri(self, kod):
+    def calistirma_riskleri(self, kod, dosya=None, dil=None):
         """TürKod kodu için _python_riskleri; çevrilemeyen kod çalıştırılamaz."""
+        if dil_bul(dosya, dil).kimlik != "turkod":
+            return []
         try:
             python_kodu = turkce_kodu_donustur(kod or "")
         except Exception:
@@ -4750,10 +4770,13 @@ class IDECore:
         "_tk_t.sleep = lambda *a, **k: None"
     )
 
-    def duzelt_kod(self, kod, progress_callback=None, calistirma_izni=None):
+    def duzelt_kod(self, kod, progress_callback=None, calistirma_izni=None,
+                   dosya=None, dil=None):
         """calistirma_izni: True = kod (riskli olsa da) denenebilir; False = hiç
         çalıştırılmaz; None = yalnızca risk içermeyen kod çalıştırılır."""
         kod = kod or ""
+        if dil_bul(dosya, dil).kimlik != "turkod":
+            return {"ok": False, "hata": "Akıllı Düzelt yalnızca TürKod dosyalarında çalışır."}
 
         if not kod.strip():
             return {"ok": False, "hata": "Düzeltilecek kod bulunamadı."}
@@ -5245,17 +5268,23 @@ class IDECore:
                 return argumanlar.split()
         return [str(a) for a in argumanlar]
 
-    def _python_kodu_hazirla(self, kod, dosya, hedef_dizin):
+    def _python_kodu_hazirla(self, kod, dosya, hedef_dizin, dil=None):
         """Kodu (ve aynı klasördeki içe aktarılan .trpy modüllerini) çevirir.
         Döndürür: (python_kodu, hata_metni)."""
+        secili_dil = dil_bul(dosya, dil)
         yerel = None
         dizin = self._program_dizini(dosya)
-        if dizin:
+        if secili_dil.hazirla is not None:
+            try:
+                return secili_dil.hazirla(kod, dizin, hedef_dizin)
+            except Exception as e:
+                return None, f"Çeviri hatası: {e}"
+        if dizin and secili_dil.kimlik == "turkod":
             yerel, _yazilan, hatalar = yerel_modulleri_hazirla(kod, dizin, hedef_dizin)
             if hatalar:
                 return None, "; ".join(hatalar)
         try:
-            return turkce_kodu_donustur(kod, yerel_moduller=yerel), None
+            return secili_dil.pythona_cevir(kod, yerel), None
         except Exception as e:
             return None, f"Çeviri hatası: {e}"
 
@@ -5363,25 +5392,28 @@ class IDECore:
                      "hata": "Çalıştırma başlamadan durduruldu."}
 
     def kodu_calistir(self, kod, on_output=None, on_exit=None, dosya=None,
-                      argumanlar=None, akis_kontrolu=False):
+                      argumanlar=None, akis_kontrolu=False, dil=None):
         """dosya: sekmenin kayıtlı yolu (varsa). Program o klasörde çalışır
         (göreli dosya yolları ve yandaki modüller bulunur), aynı klasördeki
         .trpy dosyaları içe aktarılabilir. argumanlar: sys.argv[1:]."""
         kimlik = self._hazirlik_baslat()
         try:
             return self._kodu_calistir(kimlik, kod, on_output, on_exit, dosya,
-                                       argumanlar, akis_kontrolu)
+                                       argumanlar, akis_kontrolu, dil)
         finally:
             self._hazirlik_bitir(kimlik)
 
     def _kodu_calistir(self, kimlik, kod, on_output, on_exit, dosya,
-                       argumanlar, akis_kontrolu):
+                       argumanlar, akis_kontrolu, dil=None):
         kod = kod or ""
+        secili_dil = dil_bul(dosya, dil)
+        if not secili_dil.calistirilabilir:
+            return {"ok": False, "hata": "Bu dosya türü çalıştırılamaz."}
 
         if not kod.strip():
             return {"ok": False, "hata": "Çalıştırılacak kod yok."}
 
-        sonuc = dogrula(kod)
+        sonuc = secili_dil.dogrula(kod)
 
         if not sonuc.basarili:
             hatalar = []
@@ -5444,7 +5476,8 @@ class IDECore:
 
         kod_path = os.path.join(calisma_dizini, "turkce_kod_calisma.py")
         runner_path = os.path.join(calisma_dizini, "runner.py")
-        python_kodu, hata = self._python_kodu_hazirla(kod, dosya, calisma_dizini)
+        python_kodu, hata = self._python_kodu_hazirla(
+            kod, dosya, calisma_dizini, secili_dil.kimlik)
         if python_kodu is None:
             shutil.rmtree(calisma_dizini, ignore_errors=True)
             return {"ok": False, "hata": hata}
@@ -6097,17 +6130,8 @@ class IDECore:
         İfade, hata ayıklanan programın sonuna eklenmiş bir satır gibi
         çevrilir: programdaki kullanıcı adları ("liste = ..." gibi sözlük
         kelimeleriyle aynı adlar) ifadede de çevrilmeden kalır."""
-        ifade = " ".join((ifade or "").split())
-        if not ifade:
-            return ""
-        kod = getattr(self, "_debug_kodu", "") or ""
-        try:
-            if kod:
-                cevrilmis = turkce_kodu_donustur(kod.rstrip("\n") + "\n" + ifade)
-                return cevrilmis.rstrip("\n").rsplit("\n", 1)[-1].strip()
-            return turkce_kodu_donustur(ifade).strip()
-        except Exception:
-            return ifade
+        secili_dil = getattr(self, "_debug_dili", None) or dil_bul()
+        return secili_dil.ifade_cevir(ifade, getattr(self, "_debug_kodu", "") or "")
 
     def _python_kosullari(self):
         return {str(s): self._ifadeyi_cevir(k) for s, k in self.bp_kosullari.items()
@@ -6217,20 +6241,24 @@ class IDECore:
     def debug_baslat(self, kod=None, breakpointler=None, ilk_satirda_dur=False,
                      on_output=None, on_exit=None, on_olay=None, dosya=None,
                      argumanlar=None, kosullar=None, izlenenler=None,
-                     akis_kontrolu=False, isabetler=None):
+                     akis_kontrolu=False, isabetler=None, dil=None):
         kimlik = self._hazirlik_baslat()
         try:
             return self._debug_baslat(
                 kimlik, kod, breakpointler, ilk_satirda_dur, on_output, on_exit,
                 on_olay, dosya, argumanlar, kosullar, izlenenler, akis_kontrolu,
-                isabetler)
+                isabetler, dil)
         finally:
             self._hazirlik_bitir(kimlik)
 
     def _debug_baslat(self, kimlik, kod, breakpointler, ilk_satirda_dur,
                       on_output, on_exit, on_olay, dosya, argumanlar, kosullar,
-                      izlenenler, akis_kontrolu, isabetler):
+                      izlenenler, akis_kontrolu, isabetler, dil=None):
         kod = kod or ""
+        secili_dil = dil_bul(dosya, dil)
+        self._debug_dili = None
+        if not secili_dil.calistirilabilir:
+            return {"ok": False, "hata": "Bu dosya türü çalıştırılamaz."}
 
         if not kod.strip():
             return {"ok": False, "hata": "Hata ayıklanacak kod yok."}
@@ -6247,7 +6275,7 @@ class IDECore:
         if not self.breakpoints:
             ilk_satirda_dur = True
 
-        sonuc = dogrula(kod)
+        sonuc = secili_dil.dogrula(kod)
 
         if not sonuc.basarili:
             return {
@@ -6271,6 +6299,7 @@ class IDECore:
         if izlenenler is not None:
             self.izlenenler = [str(i).strip() for i in izlenenler if str(i).strip()][:50]
         self._debug_kodu = kod
+        self._debug_dili = secili_dil
 
         python_exe, hata = self._python_exe_bul()
 
@@ -6285,7 +6314,8 @@ class IDECore:
         # süpürme (eski_gecicileri_supur) silebilsin, ama çalışan başka bir
         # TürKod penceresinin klasörüne dokunmasın.
         self._gecici_sahiplen(gecici_dizin)
-        python_kodu, hata = self._python_kodu_hazirla(kod, dosya, gecici_dizin)
+        python_kodu, hata = self._python_kodu_hazirla(
+            kod, dosya, gecici_dizin, secili_dil.kimlik)
         if python_kodu is None:
             shutil.rmtree(gecici_dizin, ignore_errors=True)
             return {"ok": False, "hata": hata}

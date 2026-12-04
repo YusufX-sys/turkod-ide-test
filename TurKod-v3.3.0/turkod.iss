@@ -117,16 +117,20 @@ Name: "{group}\Lisans"; Filename: "{app}\belgeler\LISANS.txt"
 [Tasks]
 Name: "masaustu"; Description: "Masaüstü kısayolu oluştur"; Flags: unchecked
 ; Varsayılan olarak AÇIK (unchecked bayrağı yok).
-Name: "iliskilendir"; Description: ".trpy dosyalarını TürKod ile ilişkilendir (çift tıklayınca çalıştır, sağ tıkta ""Editör ile aç"")"
+Name: "iliskilendir"; Description: ".trpy ve .tyd dosyalarını TürKod ile ilişkilendir (çift tıklayınca çalıştır, sağ tıkta ""Editör ile aç"")"
 Name: "path"; Description: "TürKod'u PATH'e ekle (terminalde ""turkod dosya.trpy"" komutu)"
 
 [Registry]
 ; --- .trpy dosya türü ------------------------------------------------------
 ; HKA: yönetici olmadan kurulumda HKCU\Software\Classes, yönetici kurulumunda HKLM.
 Root: HKA; Subkey: "Software\Classes\.trpy"; ValueType: string; ValueName: ""; ValueData: "TurKod.Program"; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: iliskilendir
+Root: HKA; Subkey: "Software\Classes\.tyd"; ValueType: string; ValueName: ""; ValueData: "TurKod.Program"; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: iliskilendir
 Root: HKA; Subkey: "Software\Classes\.trpy"; ValueType: string; ValueName: "Content Type"; ValueData: "text/plain"; Flags: uninsdeletevalue; Tasks: iliskilendir
+Root: HKA; Subkey: "Software\Classes\.tyd"; ValueType: string; ValueName: "Content Type"; ValueData: "text/plain"; Flags: uninsdeletevalue; Tasks: iliskilendir
 Root: HKA; Subkey: "Software\Classes\.trpy"; ValueType: string; ValueName: "PerceivedType"; ValueData: "text"; Flags: uninsdeletevalue; Tasks: iliskilendir
+Root: HKA; Subkey: "Software\Classes\.tyd"; ValueType: string; ValueName: "PerceivedType"; ValueData: "text"; Flags: uninsdeletevalue; Tasks: iliskilendir
 Root: HKA; Subkey: "Software\Classes\.trpy\OpenWithProgids"; ValueType: string; ValueName: "TurKod.Program"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: iliskilendir
+Root: HKA; Subkey: "Software\Classes\.tyd\OpenWithProgids"; ValueType: string; ValueName: "TurKod.Program"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: iliskilendir
 Root: HKA; Subkey: "Software\Classes\TurKod.Program"; ValueType: string; ValueName: ""; ValueData: "TürKod Programı"; Flags: uninsdeletekey; Tasks: iliskilendir
 Root: HKA; Subkey: "Software\Classes\TurKod.Program\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\backend\_internal\editor-logo.ico,0"; Tasks: iliskilendir
 ; Çift tıklama: TürKod terminal penceresinde çalıştır.
@@ -137,15 +141,21 @@ Root: HKA; Subkey: "Software\Classes\TurKod.Program\shell\open\command"; ValueTy
 ; "Birlikte aç" listesinde editör de görünsün.
 Root: HKA; Subkey: "Software\Classes\Applications\turkod_flutter.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "TürKod Editör"; Flags: uninsdeletekey; Tasks: iliskilendir
 Root: HKA; Subkey: "Software\Classes\Applications\turkod_flutter.exe\SupportedTypes"; ValueType: string; ValueName: ".trpy"; ValueData: ""; Tasks: iliskilendir
+Root: HKA; Subkey: "Software\Classes\Applications\turkod_flutter.exe\SupportedTypes"; ValueType: string; ValueName: ".tyd"; ValueData: ""; Tasks: iliskilendir
 Root: HKA; Subkey: "Software\Classes\Applications\turkod_flutter.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\turkod_flutter.exe"" ""%1"""; Tasks: iliskilendir
 ; Sağ tık "Editör ile aç" (proje logosuyla). SystemFileAssociations altında: kullanıcı
 ; .trpy için varsayılan programı sonradan değiştirse de (Not Defteri, VS Code...) menüde kalır.
 ; Üst anahtarlar ÖNCE yazılır: kaldırıcı ters sırada çalışır, boş kalanları en son siler.
 Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.trpy"; Flags: uninsdeletekeyifempty; Tasks: iliskilendir
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tyd"; Flags: uninsdeletekeyifempty; Tasks: iliskilendir
 Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.trpy\shell"; Flags: uninsdeletekeyifempty; Tasks: iliskilendir
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tyd\shell"; Flags: uninsdeletekeyifempty; Tasks: iliskilendir
 Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.trpy\shell\TurKod.Editor"; ValueType: string; ValueName: ""; ValueData: "Editör ile aç"; Flags: uninsdeletekey; Tasks: iliskilendir
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tyd\shell\TurKod.Editor"; ValueType: string; ValueName: ""; ValueData: "Editör ile aç"; Flags: uninsdeletekey; Tasks: iliskilendir
 Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.trpy\shell\TurKod.Editor"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\turkod_flutter.exe,0"; Tasks: iliskilendir
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tyd\shell\TurKod.Editor"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\turkod_flutter.exe,0"; Tasks: iliskilendir
 Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.trpy\shell\TurKod.Editor\command"; ValueType: string; ValueName: ""; ValueData: """{app}\turkod_flutter.exe"" ""%1"""; Tasks: iliskilendir
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tyd\shell\TurKod.Editor\command"; ValueType: string; ValueName: ""; ValueData: """{app}\turkod_flutter.exe"" ""%1"""; Tasks: iliskilendir
 
 [InstallDelete]
 ; Temiz güncelleme: yeni sürümde artık olmayan eski dosyalar (DLL, modül, veri) kalıp karışmasın.

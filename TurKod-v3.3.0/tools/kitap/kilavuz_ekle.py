@@ -1,11 +1,13 @@
-"""Kitaba "TürKod IDE tam kılavuzu" bölümünü ekler ya da yeniler.
+"""Kitaba içerik dosyalarından üretilen bölümleri ekler ya da yeniler:
+Bölüm 21 "TürKod IDE tam kılavuzu" (kilavuz_icerik.py) ve Bölüm 22 "TYD: Türkçe
+Yazılım Dili" (tyd_icerik.py).
 
-İçerik kilavuz_icerik.py'dedir; program değişince orayı düzenleyip bu betiği
-yeniden çalıştırın. Betik tekrar çalıştırılabilir:
-  * önceki kılavuz sayfalarını ("BÖLÜM <no>" haplı sayfalar) ve kılavuzun
-    ayrıntılı içindekiler sayfasını silip yeniden üretir,
-  * bölümü sertifikadan önceye koyar,
-  * İçindekiler'in hemen arkasına kılavuzun sayfa sayfa içindekiler sayfasını koyar,
+Program değişince içerik dosyasını düzenleyip bu betiği yeniden çalıştırın. Betik
+tekrar çalıştırılabilir:
+  * önceki bölüm sayfalarını ("BÖLÜM <no>" haplı sayfalar) ve bölümlerin
+    ayrıntılı içindekiler sayfalarını silip yeniden üretir,
+  * bölümleri sırayla sertifikadan önceye koyar,
+  * İçindekiler'in hemen arkasına her bölümün sayfa sayfa içindekiler sayfasını koyar,
   * bütün sayfa numaralarını (kapak hariç) baştan yazar,
   * ana İçindekiler sayfasındaki numaraları bölümlerin gerçek yerinden hesaplar.
 
@@ -22,11 +24,27 @@ import pymupdf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kitap_araclari as k  # noqa: E402
-from kilavuz_icerik import BOLUM_NO, BOLUM_ADI, SAYFALAR  # noqa: E402
+import kilavuz_icerik  # noqa: E402
+import tyd_icerik  # noqa: E402
 
-HAP = f"BÖLÜM {BOLUM_NO}"
-TOC_BASLIK = f"{BOLUM_NO}. {BOLUM_ADI}"
-DEVAM_BASLIK = f"İçindekiler: Bölüm {BOLUM_NO}"     # ayrıntılı içindekiler sayfasının başlığı
+
+class Bolum:
+    """Üretilen bir bölüm: içerik modülünden numara, ad ve sayfalar."""
+
+    def __init__(self, modul, alt_baslik):
+        self.no = modul.BOLUM_NO
+        self.ad = modul.BOLUM_ADI
+        self.sayfalar = modul.SAYFALAR
+        self.alt_baslik = getattr(modul, "ALT_BASLIK", alt_baslik)
+        self.hap = f"BÖLÜM {self.no}"
+        self.toc_baslik = f"{self.no}. {self.ad}"
+        self.devam_baslik = f"İçindekiler: Bölüm {self.no}"   # ayrıntılı içindekiler sayfası
+
+
+BOLUMLER = [
+    Bolum(kilavuz_icerik, "TürKod IDE tam kılavuzu, sayfa sayfa. Merak ettiğin konuyu bul!"),
+    Bolum(tyd_icerik, ""),
+]
 SABLON_METNI = "BÖLÜM 16"        # içeriği silinip şablon olarak kopyalanan sayfa
 SERTIFIKA_METNI = "KOD KAHRAMANI SERTİFİKASI"
 TOC_METNI = "Sertifikan son sayfada seni bekliyor!"
@@ -39,8 +57,8 @@ def _satirlar(page):
 
 
 def eski_sayfalari_sil(doc):
-    silinecek = [i for i, p in enumerate(doc)
-                 if HAP in _satirlar(p) or DEVAM_BASLIK in _satirlar(p)]
+    isaretler = {b.hap for b in BOLUMLER} | {b.devam_baslik for b in BOLUMLER}
+    silinecek = [i for i, p in enumerate(doc) if isaretler & set(_satirlar(p))]
     for i in reversed(silinecek):
         doc.delete_page(i)
     return len(silinecek)
@@ -78,10 +96,13 @@ def toc_girdilerini_oku(page):
 
 def icindekileri_yaz(doc, toc_no, devam_no):
     """Ana İçindekiler: başlıklar korunur, numaralar bölümlerin gerçek
-    yerinden hesaplanır (kılavuz satırı yoksa eklenir)."""
+    yerinden hesaplanır (üretilen bölümlerin satırı yoksa eklenir)."""
     page = doc[toc_no]
-    basliklar = [b for b in toc_girdilerini_oku(page) if b != TOC_BASLIK]
-    basliklar.insert(basliklar.index("Sertifika"), TOC_BASLIK)
+    uretilen = [b.toc_baslik for b in BOLUMLER]
+    basliklar = [b for b in toc_girdilerini_oku(page)
+                 if b not in uretilen and not any(b.startswith(f"{x.no}. ") for x in BOLUMLER)]
+    for t in uretilen:
+        basliklar.insert(basliklar.index("Sertifika"), t)
     girdiler = []
     for b in basliklar:
         m = re.match(r"(\d+)\. ", b)
@@ -111,11 +132,11 @@ def icindekileri_yaz(doc, toc_no, devam_no):
         k.yaz(page, k.SAG - w, y, sayi, "DejaVuSans-Bold", 11.6, k.METIN)
 
 
-def ayrintili_icindekiler(page, ilk_no):
-    """Kılavuzun her sayfasını numarasıyla, iki sütunda listeler."""
-    s = k.Sayfa(page, DEVAM_BASLIK)
-    s.ust("EK", DEVAM_BASLIK, "TürKod IDE tam kılavuzu, sayfa sayfa. Merak ettiğin konuyu bul!")
-    girdiler = [(b, ilk_no + j + 1) for j, (b, _, _) in enumerate(SAYFALAR)]
+def ayrintili_icindekiler(page, ilk_no, bolum):
+    """Bölümün her sayfasını numarasıyla, iki sütunda listeler."""
+    s = k.Sayfa(page, bolum.devam_baslik)
+    s.ust("EK", bolum.devam_baslik, bolum.alt_baslik)
+    girdiler = [(b, ilk_no + j + 1) for j, (b, _, _) in enumerate(bolum.sayfalar)]
     yari = (len(girdiler) + 1) // 2
     sutunlar = [girdiler[:yari], girdiler[yari:]]
     genislik = (k.SAG - k.SOL - 20) / 2
@@ -159,17 +180,27 @@ def main():
     if sablon < 0 or toc_no < 0:
         raise SystemExit("Şablon ya da İçindekiler sayfası bulunamadı")
 
-    # 1) Ayrıntılı içindekiler için boş sayfa (içeriği numaralar belli olunca yazılır).
-    devam_no = toc_no + 1
-    devam = k.bos_sayfa_ekle(doc, sablon, devam_no)
-    # 2) Kılavuz sayfaları sertifikadan önce.
-    sablon = k.sayfa_bul(doc, SABLON_METNI)
-    ilk = k.sayfa_bul(doc, SERTIFIKA_METNI)
-    for j, (baslik, alt_baslik, bloklar) in enumerate(SAYFALAR):
-        page = k.bos_sayfa_ekle(doc, sablon, ilk + j)
-        sayfa_ciz(page, HAP, baslik, alt_baslik, bloklar)
+    # 1) Her bölümün ayrıntılı içindekiler sayfası için boş sayfa (içeriği numaralar
+    #    belli olunca yazılır).
+    devam_nolari = []
+    for j, _b in enumerate(BOLUMLER):
+        sablon = k.sayfa_bul(doc, SABLON_METNI)
+        k.bos_sayfa_ekle(doc, sablon, toc_no + 1 + j)
+        devam_nolari.append(toc_no + 1 + j)
+    # 2) Bölüm sayfaları, sırayla sertifikadan önce.
+    ilkler, uretilen = [], []
+    for b in BOLUMLER:
+        sablon = k.sayfa_bul(doc, SABLON_METNI)
+        ilk = k.sayfa_bul(doc, SERTIFIKA_METNI)
+        ilkler.append(ilk)
+        for j, (baslik, alt_baslik, bloklar) in enumerate(b.sayfalar):
+            page = k.bos_sayfa_ekle(doc, sablon, ilk + j)
+            sayfa_ciz(page, b.hap, baslik, alt_baslik, bloklar)
+            uretilen.append(ilk + j)
     # 3) Ayrıntılı içindekiler, ana içindekiler ve bütün sayfa numaraları.
-    ayrintili_icindekiler(doc[devam_no], ilk)
+    for b, devam_no, ilk in zip(BOLUMLER, devam_nolari, ilkler):
+        ayrintili_icindekiler(doc[devam_no], ilk, b)
+    devam_no = devam_nolari[-1]
     icindekileri_yaz(doc, toc_no, devam_no)
     for i, page in enumerate(doc):
         if i:
@@ -181,13 +212,15 @@ def main():
     doc.close()
     kaynak.close()
     Path(gecici).replace(a.cikti)
-    sertifika = ilk + len(SAYFALAR)
-    print(f"{silinen} eski sayfa silindi; ayrıntılı içindekiler s.{devam_no + 1}; "
-          f"{len(SAYFALAR)} kılavuz sayfası s.{ilk + 1}-{ilk + len(SAYFALAR)}; sertifika s.{sertifika + 1}.")
+    sertifika = uretilen[-1] + 1
+    ozet = "; ".join(f"Bölüm {b.no}: {len(b.sayfalar)} sayfa s.{i + 1}-{i + len(b.sayfalar)}"
+                     for b, i in zip(BOLUMLER, ilkler))
+    print(f"{silinen} eski sayfa silindi; ayrıntılı içindekiler s.{devam_nolari[0] + 1}-"
+          f"{devam_no + 1}; {ozet}; sertifika s.{sertifika + 1}.")
     if a.png:
         out = pymupdf.open(a.cikti)
         Path(a.png).mkdir(parents=True, exist_ok=True)
-        for no in [toc_no, devam_no] + list(range(ilk, sertifika + 1)):
+        for no in [toc_no] + devam_nolari + uretilen + [sertifika]:
             out[no].get_pixmap(dpi=90).save(str(Path(a.png) / f"s{no + 1}.png"))
 
 

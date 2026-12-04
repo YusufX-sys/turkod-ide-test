@@ -305,3 +305,18 @@ def entegrasyon_durumu():
         "iliski_sistemde": True,
         "path_dizini": _posix.kullanici_bin_dizini(),
     }
+
+
+# TYD oynatıcı: (paketli, geliştirme) göreli yolları.
+TYD_OYNATICI_PAKETLI = "tyd_oynatici/tyd_oynatici.app/Contents/MacOS/tyd_oynatici"
+TYD_OYNATICI_GELISTIRME = ("tyd_oynatici/build/macos/Build/Products/Release/"
+                           "tyd_oynatici.app/Contents/MacOS/tyd_oynatici")
+# TYD programını Flutter ile derleme: hedef, çıktı (.app), program uzantısı.
+TYD_FLUTTER_HEDEF = "macos"
+TYD_FLUTTER_CIKTI = "build/macos/Build/Products/Release/tyd_oynatici.app"
+TYD_PROGRAM_UZANTISI = ""
+TYD_EK_DOSYALAR = ()
+GODOT_ADLARI = ("Godot*.app/Contents/MacOS/Godot", "godot")
+GODOT_PAKETI = "Godot_v{surum}_macos.universal.zip"
+GODOT_SABLONU = "templates/macos.zip"
+GODOT_DISA_AKTARMA = "macOS"

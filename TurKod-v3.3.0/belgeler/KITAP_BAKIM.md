@@ -25,7 +25,8 @@ metin `tools/kitap/fontlar/` içindeki tam DejaVu fontlarıyla yazılır (lisans
 |---|---|
 | `kitap_araclari.py` | Ortak kütüphane: kitabın renkleri/ölçüleri, sayfa şablonu, paragraf, tablo, renkli kutular, kod ve terminal kutusu, ekran görüntüsü, Kodi konuşma balonu, `satir_degistir` (var olan bir satırı aynı stille yeniden yazar), `sayfa_numarasi_yaz`. Fontta olmayan karakter (emoji) ya da sığmayan başlık hata verir. Font kısa adları her çalıştırmada benzersizdir; sabit ad kullanma (sayfadaki eski, alt kümeye indirilmiş font yeniden kullanılır ve rakamlar bozuk çıkar). |
 | `kilavuz_icerik.py` | Bölüm 21 "TürKod IDE tam kılavuzu" içeriği (her sayfa: başlık, alt başlık, bloklar). **Arayüz değişince burayı düzenle.** |
-| `kilavuz_ekle.py` | Bölüm 21'i kitaba ekler/yeniler. Tekrar çalıştırılabilir: eski "BÖLÜM 21" sayfalarını silip yeniden üretir, sertifikadan önce koyar, İçindekiler'i ve sertifika sayfa numarasını günceller. `--png KLASOR` değişen sayfaları resim olarak çizer. |
+| `tyd_icerik.py` | Bölüm 22 "TYD: Türkçe Yazılım Dili" içeriği (biçim kılavuzla aynı). **TYD değişince burayı düzenle.** Kod örnekleri doğrulanır: `python tools/kitap/tyd_icerik.py` (her `.tyd` kodu TYD ile çalıştırılır, ardındaki terminal çıktısıyla karşılaştırılır). `.tyd` kod kutuları TYD renkleriyle çizilir (`kitap_araclari.tyd_renklendir`). |
+| `kilavuz_ekle.py` | Bölüm 21 ve 22'yi kitaba ekler/yeniler (`BOLUMLER` listesi; yeni üretilen bölüm buraya eklenir). Tekrar çalıştırılabilir: eski "BÖLÜM 21" sayfalarını silip yeniden üretir, sertifikadan önce koyar, İçindekiler'i ve sertifika sayfa numarasını günceller. `--png KLASOR` değişen sayfaları resim olarak çizer. |
 | `kodi_bilgisi_uret.py` | Kılavuzu (`kilavuz_icerik.py`) programdaki Kodi'nin bilgi dosyasına (`turkod_ide/kodi_kilavuz.py`) çevirir. Kodi her soruda ilgili bölümleri buradan seçip yapay zekâya verir. **`kilavuz_ekle.py`'den sonra her seferinde çalıştır.** Kodi'nin kimliği ve temel bilgileri (yapımcı, bağlantılar, dilin temel kelimeleri) `turkod_ide/kodi.py` içindedir; bunlar değişirse oraya da bak. |
 | `kitap_ornek_testi.py` | Kitaptaki kod örneklerini Flutter arayüzünün WebSocket protokolüyle gerçek arka uçta çalıştırıp çıktıyı karşılaştırır; ayrıca TürKod → Python → TürKod gidiş-dönüşünde önerilen yazımdan sapmaları listeler. |
 | `ekran_araci.py` | Ekran görüntüleri için programı başlatır, pencereyi sabit boyuta getirir, tıklar, tuşa basar, yakalar. |
@@ -44,12 +45,12 @@ python tools/kitap/kilavuz_ekle.py --png "%TEMP%\kitap_png"
 ## Kitabın yapısı
 
 - s.1 kapak, s.2 "Merhaba, ben Kodi!", s.3 İçindekiler (bölümler).
-- s.4 **"İçindekiler: Bölüm 21"**: kılavuzun her sayfası numarasıyla (`kilavuz_ekle.py` üretir).
-- s.5-57: Bölüm 1-20 (asıl ders içeriği; elle düzenlenen sayfalar). Bölüm 4 (s.9-14) IDE'yi kısaca tanıtır.
-- s.58 ve sonrası: **Bölüm 21 "TürKod IDE tam kılavuzu"** (`kilavuz_ekle.py` üretir, elle düzenleme; içerik `kilavuz_icerik.py`).
+- s.4 **"İçindekiler: Bölüm 21"** ve s.5 **"İçindekiler: Bölüm 22"**: üretilen bölümlerin her sayfası numarasıyla (`kilavuz_ekle.py` üretir).
+- s.6-58: Bölüm 1-20 (asıl ders içeriği; elle düzenlenen sayfalar). Bölüm 4 (s.10-15) IDE'yi kısaca tanıtır.
+- s.59 ve sonrası: **Bölüm 21 "TürKod IDE tam kılavuzu"** (içerik `kilavuz_icerik.py`), ardından **Bölüm 22 "TYD: Türkçe Yazılım Dili"** (içerik `tyd_icerik.py`). İkisini de `kilavuz_ekle.py` üretir; elle düzenleme.
 - Son sayfa: sertifika.
 - Her bölüm sayfasının sol üstünde "BÖLÜM N" hapı vardır; araçlar sayfaları buna göre bulur. Bölüm 21'in şablonu "BÖLÜM 16" sayfasıdır (içeriği silinip arka planı kopyalanır).
-- `kilavuz_ekle.py` her çalıştığında: s.4'ü ve Bölüm 21'i yeniden üretir, **bütün sayfa numaralarını** (kapak hariç) baştan yazar ve s.3'teki numaraları bölümlerin gerçek yerinden ("BÖLÜM N" hapının ilk göründüğü sayfa) hesaplar. Bu yüzden sayfa eklemek/silmek numaraları bozmaz; ama s.3'e yeni bir satır gerekiyorsa (yeni bölüm) betiği de güncelle.
+- `kilavuz_ekle.py` her çalıştığında: s.4-5'i, Bölüm 21'i ve 22'yi yeniden üretir, **bütün sayfa numaralarını** (kapak hariç) baştan yazar ve s.3'teki numaraları bölümlerin gerçek yerinden ("BÖLÜM N" hapının ilk göründüğü sayfa) hesaplar. Bu yüzden sayfa eklemek/silmek numaraları bozmaz; ama s.3'e yeni bir satır gerekiyorsa (yeni bölüm) betiği de güncelle.
 - Kitapta bir sayfayı elle değiştirdikten sonra da `kilavuz_ekle.py` çalıştır (numaralar ve içindekiler tazelenir) ve sayfa numarası denetimini yap:
   ```python
   import pymupdf
@@ -163,6 +164,14 @@ Pratik notlar (ilk çekimde öğrenildi):
 | tarayici_kodi.png | Tarayıcı sekmesinde GitHub sayfası ve Kodi | "Google'da YusufX-sys turkod-ide github ara ve depoya tıkla"; adres çubuğundan sayfa altına kırpıldı |
 | kurulum_rehberi.png | Kurulum rehberi (Groq giriş sayfası + adımlar) | Tarayıcıdaki anahtar düğmesi; giriş yapılmadan, kişisel bilgi görünmeden |
 
+| tyd_sayac.png | TYD sayaç penceresi, Artır'a 5 kez basılmış ("Harika!") | 2026-12-03: `tyd_icerik.py`'deki sayac.tyd TYD oynatıcıyla açıldı (`tyd_dili.hazirla` ile program.tydj, sonra `tyd_oynatici.exe program.tydj --baslik=... --genislik=360 --yukseklik=300`), pencere DWM çerçevesiyle (`DwmGetWindowAttribute` 9) yakalandı, düğmeye 5 kez tıklandı |
+| tyd_tema.png | Solda tema.tyd (canlı, lacivert vurgu), sağda sayaç "tema rahat" ile | Aynı yolla iki pencere yakalanıp yan yana birleştirildi |
+| tyd_alisveris.png | Alışveriş listesi projesi: "elma" eklenmiş, "süt" silinmiş | alisveris.tyd oynatıcıda; yazı kutusuna "elma", Ekle, sonra "süt" düğmesi |
+| tyd_kartlar.png | Kendi öğen ve canlandır: iki Kart, "Değer: 1", "Merhaba!" gizli | 2026-12-03: `tyd_icerik.py`'deki kartlar.tyd EXE'ye dönüştürüldü (`turkod exe_yap kartlar.tyd`), Artır ve Değiştir'e birer kez tıklandı, pencere DWM çerçevesiyle yakalandı |
+| tyd_oyun_yakala.png | Topu Yakala oyunu, puan 1 | 2026-12-03: `tyd_icerik.py`'deki yakala.tyd `tyd_dili.hazirla` ile Godot projesine çevrildi, Godot 4.6.2 (pencereli) `--path` ile açıldı, 3,5 sn sonra pencere DWM çerçevesiyle yakalandı, başlık çubuğu (Godot "(DEBUG)" yazar) kırpıldı |
+| tyd_oyun_kamera.png | Koşu: kamera koşucuyu izliyor, "Puan: 5" ekrana sabit | Aynı yolla; koşucu her karede sağa koşar (hız_x = 260), iki renkli 8x8 PNG kare animasyonu (ölçek 5), 5 sn sonra yakalandı, başlık çubuğu kırpıldı |
+| tyd_ogrenme.png | Öğrenme paneli: "Merhaba Dünya" görevi bitti | 2026-12-04: IDE (Debug) açıldı, kep düğmesi → Başla, editöre `yazdır "Merhaba Dünya!"` yazılıp Denetle'ye basıldı; pencere yakalanıp panel ve editörün solu kırpıldı (10,85)-(800,620) |
+| tyd_onizleme.png | Editörde sayac.tyd ve Canlı Önizleme (Artır'a 5 kez basılmış) | IDE (Debug derlemesi) sayac.tyd ile açıldı, pencere 1500x900'e getirildi, önizlemedeki düğmeye 5 kez tıklandı; kod (0-480 px) ve önizleme paneli yan yana birleştirildi (aradaki boş editör alanı atıldı) |
 | kutuphane_rehberi.png | Kütüphane Rehberi, "satranç" araması, "Satranç (python-chess)" seçili | Öğren menüsü (551, 62) → Kütüphane Rehberi (604, 186), "satranç" yazıldı, ilk karta (144, 313) tıklandı; pencerenin üst kısmı (73, 90)-(1352, 442). 2026-11-24: Türkçe adlar ("içe_aktar satranç", "pip yükle satranç") gelince yeniden çekildi |
 
 `menuler_2.png`'nin Öğren paneli 2026-11-24'te (Kütüphane Rehberi eklenince) yeniden çekildi:

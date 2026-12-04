@@ -110,6 +110,11 @@ rm -rf "$FLUTTER_DIZINI/.dart_tool/flutter_build"
 ( cd "$FLUTTER_DIZINI" && flutter build linux --release )
 FLUTTER_CIKTI="$FLUTTER_DIZINI/build/linux/$FL_MIMARI/release/bundle"
 [ -x "$FLUTTER_CIKTI/turkod_flutter" ] || hata "Flutter çıktısı yok: $FLUTTER_CIKTI/turkod_flutter"
+# TYD oynatıcı: pencereli TYD programlarını çalıştıran ayrı Flutter uygulaması.
+OYNATICI_DIZINI="$KOK/tyd_oynatici"
+( cd "$OYNATICI_DIZINI" && flutter build linux --release )
+OYNATICI_CIKTI="$OYNATICI_DIZINI/build/linux/$FL_MIMARI/release/bundle"
+[ -x "$OYNATICI_CIKTI/tyd_oynatici" ] || hata "TYD oynatıcı çıktısı yok: $OYNATICI_CIKTI"
 
 # --- 2. PyInstaller ----------------------------------------------------------------
 adim "2/7 PyInstaller (onedir)"
@@ -128,6 +133,9 @@ rm -rf "$CIKIS"
 mkdir -p "$CIKIS"
 cp -a "$FLUTTER_CIKTI/." "$CIKIS/"
 cp -a "$DIST/backend" "$CIKIS/backend"
+# TYD oynatıcı ve EXE derleme şablonu backend/ altında (manifest bunları da kapsar).
+cp -a "$OYNATICI_CIKTI" "$CIKIS/backend/tyd_oynatici"
+python3 "$KOK/tools/tyd_sablon_kopyala.py" "$CIKIS/backend/tyd_oynatici_kaynak" linux
 if [ -d "$KOK/belgeler" ]; then
     cp -a "$KOK/belgeler" "$CIKIS/belgeler"
     rm -f "$CIKIS/belgeler/KITAP_BAKIM.md"    # iç belge (kitabın bakımı): pakete girmez

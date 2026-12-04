@@ -66,7 +66,7 @@ KOMUTLAR = {
     "learn.libraries": "Kütüphane Rehberi",
     "help.tour": "Arayüz Turu",
 }
-PANELLER = ("gezgin", "eklentiler", "ai", "terminal")
+PANELLER = ("gezgin", "eklentiler", "ogrenme", "ai", "terminal")
 TEMALAR = ("Modern Koyu", "Koyu", "Açık", "Yüksek Kontrast")
 SECIM_SINIRI = 1200
 TERMINAL_SINIRI = 1500
@@ -473,7 +473,8 @@ def sistem_mesaji(soru, surum="", baglam=None):
     return sabit_sistem_mesaji(surum, baglam) + "\n" + soru_mesaji(soru, baglam)
 
 
-PANEL_ADLARI = {"gezgin": "Gezgin", "eklentiler": "Eklenti Özellikleri", "ai": "AI Asistan",
+PANEL_ADLARI = {"gezgin": "Gezgin", "eklentiler": "Eklenti Özellikleri", "ogrenme": "Öğrenme",
+                "ai": "AI Asistan",
                 "terminal": "Terminal"}
 
 

@@ -265,3 +265,70 @@ def kullanici_python_bul():
     if python and python.lower().endswith("pythonw.exe"):
         python = python[:-len("pythonw.exe")] + "python.exe"
     return python
+
+
+def tyd_oynatici_yolu():
+    """Pencereli TYD programlarını çalıştıran TYD oynatıcının yolu ya da None.
+    Sıra: TYD_OYNATICI ortam değişkeni, paketli uygulamada backend'in yanındaki
+    tyd_oynatici klasörü, geliştirmede deponun tyd_oynatici/build çıktısı."""
+    import os
+    from ._ortak import backend_dizini
+    adaylar = [os.environ.get("TYD_OYNATICI") or ""]
+    m = secili()
+    adaylar.append(os.path.join(backend_dizini(), *m.TYD_OYNATICI_PAKETLI.split("/")))
+    depo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    adaylar.append(os.path.join(depo, *m.TYD_OYNATICI_GELISTIRME.split("/")))
+    for a in adaylar:
+        if a and os.path.isfile(a):
+            return a
+    return None
+
+
+def tyd_derleme_bilgisi():
+    """TYD → Flutter derlemesi için (hedef, çıktı göreli yolu, program uzantısı)."""
+    m = secili()
+    return m.TYD_FLUTTER_HEDEF, m.TYD_FLUTTER_CIKTI, m.TYD_PROGRAM_UZANTISI
+
+
+def tyd_ek_dosyalar():
+    """Derlenen pencereli TYD programının yanına konacak çalışma dosyalarının adları
+    (Windows: VC++ DLL'leri; TYD oynatıcının klasöründen kopyalanır)."""
+    return secili().TYD_EK_DOSYALAR
+
+
+def godot_bul():
+    """TYD oyunlarını çalıştıran Godot 4'ün yolu ya da None. Sıra: TYD_GODOT ortam
+    değişkeni, PATH (godot, godot4), TürKod veri klasöründeki godot/ klasörü, veri
+    klasöründeki godot_yolu.txt (içinde Godot'un yolu yazar)."""
+    import glob
+    import os
+    import shutil
+    adaylar = [os.environ.get("TYD_GODOT") or ""]
+    adaylar += [shutil.which("godot") or "", shutil.which("godot4") or ""]
+    veri = veri_klasoru()
+    for kalip in secili().GODOT_ADLARI:
+        adaylar += sorted(glob.glob(os.path.join(veri, "godot", kalip)), reverse=True)
+    try:
+        with open(os.path.join(veri, "godot_yolu.txt"), encoding="utf-8") as f:
+            yol = f.read().strip().strip('"')
+        if yol:
+            konsol = yol[:-4] + "_console.exe" if yol.lower().endswith(".exe") \
+                and not yol.lower().endswith("_console.exe") else ""
+            adaylar += [konsol, yol]
+    except OSError:
+        pass
+    for a in adaylar:
+        if a and os.path.isfile(a):
+            return a
+    return None
+
+
+def godot_paketi(surum):
+    """Bu sistem için Godot'un indirme paketinin adı (GitHub sürüm sayfasında)."""
+    return secili().GODOT_PAKETI.format(surum=surum)
+
+
+def godot_disa_aktarma():
+    """(şablon paketindeki bu sistemin çalıştırıcısı, Godot'un dışa aktarma hedefi adı)."""
+    m = secili()
+    return m.GODOT_SABLONU, m.GODOT_DISA_AKTARMA

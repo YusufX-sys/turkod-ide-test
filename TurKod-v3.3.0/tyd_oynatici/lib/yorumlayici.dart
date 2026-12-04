@@ -1,0 +1,602 @@
+// TYD çalışma kitaplığı ve yorumlayıcısı.
+//
+// Üst düzey `tyd...` işlevleri TYD'nin değer anlamını taşır; hem ara temsili
+// (JSON) çalıştıran `Yorumlayici` hem de Dart'a derlenmiş TYD programları
+// bunları kullanır. Bu dosya yalnızca dart: kitaplıklarını kullanır (Flutter'sız
+// komut satırı programlarına da kopyalanır).
+//
+// Anlamı Python hedefiyle (turkod_ide/tyd/calisma.py) aynıdır: tek sayı türü,
+// 7 / 2 = 3.5, tam değerler .0 olmadan, listeler 1'den sayılır, ı/İ kuralı.
+import 'dart:math' as math;
+
+class TydHata implements Exception {
+  final String mesaj;
+  int satir;
+  TydHata(this.mesaj, [this.satir = 0]);
+  @override
+  String toString() => satir > 0 ? '$satir. satırda: $mesaj' : mesaj;
+}
+
+/// Çalışan deyimin satırı (derlenmiş kod her deyimde günceller; hata iletisi için).
+int tydSatir = 0;
+
+/// Adım sınırı (canlı önizleme: sonsuz döngü IDE'yi dondurmasın). null: sınırsız.
+/// Her çalıştırmadan / olaydan / çizimden önce `tydAdim` sıfırlanır.
+int? tydAdimSiniri;
+int tydAdim = 0;
+
+/// yazdır'ın çıktısı ve girdi'nin kaynağı (programa göre değiştirilir).
+void Function(String) tydCikti = print;
+String Function(String soru)? tydGirdi;
+
+final math.Random _rastgele = math.Random();
+
+/// Derlenmiş komutlarda "bu girdi verilmedi" işareti (varsayılan değer için).
+class _YokIsareti {
+  const _YokIsareti();
+}
+
+const Object tydYok = _YokIsareti();
+
+/// Kullanıcının yazdığı komut (yorumlayıcıda).
+class TydKomut {
+  final String ad;
+  final List girdiler;
+  final List govde;
+  TydKomut(this.ad, this.girdiler, this.govde);
+}
+
+typedef Yerlesik = Object? Function(List<Object?> arg);
+
+/// Yerleşik işlev ya da yöntem (en az / en çok girdi denetimiyle).
+class TydYerlesik {
+  final String ad;
+  final int enAz;
+  final int? enCok;
+  final Yerlesik f;
+  TydYerlesik(this.ad, this.enAz, this.enCok, this.f);
+}
+
+// ------------------------------------------------------------------ değerler
+String kucuk(String s) => s.replaceAll('I', 'ı').replaceAll('İ', 'i').toLowerCase();
+String buyuk(String s) => s.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
+
+String yaziya(Object? x) {
+  if (x == true) return 'doğru';
+  if (x == false) return 'yanlış';
+  if (x == null) return 'yok';
+  if (x is double) {
+    if (x.isNaN || x.isInfinite) return 'tanımsız';
+    if (x == x.truncateToDouble() && x.abs() < 1e15) return x.toInt().toString();
+    return _g12(x);
+  }
+  if (x is List) {
+    return 'liste(${x.map((e) => e is String ? '"$e"' : yaziya(e)).join(', ')})';
+  }
+  if (x is TydKomut) return 'komut ${x.ad}';
+  if (x is TydYerlesik) return 'komut ${x.ad}';
+  if (x is Function) return 'komut';
+  return x.toString();
+}
+
+/// Python'daki "%.12g" ile aynı biçim.
+String _g12(double x) {
+  final ust = x == 0 ? 0 : (math.log(x.abs()) / math.ln10).floor();
+  if (ust < -4 || ust >= 12) {
+    final p = x.toStringAsExponential(11).split('e');
+    var m = p[0];
+    if (m.contains('.')) m = m.replaceFirst(RegExp(r'\.?0+$'), '');
+    final e = int.parse(p[1]);
+    return '${m}e${e < 0 ? '-' : '+'}${e.abs().toString().padLeft(2, '0')}';
+  }
+  var s = x.toStringAsFixed(math.max(0, 11 - ust));
+  if (s.contains('.')) s = s.replaceFirst(RegExp(r'\.?0+$'), '');
+  return s;
+}
+
+bool esit(Object? a, Object? b) {
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!esit(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
+
+String turAdi(Object? x) {
+  if (x is bool) return 'doğru/yanlış';
+  if (x is num) return 'sayı';
+  if (x is String) return 'yazı';
+  if (x is List) return 'liste';
+  if (x == null) return 'yok';
+  return 'komut';
+}
+
+// ------------------------------------------------------------------ işlemler
+void tydYazdir(List<Object?> degerler) => tydCikti(degerler.map(yaziya).join(' '));
+
+bool tydKosul(Object? v) {
+  if (v is! bool) throw TydHata('Koşul doğru ya da yanlış olmalı; burada ${turAdi(v)} var.');
+  return v;
+}
+
+Object? tydEksi(Object? v) {
+  if (v is! num) throw TydHata('${turAdi(v)} eksi yapılamaz.');
+  return -v;
+}
+
+bool tydDegil(Object? v) {
+  if (v is! bool) throw TydHata('değil yalnızca doğru/yanlış ile kullanılır.');
+  return !v;
+}
+
+int tydKez(Object? n) {
+  if (n is! num) throw TydHata('Tekrar sayısı bir sayı olmalı.');
+  return math.max(0, n.toInt());
+}
+
+Iterable<Object?> tydGez(Object? l) {
+  if (l is List) return List.of(l);
+  if (l is String) return l.split('');
+  throw TydHata('Bir ${turAdi(l)} içinde gezilemez; liste ya da yazı olmalı.');
+}
+
+/// İkili işlem (ve/veya dışında; onlar kısa devre için ayrı yazılır).
+Object? tydIslem(String op, Object? a, Object? b) {
+  switch (op) {
+    case '=':
+      return esit(a, b);
+    case '<>':
+      return !esit(a, b);
+    case '<':
+    case '>':
+    case '<=':
+    case '>=':
+      int c;
+      if (a is num && b is num) {
+        c = a.compareTo(b);
+      } else if (a is String && b is String) {
+        c = a.compareTo(b);
+      } else {
+        throw TydHata('${turAdi(a)} ile ${turAdi(b)} karşılaştırılamaz.');
+      }
+      return switch (op) { '<' => c < 0, '>' => c > 0, '<=' => c <= 0, _ => c >= 0 };
+    case '+':
+      if (a is String || b is String) return yaziya(a) + yaziya(b);
+      if (a is List && b is List) return [...a, ...b];
+      if (a is bool || b is bool) {
+        throw TydHata('doğru/yanlış değerleriyle toplama yapılamaz.');
+      }
+      if (a is num && b is num) return a + b;
+      throw TydHata('${turAdi(a)} ile ${turAdi(b)} arasında toplama yapamam.');
+  }
+  if (a is! num || b is! num) {
+    const adlar = {'-': 'çıkarma', '*': 'çarpma', '/': 'bölme', '%': 'kalan'};
+    throw TydHata('${turAdi(a)} ile ${turAdi(b)} arasında ${adlar[op]} yapamam.');
+  }
+  switch (op) {
+    case '-':
+      return a - b;
+    case '*':
+      return a * b;
+    case '/':
+      if (b == 0) throw TydHata('Sıfıra bölünemez.');
+      final r = a / b;
+      return r == r.truncateToDouble() && r.abs() < 1e15 ? r.toInt() : r;
+    case '%':
+      if (b == 0) throw TydHata('Sıfıra bölünemez.');
+      return a % b;
+  }
+  throw TydHata('Bilinmeyen işlem: $op');
+}
+
+String _beklenen(int enAz, int? enCok) {
+  if (enAz == enCok) return '$enAz';
+  if (enCok == null) return 'en az $enAz';
+  return '$enAz ile $enCok arası';
+}
+
+void tydGirdiSayisi(String ad, int enAz, int? enCok, int n) {
+  if (n < enAz || (enCok != null && n > enCok)) {
+    throw TydHata('"$ad" ${_beklenen(enAz, enCok)} girdi alıyor, burada $n verildi.');
+  }
+}
+
+/// Yerleşik işlevi ya da yöntemi çağırır (derlenmiş kodda kullanıcı komutları
+/// doğrudan Dart işlevi olarak çağrılır).
+Object? tydCagir(Object? hedef, List<Object?> arg) {
+  if (hedef is TydYerlesik) {
+    tydGirdiSayisi(hedef.ad, hedef.enAz, hedef.enCok, arg.length);
+    return hedef.f(arg);
+  }
+  if (hedef is Function) return Function.apply(hedef, arg);
+  throw TydHata('Bu bir komut değil; çağrılamaz.');
+}
+
+TydYerlesik _y(String ad, int enAz, int? enCok, Yerlesik f) => TydYerlesik(ad, enAz, enCok, f);
+
+Object? tydUye(Object? nesne, String ad) {
+  if (nesne is List) {
+    switch (ad) {
+      case 'ekle':
+        return _y(ad, 1, 1, (a) {
+          nesne.add(a[0]);
+          return null;
+        });
+      case 'çıkar':
+        return _y(ad, 1, 1, (a) {
+          final i = nesne.indexWhere((e) => esit(e, a[0]));
+          if (i < 0) throw TydHata('${yaziya(a[0])} listede yok; çıkarılamadı.');
+          nesne.removeAt(i);
+          return null;
+        });
+      case 'içerir':
+        return _y(ad, 1, 1, (a) => nesne.any((e) => esit(e, a[0])));
+      case 'sırala':
+        return _y(ad, 0, 0, (a) {
+          nesne.sort((x, y) =>
+              x is num && y is num ? x.compareTo(y) : yaziya(x).compareTo(yaziya(y)));
+          return null;
+        });
+      case 'ters':
+        return _y(ad, 0, 0, (a) {
+          final t = nesne.reversed.toList();
+          nesne
+            ..clear()
+            ..addAll(t);
+          return null;
+        });
+      case 'öğe':
+        return _y(ad, 1, 1, (a) {
+          final s = a[0];
+          if (s is! int || s < 1 || s > nesne.length) {
+            throw TydHata('Listede ${yaziya(s)}. öğe yok, listede ${nesne.length} öğe var.');
+          }
+          return nesne[s - 1];
+        });
+    }
+    throw TydHata('liste türünde "$ad" diye bir şey yok.');
+  }
+  if (nesne is String) {
+    switch (ad) {
+      case 'büyük':
+        return _y(ad, 0, 0, (a) => buyuk(nesne));
+      case 'küçük':
+        return _y(ad, 0, 0, (a) => kucuk(nesne));
+      case 'böl':
+        return _y(ad, 0, 1, (a) => a.isEmpty
+            ? nesne.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList()
+            : nesne.split(yaziya(a[0])));
+      case 'içerir':
+        return _y(ad, 1, 1, (a) => nesne.contains(yaziya(a[0])));
+      case 'değiştir':
+        return _y(ad, 2, 2, (a) => nesne.replaceAll(yaziya(a[0]), yaziya(a[1])));
+      case 'kırp':
+        return _y(ad, 0, 0, (a) => nesne.trim());
+    }
+    throw TydHata('yazı türünde "$ad" diye bir şey yok.');
+  }
+  throw TydHata('"$ad" diye bir şey bulamadım.');
+}
+
+num _sayi(Object? x, String ad) {
+  if (x is num) return x;
+  throw TydHata('"$ad" bir sayı bekliyor; burada ${turAdi(x)} var.');
+}
+
+/// Python'un round() gibi: yarımlar çifte yuvarlanır.
+double _yarimCift(num x) {
+  final t = x.floorToDouble();
+  final f = x - t;
+  if (f > 0.5) return t + 1;
+  if (f < 0.5) return t;
+  return t % 2 == 0 ? t : t + 1;
+}
+
+Object? _uc(List<Object?> a, bool Function(int) daha) {
+  final l = a.length == 1 && a[0] is List ? a[0] as List : a;
+  if (l.isEmpty) throw TydHata('Boş listede en büyük/en küçük yok.');
+  var en = l.first;
+  for (final x in l.skip(1)) {
+    final c = x is num && en is num
+        ? x.compareTo(en)
+        : x is String && en is String
+            ? x.compareTo(en)
+            : throw TydHata('${turAdi(x)} ile ${turAdi(en)} karşılaştırılamaz.');
+    if (daha(c)) en = x;
+  }
+  return en;
+}
+
+final Map<String, TydYerlesik> tydYerlesikler = {
+  'uzunluk': _y('uzunluk', 1, 1, (a) {
+    final x = a[0];
+    if (x is List) return x.length;
+    if (x is String) return x.length;
+    throw TydHata('${turAdi(x)} türünün uzunluğu olmaz.');
+  }),
+  'liste': _y('liste', 0, null, (a) => List<Object?>.of(a)),
+  'sayıya': _y('sayıya', 1, 1, (a) {
+    final x = a[0];
+    if (x is num) return x;
+    final m = yaziya(x).trim().replaceAll(',', '.');
+    return int.tryParse(m) ??
+        double.tryParse(m) ??
+        (throw TydHata('"${yaziya(x)}" bir sayıya çevrilemiyor.'));
+  }),
+  'yazıya': _y('yazıya', 1, 1, (a) => yaziya(a[0])),
+  'girdi': _y('girdi', 0, 1, (a) {
+    final g = tydGirdi;
+    if (g == null) {
+      throw TydHata('Pencereli programda girdi kullanılamaz; giriş öğesini kullanın.');
+    }
+    return g(a.isEmpty ? '' : yaziya(a[0]));
+  }),
+  'rastgele': _y('rastgele', 2, 2, (a) {
+    final x = _sayi(a[0], 'rastgele').toInt(), y = _sayi(a[1], 'rastgele').toInt();
+    return x + _rastgele.nextInt(y - x + 1);
+  }),
+  'aralık': _y('aralık', 1, 2, (a) {
+    var x = 1, y = _sayi(a[0], 'aralık').toInt();
+    if (a.length == 2) {
+      x = y;
+      y = _sayi(a[1], 'aralık').toInt();
+    }
+    return [for (var i = x; i <= y; i++) i];
+  }),
+  'yuvarla': _y('yuvarla', 1, 2, (a) {
+    final x = _sayi(a[0], 'yuvarla');
+    final b = a.length > 1 ? _sayi(a[1], 'yuvarla').toInt() : 0;
+    if (b == 0) return _yarimCift(x.toDouble()).toInt();
+    final k = math.pow(10, b);
+    return _yarimCift(x * k) / k;
+  }),
+  'mutlak': _y('mutlak', 1, 1, (a) => _sayi(a[0], 'mutlak').abs()),
+  'en_büyük': _y('en_büyük', 1, null, (a) => _uc(a, (c) => c > 0)),
+  'en_küçük': _y('en_küçük', 1, null, (a) => _uc(a, (c) => c < 0)),
+  'toplam': _y('toplam', 1, 1, (a) {
+    final l = a[0];
+    if (l is! List) throw TydHata('toplam bir liste bekliyor.');
+    num t = 0;
+    for (final x in l) {
+      t += _sayi(x, 'toplam');
+    }
+    return t;
+  }),
+};
+
+// ------------------------------------------------------------------ yorumlayıcı
+class _Dur implements Exception {}
+
+class _Sonraki implements Exception {}
+
+class _Ver implements Exception {
+  final Object? deger;
+  _Ver(this.deger);
+}
+
+class Ortam {
+  final Map<String, Object?> d = {};
+  final Ortam? ust;
+  Ortam([this.ust]);
+  Ortam? bulan(String ad) {
+    Ortam? o = this;
+    while (o != null) {
+      if (o.d.containsKey(ad)) return o;
+      o = o.ust;
+    }
+    return null;
+  }
+}
+
+class Yorumlayici {
+  final Map<String, Object?> program = {};
+  final Set<String> programAdlari;
+  final Map<String, Map> hesaplananlar = {};
+  final Map<String, List> stiller = {};
+  final Map<String, Map> ogeTanimlari = {};      // öğe Ad(...): (kendi öğeler)
+  Map? tema;
+  Map? pencere;
+
+  Yorumlayici(Iterable programAdlari, {void Function(String)? cikti})
+      : programAdlari = programAdlari.map((e) => e.toString()).toSet() {
+    if (cikti != null) tydCikti = cikti;
+  }
+
+  void calistir(List govde) => blok(govde, null);
+
+  void blok(List govde, Ortam? o) {
+    for (final d in govde) {
+      deyim(d as Map, o);
+    }
+  }
+
+  void deyim(Map d, Ortam? o) {
+    tydSatir = (d['s'] as int?) ?? tydSatir;
+    final sinir = tydAdimSiniri;
+    if (sinir != null && ++tydAdim > sinir) {
+      throw TydHata('Önizleme durduruldu: program çok uzun sürüyor; '
+          'bitmeyen bir döngü olabilir.', tydSatir);
+    }
+    try {
+      _deyim(d, o);
+    } on TydHata catch (h) {
+      if (h.satir == 0) h.satir = (d['s'] as int?) ?? 0;
+      rethrow;
+    } on _Dur {
+      rethrow;
+    } on _Sonraki {
+      rethrow;
+    } on _Ver {
+      rethrow;
+    } on StackOverflowError {
+      throw TydHata('Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.',
+          (d['s'] as int?) ?? 0);
+    } catch (e) {
+      throw TydHata('Beklenmedik bir sorun: $e', (d['s'] as int?) ?? 0);
+    }
+  }
+
+  void _deyim(Map d, Ortam? o) {
+    switch (d['t']) {
+      case 'atama':
+        final deger = ifade(d['deger'] as Map, o);
+        final h = d['hedef'] as Map;
+        if (h['t'] != 'ad') throw TydHata('Bu değer değiştirilemiyor.');
+        ata(h['ad'] as String, deger, o);
+      case 'hesapla':
+        hesaplananlar[d['ad'] as String] = d['deger'] as Map;
+      case 'yazdır':
+        tydYazdir([for (final x in d['degerler'] as List) ifade(x as Map, o)]);
+      case 'ver':
+        throw _Ver(d['deger'] == null ? null : ifade(d['deger'] as Map, o));
+      case 'dur':
+        throw _Dur();
+      case 'sonraki':
+        throw _Sonraki();
+      case 'ifade':
+        ifade(d['ifade'] as Map, o);
+      case 'eğer':
+        for (final kol in d['kollar'] as List) {
+          final k = kol[0];
+          if (k == null || kosul(k as Map, o)) {
+            blok(kol[1] as List, o);
+            break;
+          }
+        }
+      case 'tekrar':
+        final n = tydKez(ifade(d['sayi'] as Map, o));
+        for (var i = 0; i < n; i++) {
+          if (_dongu(d['govde'] as List, o)) break;
+        }
+      case 'her':
+        for (final x in tydGez(ifade(d['liste'] as Map, o))) {
+          ata(d['ad'] as String, x, o);
+          if (_dongu(d['govde'] as List, o)) break;
+        }
+      case 'iken':
+        while (kosul(d['kosul'] as Map, o)) {
+          if (_dongu(d['govde'] as List, o)) break;
+        }
+      case 'komut':
+        program[d['ad'] as String] =
+            TydKomut(d['ad'] as String, d['girdiler'] as List, d['govde'] as List);
+      case 'tema':
+        tema = d;
+      case 'stil':
+        stiller[d['ad'] as String] = d['ayarlar'] as List;
+      case 'pencere':
+        pencere = d;
+      case 'öğe_tanım':
+        ogeTanimlari[d['ad'] as String] = d;
+      default:
+        throw TydHata('Bu deyimi çalıştıramıyorum: ${d['t']}');
+    }
+  }
+
+  /// Döngü gövdesi; `dur` gelirse true.
+  bool _dongu(List govde, Ortam? o) {
+    try {
+      blok(govde, o);
+    } on _Sonraki {
+      return false;
+    } on _Dur {
+      return true;
+    }
+    return false;
+  }
+
+  void ata(String ad, Object? deger, Ortam? o) {
+    if (o == null) {
+      program[ad] = deger;
+      return;
+    }
+    final bulan = o.bulan(ad);
+    if (bulan != null) {
+      bulan.d[ad] = deger;
+    } else if (programAdlari.contains(ad)) {
+      program[ad] = deger;
+    } else {
+      o.d[ad] = deger;
+    }
+  }
+
+  bool kosul(Map k, Ortam? o) => tydKosul(ifade(k, o));
+
+  Object? ifade(Map d, Ortam? o) {
+    switch (d['t']) {
+      case 'sayı':
+      case 'yazı':
+      case 'sabit':
+        return d['v'];
+      case 'ad':
+        return oku(d['ad'] as String, o);
+      case 'tekli':
+        final v = ifade(d['ic'] as Map, o);
+        return d['op'] == '-' ? tydEksi(v) : tydDegil(v);
+      case 'ikili':
+        final op = d['op'] as String;
+        if (op == 've' || op == 'veya') {
+          final a = kosul(d['sol'] as Map, o);
+          if (op == 've' && !a) return false;
+          if (op == 'veya' && a) return true;
+          return kosul(d['sag'] as Map, o);
+        }
+        return tydIslem(op, ifade(d['sol'] as Map, o), ifade(d['sag'] as Map, o));
+      case 'çağrı':
+        final hedef = ifade(d['hedef'] as Map, o);
+        final arg = [for (final a in d['arg'] as List) ifade(a as Map, o)];
+        final adli = <String, Object?>{
+          for (final e in ((d['adli'] as Map?) ?? const {}).entries)
+            e.key as String: ifade(e.value as Map, o),
+        };
+        if (hedef is TydKomut) return komutCagir(hedef, arg, adli);
+        if (adli.isNotEmpty) {
+          throw TydHata('Adlı girdiler burada yalnızca kendi komutlarında kullanılabilir.');
+        }
+        return tydCagir(hedef, arg);
+      case 'üye':
+        return tydUye(ifade(d['nesne'] as Map, o), d['ad'] as String);
+    }
+    throw TydHata('Bu ifadeyi anlayamadım: ${d['t']}');
+  }
+
+  Object? oku(String ad, Ortam? o) {
+    final bulan = o?.bulan(ad);
+    if (bulan != null) return bulan.d[ad];
+    if (program.containsKey(ad)) return program[ad];
+    final h = hesaplananlar[ad];
+    if (h != null) return ifade(h, null);
+    final y = tydYerlesikler[ad];
+    if (y != null) return y;
+    throw TydHata('"$ad" henüz bir değer almadı.');
+  }
+
+  Object? komutCagir(TydKomut k, List<Object?> arg, [Map<String, Object?> adli = const {}]) {
+    final girdiler = k.girdiler;
+    final enAz = girdiler.where((g) => g['varsayilan'] == null).length;
+    if (adli.isEmpty) tydGirdiSayisi(k.ad, enAz, girdiler.length, arg.length);
+    final o = Ortam();
+    for (var i = 0; i < girdiler.length; i++) {
+      final g = girdiler[i] as Map;
+      final ad = g['ad'] as String;
+      if (i < arg.length) {
+        o.d[ad] = arg[i];
+      } else if (adli.containsKey(ad)) {
+        o.d[ad] = adli[ad];
+      } else if (g['varsayilan'] != null) {
+        o.d[ad] = ifade(g['varsayilan'] as Map, null);
+      } else {
+        throw TydHata('"${k.ad}" için "$ad" girdisi verilmedi.');
+      }
+    }
+    try {
+      blok(k.govde, o);
+    } on _Ver catch (v) {
+      return v.deger;
+    }
+    return null;
+  }
+}

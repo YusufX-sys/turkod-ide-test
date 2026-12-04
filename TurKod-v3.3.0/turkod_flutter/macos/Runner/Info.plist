@@ -14,6 +14,7 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>org.turkod.trpy</string>
+				<string>org.turkod.tyd</string>
 			</array>
 		</dict>
 	</array>
@@ -33,6 +34,23 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>trpy</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>org.turkod.tyd</string>
+			<key>UTTypeDescription</key>
+			<string>TYD Programı</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.plain-text</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>tyd</string>
 				</array>
 			</dict>
 		</dict>

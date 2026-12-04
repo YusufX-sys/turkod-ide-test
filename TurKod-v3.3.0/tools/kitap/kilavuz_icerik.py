@@ -109,7 +109,7 @@ SAYFALAR = [
     ]),
     # ------------------------------------------------------------------ 2c
     ("Aktivite çubuğu", "En soldaki ince şerit.", [
-        ("paragraf", "Ekranın en solundaki ince şeritte yedi düğme var. Bunlar odalar arasındaki kapılar gibi: "
+        ("paragraf", "Ekranın en solundaki ince şeritte dokuz düğme var. Bunlar odalar arasındaki kapılar gibi: "
                      "hangisine basarsan o odaya geçersin. Seçili düğmenin solunda mavi bir çizgi yanar."),
         ("tablo", ["Düğme", "Ne yapar?"], [
             ["Gezgin (dosyalar)", "Dosya panelini açar. Panel zaten açıksa tekrar basınca kapanır."],
@@ -117,12 +117,14 @@ SAYFALAR = [
             ["Eklenti Özellikleri", "Yerel yapay zekâ modelleri ve eklentiler paneli. Üstündeki küçük sayı, kaç "
                                     "eklentinin açık olduğunu söyler."],
             ["Kitap", "Bu kitabı programın içinde, yeni bir sekmede açar."],
+            ["Öğrenme (kep)", "TYD'yi adım adım öğreten görevler paneli (Bölüm 22, Öğrenme kipi)."],
+            ["Tarayıcı (dünya)", "Programın içindeki tarayıcıyı açar."],
             ["Kodi (robot yüzü)", "Beni çağırır! Bir daha basınca kayarak giderim."],
             ["TürKod Kabuğu (alttaki)", "Komut satırını ve dersleri açar. Kabuk sayfalarında ayrıntısı var."],
             ["Ayarlar (alttaki dişli)", "Ayarlar sekmesini açar."],
         ], [1.3, 3]),
         ("resim", "eklentiler.png", "Aktivite çubuğundaki yapboz düğmesine basınca açılan Eklenti Özellikleri paneli",
-         272),
+         212),
         ("kutu", "gorev", "Şeritteki düğmelere sırayla bas. Hangileri sol paneli değiştiriyor, hangileri bir pencere açıyor?"),
     ]),
     # ------------------------------------------------------------------ 2d
@@ -493,6 +495,8 @@ SAYFALAR = [
         ("baslik", "Öğren"),
         ("maddeler", [
             "**TürKod ile Kodlama Macerası (Kitap)**: Şu an okuduğun bu kitabı yeni bir sekmede açar. Merhaba!",
+            "**Öğrenme Kipi (TYD görevleri)**: sol tarafta görev panelini açar; görevleri yapıp "
+            "\"Denetle\"ye basarsın (bkz. Bölüm 22, Öğrenme kipi).",
             "**Dokümantasyon Sitesi**: yusufx-sys.github.io/turkod-site adresini programın tarayıcısında açar.",
             "**Kütüphane Rehberi**: TürKod'un tanıdığı bütün kütüphaneleri tek tek anlatır (bkz. Kütüphane "
             "Rehberi sayfası).",
@@ -845,6 +849,7 @@ SAYFALAR = [
             ["`turkod kabuk`", "TürKod Kabuğu'nu açar."],
             ["`turkod exe_yap dosya.trpy`", "Programı EXE yapar (seçenekler: `turkod exe_yap --yardim`)."],
             ["`turkod kaynak oyun.exe`", "Bir TürKod EXE'sinin kodunu gösterir."],
+            ["`turkod godot kur`", "TYD oyunları için Godot oyun motorunu indirir (bir kez, ~80 MB)."],
             ["`turkod --surum`", "Sürümü gösterir."],
         ], [1.8, 2.6]),
         ("kutu", "gorev", "Terminale `turkod --anlam yazdır` yaz. TürKod sana ne anlattı?"),
@@ -1330,6 +1335,8 @@ SAYFALAR = [
             ["`değişkenler` / `sıfırla`", "Kutuları listeler / hepsini siler."],
             ["`temizle`, `editör`, `sürüm`, `çıkış`", "Ekranı temizler, editörü açar, sürümü söyler, çıkar."],
             ["`logo`", "TürKod logosunu harflerle bütün terminale kocaman çizer."],
+            ["`godot kur` / `durum` / `kaldır`", "TYD oyunlarının motoru Godot'u indirir, durumunu söyler, siler."],
+            ["`godot şablon`", "Oyunları temiz ve küçük EXE yapmak için Godot'un oyun şablonunu kurar (bir kez)."],
         ], [1.7, 2.9]),
         ("kutu", "ipucu", "Bir komutla aynı adda bir kutun varsa satırın başına nokta koy: `.yardım` her zaman "
                           "komut olarak çalışır."),

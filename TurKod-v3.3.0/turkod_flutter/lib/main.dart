@@ -24,6 +24,8 @@ import 'package:webview_windows/webview_windows.dart'
 import 'package:webview_flutter/webview_flutter.dart' as wf;
 import 'acilis_ekrani.dart';
 import 'arayuz_turu.dart';
+import 'diller.dart';
+import 'tyd_onizleme.dart';
 import 'markdown_gorunum.dart';
 import 'platform_ayarlari.dart';
 import 'yardim.dart';
@@ -39,6 +41,7 @@ part 'kodi_ifade.dart';
 part 'kodi_kontrol.dart';
 part 'tarayici.dart';
 part 'kutuphane_rehberi.dart';
+part 'ogrenme.dart';
 
 extension _CodeLineSelectionX on re.CodeLineSelection {
   bool get isValid => baseIndex >= 0 && extentIndex >= 0;
@@ -1027,8 +1030,9 @@ void _setControllerValueProgrammatic(
   }
 }
 
-void toggleComment(TextEditingController? c) {
-  if (c == null) return;
+void toggleComment(TextEditingController? c, {String? yorumIsareti = '#'}) {
+  if (c == null || yorumIsareti == null) return;
+  final isaret = yorumIsareti;
   final t = c.text;
   final sel = c.selection;
   final start = sel.isValid ? sel.start : 0;
@@ -1041,7 +1045,7 @@ void toggleComment(TextEditingController? c) {
   final lines = t.substring(ls, le).split('\n');
   final nonEmpty = lines.where((l) => l.trim().isNotEmpty).toList();
   final allCommented = nonEmpty.isNotEmpty &&
-      nonEmpty.every((l) => l.trimLeft().startsWith('#'));
+      nonEmpty.every((l) => l.trimLeft().startsWith(isaret));
   final newLines = <String>[];
   for (final l in lines) {
     if (l.trim().isEmpty) {
@@ -1049,9 +1053,10 @@ void toggleComment(TextEditingController? c) {
     } else if (allCommented) {
       // replaceFirst '$1'i grup değil düz metin yazar: eskiden "# yazdır(1)"
       // yorumdan çıkarılınca "$1yazdır(1)" oluyordu.
-      newLines.add(l.replaceFirstMapped(RegExp(r'^(\s*)#\s?'), (m) => m[1]!));
+      newLines.add(l.replaceFirstMapped(
+          RegExp('^(\\s*)${RegExp.escape(isaret)}\\s?'), (m) => m[1]!));
     } else {
-      newLines.add('# $l');
+      newLines.add('$isaret $l');
     }
   }
   final nb = newLines.join('\n');
@@ -1340,7 +1345,7 @@ class UiProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Sol kenar panelinde gösterilen bölüm: "gezgin" | "eklentiler".
+  /// Sol kenar panelinde gösterilen bölüm: "gezgin" | "eklentiler" | "ogrenme".
   String solPanel = 'gezgin';
 
   /// Aktivite çubuğu: aynı simgeye yeniden tıklamak paneli kapatır.
@@ -1365,6 +1370,20 @@ class UiProvider extends ChangeNotifier {
 
   void toggleAi() {
     showAi = !showAi;
+    notifyListeners();
+  }
+
+  /// TYD canlı önizleme paneli (.tyd sekmesinde editörün sağında).
+  bool tydOnizleme = true;
+  double onizlemeGenislik = 440;
+
+  void toggleTydOnizleme() {
+    tydOnizleme = !tydOnizleme;
+    notifyListeners();
+  }
+
+  void setOnizlemeGenislik(double v) {
+    onizlemeGenislik = v.clamp(260, 900).toDouble();
     notifyListeners();
   }
 
@@ -1481,6 +1500,8 @@ class UiProvider extends ChangeNotifier {
         'ai_genislik': aiWidth.round(),
         'terminal_yukseklik': terminalHeight.round(),
         'panel_sirasi': panelSirasi,
+        'tyd_onizleme': tydOnizleme,
+        'onizleme_genislik': onizlemeGenislik.round(),
       };
 
   void applyLayout(Object? raw) {
@@ -1489,8 +1510,13 @@ class UiProvider extends ChangeNotifier {
     bool? b(Object? v) => v is bool ? v : null;
     showExplorer = b(raw['gezgin']) ?? showExplorer;
     final panel = raw['sol_panel'];
-    if (panel == 'gezgin' || panel == 'eklentiler') solPanel = panel as String;
+    if (panel == 'gezgin' || panel == 'eklentiler' || panel == 'ogrenme') {
+      solPanel = panel as String;
+    }
     showAi = b(raw['ai']) ?? showAi;
+    tydOnizleme = b(raw['tyd_onizleme']) ?? tydOnizleme;
+    onizlemeGenislik =
+        (d(raw['onizleme_genislik']) ?? onizlemeGenislik).clamp(260, 900).toDouble();
     final sira = raw['panel_sirasi'];
     if (sira is List &&
         sira.length == 3 &&
@@ -2806,13 +2832,14 @@ class EditorProvider extends ChangeNotifier {
     bool saveSession = true,
     bool dirty = false,
     BuildContext? context,
+    String uzanti = '.trpy',
   }) async {
     String? desiredOrNull = name;
     if (desiredOrNull == null) {
       // Oturumdan geri yüklenen "Untitled-N" sekmeleri sayacı ilerletmiyordu;
       // Ctrl+T ad çakışması penceresi açıyordu.
       do {
-        desiredOrNull = 'Adsız-${_untitledCounter++}.trpy';
+        desiredOrNull = 'Adsız-${_untitledCounter++}$uzanti';
       } while (_tabs.any((t) => t.name == desiredOrNull));
     }
     var desired = desiredOrNull;
@@ -3066,7 +3093,7 @@ class EditorProvider extends ChangeNotifier {
     if (!await _cakismaYoksaYaz(t)) return false;
     if (kaydederkenBicimlendir != null &&
         kaydederkenBicimlendir!() &&
-        t.path.toLowerCase().endsWith('.trpy')) {
+        dilBul(t.path).kimlik == 'turkod') {
       await _bicimlendir(index);
     }
     // Kayıt sürerken yazılanlar "kaydedildi" sayılmamalı: kirli bayrağı ancak
@@ -3094,7 +3121,8 @@ class EditorProvider extends ChangeNotifier {
   Future<void> _bicimlendir(int index) async {
     final t = _tabs[index];
     try {
-      final r = await _backend.call('kodu_bicimlendir', {'kod': t.content});
+      final r = await _backend
+          .call('kodu_bicimlendir', {'kod': t.content, 'dosya': t.path});
       final yeni = r['kod']?.toString();
       if (yeni == null || yeni == t.content || index >= _tabs.length ||
           _tabs[index] != t) {
@@ -5266,6 +5294,11 @@ Future<void> _runFix(BuildContext context) async {
     showAppSnackbar(context, 'Kod boş', kind: SnackKind.error);
     return;
   }
+  final sekmeYolu = ed.activeTab?.path ?? '';
+  if (dilBul(sekmeYolu).kimlik != 'turkod') {
+    showAppSnackbar(context, 'Akıllı Düzelt yalnızca TürKod dosyalarında çalışır.', kind: SnackKind.error);
+    return;
+  }
   if (fix.fixing) return;
   // Akıllı Düzeltme kodu denemek için çalıştırır. Kod dosya silme, ağ erişimi,
   // başka program çalıştırma gibi riskli işler içeriyorsa önce kullanıcıya sorulur.
@@ -5274,7 +5307,7 @@ Future<void> _runFix(BuildContext context) async {
   try {
     final r = await context
         .read<BackendService>()
-        .call('duzelt_riskleri', {'kod': kod});
+        .call('duzelt_riskleri', {'kod': kod, 'dosya': sekmeYolu});
     riskler = (r['riskler'] as List? ?? []).map((e) => e.toString()).toList();
   } catch (_) {
     // Risk analizi yapılamadıysa backend varsayılanı (yalnızca risksiz kodu
@@ -6328,6 +6361,15 @@ List<AppAction> _tanimliEylemler() {
       },
     ),
     AppAction(
+      id: 'file.new_tyd',
+      label: 'Yeni TYD Dosyası',
+      menu: 'Dosya',
+      icon: Icons.note_add_outlined,
+      run: (c) {
+        c.read<EditorProvider>().createUntitled(context: c, uzanti: '.tyd');
+      },
+    ),
+    AppAction(
       id: 'file.open_file',
       label: 'Dosya Aç',
       menu: 'Dosya',
@@ -6613,7 +6655,11 @@ List<AppAction> _tanimliEylemler() {
       shortcut: 'Ctrl+/',
       activator: const SingleActivator(LogicalKeyboardKey.slash, control: true),
       icon: Icons.code,
-      run: (c) => toggleComment(c.read<EditorProvider>().uiController),
+      run: (c) {
+        final ed = c.read<EditorProvider>();
+        toggleComment(ed.uiController,
+            yorumIsareti: dilBul(ed.activeTab?.path ?? '').yorumIsareti);
+      },
     ),
     AppAction(
       id: 'edit.duplicate',
@@ -7018,6 +7064,13 @@ List<AppAction> _tanimliEylemler() {
       run: (c) => parcaciklariAc(c),
     ),
     AppAction(
+      id: 'view.tyd_preview',
+      label: 'TYD Canlı Önizleme',
+      menu: 'Görünüm',
+      icon: Icons.preview_outlined,
+      run: (c) => c.read<UiProvider>().toggleTydOnizleme(),
+    ),
+    AppAction(
       id: 'view.md_preview',
       label: 'Markdown Önizleme',
       menu: 'Görünüm',
@@ -7034,6 +7087,13 @@ List<AppAction> _tanimliEylemler() {
       menu: 'Öğren',
       icon: Icons.menu_book_outlined,
       run: (c) => kitabiAc(c),
+    ),
+    AppAction(
+      id: 'learn.tasks',
+      label: 'Öğrenme Kipi (TYD görevleri)',
+      menu: 'Öğren',
+      icon: Icons.school_outlined,
+      run: (c) => c.read<UiProvider>().solPanelSec('ogrenme'),
     ),
     AppAction(
       id: 'learn.docs',
@@ -7832,6 +7892,40 @@ class _HayaletPainter extends CustomPainter {
       old.sutun != sutun ||
       old.satirSonu != satirSonu ||
       old.stil != stil;
+}
+
+/// Bir satırı sekmenin diline göre renklendirir: TürKod sözlük renklendiricisi,
+/// TYD kendi renklendiricisi, renklendirilmeyen dillerde düz metin.
+List<TextSpan> dileGoreSpanlar(
+    Dil dil, String text, AppSyntaxPalette palette, TextStyle base) {
+  if (dil.kimlik == 'tyd') return tydSpanlar(text, palette, base);
+  if (!dil.renklendir) return [TextSpan(text: text, style: base)];
+  return SyntaxHighlightingController._tokenize(text, palette, base);
+}
+
+List<TextSpan> tydSpanlar(String text, AppSyntaxPalette p, TextStyle base) {
+  if (text.isEmpty) return const [];
+  final spans = <TextSpan>[];
+  var son = 0;
+  for (final parca in tydParcalari(text)) {
+    if (parca.bas > son) {
+      spans.add(TextSpan(text: text.substring(son, parca.bas), style: base));
+    }
+    final TextStyle stil = switch (parca.tur) {
+      'anahtar' => base.copyWith(color: p.keyword, fontWeight: FontWeight.w600),
+      'yazi' => base.copyWith(color: p.string),
+      'sayi' => base.copyWith(color: p.number),
+      'not' => base.copyWith(color: p.comment, fontStyle: FontStyle.italic),
+      'tur' => base.copyWith(color: p.typeColor),
+      'yerlesik' || 'islev' => base.copyWith(color: p.function),
+      'isaret' => base.copyWith(color: p.operatorColor),
+      _ => base,
+    };
+    spans.add(TextSpan(text: text.substring(parca.bas, parca.son), style: stil));
+    son = parca.son;
+  }
+  if (son < text.length) spans.add(TextSpan(text: text.substring(son), style: base));
+  return spans;
 }
 
 class SyntaxHighlightingController extends TextEditingController {
@@ -10070,7 +10164,9 @@ class _MinimapPainter extends CustomPainter {
     required this.textColor,
     required this.viewColor,
     required this.viewBorderColor,
+    this.dil = turkodDili,
   });
+  final Dil dil;
   @override
   void paint(Canvas canvas, Size size) {
     if (lines.isEmpty) return;
@@ -10095,11 +10191,7 @@ class _MinimapPainter extends CustomPainter {
       final painter = TextPainter(
         text: TextSpan(
           style: minimapStyle,
-          children: SyntaxHighlightingController._tokenize(
-            raw,
-            syntax,
-            minimapStyle,
-          ),
+          children: dileGoreSpanlar(dil, raw, syntax, minimapStyle),
         ),
         textDirection: TextDirection.ltr,
         maxLines: 1,
@@ -10228,7 +10320,12 @@ class _EditorIndicatorPainter extends CustomPainter {
 class Minimap extends StatelessWidget {
   final List<String> lines;
   final ScrollController textScroll;
-  const Minimap({super.key, required this.lines, required this.textScroll});
+  final Dil dil;
+  const Minimap(
+      {super.key,
+      required this.lines,
+      required this.textScroll,
+      this.dil = turkodDili});
   void _jump(double localY, double height) {
     if (!textScroll.hasClients || height <= 0) return;
     final contentH = _MinimapPainter.contentHeightFor(lines.length, height);
@@ -10270,6 +10367,7 @@ class Minimap extends StatelessWidget {
             child: CustomPaint(
               size: Size(90, h),
               painter: _MinimapPainter(
+                dil: dil,
                 lines: lines,
                 scrollOffset: off,
                 maxScrollExtent: extent,
@@ -11220,6 +11318,7 @@ class _CakismasizKisayollar extends re.CodeShortcutsActivatorsBuilder {
 }
 
 class _CodeEditorState extends State<CodeEditor> {
+  Dil get _dil => dilBul(widget.sekmeYolu ?? '');
   // Sözdizimi paleti editörün kendi build'inde okunur: re_editor'ın satır
   // oluşturucusuna verdiği bağlam tema değişimini izlemiyor ve açılışta
   // gelen varsayılan temanın renklerinde kalıyordu.
@@ -11439,11 +11538,8 @@ class _CodeEditorState extends State<CodeEditor> {
         required style,
       }) {
         final palette = _palet;
-        final baseSpans = SyntaxHighlightingController._tokenize(
-          codeLine.text,
-          palette,
-          style,
-        );
+        final baseSpans =
+            dileGoreSpanlar(_dil, codeLine.text, palette, style);
         // === Arama vurgusu ===================================================
         // Eskiden arama eşleşmesi sadece _ctrl.selection'a atanıyordu, yani
         // görsel olarak NORMAL metin seçimiyle birebir aynıydı ve koyu
@@ -13006,6 +13102,7 @@ class _CodeEditorState extends State<CodeEditor> {
     if (!sel.isValid || !sel.isCollapsed) return;
     final backend = _backend;
     if (backend == null || !backend.isConnected) return;
+    if (_dil.kimlik != 'turkod') return;
     // Aynı anda tek istek: yerel model istekleri sıraya girer; yazma
     // sürerken biriken istekler yerine en son durum için bir istek gider.
     if (_hayaletSuruyor) {
@@ -13334,7 +13431,7 @@ class _CodeEditorState extends State<CodeEditor> {
     if (!settings.getBool('otomatik_tamamlama', fallback: true))
       return _hideSug();
     final backend = context.read<BackendService>();
-    if (!backend.isConnected) return _hideSug();
+    if (!backend.isConnected || _dil.kimlik != 'turkod') return _hideSug();
     final code = _ctrl.text;
     final sel = _ctrl.selection;
     final cur =
@@ -13448,7 +13545,7 @@ class _CodeEditorState extends State<CodeEditor> {
       final ui = _ui;
       if (backend == null || ui == null || !backend.isConnected) return;
       final kod = fullText();
-      if (kod.trim().isEmpty) {
+      if (kod.trim().isEmpty || !_dil.denetle) {
         _setErrorLine(null);
         ui.setSyntaxStatus('');
         _sorunlariAyarla(const []);
@@ -13456,7 +13553,10 @@ class _CodeEditorState extends State<CodeEditor> {
       }
       try {
         final w = _contextWindowWithOffset();
-        final r = await backend.call('syntax_kontrol', {'kod': w.text});
+        final r = await backend.call('syntax_kontrol', {
+          'kod': w.text,
+          if (widget.sekmeYolu != null) 'dosya': widget.sekmeYolu,
+        });
         // Yanıt gelene kadar sekme değişmiş (editör yeniden kuruldu) ya da
         // metin düzenlenmiş olabilir: bayat sonuç Sorunlar listesini ve durum
         // çubuğunu ezmesin (yeni metin için zaten yeni denetim zamanlandı).
@@ -14224,7 +14324,10 @@ class _CodeEditorState extends State<CodeEditor> {
                 ]);
               }),
             ),
-            if (showMinimap) Minimap(lines: viewLines(), textScroll: _textScroll),
+            if (showMinimap) Minimap(
+                lines: viewLines(),
+                textScroll: _textScroll,
+                dil: _dil),
           ]),
         ),
       ),
@@ -17879,7 +17982,8 @@ Future<void> koduBicimlendir(BuildContext context) async {
   try {
     final r = await context
         .read<BackendService>()
-        .call('kodu_bicimlendir', {'kod': ed.activeContent.value});
+        .call('kodu_bicimlendir',
+            {'kod': ed.activeContent.value, 'dosya': tab.path});
     if (!context.mounted) return;
     if (r['degisti'] != true) {
       showAppSnackbar(context, 'Kod zaten düzenli', kind: SnackKind.info);
@@ -17936,10 +18040,14 @@ class _YanEditorState extends State<YanEditor> {
         required style,
       }) {
         final palette = _palet;
+        final yol = _ed.tabs
+            .where((t) => t.id == widget.tabId)
+            .map((t) => t.path)
+            .firstOrNull;
         return TextSpan(
           style: style,
           children:
-              SyntaxHighlightingController._tokenize(codeLine.text, palette, style),
+              dileGoreSpanlar(dilBul(yol ?? ''), codeLine.text, palette, style),
         );
       },
     );
@@ -18830,6 +18938,8 @@ class AppLayout extends StatelessWidget {
           u.terminalHeight,
           u.yanSekmeId,
           u.panelSirasi,
+          u.tydOnizleme,
+          u.onizlemeGenislik,
         ));
     final activePath =
         context.select<EditorProvider, String?>((e) => e.activeTab?.path);
@@ -18875,7 +18985,9 @@ class AppLayout extends StatelessWidget {
                 maxWidth: kenarIc,
                 child: ui.solPanel == 'eklentiler'
                     ? const EklentilerPaneli()
-                    : const FileTreePanel(),
+                    : ui.solPanel == 'ogrenme'
+                        ? const OgrenmePaneli()
+                        : const FileTreePanel(),
               ),
             ),
           ),
@@ -18920,6 +19032,14 @@ class AppLayout extends StatelessWidget {
                                           sekmeYolu: activePath),
                         ),
                       ),
+                      if (ui.tydOnizleme && tydOnizlenebilir(activePath)) ...[
+                        _HGrip((d) => ui.setOnizlemeGenislik(ui.onizlemeGenislik - d)),
+                        SizedBox(
+                          width: math.min(ui.onizlemeGenislik, ic.maxWidth * 0.6),
+                          child: TydOnizlemePaneli(
+                              key: ValueKey('onizleme:$activePath'), yol: activePath!),
+                        ),
+                      ],
                       if (ui.yanSekmeId != null && !isSettings) ...[
                         VerticalDivider(
                             width: 1,

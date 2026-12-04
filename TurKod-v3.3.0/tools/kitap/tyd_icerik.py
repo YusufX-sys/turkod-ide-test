@@ -1,0 +1,585 @@
+"""Kitabın "TYD: Türkçe Yazılım Dili" bölümünün içeriği (Bölüm 22).
+
+Biçim kilavuz_icerik.py ile aynıdır (blok türleri orada anlatılır). Bölümü
+`python tools/kitap/kilavuz_ekle.py` ekler / yeniler.
+
+Kod örnekleri doğrulanır: bir ("kod", "x.tyd", ...) bloğunun hemen ardından gelen
+("terminal", ...) bloğu, kodun TYD ile gerçekten çalıştırılmasından çıkan çıktıyla
+aynı olmalıdır; terminali olmayan .tyd kodu da hatasız denetlenmelidir (adı
+"hatali" ile başlayanlar hariç). Denetim: `python tools/kitap/tyd_icerik.py`.
+
+Dil: çocuğa "sen" diye, sıcak ve benzetmeli; Kodi balonları ve Mini Görevler.
+"""
+
+BOLUM_NO = 22
+BOLUM_ADI = "TYD: Türkçe Yazılım Dili"
+ALT_BASLIK = "TürKod'un yeni kardeşi TYD, sayfa sayfa. Pencereli programlar da burada!"
+
+SAYFALAR = [
+    # ------------------------------------------------------------------ 1
+    ("TYD ile tanış", "TürKod'un yeni kardeşi: Türkçe Yazılım Dili", [
+        ("paragraf", "Şimdiye kadar TürKod ile kod yazdın. TürKod, Python'un Türkçe hâli gibidir. Şimdi sana "
+                     "yepyeni bir dil tanıtacağım: **TYD**, yani **Türkçe Yazılım Dili**. TYD bir çeviri dili "
+                     "değil; baştan Türkçe düşünülerek yapıldı. Cümleleri neredeyse konuşur gibi okunur: "
+                     "`3 kez tekrarla:` ya da `meyveler içindeki her meyve için:`."),
+        ("paragraf", "TYD'nin en sevdiğim yanı şu: **renkli, düğmeli, modern pencereler** yapmayı çok "
+                     "kolaylaştırıyor. Hem de yazarken pencereyi yanında canlı canlı görüyorsun!"),
+        ("tablo", ["", "TürKod", "TYD"], [
+            ["Dosya", "selam.trpy", "selam.tyd"],
+            ["Ekrana yazmak", "yazdır(\"Merhaba\")", "yazdır \"Merhaba\""],
+            ["Not (yorum)", "# not", "-- not"],
+            ["Tekrar", "için i aralık(3):", "3 kez tekrarla:"],
+            ["Eşit mi?", "eğer a == b:", "eğer a = b:"],
+            ["Kendi komutun", "fonksiyon selamla(ad):", "komut selamla(ad):"],
+            ["Pencere", "Kütüphane gerekir", "pencere \"Başlık\": (dilin içinde)"],
+        ], [1.2, 1.7, 2.2]),
+        ("kutu", "ipucu", "Yeni bir TYD dosyası için **Dosya → Yeni TYD Dosyası**'nı seç. TürKod dosyanın "
+                          "uzantısına (.tyd) bakarak TYD olduğunu anlar; renkleri, denetimi ve çalıştırmayı "
+                          "ona göre yapar. İki dili aynı projede yan yana kullanabilirsin."),
+        ("kodi", "TürKod'u biliyorsan TYD'yi bir öğleden sonrada öğrenirsin. Hadi başlayalım!"),
+    ]),
+    # ------------------------------------------------------------------ 2
+    ("İlk TYD programın", "Merhaba demenin en kısa yolu", [
+        ("kod", "merhaba.tyd", [
+            "-- İlk TYD programım",
+            "yazdır \"Merhaba, ben TYD!\"",
+            "yazdır \"2 + 3 =\", 2 + 3",
+        ]),
+        ("terminal", ["Merhaba, ben TYD!", "2 + 3 = 5"]),
+        ("paragraf", "`yazdır` sözcüğünden sonra parantez gerekmez. Birden çok şeyi **virgülle** ayırırsan "
+                     "TYD aralarına boşluk koyarak yan yana yazar. `--` ile başlayan satır bir **nottur**; "
+                     "program onu okumaz, sana ve arkadaşlarına hatırlatma olsun diye yazılır."),
+        ("baslik", "TYD'nin üç altın kuralı"),
+        ("maddeler", [
+            "Bir blok (eğer, tekrar, komut ...) **iki noktayla** (`:`) başlar.",
+            "Bloğun içindeki satırlar **4 boşluk** içeriden yazılır. TürKod Tab tuşunda bunu kendisi yapar.",
+            "Yazılar **çift tırnak** içinde olur: `\"Merhaba\"`.",
+        ]),
+        ("kutu", "gorev", "Kendi adını ve en sevdiğin hayvanı yazdıran bir TYD programı yaz. Sonra "
+                          "`yazdır \"10 x 7 =\", 10 * 7` satırını ekleyip çalıştır."),
+    ]),
+    # ------------------------------------------------------------------ 3
+    ("Değerler ve hesaplar", "Kutulara isim ver, içine bir şey koy", [
+        ("kod", "degerler.tyd", [
+            "ad = \"Ece\"",
+            "yaş = 9",
+            "puan = 0",
+            "hesapla iki_kat = puan * 2",
+            "puan = 7",
+            "yazdır ad + \" \" + yaş + \" yaşında\"",
+            "yazdır \"Puan:\", puan, \"İki katı:\", iki_kat",
+            "yazdır 7 / 2, 10 % 3",
+        ]),
+        ("terminal", ["Ece 9 yaşında", "Puan: 7 İki katı: 14", "3.5 1"]),
+        ("paragraf", "`puan = 0` yazınca **puan** adında bir kutu açılır, içine 0 konur. Bir yazıyla bir sayıyı "
+                     "`+` ile birleştirirsen sayı kendiliğinden yazıya döner: `\"Ece \" + 9` sonucu "
+                     "`Ece 9` olur. TYD'de tek bir sayı türü vardır: `7 / 2` gerçekten `3.5` eder, "
+                     "`10 % 3` ise bölümden kalanı (1) verir."),
+        ("kutu", "bilgi", "`hesapla` sihirli bir kutudur: içindeki hesap her bakışında **yeniden yapılır**. "
+                          "Yukarıda `iki_kat`, puan 0 iken tanımlandı ama puan 7 olunca kendiliğinden 14 oldu. "
+                          "Hesaplanan bir değeri elle değiştiremezsin; TYD buna izin vermez."),
+        ("kutu", "gorev", "`kenar = 5` ve `hesapla alan = kenar * kenar` yaz. Alanı yazdır, sonra "
+                          "`kenar = 8` deyip alanı yeniden yazdır. Ne oldu?"),
+    ]),
+    # ------------------------------------------------------------------ 4
+    ("Karar vermek: eğer", "Program da düşünüp seçebilir", [
+        ("kod", "karar.tyd", [
+            "sıcaklık = 28",
+            "eğer sıcaklık > 30:",
+            "    yazdır \"Çok sıcak, şapkanı al!\"",
+            "değilse eğer sıcaklık >= 20:",
+            "    yazdır \"Hava güzel, parka gidelim.\"",
+            "değilse:",
+            "    yazdır \"Montunu unutma.\"",
+            "eğer sıcaklık = 28 ve sıcaklık <> 30:",
+            "    yazdır \"Tam 28 derece!\"",
+        ]),
+        ("terminal", ["Hava güzel, parka gidelim.", "Tam 28 derece!"]),
+        ("paragraf", "`eğer` bir soru sorar. Cevap **doğru** ise altındaki girintili satırlar çalışır. "
+                     "Olmazsa sıradaki `değilse eğer` denenir; hiçbiri olmazsa `değilse` çalışır."),
+        ("tablo", ["Yaz", "Anlamı", "Örnek"], [
+            ["=", "eşit mi?", "puan = 10"],
+            ["<>", "eşit değil mi?", "cevap <> \"evet\""],
+            ["<  >", "küçük mü? büyük mü?", "yaş < 12"],
+            ["<=  >=", "küçük ya da eşit, büyük ya da eşit", "puan >= 50"],
+            ["ve, veya, değil", "soruları birleştirir", "yaş > 7 ve yaş < 12"],
+        ], [1.1, 2.2, 2.0]),
+        ("kutu", "dikkat", "TYD'de eşitlik için **tek** `=` yeter. Alışkanlıkla `==` yazarsan TYD seni nazikçe "
+                           "uyarır: \"Eşitlik için tek = yeter\"."),
+    ]),
+    # ------------------------------------------------------------------ 5
+    ("Tekrar tekrar", "Sıkıcı işleri bilgisayara bırak", [
+        ("kod", "tekrar.tyd", [
+            "3 kez tekrarla:",
+            "    yazdır \"Hip hip hurra!\"",
+            "meyveler = liste(\"elma\", \"armut\", \"kiraz\")",
+            "meyveler içindeki her meyve için:",
+            "    yazdır \"Ben\", meyve, \"severim.\"",
+            "sayı = 1",
+            "sayı <= 100 iken:",
+            "    sayı = sayı * 2",
+            "yazdır \"İlk büyük sayı:\", sayı",
+        ]),
+        ("terminal", ["Hip hip hurra!", "Hip hip hurra!", "Hip hip hurra!", "Ben elma severim.",
+                      "Ben armut severim.", "Ben kiraz severim.", "İlk büyük sayı: 128"]),
+        ("maddeler", [
+            "**kez tekrarla**: kaç kez yapılacağını biliyorsan. `10 kez tekrarla:`",
+            "**içindeki her ... için**: bir listenin her öğesi için. Öğenin adını sen seçersin.",
+            "**iken**: bir şey doğru olduğu sürece. Yukarıda sayı 100'ü geçene kadar ikiye katlandı.",
+            "Döngünün içinde **dur** döngüden çıkar, **sonraki** sıradaki tura geçer.",
+        ]),
+        ("kutu", "gorev", "`aralık(1, 10) içindeki her sayı için:` ile 1'den 10'a kadar her sayının "
+                          "karesini yazdır. Sonra yalnızca çift sayıları yazdırmak için bir `eğer` ekle "
+                          "(ipucu: `sayı % 2 = 0`)."),
+    ]),
+    # ------------------------------------------------------------------ 6
+    ("Listeler ve yazılar", "Birçok şeyi tek kutuda taşı", [
+        ("kod", "liste.tyd", [
+            "notlar = liste(70, 95, 82)",
+            "notlar.ekle(60)",
+            "notlar.sırala()",
+            "yazdır notlar",
+            "yazdır \"İlk not:\", notlar.öğe(1), \"Kaç not:\", uzunluk(notlar)",
+            "yazdır \"En yüksek:\", en_büyük(notlar), \"Toplam:\", toplam(notlar)",
+            "yazdır \"ırmak\".büyük(), \"İZMİR\".küçük()",
+        ]),
+        ("terminal", ["liste(60, 70, 82, 95)", "İlk not: 60 Kaç not: 4", "En yüksek: 95 Toplam: 307",
+                      "IRMAK izmir"]),
+        ("paragraf", "Liste, sıra sıra dizilmiş kutular gibidir. TYD'de liste `liste(...)` ile yapılır; köşeli "
+                     "parantez yoktur. Bir listenin komutları nokta ile çağrılır: `notlar.ekle(60)`."),
+        ("kutu", "bilgi", "TYD'de listeler **1'den** sayılır, tıpkı senin gibi! İlk öğe `notlar.öğe(1)`'dir. "
+                          "Olmayan bir öğe istersen TYD söyler: \"Listede 5. öğe yok, listede 2 öğe var.\""),
+        ("kutu", "bilgi", "TYD Türkçe harfleri bilir: `\"ırmak\".büyük()` doğru biçimde `IRMAK` olur, "
+                          "`\"İZMİR\".küçük()` de `izmir`. Başka dillerde bu çoğu zaman yanlış çıkar."),
+    ]),
+    # ------------------------------------------------------------------ 7
+    ("TYD'nin hazır komutları", "Alet çantandaki her şey", [
+        ("tablo", ["Komut", "Ne yapar?", "Örnek → sonuç"], [
+            ["uzunluk(x)", "Listenin ya da yazının uzunluğu", "uzunluk(\"kedi\") → 4"],
+            ["liste(...)", "Yeni bir liste", "liste(1, 2, 3)"],
+            ["aralık(a, b)", "a'dan b'ye sayılar (b dahil)", "aralık(1, 3) → liste(1, 2, 3)"],
+            ["sayıya(x)", "Yazıyı sayıya çevirir", "sayıya(\"3,5\") → 3.5"],
+            ["yazıya(x)", "Sayıyı yazıya çevirir", "yazıya(12) → \"12\""],
+            ["girdi(soru)", "Kullanıcıya soru sorar", "ad = girdi(\"Adın? \")"],
+            ["rastgele(a, b)", "a ile b arası rastgele tam sayı", "rastgele(1, 6) → zar!"],
+            ["yuvarla(x, b)", "Yuvarlar (b: virgülden sonra)", "yuvarla(3.14159, 2) → 3.14"],
+            ["mutlak(x)", "Eksi işaretini atar", "mutlak(-4) → 4"],
+            ["en_büyük, en_küçük", "En büyük / en küçük", "en_küçük(4, 2, 8) → 2"],
+            ["toplam(liste)", "Sayıların toplamı", "toplam(liste(1, 2)) → 3"],
+        ], [1.4, 2.0, 2.2]),
+        ("baslik", "Noktayla çağrılanlar"),
+        ("tablo", ["Kimin?", "Komutlar"], [
+            ["Liste", "ekle(x), çıkar(x), içerir(x), sırala(), ters(), öğe(sıra)"],
+            ["Yazı", "büyük(), küçük(), kırp(), böl(ayraç), içerir(x), değiştir(eski, yeni)"],
+        ], [1.0, 4.4]),
+    ]),
+    # ------------------------------------------------------------------ 8
+    ("Kendi komutunu yaz", "Bir kez öğret, istediğin kadar kullan", [
+        ("kod", "komut.tyd", [
+            "komut selamla(ad, selam = \"Merhaba\"):",
+            "    ver selam + \", \" + ad + \"!\"",
+            "",
+            "yazdır selamla(\"Ali\")",
+            "yazdır selamla(\"Ayşe\", \"Günaydın\")",
+            "",
+            "altın = 0",
+            "komut altın_topla(kaç):",
+            "    altın = altın + kaç",
+            "",
+            "altın_topla(5)",
+            "altın_topla(3)",
+            "yazdır \"Altınım:\", altın",
+        ]),
+        ("terminal", ["Merhaba, Ali!", "Günaydın, Ayşe!", "Altınım: 8"]),
+        ("paragraf", "`komut` ile kendi komutunu yaparsın. Parantez içindekiler komutun **girdileridir**. "
+                     "`selam = \"Merhaba\"` bir varsayılan değerdir: o girdiyi vermezsen \"Merhaba\" kullanılır. "
+                     "`ver` komutun cevabını geri verir."),
+        ("paragraf", "`altın_topla` ise programın **altın** değerini değiştiriyor. TYD'de bir komut, programın "
+                     "en dışında tanımlanmış bir değere doğrudan ekleme yapabilir; özel bir sözcük gerekmez."),
+        ("kutu", "gorev", "`komut alan(en, boy):` yaz; dikdörtgenin alanını `ver` ile geri versin. "
+                          "`yazdır alan(3, 4)` 12 yazmalı."),
+    ]),
+    # ------------------------------------------------------------------ 9
+    ("TYD sana nasıl yardım eder?", "Hataların dostça anlatıldığı dil", [
+        ("paragraf", "TYD yanlışların çoğunu **program çalışmadan önce**, sen yazarken bulur. Hatalı satır "
+                     "kırmızıyla işaretlenir; fareyi üstüne getirince ne olduğunu sıcak bir Türkçeyle söyler. "
+                     "Çoğu zaman da doğrusunu önerir."),
+        ("tablo", ["Sen yazarsın", "TYD der ki"], [
+            ["puan = 5 ve sonra: yazdır puann","\"puann\" adında bir şey bulamadım. \"puan\" mu demek istediniz? "
+                                      "(1. satırda tanımladınız)"],
+            ["x = \"elma\" - 1", "yazı ile sayı arasında çıkarma yapamam."],
+            ["eğer puan == 5:", "Eşitlik için tek = yeter: a = b."],
+            ["eğer doğru", "Bu satırın sonunda : eksik; bloktan önce : gelir."],
+            ["dugme \"Tamam\"", "\"dugme\" diye bir ekran öğesi ya da olayı yok. \"düğme\" mu demek "
+                                "istediniz?"],
+            ["liste(1, 2).öğe(5)", "Listede 5. öğe yok, listede 2 öğe var."],
+            ["yazdır 10 / x  (x = 0)", "Sıfıra bölünemez."],
+        ], [1.6, 3.8]),
+        ("kutu", "ipucu", "Klavyende Türkçe harf yoksa `eger`, `yazdir` yazabilirsin; TYD anlar ve yalnızca "
+                          "\"eger yerine eğer yazılır; ikisi de çalışır\" diye küçük bir bilgi verir."),
+        ("kodi", "Hata yapmak öğrenmenin parçası. TYD kızmaz, ben de kızmam. Söylediğini oku, düzelt, devam!"),
+    ]),
+    # ------------------------------------------------------------------ 9b
+    ("Öğrenme kipi", "TürKod sana görev versin", [
+        ("resim", "tyd_ogrenme.png", "Öğrenme paneli: ilk görev bitti, sıradaki görev bekliyor", 205),
+        ("paragraf", "Sol şeritteki **kep** düğmesine (ya da **Öğren → Öğrenme Kipi**) bas: **Öğrenme** "
+                     "paneli açılır. İçinde küçük görevler var: önce merhaba demek, sonra kararlar, döngüler, "
+                     "listeler, kendi komutların, pencereler ve ilk oyunun. Her görev bu bölümdeki bir sayfaya "
+                     "bağlıdır."),
+        ("maddeler", [
+            "**Başla** ya da bir göreve bas: görevin dosyası editörde açılır, panel ne yapacağını anlatır.",
+            "Kodunu yaz ve **Denetle**'ye bas. TürKod programını çalıştırır ve çıktısına bakar; doğruysa "
+            "\"Harika, görev tamam!\" der ve görevin yanına yeşil bir işaret koyar.",
+            "Yanlışsa neyin eksik olduğunu söyler: \"Çıktıda ... yerine ... olmalı\", \"Kodda `*` işlemi "
+            "kullanılmalı\" gibi. Bazı görevlerde programını başka değerlerle de dener; hile yapamazsın!",
+            "Takılırsan **İpucu**'na bas. İpuçları birer birer açılır; hepsi bitince çözüm görünür.",
+            "**Kodi'ye sor** beni çağırır: cevabı söylemem ama sana yol gösteririm. **Kitapta oku** bu "
+            "kitabın ilgili sayfasını açar.",
+        ]),
+        ("kutu", "bilgi", "İlerlemen kaydedilir: TürKod'u kapatıp açsan da kaldığın yerden **Devam et**. "
+                          "Panelin sağ üstündeki menüden ilerlemeyi sıfırlayıp baştan başlayabilirsin."),
+    ]),
+    # ------------------------------------------------------------------ 10
+    ("İlk pencere", "Düğmeli, renkli bir program", [
+        ("kod", "sayac.tyd", [
+            "puan = 0",
+            "",
+            "pencere \"Sayaç\" ile genişlik 360, yükseklik 300:",
+            "    yazı \"Puan: \" + puan ile boyut 28, kalın",
+            "    düğme \"Artır\":",
+            "        tıklanınca:",
+            "            puan = puan + 1",
+            "    eğer puan >= 5:",
+            "        yazı \"Harika!\" ile renk sarı",
+        ]),
+        ("resim", "tyd_sayac.png", "Artır'a 5 kez basıldı: puan 5 oldu, \"Harika!\" belirdi", 200),
+        ("paragraf", "`pencere` bloğunun içine ekranda görünecekleri **yukarıdan aşağı** yazarsın. "
+                     "`tıklanınca:` bloğu düğmeye basılınca çalışır. İşin sihirli yanı: **puan değişince "
+                     "ekran kendiliğinden güncellenir.** \"Puan: 5\" yazısını ve \"Harika!\"yı sen "
+                     "yenilemedin; TYD yeniledi."),
+        ("kutu", "gorev", "Bir de \"Sıfırla\" düğmesi ekle; basınca puan 0 olsun."),
+    ]),
+    # ------------------------------------------------------------------ 11
+    ("Ekran öğeleri ve ayarlar", "Pencerenin yapı taşları", [
+        ("tablo", ["Öğe", "Ne gösterir?", "Olayı"], [
+            ["yazı \"...\"", "Bir yazı", "tıklanınca"],
+            ["düğme \"...\"", "Basılabilen düğme", "tıklanınca"],
+            ["giriş ad", "Yazı kutusu; yazılan ad değerine gider", "değişince, gönderilince"],
+            ["onay kabul", "İşaret kutusu (doğru / yanlış)", "değişince"],
+            ["resim \"kedi.png\"", "Bir resim (dosya ya da internet adresi)", "tıklanınca"],
+            ["satır:", "İçindekileri yan yana dizer", ""],
+            ["sütun:", "İçindekileri alt alta dizer", ""],
+            ["kutu:", "Çerçeveli, buzlu cam bir kutu", "tıklanınca"],
+        ], [1.4, 2.8, 1.5]),
+        ("paragraf", "Her öğenin görünüşünü `ile` sözcüğünden sonra, virgülle ayırarak ayarlarsın: "
+                     "`yazı \"Merhaba\" ile boyut 24, kalın, renk mavi`. Sık kullanılan ayarlar:"),
+        ("maddeler", [
+            "**boyut 20**, **kalın**, **italik**, **renk mor**: yazının görünüşü",
+            "**arka sarı**, **köşe 16**, **iç_boşluk 12**: düğmenin ve kutunun görünüşü",
+            "**genişlik 200**, **yükseklik 80**, **genişle**: boyut; **hizala orta**, **boşluk 12**: diziliş",
+            "**ipucu \"Adın?\"**, **gizli** (şifre gibi), **etiket \"Ad\"**: yazı kutusu için",
+        ]),
+        ("paragraf", "Renkler: kırmızı, turuncu, sarı, yeşil, turkuaz, mavi, lacivert, mor, pembe, kahverengi, "
+                     "gri, siyah, beyaz ya da `\"#FF8800\"` gibi bir renk kodu."),
+        ("kutu", "bilgi", "`giriş ad` ile yazı kutusu **ad** değerine bağlanır: sen yazdıkça ad değişir, ad "
+                          "değişince kutu da değişir. Bunun için programın başında `ad = \"\"` yazmalısın."),
+    ]),
+    # ------------------------------------------------------------------ 12
+    ("Tema ve stil", "Bir kez seç, her yere uygulansın", [
+        ("kod", "tema.tyd", [
+            "tema canlı ile vurgu lacivert, köşe 12",
+            "",
+            "stil başlık:",
+            "    boyut 30",
+            "    kalın",
+            "    renk sarı",
+            "",
+            "pencere \"Merhaba\" ile genişlik 360, yükseklik 300:",
+            "    yazı \"Hoş geldin!\" ile stil başlık",
+            "    yazı \"Bugün ne yapalım?\" ile stil başlık, boyut 18",
+        ]),
+        ("paragraf", "**Tema** bütün pencerenin havasını belirler. İki hazır tema var: **canlı** (renk geçişli "
+                     "arka plan, buzlu cam kutular, yuvarlak düğmeler) ve **rahat** (rahat okunur: büyük yazı, "
+                     "güçlü renkler, büyük düğmeler). `vurgu` temanın ana rengini değiştirir."),
+        ("paragraf", "**Stil** ise ayarlara verdiğin bir addır. `başlık` stilini bir kez yazdın, iki yazıda "
+                     "kullandın. Öğenin kendi ayarı stili ezer: ikinci yazı 18 boyutunda çıkar."),
+        ("resim", "tyd_tema.png", "Solda tema.tyd (canlı, lacivert vurgu); sağda sayaç programı \"tema rahat\" ile",
+         160),
+        ("kutu", "ipucu", "`tema canlı ile rahat` yazarsan canlı temayı korursun ama yazılar büyür, düğmeler "
+                          "genişler. Büyükannen ve büyükbaban için program yaparken çok işe yarar!"),
+    ]),
+    # ------------------------------------------------------------------ 13
+    ("Proje: Alışveriş listem", "Öğrendiklerinin hepsi bir arada", [
+        ("kod", "alisveris.tyd", [
+            "tema canlı ile vurgu turkuaz",
+            "yeni = \"\"",
+            "alınacaklar = liste(\"süt\", \"ekmek\")",
+            "",
+            "pencere \"Alışveriş Listem\" ile genişlik 420, yükseklik 470:",
+            "    yazı \"Alışveriş Listem\" ile boyut 26, kalın",
+            "    satır:",
+            "        giriş yeni ile ipucu \"Ne alalım?\"",
+            "        düğme \"Ekle\":",
+            "            tıklanınca:",
+            "                eğer yeni <> \"\":",
+            "                    alınacaklar.ekle(yeni)",
+            "                    yeni = \"\"",
+            "    kutu ile genişlik 340:",
+            "        alınacaklar içindeki her şey için:",
+            "            düğme şey:",
+            "                tıklanınca:",
+            "                    alınacaklar.çıkar(şey)",
+            "        eğer uzunluk(alınacaklar) = 0:",
+            "            yazı \"Hepsi alındı!\"",
+            "    yazı uzunluk(alınacaklar) + \" şey kaldı\" ile italik",
+        ]),
+        ("maddeler", [
+            "**giriş yeni** yazı kutusunu `yeni` değerine bağlar; Ekle'ye basınca yazılan listeye eklenir "
+            "ve kutu boşalır.",
+            "**içindeki her şey için** listedeki her şey için bir düğme yapar. Düğmeye basınca o şey "
+            "listeden çıkar.",
+            "Alttaki yazı kaç şey kaldığını hep doğru gösterir; liste değişince kendiliğinden güncellenir.",
+        ]),
+    ]),
+    # ------------------------------------------------------------------ 14
+    ("Alışveriş listem çalışıyor", "Haydi dene!", [
+        ("resim", "tyd_alisveris.png", "\"elma\" yazılıp Ekle'ye basıldı, sonra \"süt\" düğmesine basılıp silindi",
+         300),
+        ("paragraf", "Program açılınca listede süt ve ekmek vardı. Yazı kutusuna **elma** yazıp **Ekle**'ye "
+                     "bastık: elma listeye girdi, kutu boşaldı. Sonra **süt** düğmesine bastık: süt alındı, "
+                     "listeden çıktı. Alttaki yazı her seferinde kaç şey kaldığını söyledi."),
+        ("kutu", "gorev", "Programa bir \"Hepsini sil\" düğmesi ekle. İpucu: `tıklanınca:` bloğunda "
+                          "`alınacaklar = liste()` yazman yeter."),
+        ("kutu", "gorev", "Listede 5'ten fazla şey varsa en altta kırmızı bir \"Liste çok uzun!\" yazısı "
+                          "göster."),
+        ("kodi", "Bu programı bir kâğıda yazıp buzdolabına asmak yerine bilgisayarda tutuyorsun. Süper!"),
+    ]),
+    # ------------------------------------------------------------------ 15
+    ("Canlı önizleme", "Yazdığını anında gör", [
+        ("resim", "tyd_onizleme.png", "Solda kod, sağda Canlı Önizleme: önizlemede Artır'a 5 kez basıldı", 220),
+        ("paragraf", "Bir TYD dosyası açınca editörün sağında **Canlı Önizleme** durur; `pencere` yazdığın anda "
+                     "pencere orada belirir. "
+                     "Kodu kaydetmene ya da çalıştırmana gerek yok: sen yazdıkça pencere hemen değişir. "
+                     "Önizleme gerçek bir penceredir; düğmelerine basabilir, kutularına yazabilirsin."),
+        ("maddeler", [
+            "**Değerler korunur.** Önizlemede puanı 5 yaptıysan, sonra yazının rengini değiştirsen bile "
+            "puan 5'te kalır.",
+            "**Baştan başlat** düğmesi (yuvarlak ok) programı en baştan çalıştırır.",
+            "Kodda hata varsa üstte kırmızı bir şerit hatayı söyler; önizleme son doğru hâlini göstermeye "
+            "devam eder.",
+            "`yazdır` ile yazılanlar önizlemenin altında görünür.",
+            "**Görünüm → TYD Canlı Önizleme** önizlemeyi açar ya da kapatır; kenarından çekip genişletebilirsin.",
+        ]),
+        ("kutu", "ipucu", "Bir renk ya da boyut deniyorsan önizlemeyi açık tut: `boyut 28`'i `boyut 40` yap ve "
+                          "farkı hemen gör. Programı gerçekten çalıştırmak için yine **Çalıştır** (F5) var."),
+    ]),
+    # ------------------------------------------------------------------ 16
+    ("Kendi öğen ve hareket", "Bir kez tasarla, her yerde kullan", [
+        ("kod", "kartlar.tyd", [
+            "tema canlı ile vurgu mavi",
+            "öğe Kart(başlık, renk = \"turuncu\"):",
+            "    kutu ile köşe 18, canlandır, genişlik 340:",
+            "        yazı başlık ile boyut 22, kalın, renk renk",
+            "        içerik",
+            "",
+            "sayı = 0",
+            "açık = doğru",
+            "pencere \"Kartlar\" ile genişlik 420, yükseklik 520:",
+            "    Kart(\"Sayaç\"):",
+            "        yazı \"Değer: \" + sayı ile boyut 30, canlandır 400",
+            "        düğme \"Artır\":",
+            "            tıklanınca:",
+            "                sayı = sayı + 1",
+            "    Kart(\"Göster / gizle\", renk: \"sarı\"):",
+            "        düğme \"Değiştir\":",
+            "            tıklanınca:",
+            "                açık = değil açık",
+            "        yazı \"Merhaba!\" ile canlandır, görünür açık",
+        ]),
+        ("resim", "tyd_kartlar.png", "İki Kart, tek tanım: Artır'a bir kez, Değiştir'e bir kez basıldı", 140),
+        ("paragraf", "`öğe Kart(...)` kendi ekran parçanı tanımlar; sonra pencerede `Kart(\"Sayaç\")` diye "
+                     "istediğin kadar kullanırsın. Kartın içine yazdıkların, tanımdaki **içerik** satırının "
+                     "yerine konur. `renk: \"sarı\"` gibi adıyla verilen bilgi varsayılanı değiştirir."),
+        ("paragraf", "**canlandır** yazdığın öğe değişince zıplamaz, yumuşakça kayar: sayı süzülerek değişir, "
+                     "\"Merhaba!\" yavaşça kaybolur, kutu küçülür. `canlandır 400` hareketin kaç milisaniye "
+                     "süreceğini söyler. `saydamlık 0.5` öğeyi soluklaştırır, `ölçek 1.3` büyütür."),
+        ("kutu", "gorev", "Üçüncü bir Kart ekle: başlığı \"Puanım\" olsun, rengi yeşil olsun."),
+    ]),
+    # ------------------------------------------------------------------ 17
+    ("Hazır kitaplıklar", "Dosya, tarih, internet ve veritabanı", [
+        ("kod", "anilar.tyd", [
+            "kullan dosya",
+            "kullan tarih",
+            "",
+            "doğum = tarih.oluştur(2016, 4, 23)",
+            "yazdır doğum.uzun()",
+            "yazdır \"100. günüm: \" + doğum.ekle(gün: 100)",
+            "",
+            "dosya.ekle(\"anılar.txt\", \"Bugün TYD öğrendim\")",
+            "yazdır dosya.satırlar(\"anılar.txt\")",
+        ]),
+        ("terminal", [
+            "23 Nisan 2016 Cumartesi",
+            "100. günüm: 01.08.2016",
+            "liste(\"Bugün TYD öğrendim\")",
+        ]),
+        ("paragraf", "`kullan` ile TYD'nin hazır alet çantalarını açarsın. Hepsi TürKod'la gelir, ayrıca "
+                     "kurman gerekmez:"),
+        ("maddeler", [
+            "**dosya**: `oku`, `yaz`, `ekle` (sona satır ekler), `satırlar`, `var_mı`, `sil`, "
+            "`içindekiler`, `klasör_yap`; `kaydet` ve `yükle` bir listeyi olduğu gibi saklayıp geri getirir.",
+            "**tarih**: `bugün()`, `şimdi()`, `oluştur(yıl, ay, gün)`, `oku(\"03.12.2026\")`, `bekle(saniye)`. "
+            "Bir tarihin `yıl`, `ay`, `gün`, `gün_adı`'na bakabilir; `ekle(gün: 7)` ve `gün_farkı(...)` "
+            "ile gün sayabilirsin.",
+            "**internet**: `al(adres)` sayfanın yazısını, `veri_al(adres)` hazır veriyi getirir "
+            "(`hava.sıcaklık` gibi noktayla okunur); `indir` ve `gönder` de var.",
+            "**veritabanı**: `aç(\"oyun.db\")` ile açılır. SQL bilmeden `kaydet(\"rekor\", 120)` ve "
+            "`al(\"rekor\", 0)`; SQL bilenler için `çalıştır` ve `sorgula`.",
+        ]),
+        ("kutu", "gorev", "Bir oyun puanını veritabanına kaydet; program her açılışta rekoru yazsın, "
+                          "yeni puan daha büyükse rekoru güncellesin."),
+    ]),
+    # ------------------------------------------------------------------ 18
+    ("Oyun yap", "kullan oyun ile ekranda koşan, zıplayan şeyler", [
+        ("kod", "yakala.tyd", [
+            "kullan oyun",
+            "oyun.ekran(\"Topu Yakala\", genişlik: 600, yükseklik: 400, arka: \"lacivert\")",
+            "sepet = oyun.kare(300, 370, genişlik: 100, yükseklik: 20, renk: \"turuncu\")",
+            "top = oyun.daire(300, 0, yarıçap: 15, renk: \"sarı\")",
+            "puan = 0",
+            "tablo = oyun.yazı(\"Puan: 0\", 16, 12, boyut: 26)",
+            "komut her_kare(süre):",
+            "    top.y = top.y + 200 * süre",
+            "    eğer oyun.tuş(\"sol\"):",
+            "        sepet.x = sepet.x - 400 * süre",
+            "    eğer oyun.tuş(\"sağ\"):",
+            "        sepet.x = sepet.x + 400 * süre",
+            "    eğer top.çarpıştı_mı(sepet):",
+            "        puan = puan + 1",
+            "        tablo.metin = \"Puan: \" + puan",
+            "        oyun.ses(\"para\")",
+            "        top.git(rastgele(20, 580), 0)",
+        ]),
+        ("resim", "tyd_oyun_yakala.png", "Topu Yakala: sepet bir topu yakaladı, puan 1 oldu", 112),
+        ("paragraf", "`her_kare` komutu saniyede 60 kez kendiliğinden çalışır; `süre` iki kare arasında "
+                     "geçen zamandır. `200 * süre` \"saniyede 200 adım\" demektir. `oyun.tuş(\"sol\")` tuşa "
+                     "basılı mı diye bakar, `çarpıştı_mı` iki nesne değiyor mu diye."),
+        ("maddeler", [
+            "**Fizik:** `fizik: \"dinamik\"` düşer ve seker, `\"sabit\"` zemin olur, `\"karakter\"` "
+            "zıplayan kahramandır (`yerde_mi()`, `hız_y = -600`).",
+            "**Ses:** `oyun.ses(\"zıplama\")` gibi hazır sesler ya da kendi `.wav` / `.ogg` dosyan; "
+            "`oyun.müzik(...)` döngüde çalar.",
+        ]),
+        ("kutu", "bilgi", "Oyunlar Godot oyun motorunda çalışır. Bir kez kurman yeter: TürKod Kabuğu'na "
+                          "`godot kur` yaz. Oyunu EXE'ye dönüştürmek için `godot şablon` da kurulabilir; "
+                          "`oyun.ekran(..., simge: \"kedi.png\")` yazarsan oyunun da EXE'nin de simgesi olur."),
+    ]),
+    # ------------------------------------------------------------------ 19
+    ("Kamera, harita ve sahneler", "Ekrana sığmayan büyük oyunlar", [
+        ("kod", "kosu.tyd", [
+            "kullan oyun",
+            "oyun.karo(\"o\", renk: \"sarı\", fizik: \"yok\")",
+            "oyun.harita(liste(",
+            "    \"..........#####..........\",",
+            "    \"......o.o.o.......o.o.o..\",",
+            "    \"#########################\"), boyut: 50)",
+            "oyuncu = oyun.resim(\"koşucu1.png\", 100, 250, fizik: \"karakter\")",
+            "oyuncu.animasyon_ekle(\"koş\", liste(\"koşucu1.png\", \"koşucu2.png\"), hız: 8)",
+            "oyuncu.oynat(\"koş\")",
+            "oyun.kamera(oyuncu)",
+            "tablo = oyun.yazı(\"Puan: 0\", 16, 12, ekrana_sabit: doğru)",
+        ]),
+        ("resim", "tyd_oyun_kamera.png", "Kamera koşucuyu izliyor, puan yazısı ekranda sabit duruyor", 120),
+        ("maddeler", [
+            "**Harita:** bölümü yazıyla çizersin. `#` hazır zemindir, `.` boş yerdir; başka harfleri "
+            "`oyun.karo(...)` ile tanımlarsın. `oyun.karolar(\"o\")` bütün paraları liste olarak verir.",
+            "**Kamera:** `oyun.kamera(oyuncu)` kahramanı izler; harita ekrandan büyükse dünya da büyür. "
+            "`ekrana_sabit: doğru` olan yazılar kamerayla kaymaz.",
+            "**Animasyon:** resimleri sırayla göstererek yürütür; `oyuncu.ters = doğru` resmi sola çevirir.",
+            "**Sahneler:** `oyun.sahne(\"bölüm2\")` ekranı karartıp temizler ve `bölüm2` adlı komutunu "
+            "çalıştırır. Menü, bölümler ve \"Kaybettin\" ekranı böyle yapılır; `oyun.sahne_adı()` hangi "
+            "sahnede olduğunu söyler.",
+        ]),
+        ("kutu", "gorev", "Haritaya kırmızı dikenler ekle (`oyun.karo(\"d\", renk: \"kırmızı\", fizik: "
+                          "\"yok\")`). Koşucu dikene değince `oyun.sahne(\"kaybettin\")` ile \"Kaybettin!\" "
+                          "yazan bir sahneye geç."),
+    ]),
+    # ------------------------------------------------------------------ 20
+    ("Paylaş ve birleştir", "EXE'ye Dönüştür ve TürKod ile birlikte", [
+        ("baslik", "Programını arkadaşına ver"),
+        ("paragraf", "**Çalıştır → EXE'ye Dönüştür** TYD programlarında da çalışır. TYD programın önce Dart "
+                     "diline çevrilir, sonra gerçek, hızlı bir uygulamaya dönüştürülür. Pencereli program bir "
+                     "klasör olur; arkadaşına klasörün tamamını ver."),
+        ("baslik", "TürKod ile TYD el ele"),
+        ("kod", "ana.tyd", [
+            "kullan \"hesap.tyd\"",
+            "kullan \"araç.trpy\" olarak a",
+            "yazdır hesap.iki_katı(21), a.selam(\"Ece\")",
+        ]),
+        ("paragraf", "`kullan` başka bir dosyadaki komutları getirir. Bu dosya TYD de olabilir, TürKod da! "
+                     "Böylece eski TürKod programlarını TYD'den kullanabilirsin."),
+        ("kutu", "bilgi", "**Büyükler için:** Pencereli TYD programları IDE'de TürKod'la gelen TYD "
+                          "oynatıcısında çalışır (Flutter). EXE'ye dönüştürmek için bilgisayarda Flutter SDK "
+                          "kurulu olmalıdır; yoksa program oynatıcıyla birlikte paylaşılabilir bir klasöre "
+                          "konur. Penceresiz programlar tek dosyalık bir uygulama olur. Pencereli "
+                          "bir program `kullan` ya da yapay zekâ kullanıyorsa çalıştırınca TürKod'la "
+                          "birlikte çalışır; böyle programlar şimdilik EXE'ye dönüştürülemez."),
+        ("kodi", "TYD ile yaptığın ilk pencereyi bana da göster olur mu? Tebrikler, artık iki dil biliyorsun!"),
+    ]),
+]
+
+
+# ---------------------------------------------------------------------- doğrulama
+def dogrula():
+    """Kod örneklerini TYD ile çalıştırıp kitaptaki çıktılarla karşılaştırır."""
+    import contextlib
+    import io
+    import os
+    import sys
+    kok = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    sys.path.insert(0, kok)
+    from turkod_ide.tyd import calisma  # noqa: F401  (yardımcıları kaydeder)
+    from turkod_ide.tyd.cozumleyici import cozumle
+    from turkod_ide.tyd.denetci import denetle
+    from turkod_ide.tyd.uretici import pythona
+
+    import importlib.util
+    import tempfile
+    for modul, dosya in (("_tyd_standart", "standart.py"), ("_tyd_yapay_zeka", "yapay_zeka.py")):
+        spec = importlib.util.spec_from_file_location(
+            modul, os.path.join(kok, "turkod_ide", "tyd", "kitaplik", dosya))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        sys.modules[modul] = m
+    eski_dizin = os.getcwd()
+
+    sorunlar = []
+    for baslik, _, bloklar in SAYFALAR:
+        for i, blok in enumerate(bloklar):
+            if blok[0] != "kod" or not blok[1].endswith(".tyd"):
+                continue
+            kaynak = "\n".join(blok[2]) + "\n"
+            agac, t = cozumle(kaynak)
+            bilgi, t2 = denetle(agac)
+            hatalar = [str(x) for x in t + t2 if x.onem == "hata"]
+            if hatalar and not blok[1].startswith("hatali"):
+                sorunlar.append(f"{baslik} / {blok[1]}: {hatalar}")
+                continue
+            sonraki = bloklar[i + 1] if i + 1 < len(bloklar) else None
+            if sonraki and sonraki[0] == "terminal":
+                cikti = io.StringIO()
+                os.chdir(tempfile.mkdtemp())
+                try:
+                    with contextlib.redirect_stdout(cikti):
+                        exec(compile(pythona(agac, bilgi), blok[1], "exec"), {"__name__": "__tyd__"})
+                finally:
+                    os.chdir(eski_dizin)
+                if cikti.getvalue().splitlines() != list(sonraki[1]):
+                    sorunlar.append(f"{baslik} / {blok[1]}: çıktı farklı:\n{cikti.getvalue()}")
+    return sorunlar
+
+
+if __name__ == "__main__":
+    s = dogrula()
+    print("\n".join(s) if s else "Bütün TYD örnekleri doğru.")
+    raise SystemExit(1 if s else 0)

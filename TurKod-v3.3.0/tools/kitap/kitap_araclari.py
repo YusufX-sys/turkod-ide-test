@@ -254,7 +254,8 @@ class Sayfa:
             yaz(p, 81 - FONTLAR["DejaVuSansMono"].text_length(n, fontsize=8.6), taban, n,
                 "DejaVuSansMono", 8.6, 0x5C6690)
             x = 89.0
-            for parca, c in kod_renklendir(satir):
+            renklendir = tyd_renklendir if dosya.endswith(".tyd") else kod_renklendir
+            for parca, c in renklendir(satir):
                 x = yaz(p, x, taban, parca, "DejaVuSansMono", 8.6, c)
             taban += 13.2
         self.y += h + 6
@@ -356,6 +357,49 @@ def kod_renklendir(satir):
             if onceki == ".":
                 c = 0xFDE68A
             elif sonraki in ("(", ".") or onceki == "içe_aktar":
+                c = 0x67E8F9
+            else:
+                c = 0xE6E9F5
+        else:
+            c = 0xE6E9F5
+        out.append((t, c))
+    return out
+
+
+# TYD (.tyd) kodu: anahtar sözcükler turkod_ide/tyd/sozcuk.py ile aynı; ekran öğeleri
+# ve olaylar IDE'deki gibi ayrı renkte. Not işareti "--".
+TYD_ANAHTAR = {
+    "eğer", "değilse", "iken", "kez", "tekrarla", "içindeki", "her", "için", "dur", "sonraki",
+    "komut", "ver", "hesapla", "kullan", "olarak", "ve", "veya", "değil", "doğru", "yanlış",
+    "yok", "yazdır", "pencere", "stil", "tema", "öğe",
+}
+TYD_EKRAN = {"yazı", "düğme", "giriş", "onay", "resim", "sütun", "satır", "kutu",
+             "tıklanınca", "değişince", "gönderilince"}
+_TYD_PARCA = re.compile(r'(--.*$|"[^"]*"|\d+(?:\.\d+)?|[A-Za-z_ÇŞĞÜÖİçşğüöı][\wçşğüöıÇŞĞÜÖİ]*|\s+|.)')
+
+
+def tyd_renklendir(satir):
+    """TYD kodunun renkleri (kitabın kod renkleriyle): anahtar sözcük pembe, ekran
+    öğesi ve olay mor-mavi, çağrı camgöbeği, sayı turuncu, yazı yeşil, not soluk."""
+    parcalar = [m.group(0) for m in _TYD_PARCA.finditer(satir)]
+    out = []
+    for i, t in enumerate(parcalar):
+        onceki = next((p for p in reversed(parcalar[:i]) if not p.isspace()), "")
+        sonraki = next((p for p in parcalar[i + 1:] if not p.isspace()), "")
+        if t.startswith("--"):
+            c = 0x7C8AB5
+        elif t[:1] == '"':
+            c = 0x86EFAC
+        elif t[:1].isdigit():
+            c = 0xFDBA74
+        elif t in TYD_ANAHTAR:
+            c = 0xF472B6
+        elif t in TYD_EKRAN and onceki != ".":
+            c = 0xA5B4FC
+        elif t[:1].isalpha() or t[:1] == "_":
+            if onceki == ".":
+                c = 0xFDE68A
+            elif sonraki == "(":
                 c = 0x67E8F9
             else:
                 c = 0xE6E9F5

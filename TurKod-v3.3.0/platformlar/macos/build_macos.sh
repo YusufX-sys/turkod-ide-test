@@ -119,6 +119,10 @@ rm -rf "$FLUTTER_DIZINI/.dart_tool/flutter_build"
 ( cd "$FLUTTER_DIZINI" && flutter build macos --release )
 FLUTTER_APP="$FLUTTER_DIZINI/build/macos/Build/Products/Release/TurKod.app"
 [ -x "$FLUTTER_APP/Contents/MacOS/TurKod" ] || hata "Flutter çıktısı yok: $FLUTTER_APP"
+# TYD oynatıcı: pencereli TYD programlarını çalıştıran ayrı Flutter uygulaması.
+( cd "$KOK/tyd_oynatici" && flutter build macos --release )
+OYNATICI_APP="$KOK/tyd_oynatici/build/macos/Build/Products/Release/tyd_oynatici.app"
+[ -x "$OYNATICI_APP/Contents/MacOS/tyd_oynatici" ] || hata "TYD oynatıcı çıktısı yok: $OYNATICI_APP"
 
 # --- 2. PyInstaller ----------------------------------------------------------------
 adim "2/8 PyInstaller (onedir)"
@@ -134,6 +138,10 @@ rm -rf "$APP"
 cp -R "$FLUTTER_APP" "$APP"
 KAYNAK="$APP/Contents/Resources"
 cp -R "$DIST/backend" "$KAYNAK/backend"
+# TYD oynatıcı ve EXE derleme şablonu backend/ altında (manifest bunları da kapsar).
+mkdir -p "$KAYNAK/backend/tyd_oynatici"
+cp -R "$OYNATICI_APP" "$KAYNAK/backend/tyd_oynatici/"
+python3 "$KOK/tools/tyd_sablon_kopyala.py" "$KAYNAK/backend/tyd_oynatici_kaynak" macos
 if [ -d "$KOK/belgeler" ]; then
     cp -R "$KOK/belgeler" "$KAYNAK/belgeler"
     rm -f "$KAYNAK/belgeler/KITAP_BAKIM.md"   # iç belge (kitabın bakımı): pakete girmez
@@ -170,6 +178,17 @@ find "$KAYNAK/backend" -type f -print0 |
             codesign "${IMZA[@]}" "$f"
         fi
     done
+# a2) backend/ içindeki TYD oynatıcı bir .app paketidir: önce çerçeveleri, sonra
+#     paketin kendisi mühürlenir (TürKod'un uygulama izinleriyle; kum havuzu yok).
+OYNATICI_PAKET="$KAYNAK/backend/tyd_oynatici/tyd_oynatici.app"
+if [ -d "$OYNATICI_PAKET" ]; then
+    if [ -d "$OYNATICI_PAKET/Contents/Frameworks" ]; then
+        for c in "$OYNATICI_PAKET/Contents/Frameworks/"*; do
+            codesign "${IMZA[@]}" "$c"
+        done
+    fi
+    codesign "${IMZA[@]}" --entitlements "$IZINLER_APP" "$OYNATICI_PAKET"
+fi
 # b) Flutter'ın kendi çerçeveleri (FlutterMacOS.framework ve eklentiler).
 if [ -d "$APP/Contents/Frameworks" ]; then
     for c in "$APP/Contents/Frameworks/"*; do
