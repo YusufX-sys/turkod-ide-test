@@ -138,6 +138,18 @@ def ico_yaz(yol, kareler):
     print(f"{os.path.relpath(yol, KOK)}: {os.path.getsize(yol) // 1024} KB")
 
 
+def tyd_oynatici_simgeleri():
+    """TYD oynatıcı (pencereli TYD programları) TürKod program simgesini taşır:
+    Windows .ico, macOS uygulama simgeleri, Linux pencere simgesi (Flutter varlığı)."""
+    oyn = os.path.join(KOK, "tyd_oynatici")
+    ico_yaz(os.path.join(oyn, "windows", "runner", "resources", "app_icon.ico"),
+            {b: program_kare(b) for b in BOYUTLAR})
+    mac = os.path.join(oyn, "macos", "Runner", "Assets.xcassets", "AppIcon.appiconset")
+    for b in (16, 32, 64, 128, 256, 512, 1024):
+        program_kare(b).save(os.path.join(mac, f"app_icon_{b}.png"))
+    program_kare(256).save(os.path.join(oyn, "simge.png"))
+
+
 def main():
     ico_yaz(os.path.join(PAKET, "terminal-logo.ico"),
             {b: terminal_kare(b) for b in BOYUTLAR})
@@ -146,6 +158,7 @@ def main():
     # pygame.display.set_icon bu .ico biçimini okuyamıyor ("Unsupported ICO
     # bitmap format"); pygame pencereleri için aynı simgenin PNG hâli.
     program_kare(64).save(os.path.join(PAKET, "program-logo.png"))
+    tyd_oynatici_simgeleri()
 
     editor = os.path.join(PAKET, "editor-logo.ico")
     kaynak = Image.open(editor)

@@ -22,6 +22,7 @@ class Oyun:
 	var dunya := Vector2.ZERO               # oyun.dünya(g, y): kamera sınırları ve duvarlar
 	var arayuz: CanvasLayer = null          # ekrana_sabit nesneler (kamera onları taşımaz)
 	var sahne_adi := ""
+	var baslik := ""
 	var karo_tanimlari := {"#": {"renk": "kahverengi", "fizik": "sabit"}}
 	var karo_nesneleri := {}
 
@@ -33,6 +34,32 @@ class Oyun:
 			var img := Image.new()
 			if img.load_png_from_buffer(FileAccess.get_file_as_bytes("res://simge.dat")) == OK:
 				DisplayServer.set_icon(img)
+		# Başlık doğrudan pencereye yazılır: Godot'un Window.title'ı geliştirme sürümünde
+		# sona " (DEBUG)" ekler; Godot açılışta başlığı yeniden yazdığından ilk karelerde de yazılır.
+		baslik = str(ProjectSettings.get_setting("application/config/name"))
+		_basligi_yaz()
+		kok.get_tree().process_frame.connect(_ilk_kareler)
+		kok.get_tree().create_timer(0.5).timeout.connect(_basligi_yaz)
+
+	var _kare := 0
+	var gorundu := false
+
+	func _ilk_kareler() -> void:
+		# Pencere küçültülmüş açılır (project.godot); simgesi ve başlığı yerine oturunca
+		# (ikinci karede) açılıp ortaya gelir: Godot'un açılış görüntüsü hiç görünmez.
+		_kare += 1
+		_basligi_yaz()
+		if _kare == 2 and not gorundu:
+			gorundu = true
+			var w := kok.get_window()
+			w.mode = Window.MODE_WINDOWED   # Godot pencereyi zaten ortalamıştır
+			w.grab_focus()
+		if _kare >= 10:
+			kok.get_tree().process_frame.disconnect(_ilk_kareler)
+
+	func _basligi_yaz() -> void:
+		if baslik != "":
+			DisplayServer.window_set_title(baslik)
 
 	func tyd_yazi() -> String:
 		return "oyun"
@@ -46,11 +73,13 @@ class Oyun:
 			"ekran":
 				var p := kok.get_window()
 				if a.size() > 0:
-					p.title = T.yazi(a[0])
+					baslik = T.yazi(a[0])
+					_basligi_yaz()
 				var g := int(T.ayar(n, "genişlik", p.size.x))
 				var y := int(T.ayar(n, "yükseklik", p.size.y))
 				p.size = Vector2i(g, y)
-				p.move_to_center()
+				if gorundu:
+					p.move_to_center()
 				if n.has("arka"):
 					RenderingServer.set_default_clear_color(T.renk(n["arka"]))
 				if n.has("simge"):

@@ -8983,6 +8983,10 @@ class TopToolbar extends StatelessWidget {
     final calisiyor = context.select<TerminalProvider, bool>((t) => t.isRunning);
     final (hataAyikliyor, durakli) = context
         .select<BreakpointProvider, (bool, bool)>((b) => (b.debugging, b.paused));
+    // TYD dosyasında canlı önizlemeyi açıp kapatan düğme.
+    final tydSekmesi = tydOnizlenebilir(
+        context.select<EditorProvider, String?>((e) => e.activeTab?.path));
+    final onizlemeAcik = context.select<UiProvider, bool>((u) => u.tydOnizleme);
 
     return LayoutBuilder(builder: (context, kisit) {
       // Genişlik azaldıkça yazılar sırayla gizlenir (simgeler ve ipuçları kalır).
@@ -9036,6 +9040,13 @@ class TopToolbar extends StatelessWidget {
               dolu: hataAyikliyor,
               key: TurHedefleri.hataAyikla),
         ]),
+        if (tydSekmesi)
+          grup([
+            dugme('view.tyd_preview', _camgobegi,
+                yazi: calistirmaYazili ? 'Önizleme' : null,
+                dolu: onizlemeAcik,
+                key: const ValueKey('arac.tyd_onizleme')),
+          ]),
         if (hataAyikliyor)
           grup([
             dugme('run.debug_step', _mavi, etkin: durakli),

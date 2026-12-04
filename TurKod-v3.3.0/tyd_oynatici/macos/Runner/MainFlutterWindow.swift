@@ -6,7 +6,7 @@ class MainFlutterWindow: NSWindow {
     let flutterViewController = FlutterViewController()
     var windowFrame = self.frame
     // TYD programının pencere başlığı ve boyutu: --baslik= --genislik= --yukseklik=
-    var title = "TYD"
+    var title = "TYD programı"
     for arg in CommandLine.arguments {
       if arg.hasPrefix("--baslik=") {
         title = String(arg.dropFirst(9))

@@ -147,3 +147,15 @@ hata ayıklayıcı köprüsü.
   `oyun.ekran(simge:)`, TürKod simgesi. Şablon yoksa EXE simgesi değişmez (uyarı).
 - macOS (.app, icns) ve Linux'ta EXE simgesi değişmez; yalnızca pencere simgesi.
 
+## Açılışta Godot görünmez (2026-12-04)
+
+- project.godot: `boot_splash/show_image=false`, zemin TürKod laciverti; `config/name` ve pencere
+  boyutu `oyun.ekran(...)` düz değerlerinden; `config/icon` (PNG) + `config/windows_native_icon`.
+- Pencere küçültülmüş açılır (`window/size/mode=1`, ortalanmış); `tyd_oyun.gd` ikinci karede
+  pencereyi açar. Godot ekran dışı konumu ekranın köşesine çektiği için bu yol seçildi.
+- Başlık `DisplayServer.window_set_title` ile yazılır (Window.title geliştirme sürümünde
+  " (DEBUG)" ekler); Godot açılışta başlığı yeniden yazdığı için ilk 10 karede ve 0,5 sn'de de.
+- Ölçüm (Windows, Godot 4.6.2 editör ikilisi): pencere ~1,5-2 sn'de ilk kez görünür ve o anda
+  başlık "Topu Yakala", simge TürKod'unki. Küçültülmüş evrede (~0,5 sn) görev çubuğu düğmesinde
+  kısa süre Godot'un başlığı olabilir.
+

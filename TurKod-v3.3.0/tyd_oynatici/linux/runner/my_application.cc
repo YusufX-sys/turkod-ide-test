@@ -35,7 +35,7 @@ static void my_application_activate(GApplication* application) {
   // If running on Wayland assume the header bar will work (may need changing
   // if future cases occur).
   // TYD programinin pencere basligi ve boyutu: --baslik= --genislik= --yukseklik=
-  const gchar* title = "TYD";
+  const gchar* title = "TYD program\xc4\xb1";  // "TYD programi"
   gint width = 480, height = 640;
   for (char** a = self->dart_entrypoint_arguments; a != nullptr && *a != nullptr; a++) {
     if (g_str_has_prefix(*a, "--baslik=")) {
@@ -70,6 +70,17 @@ static void my_application_activate(GApplication* application) {
   }
 
   gtk_window_set_default_size(window, width, height);
+
+  // Pencere simgesi: TurKod program simgesi (Flutter varligi: data/flutter_assets/simge.png).
+  {
+    g_autofree gchar* exe = g_file_read_link("/proc/self/exe", nullptr);
+    if (exe != nullptr) {
+      g_autofree gchar* dizin = g_path_get_dirname(exe);
+      g_autofree gchar* simge =
+          g_build_filename(dizin, "data", "flutter_assets", "simge.png", nullptr);
+      gtk_window_set_icon_from_file(window, simge, nullptr);
+    }
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

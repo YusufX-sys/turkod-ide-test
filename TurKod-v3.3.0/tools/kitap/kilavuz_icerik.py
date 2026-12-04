@@ -527,6 +527,7 @@ SAYFALAR = [
         ("tablo", ["Grup", "Düğmeler"], [
             ["Dosya", "Dosya Aç, Klasör Aç, Kaydet, Farklı Kaydet"],
             ["Çalıştırma", "Çalıştır (yeşil), Durdur (kırmızı kare; program çalışırken yanar), Hata Ayıkla (turuncu uğur böceği)"],
+            ["Önizleme", "Yalnızca TYD dosyasında: canlı önizlemeyi açar / kapatır (açıkken dolu görünür)"],
             ["Araçlar", "Çevir (TürKod ⇄ Python, mor oklar), Düzelt (sarı sihirli değnek), Bul / Değiştir (pembe)"],
             ["Hata ayıklarken", "Adım At, İçine Gir, Dışına Çık, Durdur: yalnızca hata ayıklarken belirir"],
         ], [1, 3]),
@@ -539,7 +540,7 @@ SAYFALAR = [
         ("paragraf", "Komut Paleti'ni ve panel düğmelerini en üst satırda bulursun: ortadaki **Komut ara…** "
                      "kutusuna tıkla ya da `Ctrl+Shift+P`'ye bas."),
         ("resim", "komut_paleti.png", "Komut Paleti: \"kay\" yazınca kaydetme komutları geldi",
-         178),
+         140),
     ]),
     # ------------------------------------------------------------------ 8b
     ("Gezgin paneli", "Dosyalarının durduğu oyuncak dolabı.", [

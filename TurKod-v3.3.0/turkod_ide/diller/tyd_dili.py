@@ -186,14 +186,20 @@ _PROJE = """; TürKod tarafından TYD oyunundan üretildi.
 config_version=5
 
 [application]
-config/name="TYD oyunu"
+config/name="BASLIK"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.3")
+config/icon="res://simge.png"
 config/windows_native_icon="res://simge.ico"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.043, 0.082, 0.188, 1)
+boot_splash/minimum_display_time=0
 
 [display]
-window/size/viewport_width=960
-window/size/viewport_height=540
+window/size/viewport_width=GENISLIK
+window/size/viewport_height=YUKSEKLIK
+window/size/mode=1
+window/size/initial_position_type=1
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
@@ -241,17 +247,49 @@ def oyun_projesi_yaz(agac, bilgi, proje, dizin):
         from tyd.gdscript_uretici import gdscripte  # type: ignore
     os.makedirs(proje, exist_ok=True)
     main = gdscripte(agac, bilgi, dizin)
-    for ad, icerik in (("project.godot", _PROJE), ("main.tscn", _SAHNE), ("main.gd", main)):
+    # Pencere baştan oyunun adı ve boyutuyla, küçültülmüş açılır; tyd_oyun.gd hazır
+    # olunca (simge ve başlık yerindeyken) ortaya getirir.
+    baslik, genislik, yukseklik = _oyun_ekrani(agac)
+    proje_dosyasi = (_PROJE.replace("BASLIK", baslik.replace("\\", "").replace('"', "'"))
+                     .replace("GENISLIK", str(genislik)).replace("YUKSEKLIK", str(yukseklik)))
+    for ad, icerik in (("project.godot", proje_dosyasi), ("main.tscn", _SAHNE), ("main.gd", main)):
         with open(os.path.join(proje, ad), "w", encoding="utf-8", newline="\n") as f:
             f.write(icerik)
     for ad in ("tyd.gd", "tyd_oyun.gd"):
         shutil.copyfile(os.path.join(_OYUN_KITAPLIGI, ad), os.path.join(proje, ad))
     # Pencere simgesi TürKod'un program simgesi: Windows'ta .ico (project.godot), diğer
     # sistemlerde PNG baytları (simge.dat; .png olsaydı Godot onu dokuya çevirirdi).
-    for kaynak, hedef in (("program-logo.ico", "simge.ico"), ("program-logo.png", "simge.dat")):
+    for kaynak, hedef in (("program-logo.ico", "simge.ico"), ("program-logo.png", "simge.dat"),
+                          ("program-logo.png", "simge.png")):
         yol = program_simgesi(kaynak)
         if yol:
             shutil.copyfile(yol, os.path.join(proje, hedef))
+
+
+def _oyun_ekrani(agac):
+    """Pencere baştan doğru olsun: oyun.ekran("Başlık", genişlik: g, yükseklik: y) düz
+    değerlerse onlar; yoksa Türkçe ad ve 960x540."""
+    def bul(d):
+        if getattr(d, "tur", None) == "Cagri" and d.hedef.tur == "Uye" and d.hedef.ad == "ekran":
+            return d
+        for c in getattr(d, "cocuklar", []):
+            if hasattr(c, "cocuklar"):
+                bulunan = bul(c)
+                if bulunan is not None:
+                    return bulunan
+        return None
+    baslik, genislik, yukseklik = "TYD oyunu", 960, 540
+    d = bul(agac)
+    if d is not None:
+        if d.argumanlar and d.argumanlar[0].tur == "Yazi" and d.argumanlar[0].deger.strip():
+            baslik = d.argumanlar[0].deger
+        for ab, a in (d.adli or []):
+            if a.tur == "Sayi" and 120 <= a.deger <= 8000:
+                if ab.metin == "genişlik":
+                    genislik = int(a.deger)
+                elif ab.metin == "yükseklik":
+                    yukseklik = int(a.deger)
+    return baslik, genislik, yukseklik
 
 
 def program_simgesi(ad="program-logo.ico"):

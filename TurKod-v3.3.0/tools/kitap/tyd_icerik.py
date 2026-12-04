@@ -368,7 +368,8 @@ SAYFALAR = [
             "Kodda hata varsa üstte kırmızı bir şerit hatayı söyler; önizleme son doğru hâlini göstermeye "
             "devam eder.",
             "`yazdır` ile yazılanlar önizlemenin altında görünür.",
-            "**Görünüm → TYD Canlı Önizleme** önizlemeyi açar ya da kapatır; kenarından çekip genişletebilirsin.",
+            "Araç çubuğundaki **Önizleme** düğmesi (ya da **Görünüm → TYD Canlı Önizleme**) önizlemeyi açar "
+            "ya da kapatır; kenarından çekip genişletebilirsin.",
         ]),
         ("kutu", "ipucu", "Bir renk ya da boyut deniyorsan önizlemeyi açık tut: `boyut 28`'i `boyut 40` yap ve "
                           "farkı hemen gör. Programı gerçekten çalıştırmak için yine **Çalıştır** (F5) var."),

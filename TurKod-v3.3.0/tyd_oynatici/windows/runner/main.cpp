@@ -26,7 +26,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       GetCommandLineArguments();
 
   // TYD programinin pencere basligi ve boyutu: --baslik= --genislik= --yukseklik=
-  std::wstring title = L"TYD";
+  std::wstring title = L"TYD program\u0131";  // "TYD programi"
   unsigned int width = 480, height = 640;
   for (const std::string& arg : command_line_arguments) {
     if (arg.rfind("--baslik=", 0) == 0) {
