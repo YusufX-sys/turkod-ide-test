@@ -1,8 +1,11 @@
 # TürKod arka ucunu (turkod_ide) kaynaktan çalıştırmak ve derlemek için gereken
 # Python paketleri. Kurulum:  python -m pip install -r requirements.txt
-fastapi
-uvicorn
-websockets
+# Arayüzün bağlandığı WebSocket sunucusu: denenmiş sürümlere sabit (en yeni sürümler
+# birbiriyle uyumsuz çıkınca CI'da arayüz arka uca bağlanamadı, 2026-12-04).
+fastapi==0.141.1
+starlette==1.6.0
+uvicorn==0.53.0
+websockets==16.1.1
 cryptography
 requests
 certifi
