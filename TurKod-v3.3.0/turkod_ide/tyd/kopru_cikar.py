@@ -4,6 +4,8 @@ Python: modül `inspect` ile incelenir; imzalar ve tür ipuçları TYD türlerin
 TypeScript: `.d.ts` bildirimleri (export function / const / class / interface) okunur.
 C: başlık dosyasındaki işlev bildirimleri ve `extern` değişkenler okunur (C, C++, Rust, Go ...
 kitaplıklarının C ile dışa açtığı işlevler); köprüye `c "kitaplık"` yazılır.
+Java / .NET: sınıflar JPype / pythonnet ile yansıtılarak (reflection) okunur; bir sınıf adı ya
+da bir .jar / .dll dosyası verilir.
 Türkçe adlar önce TürKod'un kitaplık tablolarından, sonra kopru_sozluk.py'deki sözcüklerden
 bulunur; çevrilemeyen ad olduğu gibi kalır ve dosyada "-- Türkçesi yok" diye işaretlenir.
 Üretilen dosya elle düzeltilebilir; köprü biçimi: kopru.py.
@@ -1045,15 +1047,264 @@ def _on_eksiz(ad: str, on_ek: str) -> str:
     return ad[len(on_ek):] if on_ek and ad.startswith(on_ek) and len(ad) > len(on_ek) else ad
 
 
+# ------------------------------------------------------------------ Java ve .NET
+# Sınıflar ortak bir biçime çevrilir, köprü bu biçimden yazılır:
+# {"ad": kısa ad, "yol": hedefe göre yol, "kurucular": [imza], "statik": {ad: [imza]},
+#  "ornek": {ad: [imza]}, "statik_alan": {ad: tür}, "alan": {ad: tür}}; imza = (girdiler, dönüş).
+def _girdi(ad: str, tur: str) -> dict:
+    return {"ad": ad, "tur": tur, "secimli": False, "coklu": False}
+
+
+def _yansima_koprusu(siniflar: List[dict], hedef_dil: str, hedef: str, kaynak: str) -> str:
+    adlandirici = _Adlandirici()
+    turler: Dict[str, str] = {}
+    kucuk: Dict[str, str] = {}
+    for c in siniflar:
+        tr, _ = adlandirici.ad(c["ad"], fiil_olabilir=False)
+        turler[c["ad"]] = _buyuk_bas(tr)
+        kucuk[c["ad"]] = tr
+
+    def tur_coz(t: str) -> str:
+        return turler.get(t[5:], "herhangi") if t.startswith("sınıf:") else t
+
+    kok = hedef.split(".")[-1] if len(siniflar) != 1 else siniflar[0]["ad"]
+    kopru_adi = sozlukle_cevir(kok, False) or kok.lower()
+    if not _gecerli_ad(kopru_adi):
+        kopru_adi = "kitaplık"
+    satirlar = [f"-- {kaynak} için TYD köprüsü ({'Java' if hedef_dil == 'java' else '.NET'}). turkod "
+                "köprü ile üretildi; adları değiştirebilirsin.", f"köprü {kopru_adi}", f'{hedef_dil} "{hedef}"', ""]
+    tur_satirlari: List[str] = []
+    tek = len(siniflar) == 1
+
+    def imza_yaz(imzalar, kapsam):
+        imzalar = [([dict(g, tur=tur_coz(g["tur"])) for g in gl], tur_coz(d)) for gl, d in imzalar]
+        gl, donus = _ts_birlestir(imzalar)
+        for i, g in enumerate(gl):                    # Java'da girdi adı yoksa (arg0): x, y, z ...
+            if re.fullmatch(r"arg\d+", g["ad"]) or not _gecerli_ad(g["ad"]):
+                g["ad"] = ("x", "y", "z")[i] if i < 3 else f"x{i + 1}"
+        return _ts_girdi_yaz(gl, adlandirici, kapsam), donus
+
+    def isaret(satir, cevrildi):
+        return satir + ("" if cevrildi else "    -- Türkçesi yok")
+
+    for c in siniflar:
+        tr, yol = turler[c["ad"]], c["yol"]
+
+        def ust_ad(ad, fiil):
+            if tek:
+                return adlandirici.ad(ad, fiil_olabilir=fiil)
+            a = sozlukle_cevir(ad, fiil)
+            if _gecerli_ad(a) and kucuk[c["ad"]] != c["ad"]:
+                return f"{kucuk[c['ad']]}_{a}", True
+            return f"{c['ad']}_{ad}", False
+
+        if c["kurucular"]:
+            g, _d = imza_yaz([(gl, f"sınıf:{c['ad']}") for gl, _x in c["kurucular"]], f"girdi:{tr}")
+            satirlar.append(f"komut {tr}({g}) -> {tr} = {yol}")
+        for ad, t in sorted(c["statik_alan"].items()):
+            utr, cevrildi = ust_ad(ad, False)
+            satirlar.append(isaret(f"değer {utr}: {tur_coz(t)} = {yol}.{ad}", cevrildi))
+        for ad, imzalar in sorted(c["statik"].items()):
+            utr, cevrildi = ust_ad(ad, True)
+            g, donus = imza_yaz(imzalar, f"girdi:{utr}")
+            satirlar.append(isaret(f"komut {utr}({g}) -> {donus} = {yol}.{ad}", cevrildi))
+        if c["ornek"] or c["alan"] or c["kurucular"]:
+            tur_satirlari += ["", f"tür {tr}" + (f" = {c['ad']}" if tr != c["ad"] else "")]
+            for ad, t in sorted(c["alan"].items()):
+                utr, cevrildi = adlandirici.ad(ad, kapsam=f"tür:{tr}", fiil_olabilir=False)
+                tur_satirlari.append(isaret(f"    özellik {utr}: {tur_coz(t)}" + (f" = {ad}" if utr != ad else ""),
+                                            cevrildi))
+            for ad, imzalar in sorted(c["ornek"].items()):
+                utr, cevrildi = adlandirici.ad(ad, kapsam=f"tür:{tr}")
+                g, donus = imza_yaz(imzalar, f"girdi:{tr}.{utr}")
+                tur_satirlari.append(isaret(f"    komut {utr}({g}) -> {donus}" + (f" = {ad}" if utr != ad else ""),
+                                            cevrildi))
+    cevrilmeyen = sum(1 for x in satirlar + tur_satirlari if x.endswith("-- Türkçesi yok"))
+    if cevrilmeyen:
+        satirlar.insert(1, f"-- {cevrilmeyen} adın Türkçesi bulunamadı; o adlar İngilizce kaldı.")
+    return "\n".join(satirlar + tur_satirlari) + "\n"
+
+
+def _ortak_on(adlar: List[str]) -> str:
+    """Tam adların ortak paketi / ad alanı (ornek.alt.A, ornek.B → ornek)."""
+    parcalar = [a.split(".")[:-1] for a in adlar]
+    ortak = []
+    for kume in zip(*parcalar):
+        if len(set(kume)) != 1:
+            break
+        ortak.append(kume[0])
+    return ".".join(ortak)
+
+
+_JAVA_TURLER = {"int": "sayı", "long": "sayı", "short": "sayı", "byte": "sayı", "double": "sayı",
+                "float": "sayı", "boolean": "mantık", "char": "yazı", "void": "yok",
+                "java.lang.Integer": "sayı", "java.lang.Long": "sayı", "java.lang.Short": "sayı",
+                "java.lang.Byte": "sayı", "java.lang.Double": "sayı", "java.lang.Float": "sayı",
+                "java.lang.Number": "sayı", "java.math.BigInteger": "sayı", "java.math.BigDecimal": "sayı",
+                "java.lang.Boolean": "mantık", "java.lang.String": "yazı", "java.lang.Character": "yazı",
+                "java.lang.CharSequence": "yazı"}
+
+
+def java_koprusu(kaynak: str) -> str:
+    """`turkod köprü java java.lang.Math` ya da `turkod köprü java hesap.jar`."""
+    from . import calisma
+    import zipfile
+    if kaynak.lower().endswith(".jar"):
+        if not os.path.isfile(kaynak):
+            raise OSError(f"\"{kaynak}\" bulunamadı")
+        with zipfile.ZipFile(kaynak) as z:
+            adlar = [n[:-6].replace("/", ".") for n in z.namelist()
+                     if n.endswith(".class") and "$" not in n and not n.startswith("META-INF")
+                     and not n.endswith(("module-info.class", "package-info.class"))]
+        dizin = os.path.dirname(os.path.abspath(kaynak))
+    else:
+        adlar, dizin = [kaynak], os.getcwd()
+    ozet = {"hedefler": {"java": adlar[0] if adlar else "java.lang.Object"}, "dizin": dizin}
+    try:
+        calisma._java_kok(ozet)
+    except ImportError as e:
+        if "Java'da bulunamadı" not in str(e):
+            raise
+    import jpype
+    yukleyici = ozet.get("_yukleyici")
+    yinelenebilir = jpype.JClass("java.lang.Iterable").class_
+    dizi_mi = jpype.JClass("java.lang.reflect.Modifier")
+    tam_adlar = set(adlar)
+
+    def tur(t) -> str:
+        ad = str(t.getName())
+        if ad in _JAVA_TURLER:
+            return _JAVA_TURLER[ad]
+        if t.isArray() and str(t.getComponentType().getName()) != "char":
+            return "liste"
+        if yinelenebilir.isAssignableFrom(t):
+            return "liste"
+        if ad in tam_adlar:
+            return "sınıf:" + str(t.getSimpleName())
+        return "herhangi"
+
+    def girdiler(yontem):
+        return [_girdi(str(p.getName()), tur(p.getType())) for p in yontem.getParameters()]
+
+    siniflar = []
+    for ad in adlar:
+        try:
+            jc = (jpype.JClass(ad, loader=yukleyici) if yukleyici else jpype.JClass(ad)).class_
+        except Exception:
+            continue
+        if not dizi_mi.isPublic(jc.getModifiers()) or jc.isAnonymousClass():
+            continue
+        c = {"ad": str(jc.getSimpleName()), "tam": ad, "kurucular": [], "statik": {}, "ornek": {},
+             "statik_alan": {}, "alan": {}}
+        soyut = dizi_mi.isAbstract(jc.getModifiers()) or jc.isInterface()
+        if not soyut:
+            c["kurucular"] = [(girdiler(k), "") for k in jc.getConstructors()]
+        for m in jc.getMethods():
+            if str(m.getDeclaringClass().getName()) == "java.lang.Object" or m.isSynthetic() or m.isBridge():
+                continue
+            hedef = c["statik"] if dizi_mi.isStatic(m.getModifiers()) else c["ornek"]
+            hedef.setdefault(str(m.getName()), []).append((girdiler(m), tur(m.getReturnType())))
+        for f in jc.getFields():
+            (c["statik_alan"] if dizi_mi.isStatic(f.getModifiers()) else c["alan"])[str(f.getName())] = tur(f.getType())
+        siniflar.append(c)
+    if not siniflar:
+        raise LookupError(f"\"{kaynak}\" içinde herkese açık bir Java sınıfı bulunamadı.")
+    hedef = _ortak_on([c["tam"] for c in siniflar])
+    if not hedef or not hedef.split(".")[-1][:1].islower():
+        raise LookupError("Paketsiz Java sınıfları köprüye bağlanamaz; sınıfları bir pakete koyun "
+                          "(package ornek;).")
+    for c in siniflar:
+        c["yol"] = c["tam"][len(hedef) + 1:]
+    return _yansima_koprusu(siniflar, "java", hedef, os.path.basename(kaynak))
+
+
+_DOTNET_TURLER = {"System.Int32": "sayı", "System.Int64": "sayı", "System.Int16": "sayı",
+                  "System.Byte": "sayı", "System.SByte": "sayı", "System.UInt16": "sayı",
+                  "System.UInt32": "sayı", "System.UInt64": "sayı", "System.Double": "sayı",
+                  "System.Single": "sayı", "System.Decimal": "sayı", "System.Boolean": "mantık",
+                  "System.String": "yazı", "System.Char": "yazı", "System.Void": "yok",
+                  "System.IntPtr": "sayı", "System.UIntPtr": "sayı", "System.Half": "sayı",
+                  "System.Numerics.BigInteger": "sayı", "System.Int128": "sayı", "System.UInt128": "sayı"}
+
+
+def dotnet_koprusu(kaynak: str) -> str:
+    """`turkod köprü dotnet System.Math` ya da `turkod köprü dotnet Hesap.dll`."""
+    from . import calisma
+    if kaynak.lower().endswith(".dll"):
+        if not os.path.isfile(kaynak):
+            raise OSError(f"\"{kaynak}\" bulunamadı")
+        calisma._dotnet_kok({"hedefler": {"dotnet": "System"}, "dizin": ""})
+        import clr
+        from System.Reflection import Assembly                      # type: ignore
+        clr.AddReference(os.path.abspath(kaynak))
+        turler = [t for t in Assembly.LoadFrom(os.path.abspath(kaynak)).GetExportedTypes()
+                  if not t.IsNested]
+    else:
+        nesne = calisma._dotnet_kok({"hedefler": {"dotnet": kaynak}, "dizin": os.getcwd()})
+        import clr
+        turler = [clr.GetClrType(nesne)]
+    from System.Reflection import BindingFlags                      # type: ignore
+    from System import Type                                         # type: ignore
+    yinelenebilir = Type.GetType("System.Collections.IEnumerable")
+    tam_adlar = {str(t.FullName) for t in turler}
+
+    def tur(t) -> str:
+        ad = str(t.FullName or t.Name)
+        if ad in _DOTNET_TURLER:
+            return _DOTNET_TURLER[ad]
+        if t.IsArray or yinelenebilir.IsAssignableFrom(t):
+            return "liste"
+        if ad in tam_adlar:
+            return "sınıf:" + str(t.Name)
+        if t.IsEnum:
+            return "sayı"
+        return "herhangi"
+
+    def girdiler(yontem):
+        return [_girdi(str(p.Name), tur(p.ParameterType)) for p in yontem.GetParameters()]
+
+    bayrak = BindingFlags.Public | BindingFlags.DeclaredOnly
+    siniflar = []
+    for t in turler:
+        if t.IsGenericTypeDefinition:
+            continue
+        c = {"ad": str(t.Name), "tam": str(t.FullName), "kurucular": [], "statik": {}, "ornek": {},
+             "statik_alan": {}, "alan": {}}
+        if not (t.IsAbstract or t.IsInterface):
+            c["kurucular"] = [(girdiler(k), "") for k in t.GetConstructors()]
+        for kapsam, statik in ((BindingFlags.Static, True), (BindingFlags.Instance, False)):
+            for m in t.GetMethods(bayrak | kapsam):
+                if m.IsSpecialName or m.IsGenericMethodDefinition:
+                    continue
+                (c["statik"] if statik else c["ornek"]).setdefault(str(m.Name), []).append(
+                    (girdiler(m), tur(m.ReturnType)))
+            for o in list(t.GetProperties(bayrak | kapsam)) + list(t.GetFields(bayrak | kapsam)):
+                if getattr(o, "IsSpecialName", False):
+                    continue
+                ot = o.PropertyType if hasattr(o, "PropertyType") else o.FieldType
+                (c["statik_alan"] if statik else c["alan"])[str(o.Name)] = tur(ot)
+        siniflar.append(c)
+    if not siniflar:
+        raise LookupError(f"\"{kaynak}\" içinde herkese açık bir .NET türü bulunamadı.")
+    hedef = _ortak_on([c["tam"] for c in siniflar])
+    if not hedef:
+        raise LookupError("Ad alanı olmayan .NET türleri köprüye bağlanamaz; türleri bir ad alanına koyun.")
+    for c in siniflar:
+        c["yol"] = c["tam"][len(hedef) + 1:]
+    return _yansima_koprusu(siniflar, "dotnet", hedef, os.path.basename(kaynak))
+
+
 # ------------------------------------------------------------------ komut
 def kopru_komutu(argv, yaz=print) -> int:
     """turkod köprü python <modül> | dts <dosya.d.ts> [--paket AD] | c <başlık.h> [--kitaplık AD]
     [--çıktı DOSYA]"""
     argv = list(argv)
-    if len(argv) < 2 or argv[0] not in ("python", "dts", "c"):
+    if len(argv) < 2 or argv[0] not in ("python", "dts", "c", "java", "dotnet"):
         yaz("Kullanım: turkod köprü python <modül> [--çıktı DOSYA]")
         yaz("          turkod köprü dts <dosya.d.ts> [--paket AD] [--çıktı DOSYA]")
         yaz("          turkod köprü c <başlık.h> [--kitaplık AD] [--çıktı DOSYA]")
+        yaz("          turkod köprü java <sınıf | dosya.jar> [--çıktı DOSYA]")
+        yaz("          turkod köprü dotnet <tür | dosya.dll> [--çıktı DOSYA]")
         yaz("  Başka bir dildeki kitaplık için Türkçe köprü (.tydk) yapar; TYD'de")
         yaz('  kullan "dosya.tydk" ile kullanılır.')
         return 0 if argv[:1] in ([], ["--yardim"], ["--yardım"], ["-h"]) else 1
@@ -1070,6 +1321,10 @@ def kopru_komutu(argv, yaz=print) -> int:
     try:
         if tur == "python":
             metin = python_koprusu(kaynak)
+        elif tur == "java":
+            metin = java_koprusu(kaynak)
+        elif tur == "dotnet":
+            metin = dotnet_koprusu(kaynak)
         elif tur == "c":
             with open(kaynak, encoding="utf-8-sig", errors="replace") as f:
                 h = f.read()
@@ -1079,8 +1334,11 @@ def kopru_komutu(argv, yaz=print) -> int:
                 ts = f.read()
             paket = ayar.get("paket") or os.path.basename(kaynak).split(".")[0]
             metin = dts_koprusu(ts, paket)
-    except ModuleNotFoundError:
-        yaz(f'[HATA] "{kaynak}" adında bir Python kütüphanesi kurulu değil. Kurmak için: pip yükle {kaynak}')
+    except (ImportError, LookupError) as e:
+        if tur == "python" and isinstance(e, ModuleNotFoundError):
+            yaz(f'[HATA] "{kaynak}" adında bir Python kütüphanesi kurulu değil. Kurmak için: pip yükle {kaynak}')
+        else:
+            yaz(f"[HATA] {e}")
         return 1
     except OSError as e:
         yaz(f"[HATA] Dosya okunamadı: {e}")

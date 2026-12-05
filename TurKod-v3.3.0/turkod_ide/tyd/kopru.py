@@ -21,6 +21,11 @@ C'de sayının tam türü gerekir: tamsayı, uzun_tamsayı, işaretsiz, uzun_iş
 tek_ondalık, mantık, yazı (UTF-8 char*), adres (gösterici), yok (void); C adları da olur
 (int, int64_t, double, float, bool, char_p, void_p, void). Kitaplık adı uzantısız yazılır
 (Windows'ta .dll, Linux'ta lib*.so, macOS'ta lib*.dylib aranır).
+
+Java kapısı (`java "java.lang.Math"`) ve .NET kapısı (`dotnet "System.Math"`, C#, F#, VB):
+karşılık bir sınıf ya da paket / ad alanıdır; üyeler Python köprüsündeki gibi yazılır. Java
+için JPype ve Java 9+, .NET için pythonnet ve .NET gerekir (yalnızca Python'da; EXE'de Python
+ile paketlenir). Köprünün klasöründeki .jar / .dll dosyaları kendiliğinden yüklenir.
 Tasarım: docs/superpowers/specs/2026-12-05-tyd-kopru-design.md
 """
 import os
@@ -29,7 +34,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 TEMEL_TURLER = ("sayı", "yazı", "mantık", "liste", "herhangi", "yok")
-HEDEFLER = ("python", "javascript", "godot", "dart", "c", "tyd")
+HEDEFLER = ("python", "javascript", "godot", "dart", "c", "java", "dotnet", "tyd")
 
 # C köprüsünde yazılan tür → (TYD türü, C türü). C türleri: int32 int64 uint32 uint64 long
 # ulong double float bool char* pointer void (çalışma kitaplıkları bu adları kullanır; long
@@ -151,8 +156,10 @@ class Kopru:
         o = {"ad": self.ad, "hedefler": dict(self.hedefler), "uyeler": uyeler(self.uyeler),
              "turler": {t.ad: uyeler(t.uyeler) for t in self.turler.values()}}
         if "c" in self.hedefler:
-            # C işlevlerinin tam türleri ve kitaplığın aranacağı köprü klasörü
+            # C işlevlerinin tam türleri
             o["c"] = {u.ad: [[g.c_tur for g in u.girdiler], u.c_tur] for u in self.uyeler.values()}
+        if {"c", "java", "dotnet"} & set(self.hedefler):
+            # kitaplığın (.dll/.so, .jar, .NET .dll) aranacağı köprü klasörü
             o["dizin"] = os.path.dirname(os.path.abspath(self.dosya)) if self.dosya else ""
         return o
 

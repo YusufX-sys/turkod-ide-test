@@ -234,6 +234,8 @@ def _kopru_yol(nesne, yol):
 
 
 def _kopru_donus(deger, tur, kopru):
+    if "java" in kopru["hedefler"] or "dotnet" in kopru["hedefler"]:
+        deger = _yabanci_deger(deger, tur)
     if tur == "liste" and isinstance(deger, (tuple, set, frozenset)):
         return list(deger)
     if deger is not None and tur in kopru["turler"]:
@@ -248,6 +250,9 @@ def _kopru_islev(islev, yabanci_girdiler, girdiler, tur, kopru):
             if ad in girdiler:
                 ad = yabanci_girdiler[girdiler.index(ad)]
             ceviri[ad] = _kopru_coz(deger)
+        if "java" in kopru["hedefler"] or "dotnet" in kopru["hedefler"]:
+            return _kopru_donus(_yabanci_cagir(islev, [_kopru_coz(a) for a in adsiz], ceviri, kopru),
+                                tur, kopru)
         return _kopru_donus(islev(*[_kopru_coz(a) for a in adsiz], **ceviri), tur, kopru)
     return cagir
 
@@ -308,6 +313,10 @@ def _tyd_kopru(ozet):
     hedef = ozet["hedefler"].get("python")
     if not hedef and ozet["hedefler"].get("c"):
         return _CKopru(ozet)
+    if not hedef and ozet["hedefler"].get("java"):
+        return _KopruNesne(_java_kok(ozet), ozet["uyeler"], ozet)
+    if not hedef and ozet["hedefler"].get("dotnet"):
+        return _KopruNesne(_dotnet_kok(ozet), ozet["uyeler"], ozet)
     if not hedef and ozet["hedefler"].get("tyd"):
         # TYD yedeği: köprüdeki Türkçe adlarla yazılmış TYD kitaplığı (derlenmiş modül)
         return _tyd_kullan(ozet["hedefler"]["tyd"])
@@ -315,6 +324,235 @@ def _tyd_kopru(ozet):
         raise ImportError(f"\"{ozet['ad']}\" köprüsünün Python karşılığı yok; bu köprü "
                           f"{', '.join(ozet['hedefler'])} için yazılmış.")
     return _KopruNesne(_tyd_python(hedef), ozet["uyeler"], ozet)
+
+
+# ------------------------------------------------------------------ Java ve .NET kapısı
+# `java "java.lang.Math"` (JPype) ve `dotnet "System.Math"` (pythonnet): karşılık bir sınıf ya da
+# paket / ad alanıdır; köprü onu bir Python modülü gibi kullanır. Köprünün klasöründeki .jar ve
+# .dll dosyaları yüklenir (EXE'de EXE'nin yanındakiler). Bu dosya tek başına çalıştığından
+# sistem ayrımı os.name / sys.platform ile yapılır.
+def _kopru_klasorleri(ozet):
+    klasorler = [ozet.get("dizin") or ""]
+    if getattr(sys, "frozen", False):
+        klasorler.insert(0, os.path.dirname(sys.executable))
+    elif sys.argv and sys.argv[0]:
+        klasorler.append(os.path.dirname(os.path.abspath(sys.argv[0])))
+    klasorler.append(os.getcwd())
+    sonuc = []
+    for k in klasorler:
+        if k and os.path.isdir(k) and os.path.abspath(k) not in sonuc:
+            sonuc.append(os.path.abspath(k))
+    return sonuc
+
+
+def _klasordeki(klasorler, uzanti):
+    return [os.path.join(k, f) for k in klasorler for f in sorted(os.listdir(k))
+            if f.lower().endswith(uzanti)]
+
+
+def _java_surumu(java_ev):
+    """JDK/JRE klasörünün ana sürümü (release dosyasından); bilinmezse 0."""
+    try:
+        with open(os.path.join(java_ev, "release"), encoding="utf-8", errors="replace") as f:
+            for satir in f:
+                if satir.startswith("JAVA_VERSION="):
+                    s = satir.split("=", 1)[1].strip().strip('"')
+                    parca = s.split(".")
+                    return int(parca[1] if parca[0] == "1" else parca[0].split("-")[0])
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0
+
+
+def _jvm_dosyasi(java_ev):
+    if os.name == "nt":
+        adlar = [("bin", "server", "jvm.dll"), ("bin", "client", "jvm.dll"), ("jre", "bin", "server", "jvm.dll")]
+    elif sys.platform == "darwin":
+        adlar = [("lib", "server", "libjvm.dylib"), ("lib", "libjli.dylib"), ("jre", "lib", "server", "libjvm.dylib")]
+    else:
+        adlar = [("lib", "server", "libjvm.so"), ("jre", "lib", "amd64", "server", "libjvm.so"),
+                 ("lib", "client", "libjvm.so")]
+    for a in adlar:
+        yol = os.path.join(java_ev, *a)
+        if os.path.isfile(yol):
+            return yol
+    return None
+
+
+def _java_bul():
+    """Java 9 ya da yenisinin JVM dosyası: JAVA_HOME, PATH'teki java ve sistemin bilinen
+    klasörleri taranır; en yeni sürüm seçilir (JPype 1.x Java 9+ ister)."""
+    import glob
+    import shutil
+    adaylar = []
+    for d in ("JAVA_HOME", "JDK_HOME", "JRE_HOME"):
+        if os.environ.get(d):
+            adaylar.append(os.environ[d])
+    java = shutil.which("java")
+    if java:
+        adaylar.append(os.path.dirname(os.path.dirname(os.path.realpath(java))))
+    if os.name == "nt":
+        for kok in {os.environ.get("ProgramFiles", r"C:\Program Files"),
+                    os.environ.get("ProgramW6432", r"C:\Program Files")}:
+            adaylar += glob.glob(os.path.join(kok, "*", "jdk*")) + glob.glob(os.path.join(kok, "*", "jre*"))
+            adaylar += glob.glob(os.path.join(kok, "Java", "*"))
+    elif sys.platform == "darwin":
+        adaylar += glob.glob("/Library/Java/JavaVirtualMachines/*/Contents/Home")
+        adaylar += glob.glob(os.path.expanduser("~/Library/Java/JavaVirtualMachines/*/Contents/Home"))
+        adaylar += glob.glob("/opt/homebrew/opt/openjdk*/libexec/openjdk.jdk/Contents/Home")
+        adaylar += glob.glob("/usr/local/opt/openjdk*/libexec/openjdk.jdk/Contents/Home")
+    else:
+        adaylar += glob.glob("/usr/lib/jvm/*") + glob.glob("/usr/java/*") + glob.glob("/opt/java/*")
+    adaylar += glob.glob(os.path.expanduser(os.path.join("~", ".jdks", "*")))
+    en_iyi = None
+    for ev in adaylar:
+        jvm = _jvm_dosyasi(ev) if os.path.isdir(ev) else None
+        if not jvm:
+            continue
+        surum = _java_surumu(ev)
+        if surum and surum < 9:
+            continue
+        if en_iyi is None or surum > en_iyi[0]:
+            en_iyi = (surum, jvm)
+    return en_iyi[1] if en_iyi else None
+
+
+def _java_kok(ozet):
+    try:
+        import jpype
+    except ImportError:
+        raise ImportError("Java kitaplıklarını kullanmak için JPype gerekli. Kurmak için terminale "
+                          "şunu yazın: pip yükle JPype1") from None
+    klasorler = _kopru_klasorleri(ozet)
+    yollar = _klasordeki(klasorler, ".jar") + klasorler
+    if not jpype.isJVMStarted():
+        jvm = _java_bul()
+        if jvm is None:
+            raise ImportError("Bilgisayarda Java 9 ya da daha yeni bir sürüm bulunamadı. Java'yı kurun "
+                              "(ör. adoptium.net) ya da JAVA_HOME'u Java'nın klasörüne ayarlayın.")
+        try:
+            jpype.startJVM(jvm, classpath=yollar, convertStrings=True)
+        except (OSError, RuntimeError) as e:
+            raise ImportError(f"Java başlatılamadı ({e}).") from None
+        yukleyici = None
+    else:
+        # Java bir kez başlar: sonradan gelen köprünün .jar'ları kendi yükleyicisiyle açılır.
+        URL = jpype.JClass("java.net.URL")
+        dosya = jpype.JClass("java.io.File")
+        adresler = [dosya(y).toURI().toURL() for y in yollar]
+        yukleyici = jpype.JClass("java.net.URLClassLoader")(
+            jpype.JArray(URL)(adresler), jpype.JClass("java.lang.ClassLoader").getSystemClassLoader())
+    ozet["_yukleyici"] = yukleyici
+    ad = ozet["hedefler"]["java"]
+    if ad.rsplit(".", 1)[-1][:1].islower():
+        return jpype.JPackage(ad)               # paket (java.util): üyeler sınıflardır
+    try:
+        return jpype.JClass(ad, loader=yukleyici) if yukleyici else jpype.JClass(ad)
+    except Exception:
+        raise ImportError(f"\"{ad}\" Java'da bulunamadı. Sınıfın adı doğru mu, .jar dosyası köprünün "
+                          "klasöründe mi?") from None
+
+
+_DOTNET_YUKLU = []
+
+
+def _dotnet_kok(ozet):
+    try:
+        import pythonnet
+    except ImportError:
+        raise ImportError(".NET (C#) kitaplıklarını kullanmak için pythonnet gerekli. Kurmak için "
+                          "terminale şunu yazın: pip yükle pythonnet") from None
+    if not _DOTNET_YUKLU:
+        hatalar = []
+        # Önce .NET (dotnet), olmazsa Windows'ta .NET Framework, Linux/macOS'ta Mono
+        for calisma in ("coreclr", "netfx" if os.name == "nt" else "mono"):
+            try:
+                pythonnet.load(calisma)
+                break
+            except Exception as e:              # pythonnet çeşitli türlerde hata verir
+                hatalar.append(str(e).splitlines()[0] if str(e) else type(e).__name__)
+        else:
+            raise ImportError("Bilgisayarda .NET bulunamadı. .NET'i kurun (dotnet.microsoft.com). "
+                              f"({'; '.join(hatalar)})")
+        _DOTNET_YUKLU.append(True)
+    import clr
+    for dll in _klasordeki(_kopru_klasorleri(ozet), ".dll"):
+        try:
+            clr.AddReference(dll)
+        except Exception:
+            pass                                # .NET kitaplığı olmayan .dll (ör. C kitaplığı)
+    ad = ozet["hedefler"]["dotnet"]
+    parcalar = ad.split(".")
+    for i in range(len(parcalar), 0, -1):
+        try:
+            nesne = importlib.import_module(".".join(parcalar[:i]))
+        except ImportError:
+            continue
+        try:
+            for p in parcalar[i:]:
+                nesne = getattr(nesne, p)
+            return nesne
+        except AttributeError:
+            break
+    raise ImportError(f"\"{ad}\" .NET'te bulunamadı. Adı doğru mu, .dll dosyası köprünün klasöründe mi?")
+
+
+def _yabanci_deger(deger, tur):
+    """Java / .NET değeri → TYD değeri (JInt → sayı, Java listesi → liste ...)."""
+    if deger is None or isinstance(deger, (str, list)):
+        return deger
+    if isinstance(deger, bool):
+        return bool(deger)
+    if isinstance(deger, int):
+        return int(deger)
+    if isinstance(deger, float):
+        return float(deger)
+    if tur == "liste":
+        try:
+            return [_yabanci_deger(x, "") for x in deger]
+        except TypeError:
+            pass
+    return deger
+
+
+def _yabanci_cagir(islev, adsiz, adli, kopru):
+    dil = "Java" if "java" in kopru["hedefler"] else ".NET"
+    try:
+        return islev(*adsiz, **adli)
+    except TypeError as e:
+        mesaj = str(e)
+        if "No matching overloads" in mesaj or "No method matches" in mesaj or "overload" in mesaj:
+            turler = ", ".join(_tyd_tur_adi(a) for a in adsiz) or "girdisiz"
+            raise TypeError(f"Bu girdiler ({turler}) {dil} komutunun hiçbir biçimine uymuyor; girdilerin "
+                            "sayısına ve türüne bakın.") from None
+        raise
+    except Exception as e:
+        tur = type(e)
+        kaynak = f"{tur.__module__}.{tur.__name__}"
+        if kaynak.startswith(("java", "System", "jpype", "_jpype")) or "java" in kaynak.lower():
+            mesaj = None
+            for al in ("getMessage", "Message"):        # Java: getMessage(), .NET: Message
+                try:
+                    m = getattr(e, al)
+                    mesaj = m() if callable(m) else m
+                    break
+                except Exception:
+                    continue
+            raise RuntimeError(f"{dil} hatası ({tur.__name__.split('.')[-1]}): "
+                               f"{mesaj if mesaj is not None else e}") from None
+        raise
+
+
+def _tyd_tur_adi(x):
+    if isinstance(x, bool):
+        return "mantık"
+    if isinstance(x, (int, float)):
+        return "sayı"
+    if isinstance(x, str):
+        return "yazı"
+    if isinstance(x, list):
+        return "liste"
+    return "yok" if x is None else type(x).__name__
 
 
 # ------------------------------------------------------------------ C kapısı

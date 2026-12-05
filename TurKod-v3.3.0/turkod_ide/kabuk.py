@@ -152,7 +152,7 @@ KOMUTLAR = [
     ("kaynak", "<program.exe> [--kaydet]", "EXE'nin TürKod kodunu gösterir"),
     ("godot", "kur | durum | kaldır", "TYD oyunlarının motoru Godot'u yönetir"),
     ("web", "<dosya.tyd> [--ac]", "TYD programını web sayfasına dönüştürür"),
-    ("köprü", "python <modül> | dts <dosya.d.ts> | c <başlık.h>", "Başka dildeki kitaplık için Türkçe köprü yapar"),
+    ("köprü", "python <modül> | dts <dosya.d.ts> | c <başlık.h> | java <sınıf> | dotnet <tür>", "Başka dildeki kitaplık için Türkçe köprü yapar"),
     ("dışa_aktar", "<kitaplık.tyd> --dil python|javascript|dart", "TYD kitaplığını başka dilin paketine dönüştürür"),
     ("değişkenler", "", "Oturumdaki değişkenleri listeler"),
     ("sıfırla", "", "Oturumu (değişkenleri) temizler"),

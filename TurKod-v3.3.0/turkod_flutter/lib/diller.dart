@@ -121,7 +121,7 @@ const tydTurler = ['sayı', 'yazı', 'mantık', 'liste', 'herhangi'];
 /// Köprü dosyalarının (.tydk) sözcükleri (turkod_ide/tyd/kopru.py ile aynı).
 const tydkAnahtarlar = [
   'köprü', 'kopru', 'komut', 'değer', 'deger', 'tür', 'tur', 'özellik', 'ozellik',
-  'python', 'javascript', 'godot', 'dart', 'tyd',
+  'python', 'javascript', 'godot', 'dart', 'c', 'java', 'dotnet', 'tyd',
 ];
 
 const tydYerlesikler = [

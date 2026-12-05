@@ -576,8 +576,8 @@ SAYFALAR = [
         ]),
         ("paragraf", "`.tydk` dosyasında her satır bir Türkçe adı kitaplıktaki adına bağlar. Elle yazmana da "
                      "gerek yok: terminale `turkod köprü python colorsys` yazarsan TürKod köprüyü kendisi "
-                     "çıkarır (JavaScript kitaplıkları için `turkod köprü dts dosya.d.ts`, C kitaplıkları için "
-                     "`turkod köprü c başlık.h`). Sonra "
+                     "çıkarır (JavaScript için `turkod köprü dts dosya.d.ts`, C için `turkod köprü c başlık.h`, "
+                     "Java için `turkod köprü java hesap.jar`, C# için `turkod köprü dotnet Hesap.dll`). Sonra "
                      "`kullan \"renkler.tydk\"` ile kullanırsın."),
         ("kodi", "Köprü, İngilizce bilen bir tercüman arkadaş gibi. Sen Türkçe söylüyorsun, o kitaplığa anlatıyor!"),
     ]),
@@ -605,7 +605,8 @@ SAYFALAR = [
                      "birlikte sen basarsın."),
         ("kutu", "bilgi", "**Büyükler için:** Köprüye hedef başına karşılık yazılabilir: `python`, "
                           "`javascript` (npm paketi), `dart` (Dart paketi), `godot` (oyun), `c` (C, C++, Rust, "
-                          "Go kitaplıkları: çalıştırırken ve EXE'de) ve `tyd \"yedek.tyd\"`. Bir yerde karşılık yoksa TYD ile yazılmış yedek çalışır; "
+                          "Go kitaplıkları: çalıştırırken ve EXE'de), `java` (JPype ile), `dotnet` (C#, "
+                          "pythonnet ile) ve `tyd \"yedek.tyd\"`. Bir yerde karşılık yoksa TYD ile yazılmış yedek çalışır; "
                           "böylece aynı köprü EXE'de, web'de ve oyunda da kullanılabilir."),
         ("kutu", "gorev", "Kendi `hesap.tyd` kitaplığını yaz, içine iki komut koy. Sonra başka bir dosyada "
                           "`kullan \"hesap.tyd\"` ile kullan ve canlı önizlemede dene."),

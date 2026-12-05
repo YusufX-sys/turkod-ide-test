@@ -408,6 +408,21 @@ def _python_programi(dosya, kod, agac, bilgi, ayar, yaz):
                 gizli.append("_tyd_standart")
         # Köprü (.tydk): bağlandığı Python kütüphanesi çalışırken içe aktarılır.
         gizli += [k.hedefler["python"] for k in bilgi.kopruler if "python" in k.hedefler]
+        # Java / .NET köprüsü: JPype / pythonnet pakete girer (PyInstaller kancaları .jar ve
+        # .dll'lerini de alır); köprünün klasöründeki .jar / .dll dosyaları EXE'nin yanına konur.
+        yabanci_dosyalar = []
+        for k in bilgi.kopruler:
+            if "python" in k.hedefler or not ({"java", "dotnet"} & set(k.hedefler)):
+                continue
+            if "java" in k.hedefler:
+                gizli += ["jpype", "jpype.imports", "jpype.types"]
+                topla.append("jpype")
+            if "dotnet" in k.hedefler:
+                gizli += ["clr", "pythonnet", "clr_loader"]
+                topla += ["pythonnet", "clr_loader"]
+            yabanci_dosyalar += _kopru_kitaplik_dosyalari(k)
+        gizli = list(dict.fromkeys(gizli))
+        topla = list(dict.fromkeys(topla))
         ayar2 = dict(ayar)
         sonra = None
         if bilgi.pencereler:
@@ -433,6 +448,16 @@ def _python_programi(dosya, kod, agac, bilgi, ayar, yaz):
         # Çalıştırıcı şablonu ursina'ya değinir: PyInstaller onu ve panda3d, numpy, scipy,
         # PIL'i de pakete alır (EXE ~140 MB büyür). Program kullanmıyorsa dışarıda kalır;
         # Python kapısı varsa hangi kütüphanenin gerektiği bilinmediğinden hiçbiri çıkarılmaz.
+        if yabanci_dosyalar:
+            onceki = sonra
+
+            def sonra(klasor, onceki=onceki):
+                for tam in yabanci_dosyalar:
+                    shutil.copy2(tam, os.path.join(klasor, os.path.basename(tam)))
+                yaz(f"  Java / .NET kitaplıkları programın yanına kondu: "
+                    f"{', '.join(os.path.basename(t) for t in yabanci_dosyalar)}")
+                if onceki:
+                    onceki(klasor)
         haric = []
         if not any(d.python is not None for _a, d in bilgi.alanlar) and not bilgi.kopruler:
             haric = ["ursina", "panda3d", "panda3d_gltf", "simplepbr", "PIL", "matplotlib"]
@@ -638,6 +663,18 @@ def _konsol_programi(agac, bilgi, ad, uzanti, kayit_yeri, ayar, yaz, baslik, bas
     baslik(f"Hazır! ({time.monotonic() - bas:.0f} sn, {_boyut_mb(program):.1f} MB)")
     yaz(f"  {program}")
     return program
+
+
+def _kopru_kitaplik_dosyalari(k):
+    """Java / .NET köprüsünün klasöründeki .jar / .dll dosyaları (EXE'nin yanına kopyalanır)."""
+    if not k.dosya:
+        return []
+    dizin = os.path.dirname(os.path.abspath(k.dosya))
+    uzantilar = ((".jar",) if "java" in k.hedefler else ()) + ((".dll",) if "dotnet" in k.hedefler else ())
+    try:
+        return [os.path.join(dizin, f) for f in sorted(os.listdir(dizin)) if f.lower().endswith(uzantilar)]
+    except OSError:
+        return []
 
 
 def _c_kitapliklarini_koy(agac, bilgi, hedef_dizin, yaz):
