@@ -241,14 +241,19 @@ class Uretici:
             if t == "Oge":
                 self.oge(d, g)
             elif t == "OgeCagri":
+                if "." in d.ad:                  # kitaplıktaki öğe: kit._tyd_oge_Kart
+                    on, ad = d.ad.rsplit(".", 1)
+                    islev = f"{py_ad(on)}._tyd_oge_{py_ad(ad)}"
+                else:
+                    islev = f"_tyd_oge_{py_ad(d.ad)}"
                 parcalar = [self.ifade(a) for a in d.cagri.argumanlar]
                 parcalar += [f"{py_ad(ab.metin)}={self.ifade(a)}" for ab, a in (d.cagri.adli or [])]
                 arg = "".join(", " + p for p in parcalar)
                 if d.govde is None:
-                    self.yaz(satir, g, f"_tyd_oge_{py_ad(d.ad)}(_e{arg})")
+                    self.yaz(satir, g, f"{islev}(_e{arg})")
                 else:
                     # Alt öğeler önce toplanır, blok kapanınca öğeye "içerik" olarak verilir.
-                    self.yaz(satir, g, f"with _e.icerikli(_tyd_oge_{py_ad(d.ad)}{arg}):")
+                    self.yaz(satir, g, f"with _e.icerikli({islev}{arg}):")
                     self.ekran(d.govde.deyimler, g + 1)
             elif t == "Icerik":
                 self.yaz(satir, g, "_e.icerik_ekle(_icerik)")

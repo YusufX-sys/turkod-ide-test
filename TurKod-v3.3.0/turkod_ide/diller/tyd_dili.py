@@ -24,14 +24,15 @@ _KITAPLIK = os.path.join(os.path.dirname(_CALISMA), "kitaplik")
 _KITAPLIKLAR = {"yapay_zeka.py": "_tyd_yapay_zeka.py", "standart.py": "_tyd_standart.py"}
 
 
-def _python_gerekir(agac, bilgi):
-    """Pencereli program / önizleme Python'suz (oynatıcıda) çalışabilir mi? kullan "x.tyd"
-    kitaplıkları ve TYD yedekli köprüler programla birleştirilir (tyd/birlestir.py)."""
+def _python_gerekir(agac, bilgi, hedef="ara"):
+    """Pencereli program (hedef "oynatıcı") / önizleme ("ara") Python'suz çalışabilir mi?
+    kullan "x.tyd" kitaplıkları ve TYD yedekli köprüler programla birleştirilir; dosya ve tarih
+    hazır kitaplıklarının oynatıcıda Dart karşılığı vardır (tyd/birlestir.py)."""
     try:
         from ..tyd.birlestir import python_gerekir
     except ImportError:
         from tyd.birlestir import python_gerekir  # type: ignore
-    return python_gerekir(agac, bilgi, "ara")
+    return python_gerekir(agac, bilgi, hedef)
 
 
 def _cozumle_denetle(kod, dizin=None):
@@ -110,7 +111,7 @@ def hazirla(kod, kaynak_dizin, hedef_dizin):
     agac, bilgi, teshisler = _cozumle_denetle(kod, kaynak_dizin)
     if bilgi.oyun and not [t for t in teshisler if t.onem == "hata"]:
         return _oyun_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin)
-    sunucu = bilgi.pencereler and _python_gerekir(agac, bilgi)
+    sunucu = bilgi.pencereler and _python_gerekir(agac, bilgi, "oynatıcı")
     if bilgi.pencereler and not sunucu and not [t for t in teshisler if t.onem == "hata"]:
         return _pencereli_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin)
     gorulen = set()
@@ -166,7 +167,7 @@ def _pencereli_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin):
         return None, ("Pencereli TYD programlarını çalıştıran TYD oynatıcı bulunamadı. "
                       "TürKod'u yeniden kurmayı deneyin.")
     kaynak = os.path.join(kaynak_dizin, "program.tyd") if kaynak_dizin else ""
-    ir = ara_temsil(agac, bilgi, kaynak)
+    ir = ara_temsil(agac, bilgi, kaynak, hedef="oynatıcı")
     ir_yolu = os.path.join(hedef_dizin, "program.tydj")
     import json
     with open(ir_yolu, "w", encoding="utf-8") as f:

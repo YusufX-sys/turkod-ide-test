@@ -79,7 +79,7 @@ try { h.ortalama("a", 2); } catch (e) { console.log(e instanceof h.TydHata ? "HA
 DART_DENEME = """import 'package:hesap/hesap.dart' as h;
 
 void main() {
-  print([h.ortalama(7, 2), h.harf_notu(90), h.harf_notu(60), h.harf_notu(40, 30)].map(h.yaziya).join(' '));
+  print([h.ortalama(7, 2), h.harf_notu(90), h.harf_notu(60), h.harf_notu(40, sinir: 30)].map(h.yaziya).join(' '));
   print([h.sayilari_topla([1, 2, 3]), h.sayilari_topla([4]), h.sayac].map(h.yaziya).join(' '));
   print('${h.okul_adi} ${h.buyuk_ad}');
   print(h.yaziya(h.sozcukler('bir iki')));
@@ -160,6 +160,34 @@ class Kitaplik(Ortak):
             toml = f.read()
         self.assertIn('version = "2.0.1"', toml)
         self.assertIn('name = "okul"', toml)
+
+    def test_yayin_bilgileri(self):
+        """--lisans / --yazar / --adres: LICENSE, CHANGELOG ve paket bilgileri (yayımlanmaz)."""
+        ayar = dict(lisans="MIT", yazar="Ayşe Yılmaz", adres="https://example.com/hesap")
+        p = DA.disa_aktar(self.yol, "python", **ayar)
+        j = DA.disa_aktar(self.yol, "javascript", **ayar)
+        d = DA.disa_aktar(self.yol, "dart", yayina_hazir=True, **ayar)
+        for klasor in (p, j, d):
+            self.assertTrue(os.path.isfile(os.path.join(klasor, "CHANGELOG.md")))
+            with open(os.path.join(klasor, "LICENSE"), encoding="utf-8") as f:
+                self.assertIn("MIT License", f.read())
+        with open(os.path.join(p, "pyproject.toml"), encoding="utf-8") as f:
+            toml = f.read()
+        self.assertIn('license = {text = "MIT"}', toml)
+        self.assertIn('Homepage = "https://example.com/hesap"', toml)
+        with open(os.path.join(j, "package.json"), encoding="utf-8") as f:
+            paket = json.load(f)
+        self.assertEqual((paket["license"], paket["author"], paket["homepage"]),
+                         ("MIT", "Ayşe Yılmaz", "https://example.com/hesap"))
+        self.assertIn("LICENSE", paket["files"])
+        with open(os.path.join(d, "pubspec.yaml"), encoding="utf-8") as f:
+            pubspec = f.read()
+        self.assertIn("homepage: https://example.com/hesap", pubspec)
+        self.assertNotIn("publish_to", pubspec)            # --paketle: yayına hazır
+        with open(os.path.join(DA.disa_aktar(self.yol, "dart"), "pubspec.yaml"), encoding="utf-8") as f:
+            self.assertIn("publish_to: none", f.read())   # yanlışlıkla yayımlanmasın
+        with self.assertRaises(DA.DisaAktarHatasi):
+            DA.disa_aktar(self.yol, "python", lisans="GPL")
 
 
 class Python(Ortak):

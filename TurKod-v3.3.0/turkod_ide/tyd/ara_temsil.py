@@ -18,8 +18,15 @@ ONIZLEMESIZ = ("Yapay zekâ, hazır kitaplık (dosya, tarih, internet, veritaban
 
 
 class _Cevirici:
-    def __init__(self, bilgi):
+    def __init__(self, bilgi, kopruler=None, hedef="ara"):
         self.b = bilgi
+        self.hedef = hedef
+        self.kopruler = kopruler or {}      # web: javascript karşılığı olan köprüler (takma → Kopru)
+
+    def kopru_uyesi(self, d):
+        if d.tur == "Uye" and d.nesne.tur == "Ad" and d.nesne.ad in self.kopruler:
+            return self.kopruler[d.nesne.ad].uyeler.get(d.ad)
+        return None
 
     def ifade(self, d: Dugum):
         t = d.tur
@@ -40,6 +47,18 @@ class _Cevirici:
         if t == "Cagri":
             x = {"t": "çağrı", "hedef": self.ifade(d.hedef),
                  "arg": [self.ifade(a) for a in d.argumanlar], "s": d.ilk().satir}
+            u = self.kopru_uyesi(d.hedef)
+            if d.adli and u is not None:
+                # Paket komutlarına girdiler sırayla verilir: adlı girdiler köprüdeki sıraya dizilir.
+                adli = {ab.metin: a for ab, a in d.adli}
+                for g in [g for g in u.girdiler if not g.yalniz_adli][len(x["arg"]):]:
+                    if g.ad not in adli:
+                        break
+                    x["arg"].append(self.ifade(adli.pop(g.ad)))
+                if adli:
+                    raise ValueError(f"Web'de \"{d.hedef.ad}\" komutuna \"{next(iter(adli))}\" "
+                                     f"girdisi adıyla verilemiyor; girdileri sırayla yazın.")
+                return x
             if d.adli:
                 x["adli"] = {ab.metin: self.ifade(a) for ab, a in d.adli}
             return x
@@ -99,10 +118,19 @@ class _Cevirici:
             return {"t": "pencere", "s": s,
                     "baslik": self.ifade(d.baslik) if d.baslik is not None else None,
                     "ayarlar": self.ayarlar(d.ayarlar), "govde": self.ekran(d.govde.deyimler)}
+        if t == "Kullan" and id(d) in self.b.kopru_dugumleri:
+            k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
+            ad = d.takma or k.ad
+            if ad in self.kopruler:
+                return {"t": "köprü", "s": s, "ad": ad, "ozet": k.ozet()}
         if t == "Kullan":
             raise ValueError("Bu köprü yalnızca Python'la çalışıyor; köprüye TYD ile yazılmış bir "
                              "yedek ekleyin: tyd \"yedek.tyd\"")
         if t == "KullanAlan":
+            from .birlestir import dartta_alan
+            if dartta_alan(d, self.hedef):
+                # Hazır kitaplığın Dart karşılığı (tyd_oynatici/lib/hazir_kitapliklar.dart).
+                return {"t": "alan", "s": s, "ad": d.takma or d.alan_adi, "alan": d.alan_adi}
             raise ValueError(ONIZLEMESIZ)
         raise ValueError(f"Çevrilemeyen deyim: {t}")
 
@@ -161,14 +189,29 @@ def pencereli_mi(bilgi) -> bool:
     return bool(bilgi.pencereler)
 
 
-def ara_temsil(agac: Dugum, bilgi, dosya: str = "") -> dict:
+def web_kopruleri(agac: Dugum, bilgi) -> dict:
+    """Birleştirilmiş programda javascript karşılığıyla kalan köprüler: takma ad → Kopru."""
+    sonuc = {}
+    for d in agac.deyimler:
+        if d.tur == "Kullan" and id(d) in bilgi.kopru_dugumleri:
+            k = bilgi.kopruler[bilgi.kopru_dugumleri[id(d)]]
+            if "javascript" in k.hedefler:
+                sonuc[d.takma or k.ad] = k
+    return sonuc
+
+
+def ara_temsil(agac: Dugum, bilgi, dosya: str = "", hedef: str = "ara") -> dict:
+    """hedef: "ara" (önizleme), "oynatıcı" (pencereli program: dosya / tarih hazır kitaplıkları
+    da Dart'ta) ya da "web" (köprülerin javascript karşılığı bağlanır)."""
     from .birlestir import birlestir
-    agac, bilgi = birlestir(agac, bilgi, "ara")       # kullan "x.tyd": kitaplık programa eklenir
-    c = _Cevirici(bilgi)
+    agac, bilgi = birlestir(agac, bilgi, hedef)       # kullan "x.tyd": kitaplık programa eklenir
+    kopruler = web_kopruleri(agac, bilgi) if hedef == "web" else {}
+    c = _Cevirici(bilgi, kopruler, hedef)
     return {
         "tyd": SURUM,
         "dosya": dosya,
-        "program": sorted(bilgi.program_degerleri | set(bilgi.baglar)),
+        "program": sorted(bilgi.program_degerleri | set(bilgi.baglar) | set(kopruler)
+                          | {a for a, _d in bilgi.alanlar}),
         "govde": c.govde(agac.deyimler),
     }
 

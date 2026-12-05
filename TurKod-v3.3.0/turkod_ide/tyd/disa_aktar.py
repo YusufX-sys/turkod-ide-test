@@ -26,7 +26,7 @@ import sys
 from typing import Dict, List, Optional
 
 from .js_uretici import JsUretici, js_yazi
-from .dart_uretici import DartUretici, _kodla, dart_yazi
+from .dart_uretici import DartUretici, _kodla, dart_bagimliliklari, dart_yazi
 from .uretici import py_ad
 from . import alanlar as ALAN
 
@@ -104,11 +104,13 @@ def _belge(d, satirlar) -> str:
 
 
 def _dosya_belgesi(satirlar) -> str:
-    """Dosyanın en başındaki yorum (altında boş satır varsa; yoksa ilk komutun belgesidir)."""
+    """Dosyanın en başındaki yorum (altında boş satır ya da kullan varsa; yoksa ilk komutun
+    belgesidir)."""
     toplanan = []
     for s in satirlar:
         if not s.strip().startswith("--"):
-            return "\n".join(toplanan) if toplanan and not s.strip() else ""
+            dosyanin = not s.strip() or s.split(None, 1)[0] == "kullan"
+            return "\n".join(toplanan) if toplanan and dosyanin else ""
         toplanan.append(s.strip()[2:].strip())
     return "\n".join(toplanan)
 
@@ -429,6 +431,7 @@ def js_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
     shutil.copyfile(_CALISMA_JS, os.path.join(cikti, "tyd_calisma.js"))
     belge = _dosya_belgesi(kod.splitlines())
     dts = ["// TürKod tarafından üretildi (TYD kitaplığının TypeScript türleri).", ""]
+    nesne = []                                     # varsayılan nesnenin (export default) üyeleri
     for u in uyeler:
         for a in takma[u.ad]:
             if u.aciklama:
@@ -437,11 +440,22 @@ def js_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
                 parcalar = [f"{_js_ad(g)}{'?' if s else ''}: {_TS_TURLERI.get(t, 'any')}"
                             for g, t, s in u.girdiler]
                 dts.append(f"export function {a}({', '.join(parcalar)}): any;")
+                if u.girdiler:
+                    # Adlı girdiler: son girdi { ad: değer } nesnesi (Türkçe ya da ASCII adla).
+                    alanlar = "; ".join(f"{json.dumps(x, ensure_ascii=False)}?: {_TS_TURLERI.get(t, 'any')}"
+                                        for g, t, _s in u.girdiler
+                                        for x in dict.fromkeys([g, ascii_katla(g)]))
+                    dts.append(f"export function {a}(...girdiler: [...any[], {{ {alanlar} }}]): any;")
+                nesne.append(f"  {json.dumps(a, ensure_ascii=False)}: typeof {a};")
             elif u.cesit == "hesapla":
                 dts.append(f"/** Her çağrıda yeniden hesaplanır. */\nexport function {a}(): any;")
+                nesne.append(f"  readonly {json.dumps(a, ensure_ascii=False)}: any;")
             else:
                 dts.append(f"export let {a}: any;")
+                nesne.append(f"  {json.dumps(a, ensure_ascii=False)}: any;")
     dts.append("export class TydHata extends Error {}")
+    dts += ["", "/** Bütün kitaplık tek nesnede: hesaplanan değerler okunuşta hesaplanır, değerler",
+            " * değiştirilebilir. */", "declare const kitaplik: {"] + nesne + ["};", "export default kitaplik;"]
     _yaz(os.path.join(cikti, "index.d.ts"), "\n".join(dts) + "\n")
     paket = {
         "name": npm_adi(ad), "version": surum,
@@ -471,7 +485,8 @@ def _js_ad(ad):
 
 def _ornek_js(npm, uyeler, takma):
     adlar = [takma[u.ad][-1] for u in uyeler[:3]]
-    satirlar = [f'import {{ {", ".join(adlar)} }} from "{npm}";']
+    satirlar = [f'import {{ {", ".join(adlar)} }} from "{npm}";',
+                f'import kitaplik from "{npm}";   // hepsi tek nesnede']
     for u, a in zip(uyeler[:3], adlar):
         if u.cesit == "komut":
             arg = ", ".join(_ornek_deger(t, "js") for _g, t, s in u.girdiler if not s)
@@ -498,49 +513,6 @@ def _dart_calisma() -> str:
     return os.path.join(sablon, "lib", "yorumlayici.dart")
 
 
-_DART_KOPRU = '''
-
-// ------------------------------------------------------------------ köprü (TürKod dışa aktarma)
-/// Köprünün dart karşılığı: Dart paketindeki kitaplık ya da nesne. Türkçe adlar `al` /
-/// `ata` işlevleriyle paketin kendi adlarına bağlanır (dinamik çağrı).
-class TydKopruNesne {
-  final Object? n;
-  final Map<String, Object? Function(dynamic n)> al;
-  final Map<String, void Function(dynamic n, Object? v)> ata;
-  TydKopruNesne(this.n, this.al, this.ata);
-  @override
-  String toString() => n.toString();
-}
-
-List<Object?> tydKopruCoz(List<Object?> a) => [for (final x in a) x is TydKopruNesne ? x.n : x];
-
-Object? tydKopruListe(Object? x) => x is Iterable && x is! List ? x.toList() : x;
-
-void tydKopruAta(Object? nesne, String ad, Object? deger) {
-  if (nesne is TydKopruNesne && nesne.ata.containsKey(ad)) {
-    nesne.ata[ad]!(nesne.n, deger is TydKopruNesne ? deger.n : deger);
-    return;
-  }
-  throw TydHata('Bu değere "$ad" verilemez.');
-}
-'''
-
-
-def _dart_calisma_metni() -> str:
-    with open(_dart_calisma(), encoding="utf-8") as f:
-        metin = f.read()
-    eski = "Object? tydUye(Object? nesne, String ad) {"
-    if metin.count(eski) != 1:
-        raise DisaAktarHatasi("TYD'nin Dart çalışma kitaplığı pakete uyarlanamadı (beklenmeyen sürüm).")
-    metin = metin.replace(eski, eski + """
-  if (nesne is TydKopruNesne) {
-    final f = nesne.al[ad];
-    if (f == null) throw TydHata('"$ad" bu köprüde yok.');
-    return f(nesne.n);
-  }""")
-    return metin.rstrip() + "\n" + _DART_KOPRU
-
-
 def dart_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
     pkg = paket_adi(ad)
     takma = _takma_adlar(uyeler, frozenset(_DART_AYRILMIS) | {
@@ -551,14 +523,8 @@ def dart_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
     except ValueError as e:
         raise DisaAktarHatasi(str(e)) from None
     _yaz(os.path.join(cikti, "lib", "src", "kitaplik.dart"), ic)
-    _yaz(os.path.join(cikti, "lib", "src", "tyd_calisma.dart"), _dart_calisma_metni())
-    bagimliliklar = []
-    for k in uretici.kopruler.values():
-        hedef = k.hedefler["dart"]
-        if hedef.startswith("package:"):
-            p = hedef[len("package:"):].split("/")[0]
-            if p not in bagimliliklar:
-                bagimliliklar.append(p)
+    shutil.copyfile(_dart_calisma(), os.path.join(cikti, "lib", "src", "tyd_calisma.dart"))
+    bagimliliklar = dart_bagimliliklari(uretici.kopruler.values())
     belge = _dosya_belgesi(kod.splitlines())
     out = [f"/// {pkg}: TYD (Türkçe Yazılım Dili) ile yazılmış kitaplık."]
     out += [f"/// {s}" for s in belge.splitlines()]
@@ -595,7 +561,8 @@ def dart_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
                     gecir.append(p)
             params = ", ".join(zorunlu)
             if secimli:
-                params += (", " if params else "") + "[" + ", ".join(secimli) + "]"
+                # Seçimli (varsayılanlı) girdiler Dart'ta adlı girdi olur: harf_notu(40, sinir: 30).
+                params += (", " if params else "") + "{" + ", ".join(secimli) + "}"
             out += [f"Object? {a}({params}) {{",
                     "  _baslat();",
                     f"  return k.k_{ic_ad}({', '.join(gecir)});",
@@ -605,6 +572,8 @@ def dart_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
                 out.append("/// Her okunuşta yeniden hesaplanır.")
             on = "h_" if u.cesit == "hesapla" else "v_"
             out += [f"Object? get {a} {{", "  _baslat();", f"  return k.{on}{ic_ad};", "}", ""]
+            if u.cesit != "hesapla":
+                out += [f"set {a}(Object? deger) {{", "  _baslat();", f"  k.v_{ic_ad} = deger;", "}", ""]
     _yaz(os.path.join(cikti, "lib", f"{pkg}.dart"), "\n".join(out))
     aciklama = (belge.splitlines() or [f"{ad}: TYD ile yazılmış kitaplık"])[0]
     _yaz(os.path.join(cikti, "pubspec.yaml"), "\n".join([
@@ -651,19 +620,167 @@ def _readme(ad, belge, uyeler, takma, dil, kur, ornek) -> str:
             satirlar.append(f"- **komut** {adlar} ({girdiler})")
         else:
             ek = (" — her okunuşta yeniden hesaplanır" if dil != "javascript"
-                  else " — komut gibi çağrılır: `" + takma[u.ad][-1] + "()`") \
+                  else " — her okunuşta yeniden hesaplanır: `kitaplık." + takma[u.ad][-1]
+                  + "` (ya da komut gibi: `" + takma[u.ad][-1] + "()`)") \
                 if u.cesit == "hesapla" else ""
             satirlar.append(f"- **{u.cesit}** {adlar}{ek}")
         if u.aciklama:
             satirlar.append("  " + u.aciklama.replace("\n", "\n  "))
     satirlar += ["", "Türkçe harfli adların ASCII karşılıkları da vardır (ç→c, ğ→g, ı→i, ö→o, ş→s, ü→u)."
-                 if dil != "dart" else "Dart adları ASCII'dir (ç→c, ğ→g, ı→i, ö→o, ş→s, ü→u)."]
+                 if dil != "dart" else
+                 "Dart adları ASCII'dir (ç→c, ğ→g, ı→i, ö→o, ş→s, ü→u): Dart dilinde adlar yalnızca "
+                 "İngiliz harfleriyle yazılabilir."]
+    satirlar += ["", {"python": "Seçimli girdiler adıyla da verilir: `komut(40, sınır=30)`.",
+                      "javascript": "Girdiler adıyla da verilir; son girdi bir nesne olur: "
+                                    "`komut(40, { sınır: 30 })`.",
+                      "dart": "Seçimli girdiler adıyla verilir: `komut(40, sinir: 30)`."}[dil]]
     return "\n".join(satirlar) + "\n"
 
 
 # ------------------------------------------------------------------ giriş
+_MIT = """MIT License
+
+Copyright (c) {yil} {yazar}
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+"""
+
+
+def _yayin_bilgileri(cikti, dil, surum, lisans, yazar, adres, paketle):
+    """Yayın için gerekenler: CHANGELOG.md, istenirse LICENSE (MIT) ve ana sayfa adresi; paketle ile
+    pubspec'teki publish_to: none kalkar (paket kendisi yayımlanmaz, yayımlamayı kullanıcı yapar)."""
+    import datetime
+    degisiklik = os.path.join(cikti, "CHANGELOG.md")
+    if not os.path.exists(degisiklik):
+        _yaz(degisiklik, f"## {surum}\n\n- İlk sürüm (TürKod ile TYD'den dışa aktarıldı).\n")
+    if lisans:
+        _yaz(os.path.join(cikti, "LICENSE"), _MIT.format(yil=datetime.date.today().year,
+                                                         yazar=yazar or "TYD kitaplığının yazarı"))
+    if dil == "python":
+        yol = os.path.join(cikti, "pyproject.toml")
+        with open(yol, encoding="utf-8") as f:
+            toml = f.read()
+        ek = ""
+        if lisans:
+            ek += 'license = {text = "MIT"}\n'
+        if yazar:
+            ek += f"authors = [{{name = {json.dumps(yazar, ensure_ascii=False)}}}]\n"
+        toml = toml.replace('readme = "README.md"\n', 'readme = "README.md"\n' + ek, 1)
+        if adres:
+            toml = toml.replace("\n[tool.setuptools]\n",
+                                f"\n[project.urls]\nHomepage = {json.dumps(adres)}\n\n[tool.setuptools]\n", 1)
+        _yaz(yol, toml)
+    elif dil == "javascript":
+        yol = os.path.join(cikti, "package.json")
+        with open(yol, encoding="utf-8") as f:
+            paket = json.load(f)
+        if lisans:
+            paket["license"] = "MIT"
+        if yazar:
+            paket["author"] = yazar
+        if adres:
+            paket["homepage"] = adres
+        paket["files"] = sorted(set(paket.get("files", [])) | {"CHANGELOG.md"} | ({"LICENSE"} if lisans else set()))
+        _yaz(yol, json.dumps(paket, ensure_ascii=False, indent=2) + "\n")
+    else:
+        yol = os.path.join(cikti, "pubspec.yaml")
+        with open(yol, encoding="utf-8") as f:
+            pubspec = f.read()
+        if adres:
+            pubspec = pubspec.replace("\nenvironment:", f"\nhomepage: {adres}\n\nenvironment:", 1)
+        if paketle:
+            pubspec = pubspec.replace("publish_to: none\n", "", 1)
+        _yaz(yol, pubspec)
+
+
+def paketle(cikti: str, dil: str, yaz=print) -> bool:
+    """Yayına hazır dosyalar: Python wheel (dist/), npm .tgz; Dart'ta pub'un yayın denetimi.
+    Hiçbir şey yayımlanmaz."""
+    import subprocess
+    try:
+        from .. import platform_katmani
+        from ..tyd_exe import sdk_bul
+    except ImportError:
+        import platform_katmani  # type: ignore
+        from tyd_exe import sdk_bul  # type: ignore
+
+    def calistir(komut):
+        try:
+            r = subprocess.run(komut, cwd=cikti, capture_output=True, encoding="utf-8", errors="replace",
+                               timeout=600, **platform_katmani.gizli_surec_ayarlari())
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return 1, str(e)
+        return r.returncode, r.stdout + r.stderr
+
+    if dil == "python":
+        python = platform_katmani.kullanici_python_bul()
+        if not python:
+            yaz("[HATA] Python bulunamadı; wheel yapılamadı.")
+            return False
+        dist = os.path.join(cikti, "dist")
+        kod, cikis = calistir([python, "-m", "pip", "wheel", "--no-deps", "--no-build-isolation", "-w", dist, "."])
+        if kod != 0:                                   # setuptools yoksa yalıtılmış ortamda dene
+            kod, cikis = calistir([python, "-m", "pip", "wheel", "--no-deps", "-w", dist, "."])
+        if kod != 0:
+            yaz("[HATA] Wheel yapılamadı:\n" + cikis[-1500:])
+            return False
+        for d in sorted(os.listdir(dist)):
+            yaz(f"  [PAKET] {os.path.join(dist, d)}")
+        yaz("  Yayımlamak için (PyPI hesabınla): python -m twine upload dist/*")
+        return True
+    if dil == "javascript":
+        npm = sdk_bul("npm")
+        if not npm:
+            yaz("[HATA] npm bulunamadı (Node.js kurulu mu?); .tgz yapılamadı.")
+            return False
+        kod, cikis = calistir([npm, "pack"])
+        if kod != 0:
+            yaz("[HATA] npm pack başarısız:\n" + cikis[-1500:])
+            return False
+        tgz = [d for d in os.listdir(cikti) if d.endswith(".tgz")]
+        for d in tgz:
+            yaz(f"  [PAKET] {os.path.join(cikti, d)}")
+        yaz("  Yayımlamak için (npm hesabınla): npm publish " + (tgz[0] if tgz else ""))
+        return True
+    dart = sdk_bul("dart")
+    if not dart:
+        yaz("[HATA] Dart SDK bulunamadı; pub denetimi yapılamadı.")
+        return False
+    kod, cikis = calistir([dart, "pub", "publish", "--dry-run"])
+    sorunlar = [s.strip() for s in cikis.splitlines() if s.strip().startswith("*")]
+    if kod != 0:
+        yaz("[HATA] pub.dev denetimi geçmedi:")
+        for s in sorunlar or [cikis[-1500:]]:
+            yaz("  " + s)
+        if any("LICENSE" in s for s in sorunlar):
+            yaz("  LICENSE için: --lisans MIT --yazar \"Adın\"")
+        return False
+    yaz("  [PAKET] pub.dev denetimi geçti" + (f" ({len(sorunlar)} öneri)" if sorunlar else "") + ".")
+    for s in sorunlar:
+        yaz("  " + s)
+    yaz("  Yayımlamak için (pub.dev hesabınla): dart pub publish")
+    return True
+
+
 def disa_aktar(yol: str, dil: str, cikti: Optional[str] = None, ad: Optional[str] = None,
-               surum: str = "0.1.0") -> str:
+               surum: str = "0.1.0", lisans: Optional[str] = None, yazar: Optional[str] = None,
+               adres: Optional[str] = None, yayina_hazir: bool = False) -> str:
     dil = DILLER.get((dil or "").lower())
     if dil is None:
         raise DisaAktarHatasi("Dil python, javascript ya da dart olmalı.")
@@ -673,8 +790,14 @@ def disa_aktar(yol: str, dil: str, cikti: Optional[str] = None, ad: Optional[str
     ad = ad or os.path.splitext(os.path.basename(yol))[0]
     ek = {"python": "_python", "javascript": "_npm", "dart": "_dart"}[dil]
     cikti = cikti or os.path.join(os.path.dirname(os.path.abspath(yol)), paket_adi(ad) + ek)
+    if lisans and lisans.upper() != "MIT":
+        raise DisaAktarHatasi("Şimdilik yalnızca MIT lisansı kendiliğinden yazılır; başka bir lisans "
+                              "için LICENSE dosyasını pakete kendin ekle.")
+    if adres and not re.match(r"https?://", adres):
+        raise DisaAktarHatasi(f"Adres https:// ile başlamalı; \"{adres}\" uymuyor.")
     yap = {"python": python_paketi, "javascript": js_paketi, "dart": dart_paketi}[dil]
     yap(yol, cikti, ad, surum, agac, bilgi, uyeler, kod)
+    _yayin_bilgileri(cikti, dil, surum, lisans, yazar, adres, yayina_hazir)
     return os.path.abspath(cikti)
 
 
@@ -683,12 +806,19 @@ def disa_aktar_komutu(argv, yaz=print) -> int:
     if not argv or argv[0] in ("--yardim", "--yardım", "-h"):
         yaz("Kullanım: turkod dışa_aktar <kitaplık.tyd> --dil python|javascript|dart")
         yaz("                            [--çıktı KLASÖR] [--ad AD] [--sürüm 0.1.0]")
+        yaz("                            [--lisans MIT] [--yazar AD] [--adres https://...] [--paketle]")
         yaz("  TYD kitaplığını Python, npm (JavaScript) ya da Dart paketine dönüştürür.")
+        yaz("  --paketle: yayına hazır dosyaları da yapar (wheel, .tgz, pub denetimi); yayımlamaz.")
         return 0 if argv else 1
     dosya, ayar, i = argv[0], {}, 1
     secenekler = {"--dil": "dil", "--çıktı": "cikti", "--cikti": "cikti", "--ad": "ad",
-                  "--sürüm": "surum", "--surum": "surum"}
+                  "--sürüm": "surum", "--surum": "surum", "--lisans": "lisans", "--yazar": "yazar",
+                  "--adres": "adres"}
     while i < len(argv):
+        if argv[i] == "--paketle":
+            ayar["paketle"] = True
+            i += 1
+            continue
         s = secenekler.get(argv[i])
         if s and i + 1 < len(argv):
             ayar[s] = argv[i + 1]
@@ -701,7 +831,8 @@ def disa_aktar_komutu(argv, yaz=print) -> int:
         return 1
     try:
         klasor = disa_aktar(dosya, ayar["dil"], ayar.get("cikti"), ayar.get("ad"),
-                            ayar.get("surum", "0.1.0"))
+                            ayar.get("surum", "0.1.0"), ayar.get("lisans"), ayar.get("yazar"),
+                            ayar.get("adres"), bool(ayar.get("paketle")))
     except DisaAktarHatasi as e:
         yaz(f"[HATA] {e}")
         return 1
@@ -714,4 +845,6 @@ def disa_aktar_komutu(argv, yaz=print) -> int:
     yaz("  Kurmak için: " + {"python": f"pip install ./{adi}",
                              "javascript": f"npm install ./{adi}",
                              "dart": f"pubspec.yaml'a yol bağımlılığı olarak ekleyin ({adi})"}[dil])
+    if ayar.get("paketle"):
+        return 0 if paketle(klasor, dil, yaz) else 1
     return 0

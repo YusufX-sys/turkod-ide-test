@@ -197,6 +197,67 @@ class Cikarma(unittest.TestCase):
         self.assertEqual(sozlukle_cevir("listCities"), "şehirler_listele")
         self.assertIsNone(sozlukle_cevir("getUserById"))       # edat: çevrilmez
         self.assertIsNone(sozlukle_cevir("frobnicate"))        # bilinmeyen sözcük
+        # Edatlı kalıplar: -e / -den hâli; yumuşayabilen sözcük (kimlik → kimliğe) çevrilmez.
+        self.assertEqual(sozlukle_cevir("toArray"), "diziye")
+        self.assertEqual(sozlukle_cevir("toList"), "listeye")
+        self.assertEqual(sozlukle_cevir("fromJson"), "jsondan")
+        self.assertEqual(sozlukle_cevir("fromText"), "metinden")
+        self.assertEqual(sozlukle_cevir("sortByName"), "ada_göre_sırala")
+        self.assertEqual(sozlukle_cevir("filterByDate"), "tarihe_göre_süz")
+        self.assertEqual(sozlukle_cevir("indexOf"), "sırasını_bul")
+        # Tek sözcüklü komut fiil, değer ad olur.
+        self.assertEqual(sozlukle_cevir("start"), "başlat")
+        self.assertEqual(sozlukle_cevir("start", fiil_olabilir=False), "başlangıç")
+        self.assertEqual(sozlukle_cevir("map"), "eşle")
+
+    def test_dts_genis(self):
+        """Generic, aşırı yükleme, statik üye, get/set, enum, tür takma adı, işlev türlü değer."""
+        metin = """export type UserId = string;
+export declare function first<T>(items: T[]): T | undefined;
+export declare function parse<T extends string>(text: T): number;
+export declare function format(value: number): string;
+export declare function format(value: Date, pattern: string, locale?: string): string;
+export declare const sortByName: <T extends { name: string }>(items: T[]) => T[];
+export declare enum Color { Red, Green = 5 }
+export declare enum Mode { Fast = "fast" }
+export declare const enum Hidden { A }
+export declare class User<T = any> {
+  constructor(id: UserId);
+  constructor(id: UserId, name: string);
+  static create(name: string): User;
+  static readonly count: number;
+  get name(): string;
+  set name(v: string);
+  get(key: string): T;
+  map<U>(fn: (value: T, index: number) => U, start: number = 0): Array<U>;
+  isActive?(): boolean;
+}
+"""
+        k, h = kopru.coz(dts_koprusu(metin, "ornek"))
+        self.assertEqual(h, [])
+        u = k.uyeler
+        self.assertEqual(u["ilk"].tur, "herhangi")
+        self.assertEqual(u["çözümle"].girdiler[0].tur, "yazı")            # T extends string
+        b = u["biçimlendir"]                                                # iki imza tek komut
+        self.assertEqual(b.yabanci, "format")
+        self.assertEqual([(g.tur, g.secimli) for g in b.girdiler],
+                         [("herhangi", False), ("yazı", True), ("yazı", True)])
+        self.assertEqual((u["ada_göre_sırala"].cesit, u["ada_göre_sırala"].tur), ("komut", "liste"))
+        self.assertEqual((u["renk_yeşil"].yabanci, u["renk_yeşil"].tur), ("Color.Green", "sayı"))
+        self.assertEqual(u["kip_hızlı"].tur, "yazı")
+        self.assertFalse(any("Hidden" in x.yabanci for x in u.values()))    # const enum: çalışırken yok
+        self.assertEqual((u["kullanıcı_oluştur"].yabanci, u["kullanıcı_oluştur"].tur),
+                         ("User.create", "Kullanıcı"))
+        self.assertEqual(u["kullanıcı_sayı"].yabanci, "User.count")
+        self.assertEqual([g.ad for g in u["Kullanıcı"].girdiler], ["kimlik", "ad"])
+        self.assertTrue(u["Kullanıcı"].girdiler[1].secimli)
+        t = k.turler["Kullanıcı"].uyeler
+        self.assertEqual((t["ad"].cesit, t["ad"].tur), ("özellik", "yazı"))   # get/set
+        self.assertEqual(t["al"].yabanci, "get")
+        self.assertEqual([(g.ad, g.secimli) for g in t["eşle"].girdiler],
+                         [("işlev", False), ("başlangıç", True)])
+        self.assertEqual(t["eşle"].tur, "liste")
+        self.assertEqual(t["etkin_mi"].tur, "mantık")
 
     def test_python(self):
         k, h = kopru.coz(python_koprusu("math"))

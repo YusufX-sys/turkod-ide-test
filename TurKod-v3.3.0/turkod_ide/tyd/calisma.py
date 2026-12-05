@@ -336,7 +336,8 @@ def _tyd_ekran_stil(ad, ayarlar):
 
 
 def _tyd_stil_al(ad):
-    f = _EKRAN["stiller"].get(ad)
+    # kit.başlık: kitaplığın stili, kitaplık yüklenirken "başlık" adıyla kaydedildi
+    f = _EKRAN["stiller"].get(ad) or _EKRAN["stiller"].get(ad.rsplit(".", 1)[-1])
     return dict(f()) if f else {}
 
 

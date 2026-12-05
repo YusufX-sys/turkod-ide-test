@@ -8,10 +8,12 @@ import 'package:flutter/material.dart';
 
 import 'cizici.dart';
 import 'ekran.dart';
+import 'web_kopru.dart';
 import 'web_programi.dart';
 import 'yorumlayici.dart';
 
 void main() {
+  webKopruleriniKur();
   final ir = jsonDecode(webProgrami) as Map;
   final cikti = <String>[];
   final y = Yorumlayici(ir['program'] as List, cikti: cikti.add);

@@ -54,7 +54,18 @@ class TydYerlesik {
   final int enAz;
   final int? enCok;
   final Yerlesik f;
-  TydYerlesik(this.ad, this.enAz, this.enCok, this.f);
+
+  /// Girdilerin adları (sırayla): adıyla verilen girdiler bu sıraya dizilir; verilmeyenlerin
+  /// yerine tydYok gelir.
+  final List<String> adlar;
+  TydYerlesik(this.ad, this.enAz, this.enCok, this.f, {this.adlar = const []});
+}
+
+/// Üyeleri adıyla okunan TYD değeri (hazır kitaplıkların zaman, kayıt ... değerleri).
+abstract class TydNesne {
+  String get turAdi;
+  Object? uye(String ad);
+  void ata(String ad, Object? deger) => throw TydHata('Bu değere "$ad" verilemez.');
 }
 
 // ------------------------------------------------------------------ değerler
@@ -111,6 +122,7 @@ String turAdi(Object? x) {
   if (x is String) return 'yazı';
   if (x is List) return 'liste';
   if (x == null) return 'yok';
+  if (x is TydNesne) return x.turAdi;
   return 'komut';
 }
 
@@ -215,9 +227,44 @@ Object? tydCagir(Object? hedef, List<Object?> arg) {
   throw TydHata('Bu bir komut değil; çağrılamaz.');
 }
 
+/// Adlı girdilerle çağrı (hazır kitaplık komutları: tarih.oluştur(2026, 12, 3, saat: 14)).
+Object? tydCagirAdli(Object? hedef, List<Object?> arg, Map<String, Object?> adli) {
+  if (adli.isEmpty) return tydCagir(hedef, arg);
+  if (hedef is! TydYerlesik || hedef.adlar.isEmpty) {
+    throw TydHata('Adlı girdiler burada yalnızca kendi komutlarında kullanılabilir.');
+  }
+  final dizi = List<Object?>.of(arg);
+  for (final e in adli.entries) {
+    final i = hedef.adlar.indexOf(e.key);
+    if (i < 0) throw TydHata('"${hedef.ad}" komutunun "${e.key}" diye bir girdisi yok.');
+    if (i < arg.length) throw TydHata('"${e.key}" girdisi iki kez verildi.');
+    while (dizi.length <= i) {
+      dizi.add(tydYok);
+    }
+    dizi[i] = e.value;
+  }
+  return hedef.f(dizi);
+}
+
+/// Hazır kitaplıklar (kullan dosya, kullan tarih ...): ad → kitaplığı kuran işlev. Masaüstünde
+/// hazir_kitapliklar.dart doldurur (web sayfasında dosya kitaplığı olamaz).
+final Map<String, Object Function()> tydAlanlar = {};
+
+Object tydAlanAc(String ad) {
+  final kur = tydAlanlar[ad];
+  if (kur == null) throw TydHata('"$ad" hazır kitaplığı burada çalışmıyor.');
+  return kur();
+}
+
 TydYerlesik _y(String ad, int enAz, int? enCok, Yerlesik f) => TydYerlesik(ad, enAz, enCok, f);
 
 Object? tydUye(Object? nesne, String ad) {
+  if (nesne is TydNesne) return nesne.uye(ad);
+  if (nesne is TydKopruNesne) {
+    final f = nesne.al[ad];
+    if (f == null) throw TydHata('"$ad" bu köprüde yok.');
+    return f(nesne.n);
+  }
   if (nesne is List) {
     switch (ad) {
       case 'ekle':
@@ -444,8 +491,23 @@ class Yorumlayici {
       case 'atama':
         final deger = ifade(d['deger'] as Map, o);
         final h = d['hedef'] as Map;
+        if (h['t'] == 'üye') {
+          tydKopruAta(ifade(h['nesne'] as Map, o), h['ad'] as String, deger);
+          return;
+        }
         if (h['t'] != 'ad') throw TydHata('Bu değer değiştirilemiyor.');
         ata(h['ad'] as String, deger, o);
+      case 'köprü':
+        // Köprünün javascript karşılığı (yalnızca web sayfasında: web_kopru.dart bağlar).
+        final yukle = tydKopruYukleyici;
+        final ozet = d['ozet'] as Map;
+        if (yukle == null) {
+          throw TydHata('"${ozet['ad']}" köprüsü JavaScript paketine bağlı; yalnızca web '
+              'sayfasında çalışır.');
+        }
+        program[d['ad'] as String] = yukle(ozet);
+      case 'alan':
+        program[d['ad'] as String] = tydAlanAc(d['alan'] as String);
       case 'hesapla':
         hesaplananlar[d['ad'] as String] = d['deger'] as Map;
       case 'yazdır':
@@ -553,10 +615,7 @@ class Yorumlayici {
             e.key as String: ifade(e.value as Map, o),
         };
         if (hedef is TydKomut) return komutCagir(hedef, arg, adli);
-        if (adli.isNotEmpty) {
-          throw TydHata('Adlı girdiler burada yalnızca kendi komutlarında kullanılabilir.');
-        }
-        return tydCagir(hedef, arg);
+        return tydCagirAdli(hedef, arg, adli);
       case 'üye':
         return tydUye(ifade(d['nesne'] as Map, o), d['ad'] as String);
     }
@@ -599,4 +658,35 @@ class Yorumlayici {
     }
     return null;
   }
+}
+
+// ------------------------------------------------------------------ köprü
+/// Köprünün dart karşılığı: Dart paketindeki kitaplık ya da nesne. Türkçe adlar `al` /
+/// `ata` işlevleriyle paketin kendi adlarına bağlanır (dinamik çağrı).
+/// Web sayfasında köprünün javascript karşılığını yükleyen işlev (web_kopru.dart kurar).
+TydKopruNesne Function(Map ozet)? tydKopruYukleyici;
+
+class TydKopruNesne {
+  final Object? n;
+  final Map<String, Object? Function(dynamic n)> al;
+  final Map<String, void Function(dynamic n, Object? v)> ata;
+  TydKopruNesne(this.n, this.al, this.ata);
+  @override
+  String toString() => n.toString();
+}
+
+List<Object?> tydKopruCoz(List<Object?> a) => [for (final x in a) x is TydKopruNesne ? x.n : x];
+
+Object? tydKopruListe(Object? x) => x is Iterable && x is! List ? x.toList() : x;
+
+void tydKopruAta(Object? nesne, String ad, Object? deger) {
+  if (nesne is TydNesne) {
+    nesne.ata(ad, deger);
+    return;
+  }
+  if (nesne is TydKopruNesne && nesne.ata.containsKey(ad)) {
+    nesne.ata[ad]!(nesne.n, deger is TydKopruNesne ? deger.n : deger);
+    return;
+  }
+  throw TydHata('Bu değere "$ad" verilemez.');
 }

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import 'cizici.dart';
 import 'ekran.dart';
+import 'hazir_kitapliklar.dart';
 import 'sunucu.dart';
 import 'yorumlayici.dart';
 
@@ -54,6 +55,14 @@ void main(List<String> args) {
     _hataPenceresi('Program okunamadı: $dosya', paket);
     return;
   }
+  // Hazır kitaplıklar (kullan dosya / tarih); göreli dosya yolları programın klasörüne göre.
+  tydHazirKitapliklariKur();
+  final klasor = paket
+      ? File(Platform.resolvedExecutable).parent.path
+      : ((ir['dosya'] as String?) ?? '').isEmpty
+          ? ''
+          : File(ir['dosya'] as String).parent.path;
+  if (klasor.isNotEmpty && Directory(klasor).existsSync()) Directory.current = klasor;
   final y = Yorumlayici(ir['program'] as List, cikti: (s) => stdout.writeln(s));
   try {
     y.calistir(ir['govde'] as List);

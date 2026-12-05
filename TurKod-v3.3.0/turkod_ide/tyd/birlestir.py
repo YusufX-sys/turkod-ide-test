@@ -21,7 +21,8 @@ from .agac import Dugum
 from . import kopru as KOPRU
 
 # Hedef → köprüde aranan kendi karşılığı (yoksa yalnızca tyd yedeği)
-YERLI = {"oyun": "godot", "javascript": "javascript", "dart": "dart", "exe": None, "ara": None}
+YERLI = {"oyun": "godot", "javascript": "javascript", "dart": "dart", "exe": "dart", "ara": None, "oynatıcı": None,
+         "web": "javascript"}
 
 
 class BirlestirmeHatasi(ValueError):
@@ -86,12 +87,13 @@ class _Birlestirici:
         finally:
             self.zincir.pop()
         for d in agac.deyimler:
-            if d.tur in ("Pencere", "Tema", "Stil", "OgeTanim"):
-                raise BirlestirmeHatasi(f"{ad}: kullan ile gelen kitaplıkta pencere, tema, stil ve "
-                                        f"öğe şimdilik yalnızca Python'la çalışır.")
-        if bilgi.alanlar:
-            raise BirlestirmeHatasi(f"{ad}: yapay zekâ, hazır kitaplık ya da Python kapısı kullanan "
-                                    f"kitaplık yalnızca Python'la çalışır.")
+            if d.tur == "Pencere":
+                raise BirlestirmeHatasi(f"{ad}: kullan ile gelen kitaplıkta pencere olamaz; pencereyi "
+                                        f"programın kendisine yazın (kitaplıkta öğe, stil ve tema olur).")
+        for _a, d in bilgi.alanlar:
+            if not dartta_alan(d, self.hedef):
+                raise BirlestirmeHatasi(f"{ad}: yapay zekâ, Python kapısı ya da \"{d.alan_adi or d.python}\" "
+                                        f"kitaplığını kullanan kitaplık burada yalnızca Python'la çalışır.")
         return agac, bilgi
 
     # ----------------------------------------------------------- birleştirme
@@ -118,7 +120,7 @@ class _Birlestirici:
             stiller={a: esle(d) for a, d in bilgi.stiller.items()},
             ogeler={a: esle(d) for a, d in bilgi.ogeler.items()},
             pencereler=[esle(d) for d in bilgi.pencereler],
-            moduller=[], kopruler=list(bilgi.kopruler),
+            moduller=[], kopruler=list(bilgi.kopruler), alanlar=list(bilgi.alanlar),
             kopru_dugumleri={kimlik(k): v for k, v in bilgi.kopru_dugumleri.items()})
         deyimler: List[Dugum] = []
         kitapliklar: Dict[str, Set[str]] = {}       # takma ad → kitaplığın dışarıya açık adları
@@ -159,16 +161,23 @@ class _Birlestirici:
         """Kitaplığın en üst düzey adlarını `takma.ad` yapar ve programın bilgisine ekler."""
         self.agaclar.append(k_agac)
         ust = (set(k_bilgi.islevler) | set(k_bilgi.program_degerleri) | set(k_bilgi.hesaplananlar)
-               | {m[0] for m in k_bilgi.moduller})
+               | {m[0] for m in k_bilgi.moduller} | set(k_bilgi.ogeler) | set(k_bilgi.stiller)
+               | {a for a, _d in k_bilgi.alanlar})
         on = takma + "."
 
         def cevir(d: Dugum, yereller: Set[str]):
             if d.tur == "Ad" and d.ad in ust and d.ad not in yereller:
                 d.alan = dict(d.alan, ad=on + d.ad)
+            if d.tur == "OgeCagri" and d.ad in k_bilgi.ogeler:
+                d.alan = dict(d.alan, ad=on + d.ad)
+            if d.tur == "Ayar" and d.ad == "stil" and d.sabit in k_bilgi.stiller:
+                d.alan = dict(d.alan, sabit=on + d.sabit)
             if d.tur == "Her" and d.degisken in ust and d.degisken not in yereller:
                 d.alan = dict(d.alan, degisken=on + d.degisken)
             if d.tur == "Kullan" and (d.takma or "") in ust:
                 d.alan = dict(d.alan, takma=on + d.takma)
+            if d.tur == "KullanAlan" and (d.takma or d.alan_adi) in ust:
+                d.alan = dict(d.alan, takma=on + (d.takma or d.alan_adi))
             for c in _cocuk_dugumler(d):
                 cevir(c, yereller)
 
@@ -185,6 +194,16 @@ class _Birlestirici:
             elif d.tur == "Hesapla":
                 cevir(d.deger, set())
                 d.alan = dict(d.alan, ad=on + d.ad)
+            elif d.tur == "OgeTanim":
+                cevir(d.govde, {g.ad for g in d.girdiler})
+                for g in d.girdiler:
+                    if g.varsayilan is not None:
+                        cevir(g.varsayilan, set())
+                d.alan = dict(d.alan, ad=on + d.ad)
+            elif d.tur == "Stil":
+                for a in d.ayarlar:
+                    cevir(a, set())
+                d.alan = dict(d.alan, ad=on + d.ad)
             elif d.tur == "Kullan":
                 if d.takma is None:            # köprünün kendi adı: takma olarak yazılır
                     k = k_bilgi.kopruler[k_bilgi.kopru_dugumleri[id(d)]]
@@ -198,12 +217,18 @@ class _Birlestirici:
         for ad in k_bilgi.hesaplananlar:
             yeni.hesaplananlar[on + ad] = k_bilgi.hesaplananlar[ad]
         yeni.program_degerleri |= {on + a for a in k_bilgi.program_degerleri}
+        for ad in k_bilgi.ogeler:
+            yeni.ogeler[on + ad] = k_bilgi.ogeler[ad]
+        for ad in k_bilgi.stiller:
+            yeni.stiller[on + ad] = k_bilgi.stiller[ad]
         kayma = len(yeni.kopruler)
         yeni.kopruler += k_bilgi.kopruler
         for anahtar, sira in k_bilgi.kopru_dugumleri.items():
             yeni.kopru_dugumleri[anahtar] = sira + kayma
         for ad, dosya, d in k_bilgi.moduller:
             yeni.moduller.append((on + ad, dosya, d))
+        for ad, d in k_bilgi.alanlar:
+            yeni.alanlar.append((on + ad, d))
         self.agaclar += getattr(k_bilgi, "birlesik_agaclar", [])
         return ust
 
@@ -260,10 +285,26 @@ def birlestir(agac: Dugum, bilgi, hedef: str):
     return sonuc
 
 
+# Dart karşılığı olan hazır kitaplıklar (tyd_oynatici/lib/hazir_kitapliklar.dart) ve bunların
+# çalıştığı hedefler: EXE ve TYD oynatıcı (masaüstü). Canlı önizleme ("ara") bunları kendiliğinden
+# çalıştırmaz (her tuşta dosya silmek, beklemek olmasın); web sayfasında dosya kitaplığı olamaz.
+DART_ALANLARI = ("dosya", "tarih")
+DART_ALAN_HEDEFLERI = ("exe", "oynatıcı")
+
+
+def dartta_alan(d: Dugum, hedef: str) -> bool:
+    """`kullan <alan>` bu hedefte Python'suz çalışır mı?"""
+    if d.python is not None:
+        return False
+    if d.alan_adi in _oyun_alanlari():
+        return True
+    return d.alan_adi in DART_ALANLARI and hedef in DART_ALAN_HEDEFLERI
+
+
 def python_gerekir(agac: Dugum, bilgi, hedef: str = "ara") -> bool:
-    """Program bu hedefte Python'suz çalışamıyor mu? (yapay zekâ, hazır kitaplık, Python kapısı,
-    yalnızca Python karşılığı olan köprü ...)"""
-    if any(d.alan_adi not in _oyun_alanlari() for _a, d in bilgi.alanlar):
+    """Program bu hedefte Python'suz çalışamıyor mu? (yapay zekâ, internet, veritabanı, Python
+    kapısı, yalnızca Python karşılığı olan köprü ...)"""
+    if any(not dartta_alan(d, hedef) for _a, d in bilgi.alanlar):
         return True
     try:
         birlestir(agac, bilgi, hedef)

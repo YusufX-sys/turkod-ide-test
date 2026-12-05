@@ -133,6 +133,8 @@ def _girdileri_coz(metin: str, hatalar, satir_no) -> Optional[List[Girdi]]:
             return None
         girdiler.append(Girdi(ad, tur or "herhangi", isaret == "?", isaret == "...", yabanci or ad,
                               yalniz_adli))
+        if isaret == "...":
+            yalniz_adli = True             # sınırsız girdiden sonrakiler yalnızca adıyla verilir
     sira = [0 if not (g.secimli or g.coklu) else 1 if g.secimli else 2
             for g in girdiler if not g.yalniz_adli]
     if sira != sorted(sira) or sira.count(2) > 1:

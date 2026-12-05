@@ -159,6 +159,34 @@ function beklenen(enAz, enCok) {
   return `${enAz} ile ${enCok} arası`;
 }
 
+/** Paketten çağrıda adlı girdiler: son girdi düz bir nesneyse ve anahtarlarının hepsi bu komutun
+ * girdi adlarıysa ({ sınır: 30 } ya da { sinir: 30 }) adlı girdi sayılır ve sıraya dizilir.
+ * adlar: [[türkçe, ascii], ...]; zorunlu: verilmesi gereken ilk girdilerin sayısı. */
+export function adliGirdiler(komut, a, adlar, zorunlu) {
+  const son = a.length ? a[a.length - 1] : undefined;
+  if (son === null || typeof son !== "object" || Object.getPrototypeOf(son) !== Object.prototype ||
+      a.length - 1 >= adlar.length) {
+    return a;
+  }
+  const sira = (k) => adlar.findIndex((x) => x.includes(k));
+  const anahtarlar = Object.keys(son);
+  if (!anahtarlar.length || anahtarlar.some((k) => sira(k) < a.length - 1)) return a;
+  const dizi = a.slice(0, -1);
+  for (const k of anahtarlar) {
+    const i = sira(k);
+    while (dizi.length <= i) dizi.push(YOK);
+    dizi[i] = son[k];
+  }
+  for (let i = 0; i < Math.min(zorunlu, dizi.length); i++) {
+    if (dizi[i] === YOK) throw new TydHata(`"${komut}" için "${adlar[i][0]}" girdisi verilmedi.`);
+  }
+  if (dizi.length < zorunlu) {
+    throw new TydHata(`"${komut}" için "${adlar[dizi.length][0]}" girdisi verilmedi.`);
+  }
+  while (dizi.length && dizi[dizi.length - 1] === YOK) dizi.pop();
+  return dizi;
+}
+
 export function girdiSayisi(ad, enAz, enCok, n) {
   if (n < enAz || (enCok !== null && n > enCok)) {
     throw new TydHata(`"${ad}" ${beklenen(enAz, enCok)} girdi alıyor, burada ${n} verildi.`);
@@ -234,6 +262,11 @@ function kopruDonus(d, tur, k) {
 function kopruUye(nesne, ad) {
   const u = nesne.uyeler[ad];
   const [yabanci, cesit, , , tur] = u || [ad, null, null, null, "herhangi"];
+  if (yabanci.endsWith(".new")) {                  // Sınıf.new: yeni nesne kurar (new Sınıf(...))
+    const [, sinif] = kopruYol(nesne.n, yabanci.slice(0, -4));
+    if (typeof sinif !== "function") throw new TydHata(`"${ad}" köprüde var ama pakette "${yabanci}" bulunamadı.`);
+    return (...a) => kopruDonus(new sinif(...a.map(kopruCoz)), tur, nesne.kopru);
+  }
   const [ust, d] = kopruYol(nesne.n, yabanci);
   if (d === undefined) {
     throw new TydHata(u ? `"${ad}" köprüde var ama pakette "${yabanci}" bulunamadı; paketin sürümü farklı olabilir.`

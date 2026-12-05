@@ -78,3 +78,24 @@ Türkçe adların yanında ASCII takma adları da verilir (ç→c ...), başka �
   bağımlılığı; Dart `import ... as _paketN` + her üye için dinamik çağrı işlevi (`TydKopruNesne`),
   pubspec bağımlılığı. EXE'de Dart paketleri bağlanmaz (oynatıcı şablonunun bağımlılıkları sabit):
   orada `tyd` yedeği çalışır.
+
+## 4. Eksiklerin kapatılması (2026-12-05, ikinci tur)
+
+- EXE'de Dart paketleri artık bağlanıyor: `exe_bagimliliklari` pubspec'e eklenir, `dart pub get`
+  çalışır (yukarıdaki "EXE'de Dart paketleri bağlanmaz" notu geçersiz). Web sayfasında köprünün
+  javascript karşılığı: index.html paketleri `import()` ile `window.__tydPaketler`'e yükler
+  (npm adı → esm.sh), `tyd_oynatici/lib/web_kopru.dart` Türkçe adları bağlar.
+- Kitaplıkta öğe, stil, tema (pencere olamaz): `kit.Kart(...)`, `stil kit.başlık`.
+- Hazır kitaplıklar Dart'ta: `tyd_oynatici/lib/hazir_kitapliklar.dart` (`dosya`, `tarih`; Python'la
+  aynı çıktı ve hata iletileri). `birlestir.DART_ALANLARI` / `dartta_alan(d, hedef)`: yalnızca `exe`
+  ve `oynatıcı` hedeflerinde; önizleme (`ara`) kendiliğinden çalıştırmaz, web'de dosya yok.
+  Yorumlayıcıda `TydNesne`, `tydAlanlar`, `tydCagirAdli` (hazır kitaplık komutlarına adlı girdi).
+  `internet` (Dart HTTP'si eşzamansız) ve `veritabanı` (sqlite3 pub paketi gerekir) Python'da kaldı.
+- Köprü çıkarma: sözlük genişledi, edatlı kalıplar (-e/-den hâli, `…By…` → `…e_göre_…`; yumuşayan
+  sözcükler çevrilmez). TypeScript: generic sınırı, aşırı yükleme birleştirme, statik üyeler
+  (`Sınıf.üye`), get/set, enum, `type` takma adı, `const f: (x) => y`, çağrı imzalı nesne,
+  `typeof f`; dışa açık olmayan ve birleşen arayüzler tek tür. 393 gerçek .d.ts ve 35 Python
+  modülünde hatasız.
+- Paketler: adlı girdiler (npm: son girdi nesne, `T.adliGirdiler`; Dart: seçimliler adlı), npm
+  varsayılan nesnesi (hesapla getter, değer setter), Dart setter. `--lisans MIT --yazar --adres
+  --paketle`: CHANGELOG/LICENSE, wheel, `npm pack`, `dart pub publish --dry-run`. Yayımlamaz.

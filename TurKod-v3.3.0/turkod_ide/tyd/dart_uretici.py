@@ -48,6 +48,15 @@ class DartUretici:
                 if "dart" in k.hedefler:
                     self.kopruler[d.takma or k.ad] = k
 
+    @staticmethod
+    def alan_var(d: Dugum) -> bool:
+        """Hazır kitaplığın Dart karşılığı var mı (hazir_kitapliklar.dart: dosya, tarih)?"""
+        from .birlestir import dartta_alan
+        return dartta_alan(d, "exe")
+
+    def alanlar(self) -> List[str]:
+        return [a for a, d in self.b.alanlar if self.alan_var(d)]
+
     def kopru(self, d: Dugum):
         if d.tur == "Uye" and d.nesne.tur == "Ad" and d.nesne.ad in self.kopruler                 and not self.yerel_mi(d.nesne.ad):
             k = self.kopruler[d.nesne.ad]
@@ -115,7 +124,10 @@ class DartUretici:
                                      f"adıyla verilemiyor; girdileri sırayla yazın.")
                 return f"tydCagir({self.ifade(h)}, [{', '.join(parcalar)}])"
             if d.adli and not komut:
-                raise ValueError("Adlı girdiler EXE'de yalnızca kendi komutlarında kullanılabilir.")
+                # Hazır kitaplık komutları (tarih.oluştur(..., saat: 14)): çalışırken adlar sıraya dizilir.
+                arg = ", ".join(self.ifade(a) for a in d.argumanlar)
+                adli = ", ".join(f"{dart_yazi(ab.metin)}: {self.ifade(a)}" for ab, a in d.adli)
+                return f"tydCagirAdli({self.ifade(h)}, [{arg}], {{{adli}}})"
             if komut:
                 f = self.b.islevler[h.ad]
                 parcalar = [self.ifade(a) for a in d.argumanlar]
@@ -149,7 +161,7 @@ class DartUretici:
         on = f"{i}tydSatir = {satir};"
         if t == "Atama":
             h = d.hedef
-            if h.tur == "Uye" and self.kopruler:
+            if h.tur == "Uye" and (self.kopruler or self.alanlar()):
                 return [on, f"{i}tydKopruAta({self.ifade(h.nesne)}, {dart_yazi(h.ad)}, "
                             f"{self.ifade(d.deger)});"]
             if h.tur != "Ad":
@@ -201,6 +213,8 @@ class DartUretici:
         if t == "Kullan":
             raise ValueError("Bu köprü EXE'de çalışmıyor; köprüye TYD ile yazılmış bir yedek "
                              "ekleyin: tyd \"yedek.tyd\"")
+        if t == "KullanAlan" and self.alan_var(d):
+            return [f"{i}v_{_kodla(d.takma or d.alan_adi)} = tydAlanAc({dart_yazi(d.alan_adi)});"]
         if t == "KullanAlan":
             raise ValueError("Yapay zekâ, hazır kitaplık ve Python kapısı kullanan programlar EXE'ye henüz "
                              "dönüştürülemiyor.")
@@ -366,8 +380,15 @@ class DartUretici:
                     "import 'cizici.dart';"]
         else:
             out.append("import 'dart:ffi';")
-        out += ["import 'yorumlayici.dart';", ""]
-        for ad in sorted(self.b.program_degerleri | self.b.baglar):
+        out += ["import 'yorumlayici.dart';"]
+        if self.alanlar():
+            out.append("import 'hazir_kitapliklar.dart';")
+        for n, k in enumerate(self.kopruler.values()):
+            out.append(f"import {dart_yazi(k.hedefler['dart'])} as _paket{n};")
+        out.append("")
+        for n, (ad, k) in enumerate(self.kopruler.items()):
+            out += self._kopru_tanimi(n, ad, k)
+        for ad in sorted(self.b.program_degerleri | self.b.baglar | set(self.alanlar())):
             out.append(f"Object? v_{_kodla(ad)};")
         out.append("")
         for d in deyimler:
@@ -380,7 +401,8 @@ class DartUretici:
                            f"{self.ayar_haritasi(d.ayarlar)};")
             elif d.tur == "OgeTanim":
                 out += self.oge_tanimi(d)
-        out += ["", "void _program() {"] + self.govde(deyimler, 1) + ["}", ""]
+        kur = ["  tydHazirKitapliklariKur();"] if self.alanlar() else []
+        out += ["", "void _program() {"] + kur + self.govde(deyimler, 1) + ["}", ""]
         if pencereli:
             out += self._ekran_sinifi() + _PENCERELI_MAIN.splitlines()
         else:
@@ -532,6 +554,25 @@ void main() {
     ),
   ));
 }"""
+
+
+def dart_bagimliliklari(kopruler) -> List[str]:
+    """Köprülerin dart karşılıklarından pubspec bağımlılıkları: package:ad/... → ad."""
+    sonuc = []
+    for k in kopruler:
+        hedef = k.hedefler.get("dart", "")
+        if hedef.startswith("package:"):
+            p = hedef[len("package:"):].split("/")[0]
+            if p and p not in sonuc:
+                sonuc.append(p)
+    return sonuc
+
+
+def exe_bagimliliklari(agac: Dugum, bilgi: Bilgi) -> List[str]:
+    """EXE'nin (darta) kullandığı Dart paketleri."""
+    from .birlestir import birlestir
+    agac, bilgi = birlestir(agac, bilgi, "exe")
+    return dart_bagimliliklari(DartUretici(agac, bilgi).kopruler.values())
 
 
 def darta(agac: Dugum, bilgi: Bilgi, sonda_bekle: bool = False) -> str:

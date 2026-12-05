@@ -441,6 +441,8 @@ SAYFALAR = [
         ]),
         ("kutu", "gorev", "Bir oyun puanını veritabanına kaydet; program her açılışta rekoru yazsın, "
                           "yeni puan daha büyükse rekoru güncellesin."),
+        ("kutu", "bilgi", "**Büyükler için:** `dosya` ve `tarih` pencereli programlarda ve EXE'de Python "
+                          "olmadan da çalışır; `internet`, `veritabanı` ve yapay zekâ Python'la çalışır."),
     ]),
     # ------------------------------------------------------------------ 18
     ("Yapay zekâ", "Öğrenen ve konuşan programlar", [
@@ -580,8 +582,8 @@ SAYFALAR = [
     ]),
     ("Kitaplığını dünyayla paylaş", "Bir kez yaz, her yerde kullan", [
         ("paragraf", "Güzel komutlar yazdın mı? Onları bir **kitaplık** dosyasına koy, başka programların da "
-                     "kullansın. Kitaplıkta en üstte yalnızca komutlar ve değerler olur; komutun üstündeki "
-                     "`--` notu onun açıklaması olur."),
+                     "kullansın. Kitaplığa komutlar, değerler, hatta kendi öğelerin ve stillerin girer "
+                     "(`hesap.Kart(...)` diye kullanılır). Komutun üstündeki `--` notu onun açıklaması olur."),
         ("kod", "hesap.tyd", [
             "-- İki sayının ortalaması",
             "komut ortalama(a: sayı, b: sayı):",
@@ -597,7 +599,9 @@ SAYFALAR = [
         ]),
         ("paragraf", "`--dil javascript` bir npm paketi, `--dil dart` bir Dart paketi yapar. Türkçe harf "
                      "yazamayanlar için adların bir de harfsiz hâli olur: `sayıları_topla` ile birlikte "
-                     "`sayilari_topla` da çalışır."),
+                     "`sayilari_topla` da çalışır. Paketini herkese açmaya hazır mısın? `--lisans MIT "
+                     "--paketle` ekle: TürKod paketi yayına hazırlar, yayımlama düğmesine bir büyüğünle "
+                     "birlikte sen basarsın."),
         ("kutu", "bilgi", "**Büyükler için:** Köprüye hedef başına karşılık yazılabilir: `python`, "
                           "`javascript` (npm paketi), `dart` (Dart paketi), `godot` (oyun) ve "
                           "`tyd \"yedek.tyd\"`. Bir yerde karşılık yoksa TYD ile yazılmış yedek çalışır; "
@@ -623,8 +627,8 @@ SAYFALAR = [
                           "oynatıcısında çalışır (Flutter). EXE'ye dönüştürmek için bilgisayarda Flutter SDK "
                           "kurulu olmalıdır; yoksa program oynatıcıyla birlikte paylaşılabilir bir klasöre "
                           "konur. Penceresiz programlar tek dosyalık bir uygulama olur. `kullan` ile gelen TYD "
-                          "dosyaları programın içine katılır. Yapay zekâ, hazır kitaplık, Python kapısı ya da "
-                          "TürKod dosyası kullanan programlar Python'la paketlenir; pencereliyse yanına oynatıcı "
+                          "dosyaları programın içine katılır. Yapay zekâ, internet, veritabanı, Python kapısı ya "
+                          "da TürKod dosyası kullanan programlar Python'la paketlenir; pencereliyse yanına oynatıcı "
                           "konur. Web sayfasına yalnızca Python gerektirmeyen programlar dönüştürülür."),
         ("kodi", "TYD ile yaptığın ilk pencereyi bana da göster olur mu? Tebrikler, artık iki dil biliyorsun!"),
     ]),

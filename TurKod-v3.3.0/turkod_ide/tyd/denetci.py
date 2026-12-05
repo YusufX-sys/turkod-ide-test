@@ -367,7 +367,13 @@ class Denetci:
                 self.dongu = eski
             elif t == "OgeCagri":
                 tanim = self.b.ogeler.get(d.ad)
-                if tanim is None:
+                if tanim is None and self.kitapliktan_mi(d.ad):
+                    # kit.Kart(...): öğe kullan ile gelen TYD kitaplığında (orada denetlenir)
+                    for a in d.cagri.argumanlar:
+                        self.ifade(a, kapsam)
+                    for _ab, a in (d.cagri.adli or []):
+                        self.ifade(a, kapsam)
+                elif tanim is None:
                     o = oner(d.ad, list(self.b.ogeler) + list(AS.OGELER))
                     if d.ad in self.b.islevler:
                         self.tesh("TYD0520", d.ad_b, ad=d.ad)
@@ -451,6 +457,8 @@ class Denetci:
                 continue
             secenekler = {"renk": AS.RENKLER, "hiza": AS.HIZALAR, "dikey": AS.DIKEYLER}.get(tur)
             if tur == "stil":
+                if a.sabit is not None and self.kitapliktan_mi(a.sabit):
+                    continue                  # stil: kit.başlık (kitaplıkta denetlenir)
                 if a.sabit is None or a.sabit not in self.b.stiller:
                     ad = a.sabit or "?"
                     o = oner(ad, sorted(self.b.stiller))
@@ -553,6 +561,13 @@ class Denetci:
         self.b.moduller.append((ad, dosya, d))
         self.program.turler[ad] = tip
         self.b.tanim_satiri.setdefault(ad, d.cocuklar[0].satir)
+
+    def kitapliktan_mi(self, ad: str) -> bool:
+        """kit.ad: kit, kullan ile gelen bir TYD kitaplığı mı?"""
+        if "." not in ad:
+            return False
+        on = ad.split(".")[0]
+        return any(m[0] == on and m[1].lower().endswith(".tyd") for m in self.b.moduller)
 
     def kullan_alan(self, d):
         """kullan yapay_zekâ [olarak yz] | kullan python "modül" [olarak ad]"""

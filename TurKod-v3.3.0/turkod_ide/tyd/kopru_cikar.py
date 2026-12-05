@@ -48,12 +48,67 @@ def _ad_cevir(sozcuk: str) -> Optional[str]:
     return None
 
 
+_SESLI = "aıoueiöü"
+
+
+def _son_sesli(sozcuk: str) -> Optional[str]:
+    return next((c for c in reversed(sozcuk) if c in _SESLI), None)
+
+
+def _yonelme(sozcuk: str) -> Optional[str]:
+    """-e hâli (listeye, yazıya, ada). Sonu k/p/t/ç ile biten sözcükler yumuşayabildiği için
+    (kimlik → kimliğe) çevrilmez: yanlış ek, İngilizce addan kötüdür."""
+    s = _son_sesli(sozcuk)
+    if s is None or sozcuk[-1] in "kptç":
+        return None
+    ek = "a" if s in "aıou" else "e"
+    return sozcuk + ("y" + ek if sozcuk[-1] in _SESLI else ek)
+
+
+def _ayrilma(sozcuk: str) -> Optional[str]:
+    """-den hâli (jsondan, metinden, listeden)."""
+    s = _son_sesli(sozcuk)
+    if s is None:
+        return None
+    sert = sozcuk[-1] in "çfhkpsşt"
+    return sozcuk + ("t" if sert else "d") + ("an" if s in "aıou" else "en")
+
+
+def _adlar(parcalar: List[str]) -> Optional[List[str]]:
+    sonuc = [_ad_cevir(p) for p in parcalar]
+    return None if not sonuc or None in sonuc else sonuc
+
+
+def _edatli(parcalar: List[str], fiil_olabilir: bool) -> Optional[str]:
+    """Edatlı kalıplar: toArray → diziye, fromJson → jsondan, sortByName → ada_göre_sırala."""
+    if parcalar[0] == "to" and len(parcalar) > 1:
+        a = _adlar(parcalar[1:])
+        son = _yonelme(a[-1]) if a else None
+        return "_".join(a[:-1] + [son]) if son else None
+    if parcalar[0] == "from" and len(parcalar) > 1:
+        a = _adlar(parcalar[1:])
+        son = _ayrilma(a[-1]) if a else None
+        return "_".join(a[:-1] + [son]) if son else None
+    if fiil_olabilir and parcalar[0] in S.FIILLER and parcalar.count("by") == 1:
+        i = parcalar.index("by")
+        once, sonra = _adlar(parcalar[1:i]) if i > 1 else [], _adlar(parcalar[i + 1:])
+        son = _yonelme(sonra[-1]) if sonra else None
+        if once is None or not son:
+            return None
+        return "_".join(sonra[:-1] + [son, "göre"] + once + [S.FIILLER[parcalar[0]]])
+    return None
+
+
 def sozlukle_cevir(ad: str, fiil_olabilir: bool = True) -> Optional[str]:
     """Sözcük sözcük çeviri; bir sözcük bile bilinmiyorsa None."""
     if ad.lower() in S.KALIPLAR:
         return S.KALIPLAR[ad.lower()]
     parcalar = sozcuklere_bol(ad)
-    if not parcalar or any(p in S.EDATLAR for p in parcalar) or any(p.isdigit() for p in parcalar):
+    if any(p.isdigit() for p in parcalar):
+        return None
+    if parcalar and any(p in S.EDATLAR for p in parcalar):
+        return _edatli(parcalar, fiil_olabilir)
+    if not parcalar:
         return None
     if parcalar[0] in ("is", "has") and len(parcalar) > 1:
         govde = [_ad_cevir(p) for p in parcalar[1:]]
@@ -63,7 +118,10 @@ def sozlukle_cevir(ad: str, fiil_olabilir: bool = True) -> Optional[str]:
             return "_".join(govde) + "_var_mı"
         return "_".join(govde) + "_" + _soru_eki(govde[-1])
     if len(parcalar) == 1:
-        return _ad_cevir(parcalar[0]) or (S.FIILLER.get(parcalar[0]) if fiil_olabilir else None)
+        # Komutun adı fiil olabilir (start → başlat, map → eşle); değer ve tür adı addır.
+        if fiil_olabilir and parcalar[0] in S.FIILLER:
+            return S.FIILLER[parcalar[0]]
+        return _ad_cevir(parcalar[0])
     if fiil_olabilir and parcalar[0] in S.FIILLER:
         geri = [_ad_cevir(p) for p in parcalar[1:]]
         if None in geri:
@@ -83,6 +141,14 @@ def _gecerli_ad(ad: Optional[str]) -> bool:
     return bool(ad) and re.fullmatch(r"[^\W\d]\w*", ad) is not None
 
 
+def _gecerli_yap(ad: str) -> str:
+    """Çevrilemeyen yabancı adı TYD'de geçerli ada çevirir ($ZodType → ZodType, 2d → a_2d)."""
+    if _gecerli_ad(ad):
+        return ad
+    temiz = re.sub(r"\W", "", ad)
+    return temiz if _gecerli_ad(temiz) else "a_" + (temiz or "ad")
+
+
 class _Adlandirici:
     """Bir köprüdeki Türkçe adları dağıtır (aynı ad iki kez verilmez)."""
 
@@ -97,8 +163,11 @@ class _Adlandirici:
         if not _gecerli_ad(aday):
             aday = sozlukle_cevir(yabanci, fiil_olabilir)
         if not _gecerli_ad(aday) or aday in kume or aday in TEMEL_TURLER:
-            kume.add(yabanci)
-            return yabanci, False
+            ad = _gecerli_yap(yabanci)
+            while ad in kume and ad != yabanci:
+                ad += "_"
+            kume.add(ad)
+            return ad, False
         kume.add(aday)
         return aday, True
 
@@ -210,7 +279,7 @@ def python_koprusu(modul_adi: str) -> str:
     for a in adlar:
         n = getattr(modul, a, None)
         if isinstance(n, type) and bu_modulun(n) and not issubclass(n, BaseException):
-            tr, _ = adlandirici.ad(a)
+            tr, _ = adlandirici.ad(a, fiil_olabilir=False)
             tr = _buyuk_bas(tr) if tr != a else tr
             siniflar[n] = tr
             sinif_adlari.append((a, n, tr))
@@ -232,7 +301,8 @@ def python_koprusu(modul_adi: str) -> str:
         elif isinstance(n, (bool, int, float, str)):
             tr, cevrildi = adlandirici.ad(a, fiil_olabilir=False)
             esle = f" = {a}" if tr != a else ""
-            satir = f"değer {tr}: {_PY_TURLER[type(n)]}{esle}"
+            tur = "mantık" if isinstance(n, bool) else "yazı" if isinstance(n, str) else "sayı"
+            satir = f"değer {tr}: {tur}{esle}"
         else:
             continue
         if not cevrildi:
@@ -271,26 +341,7 @@ def python_koprusu(modul_adi: str) -> str:
 # ------------------------------------------------------------------ TypeScript (.d.ts)
 _TS_TURLER = {"number": "sayı", "bigint": "sayı", "string": "yazı", "boolean": "mantık",
               "void": "yok", "undefined": "yok", "null": "yok", "never": "yok"}
-
-
-def _ts_turu(metin: str, turler: Dict[str, str]) -> str:
-    t = (metin or "").strip()
-    if not t:
-        return "herhangi"
-    if t.endswith("[]") or t.startswith(("Array<", "ReadonlyArray<")) or t.startswith("["):
-        return "liste"
-    secenekler = [p.strip() for p in t.split("|")]
-    secenekler = [p for p in secenekler if p not in ("undefined", "null")] or secenekler
-    if len(secenekler) > 1:
-        sonuc = {_ts_turu(p, turler) for p in secenekler}
-        return sonuc.pop() if len(sonuc) == 1 else "herhangi"
-    t = secenekler[0]
-    if t.startswith('"') or t.startswith("'"):
-        return "yazı"
-    if re.fullmatch(r"-?\d+(\.\d+)?", t):
-        return "sayı"
-    kok = t.split("<")[0].strip()
-    return _TS_TURLER.get(kok) or turler.get(kok) or "herhangi"
+_TS_AD = r"[A-Za-z_$][\w$]*"
 
 
 def _ts_temizle(metin: str) -> str:
@@ -299,101 +350,287 @@ def _ts_temizle(metin: str) -> str:
 
 
 def _parantez_sonu(metin: str, bas: int, ac="(", kapa=")") -> int:
+    """metin[bas] açılış işaretinin kapanışı (=> içindeki > sayılmaz)."""
     derinlik = 0
     for i in range(bas, len(metin)):
         if metin[i] == ac:
             derinlik += 1
-        elif metin[i] == kapa:
+        elif metin[i] == kapa and not (kapa == ">" and i > 0 and metin[i - 1] == "="):
             derinlik -= 1
             if derinlik == 0:
                 return i
     return len(metin) - 1
 
 
-def _ts_bol(metin: str) -> List[str]:
-    """Virgülle ayırır (iç içe <>, (), {}, [] içindekiler bölünmez)."""
-    parcalar, derinlik, bas = [], 0, 0
-    for i, c in enumerate(metin):
-        if c in "<({[":
+def _ts_ust_bol(metin: str, ayrac: str) -> List[str]:
+    """Yalnızca en üst düzeyde böler: <>, (), {}, [] ve tırnak içindekiler bölünmez."""
+    parcalar, derinlik, bas, tirnak, i = [], 0, 0, None, 0
+    while i < len(metin):
+        c = metin[i]
+        if tirnak:
+            if c == "\\":
+                i += 1
+            elif c == tirnak:
+                tirnak = None
+        elif c in "\"'`":
+            tirnak = c
+        elif c in "<({[":
             derinlik += 1
-        elif c in ">)}]":
+        elif c in ">)}]" and not (c == ">" and i > 0 and metin[i - 1] == "="):
             derinlik -= 1
-        elif c == "," and derinlik == 0:
+        elif c == ayrac and derinlik == 0:
             parcalar.append(metin[bas:i])
             bas = i + 1
-    if metin[bas:].strip():
-        parcalar.append(metin[bas:])
+        i += 1
+    parcalar.append(metin[bas:])
     return [p.strip() for p in parcalar if p.strip()]
 
 
-def _ts_girdiler(metin, turler, adlandirici, kapsam):
+def _ts_bol(metin: str) -> List[str]:
+    return _ts_ust_bol(metin, ",")
+
+
+def _ts_turu(metin: str, turler: Dict[str, str], generik: Optional[Dict[str, str]] = None) -> str:
+    t = (metin or "").strip()
+    if not t:
+        return "herhangi"
+    while t.startswith("(") and _parantez_sonu(t, 0) == len(t) - 1:
+        t = t[1:-1].strip()                                 # (A | B)
+    secenekler = [p.lstrip("|").strip() for p in _ts_ust_bol(t.lstrip("|"), "|")]
+    secenekler = [p for p in secenekler if p not in ("undefined", "null")] or secenekler
+    if len(secenekler) > 1:
+        sonuc = {_ts_turu(p, turler, generik) for p in secenekler}
+        return sonuc.pop() if len(sonuc) == 1 else "herhangi"
+    t = secenekler[0] if secenekler else ""
+    if t.startswith("readonly "):
+        return _ts_turu(t[9:], turler, generik)
+    if t.startswith(("(", "new ")) or "=>" in t:
+        return "herhangi"                                   # işlev türü
+    if t.endswith("[]") or t.startswith(("Array<", "ReadonlyArray<", "[")):
+        return "liste"
+    if t[:1] in "\"'`":
+        return "yazı"
+    if re.fullmatch(r"-?\d+(\.\d+)?", t):
+        return "sayı"
+    if t in ("true", "false"):
+        return "mantık"
+    kok = t.split("<")[0].strip()
+    if generik and kok in generik:
+        return generik[kok]
+    return _TS_TURLER.get(kok) or turler.get(kok) or "herhangi"
+
+
+def _ts_generik(metin: str, turler, ust: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """<T extends string, U = number> → {"T": "yazı", "U": "herhangi"}: tür değişkeni sınırının
+    türünü alır (sınırsızsa herhangi)."""
+    g = dict(ust or {})
+    for p in _ts_bol(metin):
+        m = re.match(rf"^(?:const\s+|in\s+|out\s+)*({_TS_AD})(?:\s+extends\s+(.+?))?(?:\s*=(?!>)\s*(.+))?$",
+                     p, re.S)
+        if m:
+            g[m.group(1)] = _ts_turu(m.group(2), turler, g) if m.group(2) else "herhangi"
+    return g
+
+
+def _bosluk_gec(metin: str, i: int) -> int:
+    while i < len(metin) and metin[i].isspace():
+        i += 1
+    return i
+
+
+def _ts_tur_sonu(metin: str, bas: int) -> int:
+    """metin[bas:] bir tür yazısı: en üst düzeyde ; ya da satır sonu (sonraki satır | ile
+    sürmüyorsa) ya da kapanan bir parantezde biter."""
+    derinlik, tirnak, i = 0, None, bas
+    while i < len(metin):
+        c = metin[i]
+        if tirnak:
+            if c == "\\":
+                i += 1
+            elif c == tirnak:
+                tirnak = None
+        elif c in "\"'`":
+            tirnak = c
+        elif c in "<({[":
+            derinlik += 1
+        elif c in ">)}]" and not (c == ">" and metin[i - 1] == "="):
+            derinlik -= 1
+            if derinlik < 0:
+                return i
+        elif derinlik == 0 and c in ";,":
+            return i
+        elif derinlik == 0 and c == "\n":
+            j = _bosluk_gec(metin, i)
+            if not metin[j:j + 1] in ("|", "&"):
+                return i
+        i += 1
+    return i
+
+
+def _ts_imza(metin: str, bas: int, turler, generik):
+    """metin[bas:] adın hemen arkası: [<T ...>] (girdiler) [: dönüş].
+    Döndürür: (generik, girdi metni, dönüş metni, bitiş) ya da None."""
+    i = _bosluk_gec(metin, bas)
+    if metin[i:i + 1] == "<":
+        kapa = _parantez_sonu(metin, i, "<", ">")
+        generik = _ts_generik(metin[i + 1:kapa], turler, generik)
+        i = _bosluk_gec(metin, kapa + 1)
+    if metin[i:i + 1] != "(":
+        return None
+    kapa = _parantez_sonu(metin, i)
+    girdi = metin[i + 1:kapa]
+    j = kapa + 1
+    dm = re.match(r"\s*(:|=>)\s*", metin[j:])
+    if not dm:
+        return generik, girdi, "", j
+    k = j + dm.end()
+    son = _ts_tur_sonu(metin, k)
+    return generik, girdi, metin[k:son].strip(), son
+
+
+def _ts_girdi_listesi(metin, turler, generik) -> List[dict]:
     girdiler = []
     for p in _ts_bol(metin):
-        m = re.match(r"^(\.\.\.)?\s*([A-Za-z_$][\w$]*)\s*(\?)?\s*(?::\s*(.+))?$", p, re.S)
-        if not m:
-            girdiler.append("girdi?: herhangi")
+        m = re.match(rf"^(\.\.\.)?\s*({_TS_AD})\s*(\?)?\s*(?::\s*(.+))?$", p, re.S)
+        if not m:                                          # { a, b }: nesne kalıbı
+            girdiler.append({"ad": "girdi", "coklu": False, "secimli": True, "tur": "herhangi"})
             continue
         coklu, ad, secimli, tur = m.groups()
-        tr, _ = adlandirici.ad(ad, kapsam=kapsam, fiil_olabilir=False)
-        esle = f" = {ad}" if tr != ad else ""
-        tyd_tur = "herhangi" if coklu else _ts_turu(tur or "", turler)
-        girdiler.append(f"{tr}{'...' if coklu else '?' if secimli or '=' in p else ''}: {tyd_tur}{esle}")
-    # Seçimliden sonra zorunlu gelemez: TypeScript'te olmaz ama yine de sıralanır.
+        varsayilanli = False
+        if tur:
+            parca = _ts_ust_bol(tur.replace("=>", "→"), "=")    # x: number = 0
+            varsayilanli = len(parca) > 1
+            tur = parca[0].replace("→", "=>") if parca else ""
+        girdiler.append({"ad": ad, "coklu": bool(coklu), "secimli": bool(secimli) or varsayilanli,
+                         "tur": "herhangi" if coklu else _ts_turu(tur or "", turler, generik)})
     return girdiler
 
 
-_TS_IMZA = re.compile(r"^([A-Za-z_$][\w$]*)\s*(<[^(]*>)?\s*\(")
+def _ts_cagri_imzalari(tur_metni: str, turler) -> List[Tuple[List[dict], str]]:
+    """{ (x: string): string; (x: string, y: number): string } çağrı imzalı nesne türünün imzaları."""
+    t = tur_metni.strip()
+    if not t.startswith("{") or _parantez_sonu(t, 0, "{", "}") != len(t) - 1:
+        return []
+    imzalar = []
+    for parca in _ts_ust_bol(t[1:-1], ";"):
+        for p in _ts_ust_bol(parca, ","):
+            if p.startswith(("(", "<")):
+                imza = _ts_imza(p, 0, turler, {})
+                if imza is not None:
+                    g, girdi, donus, _son = imza
+                    imzalar.append((_ts_girdi_listesi(girdi, turler, g), _ts_turu(donus, turler, g)))
+    return imzalar
 
 
-def _ts_uye(govde: str, turler, adlandirici, tur_adi) -> List[str]:
-    satirlar = []
+def _ts_birlestir(imzalar: List[Tuple[List[dict], str]]) -> Tuple[List[dict], str]:
+    """Aşırı yüklenmiş (aynı adlı birden çok) imzayı tek komutta toplar: en uzun imza esas
+    alınır; her imzada olmayan girdiler seçimli olur, türleri tutmayanlar herhangi."""
+    if len(imzalar) == 1:
+        return imzalar[0]
+    esas = max(imzalar, key=lambda x: len(x[0]))[0]
+    en_az = min(sum(1 for g in gl if not g["secimli"] and not g["coklu"]) for gl, _d in imzalar)
+    girdiler = []
+    for i, g in enumerate(esas):
+        turler = {gl[i]["tur"] for gl, _d in imzalar if i < len(gl)}
+        girdiler.append(dict(g, secimli=g["secimli"] or i >= en_az,
+                             tur=turler.pop() if len(turler) == 1 else "herhangi"))
+    donusler = {d for _g, d in imzalar}
+    return girdiler, donusler.pop() if len(donusler) == 1 else "herhangi"
+
+
+def _ts_girdi_yaz(girdiler: List[dict], adlandirici, kapsam) -> str:
+    parcalar = []
+    for g in girdiler:
+        tr, _ = adlandirici.ad(g["ad"], kapsam=kapsam, fiil_olabilir=False)
+        esle = f" = {g['ad']}" if tr != g["ad"] else ""
+        isaret = "..." if g["coklu"] else "?" if g["secimli"] else ""
+        parcalar.append(f"{tr}{isaret}: {g['tur']}{esle}")
+    return ", ".join(parcalar)
+
+
+_TS_ONEK = re.compile(r"^(?:(?:public|protected|private|static|readonly|abstract|declare|async|"
+                      r"override|get|set)\s+)+")
+
+
+def _ts_uyeler(govde: str, turler, generik) -> List[dict]:
+    """Sınıf / arayüz gövdesindeki üyeler: [{ad, cesit (komut|özellik), statik, imzalar | tur}].
+    Aynı adlı imzalar (aşırı yükleme) tek üyede toplanır; get/set bir özelliktir."""
+    uyeler: Dict[Tuple[str, bool], dict] = {}
     i = 0
-    govde = govde.strip()
     while i < len(govde):
-        kalan = govde[i:].lstrip(" \t\r\n;,")
-        i = len(govde) - len(kalan)
-        if not kalan:
+        i = _bosluk_gec(govde, i)
+        while govde[i:i + 1] in (";", ","):
+            i = _bosluk_gec(govde, i + 1)
+        if i >= len(govde):
             break
-        kalan_temiz = re.sub(r"^(?:public|static|readonly|abstract|declare|async|get|set)\s+", "", kalan)
-        atlanan = len(kalan) - len(kalan_temiz)
-        m = _TS_IMZA.match(kalan_temiz)
-        if m:
-            ad = m.group(1)
-            ac = i + atlanan + m.end() - 1
-            kapa = _parantez_sonu(govde, ac)
-            sonra = govde[kapa + 1:]
-            dm = re.match(r"\s*:\s*([^;\n]+)", sonra)
-            donus = _ts_turu(dm.group(1), turler) if dm else "herhangi"
-            son = kapa + 1 + (dm.end() if dm else 0)
-            if ad != "constructor":
-                tr, cevrildi = adlandirici.ad(ad, kapsam=f"tür:{tur_adi}")
-                g = _ts_girdiler(govde[ac + 1:kapa], turler, adlandirici, f"girdi:{tur_adi}.{tr}")
-                esle = f" = {ad}" if tr != ad else ""
-                satirlar.append(f"    komut {tr}({', '.join(g)}) -> {donus}{esle}"
-                                + ("" if cevrildi else "    -- Türkçesi yok"))
+        onek = _TS_ONEK.match(govde[i:])
+        kelimeler = onek.group(0).split() if onek else []
+        j = i + (onek.end() if onek else 0)
+        m = re.match(rf"({_TS_AD})\s*(\?)?\s*", govde[j:])
+        if m and m.group(1) in ("get", "set", "static", "readonly") and govde[j + m.end():j + m.end() + 1] in "(:<?;":
+            kelimeler = [k for k in kelimeler if k != m.group(1)]   # "get" adlı üye
+        if not m:
+            son = govde.find("\n", i)
+            i = len(govde) if son < 0 else son + 1                 # [anahtar: string]: ..., (çağrı) ...
+            continue
+        ad = m.group(1)
+        k = j + m.end()
+        statik = "static" in kelimeler
+        imza = _ts_imza(govde, k, turler, generik) if govde[k:k + 1] in ("(", "<") else None
+        if imza is not None:
+            g, girdi, donus, son = imza
+            if "get" in kelimeler:
+                uyeler.setdefault((ad, statik), {"ad": ad, "cesit": "özellik", "statik": statik,
+                                                 "tur": _ts_turu(donus, turler, g)})
+            elif "set" in kelimeler:
+                gl = _ts_girdi_listesi(girdi, turler, g)
+                uyeler.setdefault((ad, statik), {"ad": ad, "cesit": "özellik", "statik": statik,
+                                                 "tur": gl[0]["tur"] if gl else "herhangi"})
+            elif ad != "constructor":
+                u = uyeler.setdefault((ad, statik), {"ad": ad, "cesit": "komut", "statik": statik,
+                                                     "imzalar": []})
+                if u["cesit"] == "komut":
+                    u["imzalar"].append((_ts_girdi_listesi(girdi, turler, g), _ts_turu(donus, turler, g)))
             i = son
             continue
-        pm = re.match(r"^([A-Za-z_$][\w$]*)\s*\??\s*:\s*([^;\n]+)", kalan_temiz)
-        if pm:
-            ad = pm.group(1)
-            tr, cevrildi = adlandirici.ad(ad, kapsam=f"tür:{tur_adi}", fiil_olabilir=False)
-            esle = f" = {ad}" if tr != ad else ""
-            satirlar.append(f"    özellik {tr}: {_ts_turu(pm.group(2), turler)}{esle}"
-                            + ("" if cevrildi else "    -- Türkçesi yok"))
-            i += atlanan + pm.end()
+        if govde[k:k + 1] == ":":
+            son = _ts_tur_sonu(govde, k + 1)
+            tur_metni = govde[k + 1:son].strip()
+            fi = _ts_imza(tur_metni, 0, turler, generik) if tur_metni.startswith(("(", "<")) \
+                and "=>" in tur_metni else None
+            if fi is not None:                                    # ad: (x: sayı) => yazı
+                gl = _ts_girdi_listesi(fi[1], turler, fi[0])
+                u = uyeler.setdefault((ad, statik), {"ad": ad, "cesit": "komut", "statik": statik,
+                                                     "imzalar": []})
+                if u["cesit"] == "komut":
+                    u["imzalar"].append((gl, _ts_turu(fi[2], turler, fi[0])))
+            else:
+                uyeler.setdefault((ad, statik), {"ad": ad, "cesit": "özellik", "statik": statik,
+                                                 "tur": _ts_turu(tur_metni, turler, generik)})
+            i = son
             continue
-        satir_sonu = kalan.find("\n")
-        i += len(kalan) if satir_sonu < 0 else satir_sonu + 1
-    return satirlar
+        son = govde.find("\n", k)
+        i = len(govde) if son < 0 else son + 1
+    return list(uyeler.values())
 
 
 def dts_koprusu(metin: str, paket: str) -> str:
     metin = _ts_temizle(metin)
     adlandirici = _Adlandirici()
     turler: Dict[str, str] = {}
-    for m in re.finditer(r"\b(?:class|interface)\s+([A-Za-z_$][\w$]*)", metin):
-        tr, _ = adlandirici.ad(m.group(1))
+    kucuk: Dict[str, str] = {}                     # sınıf adının küçük harfli Türkçesi (statik üyeler)
+    for m in re.finditer(rf"\b(?:class|interface)\s+({_TS_AD})", metin):
+        if m.group(1) in turler:
+            continue
+        tr, _ = adlandirici.ad(m.group(1), fiil_olabilir=False)
         turler[m.group(1)] = _buyuk_bas(tr)
+        kucuk[m.group(1)] = tr
+    # type Ad = string: takma ad temel türe çevrilir.
+    for m in re.finditer(rf"\b(?:export\s+)?(?:declare\s+)?type\s+({_TS_AD})\s*(?:<[^=]*>)?\s*=", metin):
+        son = _ts_tur_sonu(metin, m.end())
+        t = _ts_turu(metin[m.end():son], turler)
+        if m.group(1) not in turler and t != "herhangi":
+            turler[m.group(1)] = t
     kopru_adi = sozlukle_cevir(re.sub(r"[^\w]", "_", paket.split("/")[-1]), False) \
         or re.sub(r"\W", "_", paket.split("/")[-1])
     if not _gecerli_ad(kopru_adi):
@@ -401,48 +638,164 @@ def dts_koprusu(metin: str, paket: str) -> str:
     satirlar = [f"-- {paket} için TYD köprüsü (.d.ts'ten). turkod köprü ile üretildi; "
                 "adları değiştirebilirsin.", f"köprü {kopru_adi}", f"javascript {paket}", ""]
     tur_satirlari: List[str] = []
-    cevrilmeyen = 0
-    for m in re.finditer(r"\bexport\s+(?:declare\s+)?(?:default\s+)?(function|const|let|var|class|interface)\s+"
-                         r"([A-Za-z_$][\w$]*)", metin):
+    islevler: Dict[str, List] = {}                 # aşırı yüklemeler bir arada
+    sira: List[Tuple[str, str]] = []               # (çeşit, ad): dosyadaki sıra
+
+    def onekli(on_tr, on, ad, fiil):
+        """Sınıf / enum adıyla öneklenmiş ad (kullanıcı_oluştur, renk_kırmızı); önek çakışmayı
+        önlediğinden tür adına benzeyen sözcük de olur (kullanıcı_sayı)."""
+        a = sozlukle_cevir(ad, fiil)
+        if on_tr != on and _gecerli_ad(a):
+            return f"{on_tr}_{a}", True
+        return f"{on}_{ad}", False
+
+    def ust_satir(tr, cevrildi, satir):
+        satirlar.append(satir + ("" if cevrildi else "    -- Türkçesi yok"))
+
+    desen = re.compile(rf"\bexport\s+(?:declare\s+)?(?:default\s+)?(?:abstract\s+)?"
+                       rf"(function|const\s+enum|enum|const|let|var)\s+({_TS_AD})")
+    for m in desen.finditer(metin):
         tur, ad = m.group(1), m.group(2)
-        sonra = metin[m.end():]
         if tur == "function":
-            ac = m.end() + sonra.index("(")
-            kapa = _parantez_sonu(metin, ac)
-            dm = re.match(r"\s*:\s*([^;\n{]+)", metin[kapa + 1:])
-            tr, cevrildi = adlandirici.ad(ad)
-            g = _ts_girdiler(metin[ac + 1:kapa], turler, adlandirici, f"girdi:{tr}")
-            esle = f" = {ad}" if tr != ad else ""
-            satir = (f"komut {tr}({', '.join(g)}) -> "
-                     f"{_ts_turu(dm.group(1), turler) if dm else 'herhangi'}{esle}")
+            imza = _ts_imza(metin, m.end(), turler, {})
+            if imza is None:
+                continue
+            g, girdi, donus, _son = imza
+            if ad not in islevler:
+                sira.append(("komut", ad))
+            islevler.setdefault(ad, []).append((_ts_girdi_listesi(girdi, turler, g), _ts_turu(donus, turler, g)))
         elif tur in ("const", "let", "var"):
-            dm = re.match(r"\s*:\s*([^;=\n]+)", sonra)
-            tr, cevrildi = adlandirici.ad(ad, fiil_olabilir=False)
-            esle = f" = {ad}" if tr != ad else ""
-            satir = f"değer {tr}: {_ts_turu(dm.group(1), turler) if dm else 'herhangi'}{esle}"
-        else:
-            ac = m.end() + sonra.index("{")
-            kapa = _parantez_sonu(metin, ac, "{", "}")
-            tr = turler[ad]
-            esle = f" = {ad}" if tr != ad else ""
-            if tur == "class":
-                cm = re.search(r"constructor\s*\(", metin[ac:kapa])
-                g = []
-                if cm:
-                    cac = ac + cm.end() - 1
-                    g = _ts_girdiler(metin[cac + 1:_parantez_sonu(metin, cac)], turler, adlandirici,
-                                     f"girdi:{tr}")
-                tur_satirlari += ["", f"komut {tr}({', '.join(g)}) -> {tr}{esle}"]
+            dm = re.match(r"\s*:\s*", metin[m.end():])
+            tur_metni = ""
+            if dm:
+                bas = m.end() + dm.end()
+                tur_metni = metin[bas:_ts_tur_sonu(metin, bas)].strip()
+            fi = _ts_imza(tur_metni, 0, turler, {}) if tur_metni.startswith(("(", "<")) \
+                and "=>" in tur_metni else None
+            cagrilar = _ts_cagri_imzalari(tur_metni, turler)
+            if fi is not None:                     # const f: (x: number) => string
+                if ad not in islevler:
+                    sira.append(("komut", ad))
+                islevler.setdefault(ad, []).append((_ts_girdi_listesi(fi[1], turler, fi[0]),
+                                                    _ts_turu(fi[2], turler, fi[0])))
+            elif cagrilar:                         # const f: { (x: string): string; ... }
+                if ad not in islevler:
+                    sira.append(("komut", ad))
+                islevler.setdefault(ad, []).extend(cagrilar)
+            elif re.fullmatch(rf"typeof\s+{_TS_AD}(?:\.{_TS_AD})?", tur_metni):
+                sira.append(("typeof:" + tur_metni.split(None, 1)[1], ad))   # const parse: typeof marked
             else:
-                tur_satirlari.append("")
-            tur_satirlari.append(f"tür {tr}{esle}")
-            tur_satirlari += _ts_uye(metin[ac + 1:kapa], turler, adlandirici, tr)
+                sira.append((f"değer:{_ts_turu(tur_metni, turler)}", ad))
+        elif tur == "enum":
+            # enum Renk { Kırmızı, Yeşil = "g" }: değerleri Renk.Kırmızı yoluyla okunur.
+            ac = m.end() + metin[m.end():].index("{")
+            kapa = _parantez_sonu(metin, ac, "{", "}")
+            sayi_mi = True
+            for p in _ts_bol(metin[ac + 1:kapa]):
+                em = re.match(rf"^({_TS_AD})\s*(?:=\s*(.+))?$", p, re.S)
+                if em:
+                    if em.group(2) is not None:
+                        sayi_mi = _ts_turu(em.group(2), {}) == "sayı"
+                    sira.append((f"değer:{'sayı' if sayi_mi else 'yazı'}:{ad}", em.group(1)))
+        elif tur == "const enum":
+            continue                               # derlemede silinir: çalışırken yok
+    # Sınıf ve arayüzler (dışa açık olsun olmasın: komutların döndürdüğü türler de gerekir).
+    # Aynı ad iki kez bildirilmişse (arayüz birleştirme) üyeleri tek türde toplanır.
+    bloklar: Dict[str, dict] = {}
+    for m in re.finditer(rf"\b(class|interface)\s+({_TS_AD})", metin):
+        tur, ad = m.group(1), m.group(2)
+        ac_yer = metin.find("{", m.end())
+        if ac_yer < 0:
             continue
-        if not cevrildi:
-            cevrilmeyen += 1
-            satir += "    -- Türkçesi yok"
-        satirlar.append(satir)
-    cevrilmeyen += sum(1 for s in tur_satirlari if s.endswith("-- Türkçesi yok"))
+        kapa = _parantez_sonu(metin, ac_yer, "{", "}")
+        satir_basi = metin.rfind("\n", 0, m.start()) + 1
+        disa = re.search(r"\bexport\b", metin[satir_basi:m.start()]) is not None
+        gm = re.match(r"\s*<", metin[m.end():ac_yer])
+        generik = _ts_generik(metin[m.end() + gm.end():_parantez_sonu(metin, m.end() + gm.end() - 1, "<", ">")],
+                              turler) if gm else {}
+        b = bloklar.setdefault(ad, {"sinif": False, "disa": False, "uyeler": {}, "kurucular": []})
+        b["sinif"] |= tur == "class"
+        b["disa"] |= disa
+        for u in _ts_uyeler(metin[ac_yer + 1:kapa], turler, generik):
+            onceki = b["uyeler"].get((u["ad"], u["statik"]))
+            if onceki and onceki["cesit"] == "komut" and u["cesit"] == "komut":
+                onceki["imzalar"] += u["imzalar"]
+            elif not onceki:
+                b["uyeler"][(u["ad"], u["statik"])] = u
+        if tur == "class":
+            for cm in re.finditer(r"\bconstructor\s*\(", metin[ac_yer:kapa]):
+                cac = ac_yer + cm.end() - 1
+                b["kurucular"].append((_ts_girdi_listesi(metin[cac + 1:_parantez_sonu(metin, cac)], turler,
+                                                         generik), turler[ad]))
+    for ad, b in bloklar.items():
+        tr = turler[ad]
+        esle = f" = {ad}" if tr != ad else ""
+        uyeler = list(b["uyeler"].values())
+        tur_satirlari.append("")
+        if b["sinif"] and b["disa"]:
+            gl, _d = _ts_birlestir(b["kurucular"]) if b["kurucular"] else ([], tr)
+            tur_satirlari.append(f"komut {tr}({_ts_girdi_yaz(gl, adlandirici, f'girdi:{tr}')}) -> {tr}{esle}")
+            # Statik üyeler sınıfın kendisinden çağrılır: üst düzeyde, Sınıf.üye yoluyla.
+            for u in [u for u in uyeler if u["statik"]]:
+                sira.append(("statik", (ad, u)))
+        tur_satirlari.append(f"tür {tr}{esle}")
+        for u in [u for u in uyeler if not u["statik"]]:
+            utr, cevrildi = adlandirici.ad(u["ad"], kapsam=f"tür:{tr}",
+                                           fiil_olabilir=u["cesit"] == "komut")
+            ue = f" = {u['ad']}" if utr != u["ad"] else ""
+            if u["cesit"] == "komut":
+                gl, donus = _ts_birlestir(u["imzalar"])
+                satir = (f"    komut {utr}({_ts_girdi_yaz(gl, adlandirici, f'girdi:{tr}.{utr}')}) "
+                         f"-> {donus}{ue}")
+            else:
+                satir = f"    özellik {utr}: {u['tur']}{ue}"
+            tur_satirlari.append(satir + ("" if cevrildi else "    -- Türkçesi yok"))
+    for cesit, ad in sira:
+        if cesit == "komut":
+            tr, cevrildi = adlandirici.ad(ad)
+            gl, donus = _ts_birlestir(islevler[ad])
+            esle = f" = {ad}" if tr != ad else ""
+            ust_satir(tr, cevrildi, f"komut {tr}({_ts_girdi_yaz(gl, adlandirici, f'girdi:{tr}')}) -> "
+                                    f"{donus}{esle}")
+        elif cesit == "statik":
+            sinif, u = ad
+            tr, cevrildi = onekli(kucuk[sinif], sinif, u["ad"], u["cesit"] == "komut")
+            yol = f"{sinif}.{u['ad']}"
+            if u["cesit"] == "komut":
+                gl, donus = _ts_birlestir(u["imzalar"])
+                ust_satir(tr, cevrildi, f"komut {tr}({_ts_girdi_yaz(gl, adlandirici, f'girdi:{tr}')}) -> "
+                                        f"{donus} = {yol}")
+            else:
+                ust_satir(tr, cevrildi, f"değer {tr}: {u['tur']} = {yol}")
+        elif cesit.startswith("typeof:"):
+            # Başka bir komutun (ya da sınıfın statik komutunun) aynısı; bulunamazsa değer.
+            hedef = cesit[7:]
+            sinif, _, uye = hedef.partition(".")
+            if uye:
+                u = bloklar.get(sinif, {}).get("uyeler", {}).get((uye, True))
+                imzalar = u["imzalar"] if u and u["cesit"] == "komut" else None
+            else:
+                imzalar = islevler.get(hedef)
+            tr, cevrildi = adlandirici.ad(ad, fiil_olabilir=imzalar is not None)
+            esle = f" = {ad}" if tr != ad else ""
+            if imzalar:
+                gl, donus = _ts_birlestir(imzalar)
+                ust_satir(tr, cevrildi, f"komut {tr}({_ts_girdi_yaz(gl, adlandirici, f'girdi:{tr}')}) -> "
+                                        f"{donus}{esle}")
+            else:
+                ust_satir(tr, cevrildi, f"değer {tr}: herhangi{esle}")
+        else:
+            parca = cesit.split(":")
+            if len(parca) == 3:                    # enum üyesi
+                enum = parca[2]
+                etr = sozlukle_cevir(enum, False)
+                tr, cevrildi = onekli(etr if _gecerli_ad(etr) else enum, enum, ad, False)
+                ust_satir(tr, cevrildi, f"değer {tr}: {parca[1]} = {enum}.{ad}")
+            else:
+                tr, cevrildi = adlandirici.ad(ad, fiil_olabilir=False)
+                esle = f" = {ad}" if tr != ad else ""
+                ust_satir(tr, cevrildi, f"değer {tr}: {parca[1]}{esle}")
+    cevrilmeyen = sum(1 for s in satirlar + tur_satirlari if s.endswith("-- Türkçesi yok"))
     if cevrilmeyen:
         satirlar.insert(1, f"-- {cevrilmeyen} adın Türkçesi bulunamadı; o adlar İngilizce kaldı.")
     return "\n".join(satirlar + tur_satirlari) + "\n"

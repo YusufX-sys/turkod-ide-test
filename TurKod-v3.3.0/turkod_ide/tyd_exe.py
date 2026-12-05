@@ -21,7 +21,7 @@ try:
     from .exe_donusturucu import (_boyut_mb, _calistir_akit, _gecersiz_karakterleri_at,
                                   _sablon_dosyasi, _yazilabilir_mi, _AYRILMIS_ADLAR)
     from .tyd.ara_temsil import ara_temsil
-    from .tyd.dart_uretici import darta
+    from .tyd.dart_uretici import darta, exe_bagimliliklari
     from .tyd.birlestir import python_gerekir
 except ImportError:  # paketsiz çalıştırma
     import platform_katmani  # type: ignore
@@ -29,7 +29,7 @@ except ImportError:  # paketsiz çalıştırma
     from exe_donusturucu import (_boyut_mb, _calistir_akit, _gecersiz_karakterleri_at,  # type: ignore
                                  _sablon_dosyasi, _yazilabilir_mi, _AYRILMIS_ADLAR)
     from tyd.ara_temsil import ara_temsil  # type: ignore
-    from tyd.dart_uretici import darta  # type: ignore
+    from tyd.dart_uretici import darta, exe_bagimliliklari  # type: ignore
     from tyd.birlestir import python_gerekir  # type: ignore
 
 
@@ -118,15 +118,36 @@ def _degistir(yol, eski, yeni):
             f.write(s.replace(eski, yeni))
 
 
-def _proje_hazirla(proje, sablon, hedef, main_dart, ad, agac, simge):
+def pubspec_paket_ekle(yol, paketler):
+    """Köprülerin bağlandığı Dart paketlerini pubspec.yaml'ın dependencies'ine ekler (sürüm:
+    any; pub en uygununu seçer). Dosyada dependencies yoksa eklenir."""
+    if not paketler:
+        return
+    with open(yol, encoding="utf-8") as f:
+        satirlar = f.read().splitlines()
+    var = {s.strip().split(":")[0] for s in satirlar if s.startswith("  ") and not s.startswith("   ")}
+    yeni = [f"  {p}: any" for p in paketler if p not in var]
+    if not yeni:
+        return
+    if "dependencies:" in satirlar:
+        i = satirlar.index("dependencies:") + 1
+        satirlar[i:i] = yeni
+    else:
+        satirlar += ["", "dependencies:"] + yeni
+    with open(yol, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(satirlar) + "\n")
+
+
+def _proje_hazirla(proje, sablon, hedef, main_dart, ad, agac, simge, paketler=()):
     """Şablondan Flutter projesini kurar ya da günceller (derleme önbelleği korunur)."""
     os.makedirs(os.path.join(proje, "lib"), exist_ok=True)
     # simge.png: pubspec.yaml'da varlık olarak geçer (Linux pencere simgesi); yoksa derleme düşer.
     for dosya in ("pubspec.yaml", "pubspec.lock", "analysis_options.yaml", "simge.png"):
         if os.path.isfile(os.path.join(sablon, dosya)):
             shutil.copy2(os.path.join(sablon, dosya), os.path.join(proje, dosya))
-    for dosya in ("cizici.dart", "yorumlayici.dart"):
+    for dosya in ("cizici.dart", "yorumlayici.dart", "hazir_kitapliklar.dart"):
         shutil.copy2(os.path.join(sablon, "lib", dosya), os.path.join(proje, "lib", dosya))
+    pubspec_paket_ekle(os.path.join(proje, "pubspec.yaml"), paketler)
     hedef_dizin = os.path.join(proje, hedef)
     if os.path.isdir(hedef_dizin):
         shutil.rmtree(hedef_dizin)
@@ -240,12 +261,15 @@ def tyd_exe_yap(dosya, ayar, yaz=print, kod=None):
         baslik(f"{os.path.basename(dosya)} -> {os.path.basename(klasor)} (Dart'a çevrilip derleniyor)")
         try:
             main_dart = darta(agac, bilgi)
+            paketler = exe_bagimliliklari(agac, bilgi)
         except ValueError as e:
             yaz(f"[HATA] {e}")
             return None
         kimlik = hashlib.sha1(dosya.lower().encode("utf-8")).hexdigest()[:10]
         proje = os.path.join(platform_katmani.veri_klasoru(), "tyd_derleme", kimlik)
-        _proje_hazirla(proje, sablon, hedef, main_dart, ad, agac, simge)
+        _proje_hazirla(proje, sablon, hedef, main_dart, ad, agac, simge, paketler)
+        if paketler:
+            yaz(f"  Dart paketleri: {', '.join(paketler)} (internetten indirilir)")
         baslik("Flutter ile derleniyor; ilk derleme birkaç dakika sürebilir...")
         kod_, son = _calistir_akit([flutter, "build", hedef, "--release"], yaz=lambda _: None,
                                    cwd=proje)
@@ -285,8 +309,13 @@ def tyd_exe_yap(dosya, ayar, yaz=print, kod=None):
             _program_klasoru_koy(os.path.dirname(oynatici), klasor)
             os.replace(os.path.join(klasor, os.path.basename(oynatici)), program)
             program_dizini = klasor
+        try:
+            ir = ara_temsil(agac, bilgi, "")
+        except ValueError as e:
+            yaz(f"[HATA] {e} (Flutter kurulursa program derlenir ve Dart paketleri bağlanır.)")
+            return None
         with open(os.path.join(program_dizini, "program.tydj"), "w", encoding="utf-8") as f:
-            json.dump(ara_temsil(agac, bilgi, ""), f, ensure_ascii=False)
+            json.dump(ir, f, ensure_ascii=False)
 
     resim_dizini = os.path.dirname(program)
     for goreli, tam in _resimler(agac, kaynak_dizin):
@@ -570,6 +599,7 @@ def _konsol_programi(agac, bilgi, ad, uzanti, kayit_yeri, ayar, yaz, baslik, bas
     baslik(f"{ad}{uzanti} (Dart'a çevrilip derleniyor)")
     try:
         main_dart = darta(agac, bilgi, sonda_bekle=bool(ayar.get("sonda_bekle", True)))
+        paketler = exe_bagimliliklari(agac, bilgi)
     except ValueError as e:
         yaz(f"[HATA] {e}")
         return None
@@ -577,8 +607,22 @@ def _konsol_programi(agac, bilgi, ad, uzanti, kayit_yeri, ayar, yaz, baslik, bas
     try:
         with open(os.path.join(gecici, "main.dart"), "w", encoding="utf-8", newline="\n") as f:
             f.write(main_dart)
-        shutil.copy2(os.path.join(sablon, "lib", "yorumlayici.dart"),
-                     os.path.join(gecici, "yorumlayici.dart"))
+        for dosya in ("yorumlayici.dart", "hazir_kitapliklar.dart"):
+            shutil.copy2(os.path.join(sablon, "lib", dosya), os.path.join(gecici, dosya))
+        if paketler:
+            # Köprü Dart paketine bağlıysa: küçük bir Dart projesi, paketler pub ile indirilir.
+            pubspec = os.path.join(gecici, "pubspec.yaml")
+            with open(pubspec, "w", encoding="utf-8", newline="\n") as f:
+                f.write("name: tyd_program\nenvironment:\n  sdk: ^3.0.0\n")
+            pubspec_paket_ekle(pubspec, paketler)
+            yaz(f"  Dart paketleri indiriliyor: {', '.join(paketler)}")
+            kod_, son = _calistir_akit([dart, "pub", "get"], yaz=lambda _: None, cwd=gecici)
+            if kod_ != 0:
+                yaz("[HATA] Dart paketleri indirilemedi (internet bağlantısı ya da paket adı?). "
+                    "Son satırlar:")
+                for s in son[-10:]:
+                    yaz(f"  {s}")
+                return None
         kod_, son = _calistir_akit([dart, "compile", "exe", "main.dart", "-o", program],
                                    yaz=lambda _: None, cwd=gecici)
         if kod_ != 0 or not os.path.isfile(program):

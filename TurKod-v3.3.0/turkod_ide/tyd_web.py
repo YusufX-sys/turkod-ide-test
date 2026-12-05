@@ -16,18 +16,50 @@ try:
     from . import platform_katmani
     from .diller.tyd_dili import _cozumle_denetle
     from .exe_donusturucu import _boyut_mb, _calistir_akit, _gecersiz_karakterleri_at
-    from .tyd.ara_temsil import ara_temsil
-    from .tyd.birlestir import python_gerekir
+    from .tyd.ara_temsil import ara_temsil, web_kopruleri
+    from .tyd.birlestir import birlestir, python_gerekir
     from .tyd_exe import _pencere_degerleri, _resimler, sablon_dizini, sdk_bul
 except ImportError:  # paketsiz çalıştırma
     import platform_katmani  # type: ignore
     from diller.tyd_dili import _cozumle_denetle  # type: ignore
     from exe_donusturucu import _boyut_mb, _calistir_akit, _gecersiz_karakterleri_at  # type: ignore
-    from tyd.ara_temsil import ara_temsil  # type: ignore
-    from tyd.birlestir import python_gerekir  # type: ignore
+    from tyd.ara_temsil import ara_temsil, web_kopruleri  # type: ignore
+    from tyd.birlestir import birlestir, python_gerekir  # type: ignore
     from tyd_exe import _pencere_degerleri, _resimler, sablon_dizini, sdk_bul  # type: ignore
 
 _SABLON_DOSYALARI = ("pubspec.yaml", "pubspec.lock", "analysis_options.yaml", "simge.png")
+
+
+def paket_adresi(hedef):
+    """Köprünün javascript karşılığının tarayıcıdaki adresi: tam adres olduğu gibi, npm paket
+    adı esm.sh'den (paketi tarayıcıda çalışan ES modülüne çeviren ücretsiz hizmet)."""
+    if hedef.startswith(("https://", "http://", "./", "../")):
+        return hedef
+    if hedef.startswith("node:"):
+        raise ValueError(f"\"{hedef}\" Node.js'in kendi kitaplığı; tarayıcıda yok. Köprüye "
+                         f"tarayıcıda çalışan bir paket ya da TYD yedeği (tyd \"yedek.tyd\") yazın.")
+    return "https://esm.sh/" + hedef
+
+
+def paket_yukleme_betigi(kopruler):
+    """index.html: köprülerin paketleri yüklenir (window.__tydPaketler), sonra Flutter başlar.
+    Paket yüklenemezse sayfa yine açılır; köprü kullanılınca Türkçe hata verilir."""
+    if not kopruler:
+        return ""
+    hedefler = sorted({k.hedefler["javascript"] for k in kopruler.values()})
+    yukle = ", ".join(f"yukle({json.dumps(h)}, {json.dumps(paket_adresi(h))})" for h in hedefler)
+    return "\n".join([
+        '<script type="module">',
+        "    window.__tydPaketler = {};",
+        "    const yukle = async (ad, adres) => {",
+        "      try { window.__tydPaketler[ad] = await import(adres); }",
+        '      catch (e) { console.error("TYD: paket yüklenemedi", ad, e); }',
+        "    };",
+        f"    await Promise.all([{yukle}]);",
+        '    const s = document.createElement("script");',
+        '    s.src = "flutter_bootstrap.js";',
+        "    document.body.appendChild(s);",
+        "  </script>"])
 
 
 def _dart_yazisi(metin):
@@ -64,7 +96,7 @@ def web_yap(dosya, ayar=None, yaz=print):
     if bilgi.oyun:
         yaz("[HATA] Oyunlar şimdilik web sayfasına dönüştürülemiyor; EXE'ye dönüştürebilirsin.")
         return None
-    if python_gerekir(agac, bilgi, "ara"):
+    if python_gerekir(agac, bilgi, "web"):
         yaz("[HATA] Python gerektiren programlar (yapay zekâ, hazır kitaplık, Python kapısı, "
             "yalnızca Python'la çalışan köprü) tarayıcıda çalışmaz; EXE'ye dönüştürebilirsin.")
         return None
@@ -96,7 +128,12 @@ def web_yap(dosya, ayar=None, yaz=print):
         shutil.rmtree(os.path.join(proje, "web"))
     shutil.copytree(os.path.join(sablon, "web"), os.path.join(proje, "web"))
 
-    ir = ara_temsil(agac, bilgi, "")
+    try:
+        ir = ara_temsil(agac, bilgi, "", hedef="web")
+        paket_betigi = paket_yukleme_betigi(web_kopruleri(*birlestir(agac, bilgi, "web")))
+    except ValueError as e:
+        yaz(f"[HATA] {e}")
+        return None
     with open(os.path.join(proje, "lib", "web_programi.dart"), "w", encoding="utf-8", newline="\n") as f:
         f.write("// TürKod tarafından TYD programından üretildi; elle değiştirmeyin.\n"
                 f"const String webBasligi = {_dart_yazisi(pencere_basligi)};\n"
@@ -105,6 +142,8 @@ def web_yap(dosya, ayar=None, yaz=print):
     with open(index, encoding="utf-8") as f:
         s = f.read()
     s = s.replace("<title>TYD programı</title>", f"<title>{_html(pencere_basligi)}</title>")
+    if paket_betigi:
+        s = s.replace('<script src="flutter_bootstrap.js" async></script>', paket_betigi)
     with open(index, "w", encoding="utf-8", newline="\n") as f:
         f.write(s)
 

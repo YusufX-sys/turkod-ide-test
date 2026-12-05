@@ -442,6 +442,8 @@ class Cozumleyici:
                 sabit = self.simdi.metin
             deger = self.ifade()
             c.append(deger)
+            if ad.metin == "stil" and deger.tur == "Uye" and deger.nesne.tur == "Ad":
+                sabit = f"{deger.nesne.ad}.{deger.ad}"      # kitaplıktaki stil: kit.başlık
         return Dugum("Ayar", c, ad=ad.metin, ad_b=ad, deger=deger, sabit=sabit)
 
     def ayar_listesi(self, c) -> List[Dugum]:
@@ -611,6 +613,16 @@ class Cozumleyici:
             govde = self.ozel_govde(c, self.ekran_deyim)
             return Dugum("EkranHer", c, liste=ifade, degisken=ad.metin, degisken_b=ad,
                          govde=govde)
+        if ifade.tur == "Cagri" and ifade.hedef.tur == "Uye" and ifade.hedef.nesne.tur == "Ad":
+            # kitaplıktaki öğe: kit.Kart("Ece") (kullan "kit.tyd")
+            govde = None
+            if self.isaret_mi(":"):
+                c.append(self.al())
+                govde = self.ozel_govde(c, self.ekran_deyim)
+            else:
+                self.satir_sonu(c)
+            return Dugum("OgeCagri", c, cagri=ifade, ad=f"{ifade.hedef.nesne.ad}.{ifade.hedef.ad}",
+                         ad_b=ifade.hedef.ad_b, govde=govde)
         if ifade.tur == "Cagri" and ifade.hedef.tur == "Ad":   # kendi öğen: Kişi("Ece")
             govde = None
             if self.isaret_mi(":"):

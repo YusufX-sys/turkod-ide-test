@@ -17,6 +17,10 @@ from .dart_uretici import _kodla
 from .uretici import _yerel_atamalar
 
 
+def _katla(ad: str) -> str:
+    return ad.translate(str.maketrans("çÇğĞıİöÖşŞüÜâÂîÎûÛ", "cCgGiIoOsSuUaAiIuU"))
+
+
 def js_yazi(metin: str) -> str:
     return json.dumps(metin, ensure_ascii=False)
 
@@ -240,11 +244,30 @@ class JsUretici:
         out += ["", "// Kitaplığın en üstündeki değerler"]
         out += self.govde(deyimler, 0)
         out.append("")
-        aktar = []
+        # Dışarıya açılan komutlar adlı girdileri de alır: harf_notu(40, { sınır: 30 }).
+        for ad, _adlar in disariya:
+            if ad in self.b.islevler:
+                f = self.b.islevler[ad]
+                adlar = [[g.ad] + ([_katla(g.ad)] if _katla(g.ad) != g.ad else []) for g in f.girdiler]
+                zorunlu = sum(1 for g in f.girdiler if g.varsayilan is None)
+                out.append(f"function d_{_kodla(ad)}(...a) {{ return k_{_kodla(ad)}(...T.adliGirdiler("
+                           f"{js_yazi(ad)}, a, {json.dumps(adlar, ensure_ascii=False)}, {zorunlu})); }}")
+        aktar, varsayilan = [], []
         for ad, adlar in disariya:
-            ic = ("k_" if ad in self.b.islevler else
-                  "h_" if ad in self.b.hesaplananlar else "v_") + _kodla(ad)
+            if ad in self.b.islevler:
+                ic = "d_" + _kodla(ad)
+                varsayilan += [f"  {js_yazi(a)}: {ic}," for a in adlar]
+            elif ad in self.b.hesaplananlar:
+                ic = "h_" + _kodla(ad)
+                varsayilan += [f"  get {js_yazi(a)}() {{ return {ic}(); }}," for a in adlar]
+            else:
+                ic = "v_" + _kodla(ad)
+                varsayilan += [f"  get {js_yazi(a)}() {{ return {ic}; }}, "
+                               f"set {js_yazi(a)}(d) {{ {ic} = d; }}," for a in adlar]
             aktar += [f"{ic} as {a}" for a in adlar]
         out.append("export { " + ", ".join(aktar) + " };")
         out.append('export { TydHata } from "./tyd_calisma.js";')
+        # Varsayılan nesne: hesaplanan değerler okunuşta hesaplanır, değerler değiştirilebilir
+        # (import kitaplık from "..."; kitaplık.büyük_ad; kitaplık.sayaç = 10).
+        out += ["", "export default {"] + varsayilan + ["};"]
         return "\n".join(out) + "\n"
