@@ -151,6 +151,7 @@ KOMUTLAR = [
     ("exe_yap", "<dosya.trpy> [--seçenekler]", "Programı EXE yapar (exe_yap --yardim)"),
     ("kaynak", "<program.exe> [--kaydet]", "EXE'nin TürKod kodunu gösterir"),
     ("godot", "kur | durum | kaldır", "TYD oyunlarının motoru Godot'u yönetir"),
+    ("web", "<dosya.tyd> [--ac]", "TYD programını web sayfasına dönüştürür"),
     ("değişkenler", "", "Oturumdaki değişkenleri listeler"),
     ("sıfırla", "", "Oturumu (değişkenleri) temizler"),
     ("temizle", "", "Ekranı temizler"),
@@ -339,7 +340,7 @@ class TurKodKabugu:
             "biçimlendir": "bicimlendir", "pythona": "pythona",
             "değişkenler": "degiskenler", "sıfırla": "sifirla", "temizle": "temizle",
             "editör": "editor", "sürüm": "surum", "çıkış": "cikis",
-            "exe_yap": "exe_yap", "kaynak": "kaynak", "logo": "logo", "godot": "godot",
+            "exe_yap": "exe_yap", "kaynak": "kaynak", "logo": "logo", "godot": "godot", "web": "web",
         }[ad])
         return islev(arg)
 
@@ -523,6 +524,13 @@ class TurKodKabugu:
 
     def _k_exe_yap(self, arg):
         calistirici._exe_modulu().exe_komutu(self._parcala(arg), self.yaz)
+
+    def _k_web(self, arg):
+        try:
+            from . import tyd_web
+        except ImportError:
+            import tyd_web
+        tyd_web.web_komutu(self._parcala(arg), self.yaz)
 
     def _k_godot(self, arg):
         try:

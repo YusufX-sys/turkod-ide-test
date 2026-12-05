@@ -461,6 +461,7 @@ SAYFALAR = [
             ["Çalıştırma Argümanları…", "", "Programa başlarken vereceğin bilgileri yazarsın."],
             ["EXE'ye Dönüştür…", "", "Programını her bilgisayarda çalışan bir EXE dosyası yapar "
                                      "(Linux ve Mac'te adı Uygulamaya Dönüştür…)."],
+            ["Web Sayfası Yap (TYD)", "", "TYD programından web sayfası yapar."],
             ["EXE'nin Kaynak Kodunu Aç…", "", "Bir TürKod EXE'sinin kodunu yeni sekmede açar."],
             ["Tüm Kesme Noktalarını Kaldır", "", "Sekmedeki bütün durakları siler."],
             ["Hata Ayıklamayı Başlat / Devam", "`F5`", "Adım adım izlemeyi başlatır; duraktaysa devam eder."],
@@ -472,11 +473,9 @@ SAYFALAR = [
             ["Duraklat", "`F6`", "Programı olduğu yerde dondurur."],
             ["Hata Ayıklamayı Durdur", "`Shift+F5`", "Adım adım izlemeyi bitirir."],
         ], [1.5, 1.0, 2.5]),
-        ("paragraf", "Program bitmeden Çalıştır'a yine basarsan eskisi kapanır, yenisi baştan başlar. Dosyanı "
-                     "kaydettiysen program kendi klasöründe çalışır; böylece aynı klasördeki resimleri ve "
-                     "dosyaları bulabilir."),
-        ("kodi", "Kesme noktaları, hata ayıklayıcı... Kulağa karışık geliyor, değil mi? İleride kendi sayfasında "
-                 "oyun gibi anlatacağım!"),
+        ("paragraf", "Program bitmeden Çalıştır'a yine basarsan eskisi kapanır, yenisi başlar. Kaydedilmiş "
+                     "program kendi klasöründe çalışır, yanındaki dosyaları bulur."),
+        ("kodi", "Hata ayıklayıcı karışık mı geldi? Kendi sayfasında oyun gibi anlatacağım!"),
     ]),
     # ------------------------------------------------------------------ 7
     ("Araçlar, Öğren, Yardım", "Yardımcı aletler ve öğrenme köşesi.", [

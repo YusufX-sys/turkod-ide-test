@@ -134,7 +134,8 @@ class GdUretici:
             return []
         if t == "KullanAlan":
             ad = d.takma or d.alan_adi
-            return [on, f"{i}v_{gd_kodla(ad)} = O.Oyun.new(self)"]
+            sinif = "O3.Oyun3B" if d.alan_adi == "oyun3b" else "O.Oyun"
+            return [on, f"{i}v_{gd_kodla(ad)} = {sinif}.new(self)"]
         if t == "Yazdir":
             return [on, f"{i}T.yazdir([{', '.join(self.ifade(x) for x in d.degerler)}])"]
         if t == "Dondur":
@@ -194,7 +195,8 @@ class GdUretici:
         out = ["# TürKod tarafından TYD programından üretildi; elle değiştirmeyin.",
                "extends Node2D", "",
                'const T = preload("res://tyd.gd")',
-               'const O = preload("res://tyd_oyun.gd")', ""]
+               'const O = preload("res://tyd_oyun.gd")',
+               'const O3 = preload("res://tyd_oyun3b.gd")', ""]
         adlar = sorted(set(self.b.program_degerleri) | {a[0] for a in self.b.alanlar})
         for ad in adlar:
             out.append(f"var v_{gd_kodla(ad)} = null")

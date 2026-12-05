@@ -9,12 +9,15 @@
 // değişmeyen program değerleri önizlemede ulaştıkları değerde kalır (ör. 5 kez
 // tıklanan sayaç, yazı rengini değiştirince sıfırlanmaz). "Baştan başlat" hepsini sıfırlar.
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:tyd_oynatici/cizici.dart';
 import 'package:tyd_oynatici/ekran.dart';
+import 'package:tyd_oynatici/sunucu.dart';
 import 'package:tyd_oynatici/yorumlayici.dart';
 
 import 'main.dart';
@@ -48,6 +51,14 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
   int _surum = 0;
   int _istek = 0;
 
+  // Python gerektiren programlar (yapay zekâ, hazır kitaplık, kullan): düğmeyle
+  // çalıştırılır; mantık Python'da, ekranı bu panel çizer (calisma.py, panel kipi).
+  bool _calistirilabilir = false;
+  Process? _surec;
+  Map? _uzakVeri;
+  bool _kodDegisti = false;
+  bool _baslatiliyor = false;
+
   @override
   void initState() {
     super.initState();
@@ -58,6 +69,7 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
 
   @override
   void dispose() {
+    _surec?.kill();
     _zaman?.cancel();
     _ed.activeContent.removeListener(_degisti);
     _cikti.dispose();
@@ -88,11 +100,15 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
       setState(() {
         _hatalar = hatalar;
         _bilgi = bilgi;
+        _calistirilabilir = r['calistirilabilir'] == true;
         _y = null;
         _ekran = null;
+        if (_surec != null) _kodDegisti = true;
       });
       return;
     }
+    _pythonDurdur();
+    _calistirilabilir = false;
     _bilgi = null;
     if (ir is! Map) {
       setState(() => _hatalar = hatalar);
@@ -100,6 +116,96 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
     }
     _hatalar = hatalar;
     _calistir(ir);
+  }
+
+  /// Python gerektiren programı panelde çalıştırır (önceki çalışma durdurulur).
+  Future<void> _pythonBaslat() async {
+    _pythonDurdur();
+    setState(() {
+      _baslatiliyor = true;
+      _olayHatasi = null;
+      _calismaHatasi = null;
+      _kodDegisti = false;
+    });
+    _cikti.value = const [];
+    Map<String, dynamic> r;
+    try {
+      r = await context.read<BackendService>().call('tyd_onizleme_hazirla', {
+        'kod': _ed.activeContent.value,
+        if (!widget.yol.startsWith('untitled:')) 'dosya': widget.yol,
+      });
+    } catch (e) {
+      if (mounted) setState(() => _baslatiliyor = false);
+      return;
+    }
+    if (!mounted) return;
+    final komut = r['komut'];
+    if (komut is! List || komut.isEmpty) {
+      setState(() {
+        _baslatiliyor = false;
+        _calismaHatasi = '${r['hata'] ?? 'Program hazırlanamadı.'}';
+      });
+      return;
+    }
+    final Process surec;
+    try {
+      surec = await Process.start(
+        komut.first as String,
+        [for (final a in komut.skip(1)) a as String],
+        workingDirectory: r['cwd'] as String?,
+        environment: {
+          for (final e in ((r['ortam'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}',
+        },
+      );
+    } catch (e) {
+      setState(() {
+        _baslatiliyor = false;
+        _calismaHatasi = 'Program başlatılamadı: $e';
+      });
+      return;
+    }
+    if (!mounted) {
+      surec.kill();
+      return;
+    }
+    setState(() {
+      _surec = surec;
+      _baslatiliyor = false;
+    });
+    surec.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((satir) {
+      if (!identical(_surec, surec) || !mounted) return;
+      if (satir.startsWith('\u0001TYD ')) {
+        try {
+          final m = jsonDecode(satir.substring(5));
+          if (m is Map) setState(() => _uzakVeri = m);
+        } catch (_) {}
+      } else {
+        _yaz(satir);
+      }
+    });
+    surec.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen((satir) {
+      if (!identical(_surec, surec) || !mounted || satir.trim().isEmpty) return;
+      if (satir.startsWith('Hata (')) {
+        setState(() => _olayHatasi = satir);
+      } else {
+        _yaz(satir);
+      }
+    });
+    unawaited(surec.exitCode.then((_) {
+      if (identical(_surec, surec) && mounted) setState(() => _surec = null);
+    }));
+  }
+
+  void _pythonDurdur() {
+    _surec?.kill();
+    _surec = null;
+    _uzakVeri = null;
+  }
+
+  void _pythonaGonder(Map<String, Object?> m) {
+    try {
+      _surec?.stdin.writeln(jsonEncode(m));
+    } catch (_) {}
   }
 
   void _yaz(String s) {
@@ -150,7 +256,44 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
     final cs = Theme.of(context).colorScheme;
     final ekran = _ekran;
     Widget govde;
-    if (_bilgi != null) {
+    final uzak = _uzakVeri;
+    if (_bilgi != null && uzak != null) {
+      govde = ClipRect(
+        child: TydPencere(
+          kaynak: UzakEkran(uzak, _pythonaGonder),
+          dizin: widget.yol.startsWith('untitled:') ? '.' : p.dirname(widget.yol),
+          hataBildir: (h) {
+            if (mounted) setState(() => _olayHatasi = h.toString());
+          },
+        ),
+      );
+    } else if (_bilgi != null && _calistirilabilir) {
+      govde = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.play_circle_outline, color: cs.primary, size: 30),
+            const SizedBox(height: 8),
+            Text(_surec != null ? 'Program çalışıyor' : 'Önizlemede çalıştır',
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Text(_surec != null ? 'Programın çıktısı aşağıda.' : _bilgi!,
+                textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 12),
+            if (_surec == null)
+              FilledButton.icon(
+                key: const ValueKey('onizleme.calistir'),
+                icon: _baslatiliyor
+                    ? const SizedBox(
+                        width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.play_arrow, size: 18),
+                label: const Text('Önizlemede çalıştır'),
+                onPressed: _baslatiliyor ? null : _pythonBaslat,
+              ),
+          ]),
+        ),
+      );
+    } else if (_bilgi != null) {
       govde = _ileti(cs, Icons.info_outline, 'Önizleme yok', _bilgi!);
     } else if (_y == null) {
       govde = Center(
@@ -186,11 +329,23 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
             const Expanded(
                 child: Text('Canlı Önizleme',
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+            if (_surec != null)
+              IconButton(
+                tooltip: 'Programı durdur',
+                iconSize: 16,
+                visualDensity: VisualDensity.compact,
+                onPressed: () => setState(_pythonDurdur),
+                icon: const Icon(Icons.stop_circle_outlined),
+              ),
             IconButton(
               tooltip: 'Baştan başlat',
               iconSize: 16,
               visualDensity: VisualDensity.compact,
-              onPressed: _ir == null ? null : () => _calistir(_ir!, sifirla: true),
+              onPressed: _calistirilabilir
+                  ? _pythonBaslat
+                  : _ir == null
+                      ? null
+                      : () => _calistir(_ir!, sifirla: true),
               icon: const Icon(Icons.restart_alt),
             ),
             IconButton(
@@ -207,6 +362,9 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
               '${_hatalar.first['satir']}. satır: ${_hatalar.first['mesaj']}'
               '${_hatalar.length > 1 ? '  (+${_hatalar.length - 1} hata)' : ''}'
               '${_y != null ? '\nÖnizleme son doğru hâli gösteriyor.' : ''}'),
+        if (_kodDegisti && _surec != null)
+          _serit(cs, cs.secondaryContainer, cs.onSecondaryContainer,
+              'Kod değişti; yeni hâlini görmek için baştan başlat (↻).'),
         if (_olayHatasi != null)
           _serit(cs, cs.tertiaryContainer, cs.onTertiaryContainer, _olayHatasi!),
         Expanded(child: govde),

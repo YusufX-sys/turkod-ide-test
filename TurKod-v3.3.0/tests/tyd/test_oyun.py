@@ -62,6 +62,29 @@ komut her_kare(süre):
 '''
 
 
+UC_BOYUT = '''kullan oyun3b olarak oyun
+oyun.ekran("Küpler", genişlik: 640, yükseklik: 400)
+z = oyun.zemin()
+k = oyun.küp(0, 0.5, 0, renk: "kırmızı")
+t = oyun.küre(3, 0.5, 0, yarıçap: 0.5, renk: "mavi")
+oyun.kamera_izle(k)
+oyun.yazı("Küpler", 16, 12, boyut: 24)
+süre_top = 0
+aşama = 0
+komut her_kare(süre):
+    süre_top = süre_top + süre
+    k.x = k.x + 2 * süre
+    k.döndür(0, 90 * süre, 0)
+    eğer aşama = 0 ve k.çarpıştı_mı(t):
+        aşama = 1
+        yazdır "çarptı", k.x > 1.5, k.çarpıştı_mı(z)
+        oyun.bitir()
+    eğer süre_top > 5:
+        yazdır "zaman doldu"
+        oyun.bitir()
+'''
+
+
 def _png(yol, renk=(255, 0, 0)):
     """8x8 tek renkli PNG (test resmi)."""
     import struct
@@ -117,6 +140,19 @@ class Denetim(unittest.TestCase):
         self.assertIn("TYD0311", kodlar(on + 'oyun.karo("o", fizik: "yk")\n'))
         self.assertIn("TYD0314", kodlar(on + 'o = oyun.kare(1, 2)\no.ters = 3\n'))
         self.assertIn("TYD0308", kodlar(on + 'oyun.kamera(yok, yakinlik: 2)\n'))
+
+    def test_uc_boyut(self):
+        self.assertEqual(kodlar(UC_BOYUT), [])
+        on = "kullan oyun3b\n"
+        self.assertIn("TYD0306", kodlar(on + "k = oyun3b.küp(0, 0, 0)\nk.w = 1\n"))
+        self.assertIn("TYD0303", kodlar(on + "k = oyun3b.küp(0, 0)\n"))
+        self.assertIn("TYD0311", kodlar(on + 'k = oyun3b.küre(0, 0, 0, renk: "mavii")\n'))
+        self.assertIn("TYD0306", kodlar(on + "oyun3b.kare(1, 2)\n"))   # 2D nesnesi 3D'de yok
+        self.assertIn("TYD0518", kodlar(on + "kullan tarih\n"))
+        a, _ = cozumle(UC_BOYUT)
+        b, _ = denetle(a)
+        self.assertTrue(b.oyun)
+        self.assertIn("v_oyun = O3.Oyun3B.new(self)", gdscripte(a, b))
 
     def test_simge(self):
         from turkod_ide.tyd_exe import _oyun_simgesi
@@ -226,6 +262,20 @@ class GodotEsligi(unittest.TestCase):
                                timeout=120, **platform_katmani.gizli_surec_ayarlari())
             satirlar = [s for s in r.stdout.splitlines() if s and not s.startswith("Godot Engine")]
             self.assertEqual(satirlar, ["doğru 466", "yanlış doğru"], r.stderr[-1500:])
+        finally:
+            shutil.rmtree(hedef, ignore_errors=True)
+
+    def test_uc_boyut_carpisma(self):
+        godot = platform_katmani.godot_bul()
+        hedef = tempfile.mkdtemp(prefix="tyd_godot_")
+        try:
+            _py, hata = dil_bul("a.tyd").hazirla(UC_BOYUT, hedef, hedef)
+            self.assertIsNone(hata)
+            r = subprocess.run([godot, "--headless", "--path", os.path.join(hedef, "oyun")],
+                               capture_output=True, encoding="utf-8", errors="replace",
+                               timeout=120, **platform_katmani.gizli_surec_ayarlari())
+            satirlar = [s for s in r.stdout.splitlines() if s and not s.startswith("Godot Engine")]
+            self.assertEqual(satirlar, ["çarptı doğru doğru"], r.stdout[-1500:] + r.stderr[-1500:])
         finally:
             shutil.rmtree(hedef, ignore_errors=True)
 

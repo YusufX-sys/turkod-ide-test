@@ -5,6 +5,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'yorumlayici.dart';
@@ -339,7 +340,8 @@ class _TydPencereState extends State<TydPencere> {
       case 'resim':
         final kaynak = yaziya(deger);
         final g = _sayi(a, 'genişlik'), h = _sayi(a, 'yükseklik');
-        if (kaynak.startsWith('http://') || kaynak.startsWith('https://')) {
+        // Web'de resim sayfanın yanındaki adresten okunur (dosya sistemi yoktur).
+        if (kIsWeb || kaynak.startsWith('http://') || kaynak.startsWith('https://')) {
           w = Image.network(kaynak, width: g, height: h, fit: BoxFit.cover);
         } else {
           final yol = File(kaynak).isAbsolute ? kaynak : '${widget.dizin}/$kaynak';

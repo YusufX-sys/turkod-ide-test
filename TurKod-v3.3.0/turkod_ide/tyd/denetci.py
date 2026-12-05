@@ -155,11 +155,11 @@ class Denetci:
         self.hesapla_cember()
         # Pencere + kullan / yapay zekâ / Python kapısı: program sunucu kipinde çalışır
         # (mantık Python'da, oynatıcı yalnızca çizer); burada bir kısıt yoktur.
-        oyun = [d for _a, d in self.b.alanlar if d.alan_adi == "oyun"]
+        oyun = [d for _a, d in self.b.alanlar if d.alan_adi in ALAN.OYUN_ALANLARI]
         if oyun:
             self.b.oyun = True
             for _a, d in self.b.alanlar:
-                if d is not oyun[0] and (d.alan_adi != "oyun"):
+                if d is not oyun[0] and (d.alan_adi not in ALAN.OYUN_ALANLARI):
                     self.tesh("TYD0518", d.cocuklar[0])
             for d in self.b.moduller:
                 self.tesh("TYD0518", d[2].cocuklar[0])

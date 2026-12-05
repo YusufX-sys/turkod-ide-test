@@ -123,6 +123,24 @@ def hazirla(kod, kaynak_dizin, hedef_dizin):
     return python, None
 
 
+def python_paketi_hazirla(kod, kaynak_dizin, hedef_dizin):
+    """EXE için (PyInstaller): Python kodu ve hedef_dizin'e yazılan çalışma kitaplığı /
+    modüller. Pencereli programda oynatıcı EXE'nin yanında aranır. (python, hata)"""
+    try:
+        shutil.copyfile(_CALISMA, os.path.join(hedef_dizin, "_tyd_calisma.py"))
+        for kaynak, hedef in _KITAPLIKLAR.items():
+            shutil.copyfile(os.path.join(_KITAPLIK, kaynak), os.path.join(hedef_dizin, hedef))
+        python = _derle(kod, kaynak_dizin, hedef_dizin, set(), [])
+    except OSError as e:
+        return None, f"Çalışma kitaplığı hazırlanamadı: {e}"
+    except _HazirlikHatasi as e:
+        return None, str(e)
+    _agac, bilgi, _t = _cozumle_denetle(kod, kaynak_dizin)
+    if bilgi.pencereler:
+        python += "_tyd_arayuz_baslat(_tyd_ekran, None, None)\n"
+    return python, None
+
+
 def _pencereli_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin):
     """Pencereli program TYD oynatıcısında (Flutter) çalışır: ara temsil
     program.tydj'ye yazılır; dönen Python kodu yalnızca oynatıcıyı başlatır,
@@ -255,7 +273,7 @@ def oyun_projesi_yaz(agac, bilgi, proje, dizin):
     for ad, icerik in (("project.godot", proje_dosyasi), ("main.tscn", _SAHNE), ("main.gd", main)):
         with open(os.path.join(proje, ad), "w", encoding="utf-8", newline="\n") as f:
             f.write(icerik)
-    for ad in ("tyd.gd", "tyd_oyun.gd"):
+    for ad in ("tyd.gd", "tyd_oyun.gd", "tyd_oyun3b.gd"):
         shutil.copyfile(os.path.join(_OYUN_KITAPLIGI, ad), os.path.join(proje, ad))
     # Pencere simgesi TürKod'un program simgesi: Windows'ta .ico (project.godot), diğer
     # sistemlerde PNG baytları (simge.dat; .png olsaydı Godot onu dokuya çevirirdi).
@@ -378,6 +396,68 @@ DIL = Dil("tyd", "TYD", (".tyd",), "--", True,
           bicimlendir=bicimlendir, hazirla=hazirla)
 
 
+ONIZ_BILGI = "Bu program Python'da çalışır (yapay zekâ, hazır kitaplık, Python kapısı ya da kullan). Dosya silmek, internete çıkmak gibi işler yapabileceği için yazarken kendiliğinden çalıştırılmaz."
+
+
+def onizleme_hazirla(kod, dosya=None):
+    """Önizleme panelinde çalıştırma (Python gerektiren programlar): programı geçici bir
+    klasöre hazırlar; panel komutu kendisi başlatır, ekranı işaretli satırlardan çizer.
+    {"komut": [...], "cwd": ..., "ortam": {...}} ya da {"hata": ...}"""
+    import hashlib
+    import tempfile
+    try:
+        from .. import calistirici, platform_katmani
+    except ImportError:
+        import calistirici  # type: ignore
+        import platform_katmani  # type: ignore
+    kaynak_dizin = (os.path.dirname(dosya) if dosya and not str(dosya).startswith("untitled:")
+                    else os.path.expanduser("~"))
+    anahtar = hashlib.sha1(str(dosya or "adsiz").encode("utf-8")).hexdigest()[:10]
+    hedef = os.path.join(tempfile.gettempdir(), f"turkod_onizleme_{anahtar}")
+    shutil.rmtree(hedef, ignore_errors=True)
+    os.makedirs(hedef, exist_ok=True)
+    python, hata = python_paketi_hazirla(kod, kaynak_dizin, hedef)
+    if python is None:
+        return {"hata": hata}
+    python = python.replace("_tyd_arayuz_baslat(_tyd_ekran, None, None)",
+                            f"_tyd_arayuz_baslat(_tyd_ekran, '-', {kaynak_dizin!r})")
+    program = os.path.join(hedef, "program.py")
+    with open(program, "w", encoding="utf-8") as f:
+        f.write(python)
+    with open(os.path.join(hedef, "onizleme.py"), "w", encoding="utf-8") as f:
+        f.write(_ONIZLEME_BASLATICI)
+    python_exe = calistirici.python_exe_bul()
+    if not python_exe:
+        return {"hata": "Python bulunamadı. TürKod'u yeniden kurmayı deneyin."}
+    ortam = calistirici._ortam()
+    fark = {k: v for k, v in ortam.items() if os.environ.get(k) != v}
+    for k in ("TYD_SOHBET_ADRES", "TYD_SOHBET_ANAHTARI"):
+        if k in os.environ:
+            fark[k] = os.environ[k]
+    fark["TYD_ONIZLEME_PANELI"] = "1"
+    fark["PYTHONUTF8"] = "1"
+    return {"komut": [python_exe, "-u", os.path.join(hedef, "onizleme.py")], "cwd": kaynak_dizin,
+            "ortam": fark}
+
+
+# Önizleme başlatıcısı: programı çalıştırır, hatayı TYD satırıyla Türkçe yazar.
+_ONIZLEME_BASLATICI = """import os, runpy, sys, traceback
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _tyd_calisma  # noqa: F401  (TYD yardımcıları)
+program = os.path.join(os.path.dirname(os.path.abspath(__file__)), "program.py")
+try:
+    runpy.run_path(program, run_name="__tyd__")
+except SystemExit:
+    pass
+except BaseException as e:
+    satir = 0
+    for c in traceback.extract_tb(e.__traceback__):
+        if c.filename == program:
+            satir = c.lineno
+    print(f"Hata ({satir}. satır): {e}", file=sys.stderr, flush=True)
+"""
+
+
 def onizleme(kod, dosya=None):
     """Canlı önizleme için: {"ir": ara temsil ya da None, "hatalar": [...],
     "pencereli": bool}. Hata varsa ara temsil üretilmez (önizleme son doğru hâlini
@@ -390,20 +470,14 @@ def onizleme(kod, dosya=None):
     agac, bilgi, teshisler = _cozumle_denetle(kod, dizin)
     hatalar = [{"satir": t.satir, "mesaj": " ".join([t.ileti] + t.notlar)}
                for t in teshisler if t.onem == "hata"]
-    if not hatalar and bilgi.moduller:
-        return {"ir": None, "hatalar": [], "pencereli": bool(bilgi.pencereler),
-                "bilgi": "Başka dosya kullanan (kullan) programlar önizlemede çalışmaz; "
-                         "programı Çalıştır (F5) ile deneyin."}
     ir = None
     if not hatalar and bilgi.oyun:
         return {"ir": None, "hatalar": [], "pencereli": False,
                 "bilgi": "Oyunlar önizlemede çalışmaz; oynamak için Çalıştır'a (F5) basın."}
-    if not hatalar and bilgi.alanlar:
-        try:
-            from ..tyd.ara_temsil import ONIZLEMESIZ
-        except ImportError:
-            from tyd.ara_temsil import ONIZLEMESIZ  # type: ignore
-        return {"ir": None, "hatalar": [], "pencereli": False, "bilgi": ONIZLEMESIZ}
+    if not hatalar and (bilgi.alanlar or bilgi.moduller):
+        # Python gerektirir: önizleme panelinde düğmeyle çalıştırılır (onizleme_hazirla).
+        return {"ir": None, "hatalar": [], "pencereli": bool(bilgi.pencereler),
+                "bilgi": ONIZ_BILGI, "calistirilabilir": True}
     if not hatalar:
         ir = ara_temsil(agac, bilgi, os.path.join(dizin, "program.tyd") if dizin else "")
     return {"ir": ir, "hatalar": hatalar, "pencereli": bool(bilgi.pencereler)}

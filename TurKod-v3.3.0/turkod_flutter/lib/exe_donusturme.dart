@@ -108,6 +108,31 @@ Future<void> exeDonusturmePaneliAc(BuildContext context) async {
   await context.read<TerminalProvider>().sendCommand(komut);
 }
 
+/// Çalıştır → Web Sayfası Yap (TYD): `turkod web` bu sekmenin terminalinde
+/// çalışır; derlenince sayfa tarayıcıda açılır (terminalde Durdur ile kapanır).
+Future<void> tydWebeDonustur(BuildContext context) async {
+  final ed = context.read<EditorProvider>();
+  final tab = ed.activeTab;
+  if (tab == null || !tab.path.toLowerCase().endsWith('.tyd')) {
+    showAppSnackbar(context, 'Web sayfası yalnızca TYD programlarından (.tyd) yapılır',
+        kind: SnackKind.error);
+    return;
+  }
+  if (tab.isUntitled || tab.dirty) {
+    final kaydedildi = await ed.saveActive();
+    if (!kaydedildi || !context.mounted) return;
+  }
+  final dosya = ed.activeTab?.filePath;
+  if (dosya == null || !context.mounted) return;
+  final term = context.read<TerminalProvider>();
+  if (term.isRunning && !term._kabukModu) {
+    showAppSnackbar(context, 'Önce bu sekmede çalışan programı durdur', kind: SnackKind.error);
+    return;
+  }
+  context.read<UiProvider>().focusTerminal();
+  await term.sendCommand('turkod web ${komutSatiriTirnagi(dosya)} --ac');
+}
+
 /// Çalıştır → EXE'nin Kaynak Kodunu Aç…: "Kaynak koduna bakılabilsin"
 /// seçilerek yapılmış bir TürKod EXE'sinin kodunu yeni sekmede açar.
 Future<void> exeKaynaginiAc(BuildContext context) async {

@@ -22,6 +22,8 @@ ALANLAR = {
             "tahminci": (0, 0, "model", _TAHMINCI),
             "kümeleyici": (0, 0, "model", {"küme"} | _MODEL_AYAR),
             "yükle": (1, 1, "model", set()),
+            "sohbet": (1, 1, "yazı", {"sistem"}),
+            "sohbeti_sıfırla": (0, 0, "yok", set()),
         },
     },
 }
@@ -92,6 +94,23 @@ ALANLAR["oyun"] = {
     },
 }
 
+# 3D oyun (kullan oyun3b): 2D oyunun pencere, tuş, yazı, ses ve müzik komutları da vardır.
+_NESNE3 = (3, 3, "nesne3b")
+ALANLAR["oyun3b"] = {
+    "hedef": "godot",
+    "uyeler": {
+        "ekran": ALANLAR["oyun"]["uyeler"]["ekran"],
+        "küp": _NESNE3 + ({"boyut", "renk"},),
+        "küre": _NESNE3 + ({"yarıçap", "renk"},),
+        "zemin": (0, 0, "nesne3b", {"genişlik", "renk"}),
+        "kamera": (3, 3, "yok", {"bak"}),
+        "kamera_izle": (1, 1, "yok", {"uzaklık", "yükseklik"}),
+        **{ad: ALANLAR["oyun"]["uyeler"][ad] for ad in
+           ("yazı", "tuş", "genişlik", "yükseklik", "bitir", "ses", "müzik", "müzik_durdur")},
+    },
+}
+OYUN_ALANLARI = ("oyun", "oyun3b")
+
 # Olay komutları (oyun): adıyla tanınır, oyun kendisi çağırır.
 OYUN_OLAYLARI = {"her_kare": 1, "tuşa_basılınca": 1, "çarpışınca": 2}
 
@@ -148,6 +167,15 @@ TURLER = {
         "al": (1, 2, H, set()),
         "kapat": (0, 0, "yok", set()),
     },
+    "nesne3b": {
+        "x": "sayı", "y": "sayı", "z": "sayı", "dönüş_x": "sayı", "dönüş_y": "sayı",
+        "dönüş_z": "sayı", "görünür": "mantık", "renk": "yazı",
+        "git": (3, 3, "yok", set()),
+        "hareket_et": (3, 3, "yok", set()),
+        "döndür": (3, 3, "yok", set()),
+        "çarpıştı_mı": (1, 1, "mantık", set()),
+        "sil": (0, 0, "yok", set()),
+    },
     "model": {
         "öğren": (1, 1, "model", {"hedef"}),
         "tahmin_et": (0, 1, H, None),
@@ -172,7 +200,8 @@ SECENEKLER = {
     ("tuş", 0): ("sol", "sağ", "yukarı", "aşağı", "boşluk", "enter", "esc",
                  *"abcçdefgğhıijklmnoöprsştuüvyz", *"0123456789"),
 }
-for _islev, _ayar in (("kare", "renk"), ("daire", "renk"), ("yazı", "renk"), ("ekran", "arka")):
+for _islev, _ayar in (("kare", "renk"), ("daire", "renk"), ("yazı", "renk"), ("ekran", "arka"),
+                      ("küp", "renk"), ("küre", "renk"), ("zemin", "renk")):
     SECENEKLER[(_islev, _ayar)] = tuple(_RENKLER)
 for _islev in ("kare", "daire", "resim"):
     SECENEKLER[(_islev, "fizik")] = ("dinamik", "sabit", "karakter")

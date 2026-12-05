@@ -702,6 +702,13 @@ def cli_main(argv):
         neden = platform_katmani.son_terminal_hatasi()
         print("Kabuk penceresi açılamadı." + (f" {neden}" if neden else ""), file=sys.stderr)
         return 1
+    if ilk.lower() == "web":
+        _konsol_hazirla()
+        try:
+            from . import tyd_web
+        except ImportError:
+            import tyd_web
+        return tyd_web.web_komutu(argv[1:], lambda m="": print(m, flush=True))
     if ilk.lower() == "godot":
         _konsol_hazirla()
         try:

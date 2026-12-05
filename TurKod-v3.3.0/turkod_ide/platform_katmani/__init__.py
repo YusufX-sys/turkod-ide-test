@@ -284,6 +284,23 @@ def tyd_oynatici_yolu():
     return None
 
 
+def tyd_oynatici_paketi():
+    """EXE'nin yanına kopyalanacak TYD oynatıcı: (kaynak, hedef göreli yol) ya da None.
+    Windows/Linux'ta oynatıcının klasörü, macOS'ta .app paketi; hedef, paketli
+    düzendeki gibi tyd_oynatici/ altıdır (calisma.py orada arar)."""
+    import os
+    yol = tyd_oynatici_yolu()
+    if not yol:
+        return None
+    goreli = secili().TYD_OYNATICI_PAKETLI.split("/")
+    if macos_mu():
+        app = yol
+        while app and not app.endswith(".app"):
+            app = os.path.dirname(app)
+        return app, os.path.join(goreli[0], os.path.basename(app))
+    return os.path.dirname(yol), goreli[0]
+
+
 def tyd_derleme_bilgisi():
     """TYD → Flutter derlemesi için (hedef, çıktı göreli yolu, program uzantısı)."""
     m = secili()

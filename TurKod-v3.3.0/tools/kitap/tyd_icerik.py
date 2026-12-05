@@ -368,6 +368,8 @@ SAYFALAR = [
             "Kodda hata varsa üstte kırmızı bir şerit hatayı söyler; önizleme son doğru hâlini göstermeye "
             "devam eder.",
             "`yazdır` ile yazılanlar önizlemenin altında görünür.",
+            "Yapay zekâ ya da hazır kitaplık kullanan programlar (dosya silebilir, internete çıkabilir) "
+            "yazarken kendiliğinden çalışmaz: önizlemedeki **Önizlemede çalıştır** düğmesine basarsın.",
             "Araç çubuğundaki **Önizleme** düğmesi (ya da **Görünüm → TYD Canlı Önizleme**) önizlemeyi açar "
             "ya da kapatır; kenarından çekip genişletebilirsin.",
         ]),
@@ -441,6 +443,28 @@ SAYFALAR = [
                           "yeni puan daha büyükse rekoru güncellesin."),
     ]),
     # ------------------------------------------------------------------ 18
+    ("Yapay zekâ", "Öğrenen ve konuşan programlar", [
+        ("kod", "bilmece.tyd", [
+            "kullan yapay_zekâ olarak yz",
+            "yazdır yz.sohbet(\"Bana kısa bir bilmece sor.\", sistem: \"Çocuklarla konuşuyorsun.\")",
+            "cevap = girdi(\"Cevabın: \")",
+            "yazdır yz.sohbet(\"Cevabım: \" + cevap + \". Doğru mu?\")",
+        ]),
+        ("paragraf", "`yz.sohbet` bir dil modeline sorar ve cevabını yazı olarak verir; önceki soruları "
+                     "hatırlar (`yz.sohbeti_sıfırla()` unutturur). `sistem:` modele nasıl davranacağını söyler. "
+                     "TürKod'da çalışırken Ayarlar'da seçtiğin yapay zekâ kullanılır."),
+        ("maddeler", [
+            "**Öğrenen modeller:** `yz.örnek_veri(\"çiçekler\")` hazır bir tablo verir; "
+            "`yz.sınıflandırıcı()` öğrenir (`öğren`), `tahmin_et` ile tahmin eder, `başarı` ile kendini sınar.",
+            "**Kendi verin:** `yz.veri_oku(\"notlar.csv\")` ile tabloyu okursun; `tahminci` sayı, "
+            "`kümeleyici` benzer şeylerin grubunu bulur.",
+            "**Pencerede:** yapay zekâ pencereli programlarda da çalışır; çiçeğin ölçülerini yazınca türünü "
+            "söyleyen bir pencere birkaç satırdır.",
+        ]),
+        ("kutu", "bilgi", "**Büyükler için:** EXE'ye dönüştürülen programda `yz.sohbet`, TürKod olmadığı için "
+                          "bilgisayarda açık bir Ollama'yı kullanır; ikisi de yoksa Türkçe bir ileti verir. "
+                          "API anahtarları programa hiç verilmez."),
+    ]),
     ("Oyun yap", "kullan oyun ile ekranda koşan, zıplayan şeyler", [
         ("kod", "yakala.tyd", [
             "kullan oyun",
@@ -506,11 +530,34 @@ SAYFALAR = [
                           "yazan bir sahneye geç."),
     ]),
     # ------------------------------------------------------------------ 20
+    ("3D oyun", "kullan oyun3b ile derinliği olan dünyalar", [
+        ("kod", "sahne.tyd", [
+            "kullan oyun3b olarak oyun",
+            "oyun.ekran(\"3D Sahne\", genişlik: 640, yükseklik: 400)",
+            "oyun.zemin(renk: \"yeşil\")",
+            "k = oyun.küp(-1.5, 0.5, 0, renk: \"turuncu\")",
+            "t = oyun.küre(1.5, 0.7, 0, yarıçap: 0.7, renk: \"mavi\")",
+            "oyun.küp(0, 0.4, -2, boyut: 0.8, renk: \"mor\")",
+            "oyun.kamera(0, 3, 6)",
+            "oyun.yazı(\"3D Sahne\", 16, 12, boyut: 24)",
+            "komut her_kare(süre):",
+            "    k.döndür(0, 60 * süre, 0)",
+        ]),
+        ("resim", "tyd_oyun_3b.png", "Dönen turuncu küp, mavi küre; gökyüzü, ışık ve gölgeler kendiliğinden",
+         120),
+        ("paragraf", "3D'de her yerin üç sayısı vardır: **x** sağa, **y** yukarı, **z** sana doğru. "
+                     "`oyun.kamera(x, y, z)` kameranın nerede durduğunu söyler; `oyun.kamera_izle(k)` "
+                     "kamerayı küpün arkasına koyar. `döndür`, `hareket_et`, `git` ve `çarpıştı_mı` "
+                     "2D'dekiler gibi çalışır; tuşlar, yazılar ve sesler de aynıdır."),
+        ("kutu", "gorev", "Ok tuşlarıyla küpü yürüt: `eğer oyun.tuş(\"sağ\"):` olunca `k.x = k.x + 3 * süre`. "
+                          "Küreye değince `oyun.ses(\"para\")` çalsın."),
+    ]),
     ("Paylaş ve birleştir", "EXE'ye Dönüştür ve TürKod ile birlikte", [
         ("baslik", "Programını arkadaşına ver"),
         ("paragraf", "**Çalıştır → EXE'ye Dönüştür** TYD programlarında da çalışır. TYD programın önce Dart "
                      "diline çevrilir, sonra gerçek, hızlı bir uygulamaya dönüştürülür. Pencereli program bir "
-                     "klasör olur; arkadaşına klasörün tamamını ver."),
+                     "klasör olur; arkadaşına klasörün tamamını ver. **Çalıştır → Web Sayfası Yap (TYD)** "
+                     "ise programını bir web sayfası yapar: klasörü bir siteye yüklersin, herkes tarayıcıda açar."),
         ("baslik", "TürKod ile TYD el ele"),
         ("kod", "ana.tyd", [
             "kullan \"hesap.tyd\"",
@@ -522,9 +569,10 @@ SAYFALAR = [
         ("kutu", "bilgi", "**Büyükler için:** Pencereli TYD programları IDE'de TürKod'la gelen TYD "
                           "oynatıcısında çalışır (Flutter). EXE'ye dönüştürmek için bilgisayarda Flutter SDK "
                           "kurulu olmalıdır; yoksa program oynatıcıyla birlikte paylaşılabilir bir klasöre "
-                          "konur. Penceresiz programlar tek dosyalık bir uygulama olur. Pencereli "
-                          "bir program `kullan` ya da yapay zekâ kullanıyorsa çalıştırınca TürKod'la "
-                          "birlikte çalışır; böyle programlar şimdilik EXE'ye dönüştürülemez."),
+                          "konur. Penceresiz programlar tek dosyalık bir uygulama olur. Yapay zekâ, hazır "
+                          "kitaplık ya da `kullan` içeren programlar Python'la paketlenir; pencereliyse "
+                          "yanına oynatıcı konur. Web sayfasına yalnızca Python gerektirmeyen programlar "
+                          "dönüştürülür."),
         ("kodi", "TYD ile yaptığın ilk pencereyi bana da göster olur mu? Tebrikler, artık iki dil biliyorsun!"),
     ]),
 ]

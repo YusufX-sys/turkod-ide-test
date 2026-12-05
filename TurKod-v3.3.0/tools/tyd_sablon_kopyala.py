@@ -1,6 +1,6 @@
 """Build aracı - pakete KONMAZ.
 
-TYD programlarını EXE'ye dönüştürmek için gereken derleme şablonunu (TYD oynatıcının
+TYD programlarını EXE'ye ve web sayfasına dönüştürmek için gereken derleme şablonunu (TYD oynatıcının
 Dart kaynağı ve bir sistemin yerel pencere kodu) paketin içine kopyalar. Kurulu
 TürKod bunu `backend/tyd_oynatici_kaynak/` altında arar (turkod_ide/tyd_exe.py).
 
@@ -12,8 +12,10 @@ import sys
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OYNATICI = os.path.join(KOK, "tyd_oynatici")
-DOSYALAR = ("pubspec.yaml", "pubspec.lock", "analysis_options.yaml",
-            "lib/cizici.dart", "lib/yorumlayici.dart")
+DOSYALAR = ("pubspec.yaml", "pubspec.lock", "analysis_options.yaml", "simge.png",
+            "lib/cizici.dart", "lib/yorumlayici.dart",
+            # Web sayfasına dönüştürme (turkod web): web girişi ve sayfa şablonu.
+            "lib/ekran.dart", "lib/web_giris.dart", "lib/web_programi.dart")
 
 
 def kopyala(hedef, sistem):
@@ -32,6 +34,7 @@ def kopyala(hedef, sistem):
         shutil.copy2(kaynak, yol)
     shutil.copytree(os.path.join(OYNATICI, sistem), os.path.join(hedef, sistem),
                     ignore=shutil.ignore_patterns("ephemeral", "Pods", "xcuserdata"))
+    shutil.copytree(os.path.join(OYNATICI, "web"), os.path.join(hedef, "web"))
     print(f"TYD derleme şablonu ({sistem}) -> {hedef}")
 
 

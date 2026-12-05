@@ -238,6 +238,66 @@ def _sayiya(metin, ondalik_virgul):
             return None
 
 
+# ------------------------------------------------------------------ sohbet (dil modeli)
+_SOHBET_GECMISI = []
+
+
+def _istek(adres, veri, sure=180):
+    import urllib.error
+    import urllib.request
+    istek = urllib.request.Request(adres, data=json.dumps(veri).encode("utf-8"),
+                                   headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(istek, timeout=sure) as y:
+        return json.loads(y.read().decode("utf-8"))
+
+
+def _ollama(soru, sistem):
+    """TürKod dışında (ör. EXE): bilgisayarda açık bir Ollama varsa onu kullanır."""
+    import urllib.error
+    import urllib.request
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=3) as y:
+            modeller = json.loads(y.read().decode("utf-8")).get("models") or []
+    except (OSError, ValueError):
+        raise YapayZekaHatasi(
+            "Sohbet için bir yapay zekâ gerekiyor. Programı TürKod'da çalıştır (Ayarlar'da "
+            "seçili yapay zekâ kullanılır) ya da bilgisayarda Ollama'yı aç.") from None
+    if not modeller:
+        raise YapayZekaHatasi("Ollama açık ama içinde model yok. Önce bir model indir "
+                              "(ör. terminalde: ollama pull llama3.2).")
+    mesajlar = [{"role": "system", "content": sistem}] + _SOHBET_GECMISI[-16:] + \
+        [{"role": "user", "content": soru}]
+    cevap = _istek("http://127.0.0.1:11434/api/chat",
+                   {"model": modeller[0]["name"], "messages": mesajlar, "stream": False})
+    return (cevap.get("message") or {}).get("content", "")
+
+
+def sohbet(soru, sistem=None):
+    """Dil modeline sorar, cevabını yazı olarak verir. Önceki sorular hatırlanır
+    (sohbeti_sıfırla ile unutulur)."""
+    soru = str(soru)
+    sistem = str(sistem) if sistem else "Kısa, anlaşılır ve Türkçe cevap ver."
+    adres = os.environ.get("TYD_SOHBET_ADRES")
+    if adres:
+        try:
+            y = _istek(adres, {"anahtar": os.environ.get("TYD_SOHBET_ANAHTARI", ""), "soru": soru,
+                               "sistem": sistem, "gecmis": _SOHBET_GECMISI[-16:]})
+        except OSError:
+            raise YapayZekaHatasi("TürKod'a ulaşılamadı; TürKod kapanmış olabilir.") from None
+        if y.get("hata"):
+            raise YapayZekaHatasi(f"Yapay zekâ cevap veremedi: {y['hata']}")
+        cevap = y.get("cevap", "")
+    else:
+        cevap = _ollama(soru, sistem)
+    _SOHBET_GECMISI.extend([{"role": "user", "content": soru},
+                            {"role": "assistant", "content": cevap}])
+    return cevap
+
+
+def sohbeti_sıfırla():
+    _SOHBET_GECMISI.clear()
+
+
 def veri_oku(dosya, ayraç=None):
     """CSV ya da JSON dosyasından tablo. Sayılar kendiliğinden sayıya çevrilir."""
     if not os.path.isfile(dosya):

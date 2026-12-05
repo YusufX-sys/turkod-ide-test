@@ -119,7 +119,8 @@ def _degistir(yol, eski, yeni):
 def _proje_hazirla(proje, sablon, hedef, main_dart, ad, agac, simge):
     """Şablondan Flutter projesini kurar ya da günceller (derleme önbelleği korunur)."""
     os.makedirs(os.path.join(proje, "lib"), exist_ok=True)
-    for dosya in ("pubspec.yaml", "pubspec.lock", "analysis_options.yaml"):
+    # simge.png: pubspec.yaml'da varlık olarak geçer (Linux pencere simgesi); yoksa derleme düşer.
+    for dosya in ("pubspec.yaml", "pubspec.lock", "analysis_options.yaml", "simge.png"):
         if os.path.isfile(os.path.join(sablon, dosya)):
             shutil.copy2(os.path.join(sablon, dosya), os.path.join(proje, dosya))
     for dosya in ("cizici.dart", "yorumlayici.dart"):
@@ -135,7 +136,7 @@ def _proje_hazirla(proje, sablon, hedef, main_dart, ad, agac, simge):
     baslik = baslik or ad
     if hedef == "windows":
         main_cpp = os.path.join(hedef_dizin, "runner", "main.cpp")
-        _degistir(main_cpp, 'std::wstring title = L"TYD";',
+        _degistir(main_cpp, r'std::wstring title = L"TYD program\u0131";',
                   f"std::wstring title = {_c_yazisi(baslik, genis=True)};")
         _degistir(main_cpp, "unsigned int width = 480, height = 640;",
                   f"unsigned int width = {genislik or 480}, height = {yukseklik or 640};")
@@ -148,12 +149,12 @@ def _proje_hazirla(proje, sablon, hedef, main_dart, ad, agac, simge):
             shutil.copy2(simge, os.path.join(hedef_dizin, "runner", "resources", "app_icon.ico"))
     elif hedef == "linux":
         cc = os.path.join(hedef_dizin, "runner", "my_application.cc")
-        _degistir(cc, 'const gchar* title = "TYD";', f"const gchar* title = {_c_yazisi(baslik)};")
+        _degistir(cc, r'const gchar* title = "TYD program\xc4\xb1";', f"const gchar* title = {_c_yazisi(baslik)};")
         _degistir(cc, "gint width = 480, height = 640;",
                   f"gint width = {genislik or 480}, height = {yukseklik or 640};")
     elif hedef == "macos":
         swift = os.path.join(hedef_dizin, "Runner", "MainFlutterWindow.swift")
-        _degistir(swift, 'var title = "TYD"', f"var title = {_c_yazisi(baslik)}")
+        _degistir(swift, 'var title = "TYD programı"', f"var title = {_c_yazisi(baslik)}")
 
 
 def _program_klasoru_koy(kaynak, hedef):
@@ -188,20 +189,11 @@ def tyd_exe_yap(dosya, ayar, yaz=print, kod=None):
         for h in hatalar:
             yaz(f"  {h.metin()}")
         return None
-    if bilgi.moduller and not bilgi.pencereler:
-        yaz("[HATA] kullan ile kullanılan dosyalar EXE'ye henüz dönüştürülemiyor; "
-            "kodu aynı dosyaya yazın.")
-        return None
-    if bilgi.pencereler and (bilgi.alanlar or bilgi.moduller):
-        yaz("[HATA] Yapay zekâ, hazır kitaplık (dosya, tarih, internet, veritabanı), Python "
-            "kapısı ya da kullan içeren pencereli programlar EXE'ye "
-            "henüz dönüştürülemiyor; programı TürKod'da Çalıştır ile çalıştırın.")
-        return None
-    if bilgi.alanlar and not bilgi.oyun:
-        yaz("[HATA] Yapay zekâ, hazır kitaplık (dosya, tarih, internet, veritabanı) ya da "
-            "Python kapısı kullanan TYD programları EXE'ye henüz "
-            "dönüştürülemiyor; programı TürKod'da Çalıştır ile çalıştırın.")
-        return None
+    if (bilgi.moduller or bilgi.alanlar) and not bilgi.oyun:
+        # Python gerektiren program (kullan, yapay zekâ, hazır kitaplık, Python kapısı):
+        # TürKod'un EXE dönüştürücüsüyle (PyInstaller) paketlenir; pencereliyse yanına
+        # TYD oynatıcı konur.
+        return _python_programi(dosya, kod, agac, bilgi, ayar, yaz)
 
     hedef, cikti_goreli, uzanti = platform_katmani.tyd_derleme_bilgisi()
     ad = _gecersiz_karakterleri_at(ayar.get("ad") or
@@ -347,6 +339,74 @@ def _oyun_simgesi(agac, kaynak_dizin, ayar, yaz):
     except ImportError:
         from diller.tyd_dili import program_simgesi  # type: ignore
     return program_simgesi("program-logo.ico")
+
+
+def _python_programi(dosya, kod, agac, bilgi, ayar, yaz):
+    try:
+        from .diller.tyd_dili import python_paketi_hazirla
+        from .exe_donusturucu import exe_yap
+    except ImportError:
+        from diller.tyd_dili import python_paketi_hazirla  # type: ignore
+        from exe_donusturucu import exe_yap  # type: ignore
+    kaynak_dizin = os.path.dirname(os.path.abspath(dosya))
+    gecici = tempfile.mkdtemp(prefix="tyd_pyexe_")
+    try:
+        python, hata = python_paketi_hazirla(kod, kaynak_dizin, gecici)
+        if python is None:
+            yaz(f"[HATA] {hata}")
+            return None
+        # Yalnızca kullanılan kitaplıklar pakete girer: PyInstaller kitaplığın içindeki
+        # içe aktarmaları da izler (yapay zekâ kitaplığı scikit-learn/scipy'yi getirir,
+        # kullanılmasa da EXE yüzlerce MB olur).
+        kullanilan = {d.alan_adi for _a, d in bilgi.alanlar if d.python is None}
+        if "yapay_zekâ" not in kullanilan:
+            os.remove(os.path.join(gecici, "_tyd_yapay_zeka.py"))
+        if not kullanilan & {"dosya", "tarih", "internet", "veritabanı"}:
+            os.remove(os.path.join(gecici, "_tyd_standart.py"))
+        gizli, topla = [], []
+        for _ad, d in bilgi.alanlar:
+            if d.python is not None:
+                gizli.append(d.python)                 # Python kapısı: kullanılan kütüphane
+            elif d.alan_adi == "yapay_zekâ":
+                topla.append("sklearn")                # yapay zekâ çalışırken yüklenir
+                gizli += ["numpy", "_tyd_yapay_zeka"]
+            else:
+                gizli.append("_tyd_standart")
+        ayar2 = dict(ayar)
+        sonra = None
+        if bilgi.pencereler:
+            paket = platform_katmani.tyd_oynatici_paketi()
+            if not paket:
+                yaz("[HATA] Pencereyi çizen TYD oynatıcı bulunamadı. TürKod'u yeniden kurmayı deneyin.")
+                return None
+            ayar2["klasorlu"] = True     # program + oynatıcı tek klasör
+            ayar2["pencere"] = "yok"     # yalnızca programın kendi penceresi görünür
+            resimler = _resimler(agac, kaynak_dizin)
+
+            def sonra(klasor):
+                kaynak, goreli = paket
+                hedef = os.path.join(klasor, goreli)
+                if os.path.isdir(hedef):
+                    shutil.rmtree(hedef)
+                if os.path.isdir(kaynak):
+                    shutil.copytree(kaynak, hedef, symlinks=True)
+                for g, tam in resimler:
+                    h = os.path.join(klasor, g)
+                    os.makedirs(os.path.dirname(h), exist_ok=True)
+                    shutil.copy2(tam, h)
+        # Çalıştırıcı şablonu ursina'ya değinir: PyInstaller onu ve panda3d, numpy, scipy,
+        # PIL'i de pakete alır (EXE ~140 MB büyür). Program kullanmıyorsa dışarıda kalır;
+        # Python kapısı varsa hangi kütüphanenin gerektiği bilinmediğinden hiçbiri çıkarılmaz.
+        haric = []
+        if not any(d.python is not None for _a, d in bilgi.alanlar):
+            haric = ["ursina", "panda3d", "panda3d_gltf", "simplepbr", "PIL", "matplotlib"]
+            if "yapay_zekâ" not in kullanilan:
+                haric += ["numpy", "scipy", "pandas", "sklearn"]
+        return exe_yap(dosya, ayar2, yaz, kod=kod,
+                       tyd={"python_kodu": python, "kaynak": gecici, "gizli": gizli,
+                            "topla": topla, "haric": haric, "sonra": sonra})
+    finally:
+        shutil.rmtree(gecici, ignore_errors=True)
 
 
 def _oyun_dosyalari(agac, kaynak_dizin):

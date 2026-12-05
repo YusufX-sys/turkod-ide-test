@@ -67,6 +67,8 @@ datas.append((os.path.join(PAKET, "tyd", "kitaplik", "oyun", "tyd.gd"),
               os.path.join("turkod_ide", "tyd", "kitaplik", "oyun")))
 datas.append((os.path.join(PAKET, "tyd", "kitaplik", "oyun", "tyd_oyun.gd"),
               os.path.join("turkod_ide", "tyd", "kitaplik", "oyun")))
+datas.append((os.path.join(PAKET, "tyd", "kitaplik", "oyun", "tyd_oyun3b.gd"),
+              os.path.join("turkod_ide", "tyd", "kitaplik", "oyun")))
 hiddenimports.append("turkod_ide.tyd.gdscript_uretici")
 hiddenimports.append("turkod_ide.godot_yoneticisi")
 # Alan kitaplıkları (kullan yapay_zekâ) da aynı yolla programın klasörüne kopyalanır.
@@ -75,7 +77,7 @@ datas.append((os.path.join(PAKET, "tyd", "kitaplik", "yapay_zeka.py"),
 datas.append((os.path.join(PAKET, "tyd", "kitaplik", "standart.py"),
               os.path.join("turkod_ide", "tyd", "kitaplik")))
 # İşlev içinden yüklenenler: EXE'ye Dönüştür (Dart'a derleme) ve canlı önizleme.
-hiddenimports += ["turkod_ide.tyd_exe", "turkod_ide.tyd.dart_uretici",
+hiddenimports += ["turkod_ide.tyd_exe", "turkod_ide.tyd_web", "turkod_ide.tyd.dart_uretici",
                   "turkod_ide.tyd.ara_temsil", "turkod_ide.tyd.bicimleyici"]
 # Kütüphane Rehberi (Öğren menüsü) yalnızca ilk açılışta, işlev içinden yüklenir.
 hiddenimports += ["turkod_ide.kutuphane_rehberi", "turkod_ide.kutuphane_aciklamalari"]

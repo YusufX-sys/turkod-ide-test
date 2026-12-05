@@ -14,7 +14,10 @@ void _yaz(Map<String, Object?> m) => stdout.writeln(jsonEncode(m));
 
 class UzakEkran implements EkranKaynagi {
   final Map veri;
-  UzakEkran(this.veri);
+
+  /// Olayların ve bağların gideceği yer (oynatıcıda stdout; IDE önizlemesinde sürecin stdin'i).
+  final void Function(Map<String, Object?>) gonder;
+  UzakEkran(this.veri, [this.gonder = _yaz]);
 
   Map<String, Object?> _harita(Object? m) =>
       m is Map ? {for (final e in m.entries) e.key as String: e.value} : {};
@@ -35,7 +38,7 @@ class UzakEkran implements EkranKaynagi {
     final k = o['k'] as String;
     final olaylar = <String, void Function()>{
       for (final ad in (o['olaylar'] as List? ?? const []))
-        ad as String: () => _yaz({'olay': k, 'ad': ad}),
+        ad as String: () => gonder({'olay': k, 'ad': ad}),
     };
     final cocuklar = (o['cocuklar'] as List? ?? const []);
     return SanalOge(
@@ -44,7 +47,7 @@ class UzakEkran implements EkranKaynagi {
       _harita(o['ayarlar']),
       cocuklar: [for (var i = 0; i < cocuklar.length; i++) _oge(cocuklar[i] as Map, i)],
       olaylar: olaylar,
-      bag: o['bag'] == true ? (v) => _yaz({'bag': k, 'deger': v}) : null,
+      bag: o['bag'] == true ? (v) => gonder({'bag': k, 'deger': v}) : null,
       satir: (o['s'] as int?) ?? 0,
       sira: sira,
     );

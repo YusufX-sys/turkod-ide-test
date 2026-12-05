@@ -959,10 +959,13 @@ def _boyut_mb(yol):
     return toplam / (1024 * 1024)
 
 
-def exe_yap(dosya, ayar, yaz=print, kod=None):
+def exe_yap(dosya, ayar, yaz=print, kod=None, tyd=None):
     """dosya: .trpy yolu (kod verilirse yalnızca ad ve klasör için kullanılır).
+    tyd: Python gerektiren TYD programı (tyd_exe.py verir): {"python_kodu", "kaynak"
+    (çalışma kitaplığı ve modüllerin klasörü), "gizli" (içe aktarılacak modüller), "topla"
+    (alt modülleri toplanacak paketler), "sonra" (EXE'nin klasörüyle çağrılır)}.
     Döndürür: oluşan EXE'nin yolu ya da None."""
-    if str(dosya).lower().endswith(".tyd"):
+    if str(dosya).lower().endswith(".tyd") and tyd is None:
         # TYD programı Dart'a çevrilip Flutter / Dart ile derlenir (tyd_exe.py).
         try:
             from .tyd_exe import tyd_exe_yap
@@ -1044,16 +1047,16 @@ def exe_yap(dosya, ayar, yaz=print, kod=None):
     cikti_adi = os.path.basename(koyulacak) if not ayar.get("klasorlu") or \
         koyulacak.endswith(".app") else os.path.basename(hedef_exe)
     baslik(f"{os.path.basename(dosya)} -> {cikti_adi}")
-    sonuc = dogrula(kod)
-    if not sonuc.basarili:
+    sonuc = dogrula(kod) if tyd is None else None   # TYD önceden denetlendi
+    if sonuc is not None and not sonuc.basarili:
         yaz("[HATA] Kodda hata var; önce düzeltilmeli:")
         for h in sonuc.hatalar:
             yaz(f"  {h}")
         return None
-    if pencere == "yok" and re.search(r"(?<![\w.])(?:girdi_al|input)\s*\(", kod):
+    if tyd is None and pencere == "yok" and re.search(r"(?<![\w.])(?:girdi_al|input)\s*\(", kod):
         yaz("[UYARI] Program girdi_al kullanıyor ama terminalsiz yapılıyor: soru soracak bir "
             "terminal olmayacak. Terminal olmadan yerine 'TürKod terminalinde' seçmelisin.")
-    for eksik in _eklenmemis_dosyalar(kod, kaynak_dizin, ekler):
+    for eksik in (_eklenmemis_dosyalar(kod, kaynak_dizin, ekler) if tyd is None else ()):
         yaz(f"[UYARI] Program '{eksik}' dosyasını kullanıyor ama EXE'ye eklenmedi; başka "
             f"bilgisayarda bulunamaz. Eklemek için: --dosya-ekle \"{eksik}\"")
     engel = _hedef_engeli(koyulacak, ayar.get("klasorlu"), ad)
@@ -1086,16 +1089,24 @@ def exe_yap(dosya, ayar, yaz=print, kod=None):
         ic = os.path.join(gecici, "ic")
         os.makedirs(kaynaklar)
         os.makedirs(ic)
-        yerel, _yazilan, hatalar = yerel_modulleri_hazirla(kod, kaynak_dizin, kaynaklar)
-        if hatalar:
-            for h in hatalar:
-                yaz(f"[HATA] {h}")
-            return None
-        try:
-            python_kodu = turkce_kodu_donustur(kod, yerel_moduller=yerel)
-        except Exception as e:  # noqa: BLE001 - çevirici hatası kullanıcıya gösterilir
-            yaz(f"[HATA] Çeviri hatası: {e}")
-            return None
+        if tyd is not None:
+            # TYD: Python kodu, çalışma kitaplığı ve modüller hazır gelir.
+            for ad_ in os.listdir(tyd["kaynak"]):
+                if ad_.endswith((".py", ".tydmod")):
+                    shutil.copy2(os.path.join(tyd["kaynak"], ad_), os.path.join(kaynaklar, ad_))
+            yerel = {os.path.splitext(a)[0] for a in os.listdir(kaynaklar) if a.endswith(".py")}
+            python_kodu = tyd["python_kodu"]
+        else:
+            yerel, _yazilan, hatalar = yerel_modulleri_hazirla(kod, kaynak_dizin, kaynaklar)
+            if hatalar:
+                for h in hatalar:
+                    yaz(f"[HATA] {h}")
+                return None
+            try:
+                python_kodu = turkce_kodu_donustur(kod, yerel_moduller=yerel)
+            except Exception as e:  # noqa: BLE001 - çevirici hatası kullanıcıya gösterilir
+                yaz(f"[HATA] Çeviri hatası: {e}")
+                return None
 
         exe_ayar = {"ad": ad, "pencere": pencere,
                     "sonda_bekle": bool(ayar.get("sonda_bekle")) and pencere == "konsol",
@@ -1157,6 +1168,13 @@ def exe_yap(dosya, ayar, yaz=print, kod=None):
         toplanan = sorted({t for p in paketler for t in _TOPLANACAK.get(p, ())})
         for t in toplanan:
             komut += ["--collect-all", t]
+        if tyd is not None:
+            for m in sorted(yerel or ()) + list(tyd.get("gizli", ())):
+                komut += ["--hidden-import", m]
+            for t in tyd.get("topla", ()):
+                komut += ["--collect-submodules", t]
+            for m in tyd.get("haric", ()):
+                komut += ["--exclude-module", m]
         komut.append(os.path.join(ic, _IC_GIRIS))
 
         gorulen = set()
@@ -1188,6 +1206,8 @@ def exe_yap(dosya, ayar, yaz=print, kod=None):
                 yaz(f"[HATA] {engel}")
                 return None
             _yerine_koy(hazir, koyulacak)
+            if tyd is not None and tyd.get("sonra"):
+                tyd["sonra"](os.path.dirname(hedef_exe))
         except OSError as e:
             yaz(f"[HATA] EXE hazırlandı ama kaydedilemedi ({kayit_yeri}): "
                 + _beklenmeyen_hata_metni(e).split(". ", 1)[-1])

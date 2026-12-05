@@ -6867,6 +6867,13 @@ List<AppAction> _tanimliEylemler() {
         run: (c) => exeDonusturmePaneliAc(c),
       ),
       AppAction(
+        id: 'run.tyd_web',
+        label: 'Web Sayfası Yap (TYD)',
+        menu: 'Çalıştır',
+        icon: Icons.language,
+        run: (c) => tydWebeDonustur(c),
+      ),
+      AppAction(
         id: 'run.exe_kaynak',
         label: exeKaynakEtiketi(),
         menu: 'Çalıştır',

@@ -148,6 +148,11 @@ def tyd_oynatici_simgeleri():
     for b in (16, 32, 64, 128, 256, 512, 1024):
         program_kare(b).save(os.path.join(mac, f"app_icon_{b}.png"))
     program_kare(256).save(os.path.join(oyn, "simge.png"))
+    web = os.path.join(oyn, "web")
+    program_kare(32).save(os.path.join(web, "favicon.png"))
+    for b in (192, 512):
+        program_kare(b).save(os.path.join(web, "icons", f"Icon-{b}.png"))
+        program_kare(b).save(os.path.join(web, "icons", f"Icon-maskable-{b}.png"))
 
 
 def main():

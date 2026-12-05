@@ -229,6 +229,16 @@ def _cmd_ogrenme_sifirla(params):
     return _ogrenme().sifirla()
 
 
+def _cmd_tyd_onizleme_hazirla(params):
+    """Önizleme panelinde düğmeyle çalıştırılan (Python gerektiren) TYD programı."""
+    try:
+        from .diller.tyd_dili import onizleme_hazirla
+    except ImportError:
+        from diller.tyd_dili import onizleme_hazirla
+    kod = params.get("kod")
+    return onizleme_hazirla(kod if isinstance(kod, str) else "", params.get("dosya"))
+
+
 def _cmd_dil_listesi(params):
     try:
         from .diller import kayitli_diller
@@ -508,6 +518,7 @@ SYNC_COMMANDS = {
     "syntax_kontrol": _cmd_syntax_kontrol,
     "dil_listesi": _cmd_dil_listesi,
     "tyd_onizleme": _cmd_tyd_onizleme,
+    "tyd_onizleme_hazirla": _cmd_tyd_onizleme_hazirla,
     "ogrenme_listesi": _cmd_ogrenme_listesi,
     "ogrenme_gorev": _cmd_ogrenme_gorev,
     "ogrenme_ipucu": _cmd_ogrenme_ipucu,
@@ -929,6 +940,34 @@ def index():
     }
 
 
+# TYD programlarının yz.sohbet(...) isteği: TürKod'da çalışan program, Ayarlar'da seçili
+# yapay zekâya bu adresten sorar. API anahtarları arka uçtan çıkmaz; programa yalnızca
+# bu işe yarayan, her açılışta yeniden üretilen anahtar verilir (ortam değişkeniyle).
+_TYD_SOHBET_ANAHTARI = secrets.token_urlsafe(24)
+
+
+@app.post("/tyd_sohbet")
+async def tyd_sohbet(istek: dict):
+    if not secrets.compare_digest(str(istek.get("anahtar", "")), _TYD_SOHBET_ANAHTARI):
+        return {"hata": "Bu istek TürKod'da çalışan bir programdan gelmiyor."}
+    soru = str(istek.get("soru", ""))[:20000]
+    sistem = str(istek.get("sistem") or "Kısa, anlaşılır ve Türkçe cevap ver.")[:4000]
+    gecmis = [m for m in istek.get("gecmis") or [] if isinstance(m, dict)
+              and m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)]
+
+    def cagir():
+        hazir, hata = core.ai_hazir_mi("sohbet")
+        if not hazir:
+            return {"hata": hata}
+        try:
+            return {"cevap": core._ai_api_cagri(soru, gorev="sohbet", sistem=sistem,
+                                                gecmis_listesi=gecmis[-16:])}
+        except Exception as e:  # noqa: BLE001 - kullanıcıya Türkçe ileti gider
+            return {"hata": str(e)}
+
+    return await asyncio.to_thread(cagir)
+
+
 @app.get("/komutlar")
 def komutlar():
     return {
@@ -1087,6 +1126,9 @@ def main():
         print(f"[TurKod] Port dosyası yazılamadı ({e}); devam ediliyor.")
 
     print(f"[TurKod] Backend port: {actual_port}")
+    # Çalıştırılan TYD programları (alt süreçler) yz.sohbet için bu adresi kullanır.
+    os.environ["TYD_SOHBET_ADRES"] = f"http://127.0.0.1:{actual_port}/tyd_sohbet"
+    os.environ["TYD_SOHBET_ANAHTARI"] = _TYD_SOHBET_ANAHTARI
     uvicorn.run(app, host="127.0.0.1", port=actual_port, log_level="warning")
 
 

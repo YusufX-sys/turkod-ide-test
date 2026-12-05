@@ -96,7 +96,12 @@ def _tyd_yazıya(x):
     return _tyd_yazi(x)
 
 
+_PANEL_ISARETI = "\x01TYD "
+
+
 def _tyd_girdi(soru=""):
+    if os.environ.get("TYD_ONIZLEME_PANELI"):
+        raise RuntimeError("girdi() önizlemede kullanılamaz; programı Çalıştır (F5) ile dene.")
     return input(_tyd_yazi(soru))
 
 
@@ -339,24 +344,69 @@ def _tyd_arayuz_baslat(ekran, oynatici, dizin):
                 satir = cerceve.lineno
         print(f"Hata ({satir}. satır): {e}", file=sys.stderr, flush=True)
 
-    baslik, pencere = ekran.__defaults__[0]()
-    argumanlar = [oynatici, "--sunucu", f"--dizin={dizin}"]
-    if baslik is not None:
-        argumanlar.append(f"--baslik={_tyd_yazi(baslik)}")
-    for ad, arg in (("genişlik", "--genislik="), ("yükseklik", "--yukseklik=")):
-        if isinstance(pencere.get(ad), (int, float)):
-            argumanlar.append(arg + str(int(pencere[ad])))
-    p = subprocess.Popen(argumanlar, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                         stderr=subprocess.PIPE,
-                         creationflags=0x08000000 if os.name == "nt" else 0)
+    if oynatici is None or dizin is None:
+        # EXE'ye dönüştürülmüş program: oynatıcı EXE'nin yanındaki tyd_oynatici klasöründe,
+        # programın dosyaları da EXE'nin klasöründe.
+        kok = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False)
+                                              else sys.argv[0]))
+        if dizin is None:
+            dizin = kok
+        if oynatici is None:
+            if os.name == "nt":
+                goreli = ("tyd_oynatici", "tyd_oynatici.exe")
+            elif sys.platform == "darwin":
+                goreli = ("tyd_oynatici", "tyd_oynatici.app", "Contents", "MacOS", "tyd_oynatici")
+            else:
+                goreli = ("tyd_oynatici", "tyd_oynatici")
+            oynatici = os.path.join(kok, *goreli)
+        if oynatici != "-" and not os.path.isfile(oynatici):
+            print("Pencereyi çizen TYD oynatıcı bulunamadı; programın klasörünü bütün "
+                  "olarak kopyaladığından emin ol.", file=sys.stderr, flush=True)
+            return
+    if oynatici == "-":
+        # Önizleme paneli (IDE): ekran işaretli satırlarla stdout'a yazılır, olaylar stdin'den
+        # gelir; programın kendi yazdırdıkları düz satır olarak kalır.
+        def ekrana(metin):
+            sys.__stdout__.write(_PANEL_ISARETI + metin + "\n")
+            sys.__stdout__.flush()
 
-    def hatalari_aktar():
-        for satir in iter(p.stderr.readline, b""):
-            if not satir.startswith((b"[IMPORTANT:flutter/", b"[ERROR:flutter/")):
-                sys.stderr.write(satir.decode("utf-8", "replace").replace("\r\n", "\n"))
-                sys.stderr.flush()
+        def olaylar():
+            return iter(sys.stdin.readline, "")
 
-    threading.Thread(target=hatalari_aktar, daemon=True).start()
+        def bitir():
+            pass
+    else:
+        baslik, pencere = ekran.__defaults__[0]()
+        argumanlar = [oynatici, "--sunucu", f"--dizin={dizin}"]
+        if baslik is not None:
+            argumanlar.append(f"--baslik={_tyd_yazi(baslik)}")
+        for ad, arg in (("genişlik", "--genislik="), ("yükseklik", "--yukseklik=")):
+            if isinstance(pencere.get(ad), (int, float)):
+                argumanlar.append(arg + str(int(pencere[ad])))
+        p = subprocess.Popen(argumanlar, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE,
+                             creationflags=0x08000000 if os.name == "nt" else 0)
+
+        def hatalari_aktar():
+            for satir in iter(p.stderr.readline, b""):
+                if not satir.startswith((b"[IMPORTANT:flutter/", b"[ERROR:flutter/")):
+                    sys.stderr.write(satir.decode("utf-8", "replace").replace("\r\n", "\n"))
+                    sys.stderr.flush()
+
+        threading.Thread(target=hatalari_aktar, daemon=True).start()
+
+        def ekrana(metin):
+            try:
+                p.stdin.write((metin + "\n").encode("utf-8"))
+                p.stdin.flush()
+            except OSError:
+                pass
+
+        def olaylar():
+            return (b.decode("utf-8", "replace") for b in iter(p.stdout.readline, b""))
+
+        def bitir():
+            p.wait()
 
     def gonder():
         try:
@@ -364,17 +414,15 @@ def _tyd_arayuz_baslat(ekran, oynatici, dizin):
         except Exception as e:      # ekran kurulamadı: önceki hâl kalır
             hata_yaz(e)
             return
-        try:
-            p.stdin.write((json.dumps(veri, ensure_ascii=False) + "\n").encode("utf-8"))
-            p.stdin.flush()
-        except OSError:
-            pass
+        ekrana(json.dumps(veri, ensure_ascii=False))
 
     gonder()
-    for satir in iter(p.stdout.readline, b""):
+    for satir in olaylar():
         try:
-            m = json.loads(satir.decode("utf-8"))
+            m = json.loads(satir)
         except ValueError:
+            continue
+        if not isinstance(m, dict):
             continue
         o = isleyiciler.get(m.get("bag") or m.get("olay"))
         if o is None:
@@ -387,7 +435,7 @@ def _tyd_arayuz_baslat(ekran, oynatici, dizin):
         except Exception as e:      # olaydaki hata pencereyi kapatmaz
             hata_yaz(e)
         gonder()
-    p.wait()
+    bitir()
 
 
 for _ad, _deger in list(globals().items()):
