@@ -359,6 +359,7 @@ class HazirKitapliklar(Ortak):
         agac, bilgi = self.cozumle("kullan internet\nyazdır 1\n")
         self.assertTrue(python_gerekir(agac, bilgi, "exe"))         # internet Python'da kalır
 
+    @unittest.skipUnless(sdk_bul("dart"), "Dart SDK yok")
     def test_exe(self):
         agac, bilgi = self.cozumle(HAZIR)
         with open(os.path.join(self.dizin, "main.dart"), "w", encoding="utf-8") as f:
@@ -368,6 +369,7 @@ class HazirKitapliklar(Ortak):
         self.assertEqual(out.splitlines(), HAZIR_BEKLENEN)
         self.assertIn("31.2.2026 diye bir tarih yok.", err)
 
+    @unittest.skipUnless(sdk_bul("dart"), "Dart SDK yok")
     def test_oynatici(self):
         agac, bilgi = self.cozumle(HAZIR)
         with open(os.path.join(self.dizin, "program.tydj"), "w", encoding="utf-8") as f:
