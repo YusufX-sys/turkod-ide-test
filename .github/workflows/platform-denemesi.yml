@@ -59,6 +59,8 @@ jobs:
         # JPype1 ve pythonnet: TYD'nin Java / .NET kapısının testleri için (TürKod'un kendisi
         # bunları gerektirmez; kullanıcı gerekince pip yükle ile kurar)
         run: python -m pip install -r ../requirements.txt pytest JPype1 pythonnet
+      - name: Rust'ın varsayılan sürümü (TYD köprü çıkarma testi kitaplık derler)
+        run: rustup default stable || true
       - name: Ekransız pencere sunucusu (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb

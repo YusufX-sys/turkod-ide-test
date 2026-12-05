@@ -234,7 +234,8 @@ class Derleme(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("swiftc"), "swiftc yok")
     def test_swift(self):
-        _yaz(self.klasor, "hesap.swift", SWIFT)
+        # String girdili @_cdecl işlevini Swift derlemez (köprüye de alınmaz): derlenecek kaynaktan çıkarılır
+        _yaz(self.klasor, "hesap.swift", SWIFT.split('@_cdecl("hesap_name")')[0])
         self._derle(["swiftc", "-emit-library", "-module-name", "hesap", "-o",
                      kopru.c_kitaplik_adlari("hesap")[0], "hesap.swift"])
         self._dene("swift", "hesap.swift", "hesap",
