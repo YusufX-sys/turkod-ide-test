@@ -227,13 +227,69 @@ def _kopru_coz(x):
     return object.__getattribute__(x, "_tyd_n") if isinstance(x, _KopruNesne) else x
 
 
+def _yol_parcalari(yol):
+    """"Collections.Generic.List[String].Add" → parçalar (köşeli ayraç içindeki noktalar bölünmez)."""
+    parcalar, derinlik, bas = [], 0, 0
+    for i, c in enumerate(yol):
+        if c == "[":
+            derinlik += 1
+        elif c == "]":
+            derinlik -= 1
+        elif c == "." and derinlik == 0:
+            parcalar.append(yol[bas:i])
+            bas = i + 1
+    parcalar.append(yol[bas:])
+    return [p for p in parcalar if p]
+
+
 def _kopru_yol(nesne, yol):
-    for parca in yol.split("."):
+    kok = nesne
+    for parca in _yol_parcalari(yol):
+        if parca.endswith("]") and "[" in parca:
+            # generic tür: List[String] (.NET); Java'da tür girdileri silinir, yok sayılır
+            ad, girdi = parca[:-1].split("[", 1)
+            nesne = getattr(nesne, ad)
+            turler = [_generic_tur(t.strip(), kok) for t in _ust_virgul(girdi)]
+            try:
+                nesne = nesne[turler[0] if len(turler) == 1 else tuple(turler)]
+            except TypeError:
+                pass
+            continue
         nesne = getattr(nesne, parca)
     return nesne
 
 
+def _ust_virgul(metin):
+    parcalar, derinlik, bas = [], 0, 0
+    for i, c in enumerate(metin):
+        derinlik += c == "["
+        derinlik -= c == "]"
+        if c == "," and derinlik == 0:
+            parcalar.append(metin[bas:i])
+            bas = i + 1
+    return parcalar + [metin[bas:]]
+
+
+def _generic_tur(ad, kok):
+    """Generic türün girdisi: String, Int32 (System'den), System.IO.Path, köprünün kendi türü ..."""
+    if "." not in ad and "[" not in ad:
+        try:
+            import System                                   # .NET
+            if hasattr(System, ad):
+                return getattr(System, ad)
+        except ImportError:
+            pass
+        return getattr(kok, ad)
+    try:
+        return _kopru_yol(importlib.import_module(ad.split(".")[0]), ".".join(_yol_parcalari(ad)[1:]))
+    except (ImportError, AttributeError):
+        return _kopru_yol(kok, ad)
+
+
 def _kopru_donus(deger, tur, kopru):
+    if isinstance(deger, _JSNesne) and deger._yol:
+        deger = deger._al()                                  # Node.js'teki değeri oku
+    deger = _bekle(deger)
     if "java" in kopru["hedefler"] or "dotnet" in kopru["hedefler"]:
         deger = _yabanci_deger(deger, tur)
     if tur == "liste" and isinstance(deger, (tuple, set, frozenset)):
@@ -272,12 +328,20 @@ class _KopruNesne:
         if u is None:
             return getattr(nesne, ad)
         yabanci, cesit, yabanci_girdiler, girdiler, tur = u
+        olay = yabanci.endswith(("+=", "-="))
+        yol = yabanci[:-2] if olay else yabanci
         try:
-            deger = _kopru_yol(nesne, yabanci)
+            deger = _kopru_yol(nesne, yol)
         except AttributeError:
-            raise AttributeError(f"\"{ad}\" köprüde var ama kitaplıkta \"{yabanci}\" bulunamadı; "
+            raise AttributeError(f"\"{ad}\" köprüde var ama kitaplıkta \"{yol}\" bulunamadı; "
                                  "kitaplığın sürümü farklı olabilir.") from None
+        if olay:
+            return _olay_komutu(nesne, yol, yabanci[-2:])
         if cesit == "komut":
+            if "dotnet" in kopru["hedefler"]:
+                parcalar = _yol_parcalari(yol)
+                ust = _kopru_yol(nesne, ".".join(parcalar[:-1])) if len(parcalar) > 1 else nesne
+                deger = _NetCagri(deger, ust, parcalar[-1])
             return _kopru_islev(deger, yabanci_girdiler, girdiler, tur, kopru)
         return _kopru_donus(deger, tur, kopru)
 
@@ -320,6 +384,9 @@ def _tyd_kopru(ozet):
     if not hedef and ozet["hedefler"].get("tyd"):
         # TYD yedeği: köprüdeki Türkçe adlarla yazılmış TYD kitaplığı (derlenmiş modül)
         return _tyd_kullan(ozet["hedefler"]["tyd"])
+    if not hedef and ozet["hedefler"].get("javascript"):
+        # npm paketi: Node.js üzerinden (program Python'la çalışırken)
+        return _KopruNesne(_JSKanal.ac(ozet).kok, ozet["uyeler"], ozet)
     if not hedef:
         raise ImportError(f"\"{ozet['ad']}\" köprüsünün Python karşılığı yok; bu köprü "
                           f"{', '.join(ozet['hedefler'])} için yazılmış.")
@@ -384,6 +451,11 @@ def _java_bul():
     klasörleri taranır; en yeni sürüm seçilir (JPype 1.x Java 9+ ister)."""
     import glob
     import shutil
+    if getattr(sys, "frozen", False):
+        # EXE: TürKod'un yanına koyduğu küçük Java ortamı (java klasörü) önce
+        jvm = _jvm_dosyasi(os.path.join(os.path.dirname(sys.executable), "java"))
+        if jvm:
+            return jvm
     adaylar = []
     for d in ("JAVA_HOME", "JDK_HOME", "JRE_HOME"):
         if os.environ.get(d):
@@ -497,6 +569,295 @@ def _dotnet_kok(ozet):
     raise ImportError(f"\"{ad}\" .NET'te bulunamadı. Adı doğru mu, .dll dosyası köprünün klasöründe mi?")
 
 
+# ------------------------------------------------------------------ npm paketi (Node.js)
+# Köprünün javascript karşılığı program Python'la çalışırken Node.js'te açılır: Node bir
+# aracı betik çalıştırır, Python ona satır satır JSON gönderir. JS nesneleri Node'da kalır,
+# Python'a numarası gelir (_JSNesne). Promise sonuçları beklenir.
+_JS_ARACI = r"""
+const yol = require("path"), fs = require("fs"), url = require("url");
+const dizin = process.argv[2];
+const nesneler = [null];
+const kodla = (v) => {
+  if (v === undefined || v === null) return null;
+  if (typeof v === "number" || typeof v === "string" || typeof v === "boolean") return v;
+  if (typeof v === "bigint") return Number(v);
+  if (Array.isArray(v)) return v.map(kodla);
+  nesneler.push(v); return { $n: nesneler.length - 1, $f: typeof v === "function" };
+};
+const coz = (v) => {
+  if (v && typeof v === "object" && !Array.isArray(v) && "$n" in v) return nesneler[v.$n];
+  if (Array.isArray(v)) return v.map(coz);
+  return v;
+};
+const yolu_bul = (n, y) => {
+  let ust = n, d = n;
+  const p = y ? y.split(".") : [];
+  for (let i = 0; i < p.length; i++) {
+    ust = d;
+    if (d === null || d === undefined) throw new Error('"' + y + '" bulunamadı');
+    let s = d[p[i]];
+    if (s === undefined && i === 0 && d.default) { ust = d.default; s = ust[p[i]]; }
+    d = s;
+  }
+  return [ust, p.length ? p[p.length - 1] : null, d];
+};
+async function yukle(ad) {
+  const { createRequire } = require("module");
+  const iste = createRequire(yol.join(dizin, "_tyd.js"));
+  try { return iste(ad); } catch (e) {
+    if (e.code !== "ERR_REQUIRE_ESM" && e.code !== "ERR_PACKAGE_PATH_NOT_EXPORTED") throw e;
+  }
+  let d = dizin;
+  for (;;) {
+    const pj = yol.join(d, "node_modules", ad, "package.json");
+    if (fs.existsSync(pj)) {
+      const p = JSON.parse(fs.readFileSync(pj, "utf8"));
+      let giris = p.module || p.main || "index.js";
+      const ex = p.exports && (p.exports["."] || p.exports);
+      if (typeof ex === "string") giris = ex;
+      else if (ex && (ex.import || ex.default)) giris = typeof (ex.import || ex.default) === "string" ? (ex.import || ex.default) : (ex.import || ex.default).default;
+      return await import(url.pathToFileURL(yol.join(d, "node_modules", ad, giris)).href);
+    }
+    const ust = yol.dirname(d);
+    if (ust === d) throw new Error('"' + ad + '" paketi bulunamadı');
+    d = ust;
+  }
+}
+const rl = require("readline").createInterface({ input: process.stdin });
+const yaz = (o) => process.stdout.write(JSON.stringify(o) + "\n");
+let sira = Promise.resolve();
+rl.on("line", (satir) => { sira = sira.then(() => isle(JSON.parse(satir))); });
+async function isle(m) {
+  try {
+    let sonuc;
+    if (m.op === "yukle") { nesneler[0] = await yukle(m.ad); sonuc = { $n: 0, $f: false }; yaz({ s: sonuc }); return; }
+    const n = nesneler[m.n];
+    const [ust, son, d] = yolu_bul(n, m.yol);
+    if (m.op === "al") sonuc = d;
+    else if (m.op === "ata") { ust[son] = coz(m.deger); sonuc = null; }
+    else if (m.op === "cagir") {
+      if (typeof d !== "function") throw new Error('"' + m.yol + '" bir komut değil');
+      sonuc = son === null ? d(...coz(m.args)) : d.apply(ust, coz(m.args));
+    } else if (m.op === "yeni") sonuc = new d(...coz(m.args));
+    else if (m.op === "yazi") sonuc = String(d);
+    if (sonuc && typeof sonuc.then === "function") sonuc = await sonuc;
+    yaz({ s: kodla(sonuc) });
+  } catch (e) {
+    yaz({ h: (e && e.message) || String(e), t: (e && e.name) || "Error" });
+  }
+}
+"""
+
+
+class _JSKanal:
+    _kanallar = {}
+
+    def __init__(self, paket, dizin):
+        import shutil
+        import subprocess
+        import tempfile
+        node = shutil.which("node")
+        if node is None:
+            for aday in ([r"C:\Program Files\nodejs\node.exe"] if os.name == "nt" else
+                         ["/usr/local/bin/node", "/opt/homebrew/bin/node", "/usr/bin/node"]):
+                if os.path.isfile(aday):
+                    node = aday
+                    break
+        if node is None:
+            raise ImportError(f"\"{paket}\" bir JavaScript (npm) paketi; Python'la çalışırken Node.js "
+                              "gerekli. Node.js'i kurun (nodejs.org) ya da köprüye TYD yedeği yazın.")
+        betik = os.path.join(tempfile.gettempdir(), "_tyd_node_aracisi.js")
+        with open(betik, "w", encoding="utf-8") as f:
+            f.write(_JS_ARACI)
+        ayar = {"creationflags": 0x08000000} if os.name == "nt" else {}
+        self.surec = subprocess.Popen([node, betik, dizin or os.getcwd()], stdin=subprocess.PIPE,
+                                      stdout=subprocess.PIPE, encoding="utf-8", **ayar)
+        try:
+            self.istek({"op": "yukle", "ad": paket})
+        except RuntimeError as e:
+            neden = str(e).splitlines()[0]
+            if "Cannot find module" in neden or "bulunamadı" in neden:
+                neden = "paket kurulu değil"
+            raise ImportError(f"\"{paket}\" npm paketi yüklenemedi ({neden}). Köprünün klasöründe şunu "
+                              f"çalıştırın: npm install {paket}") from None
+        self.kok = _JSNesne(self, 0, "")
+
+    @classmethod
+    def ac(cls, ozet):
+        paket, dizin = ozet["hedefler"]["javascript"], ozet.get("dizin") or ""
+        if getattr(sys, "frozen", False):
+            # EXE: paket EXE'nin yanındaki node_modules klasöründe
+            exe_dizini = os.path.dirname(sys.executable)
+            if os.path.isdir(os.path.join(exe_dizini, "node_modules", paket)) or not os.path.isdir(dizin):
+                dizin = exe_dizini
+        anahtar = (paket, dizin)
+        if anahtar not in cls._kanallar:
+            cls._kanallar[anahtar] = cls(paket, dizin)
+        return cls._kanallar[anahtar]
+
+    def istek(self, m):
+        import json
+        self.surec.stdin.write(json.dumps(m, ensure_ascii=False, default=self._kodla) + "\n")
+        self.surec.stdin.flush()
+        satir = self.surec.stdout.readline()
+        if not satir:
+            raise RuntimeError("Node.js beklenmedik biçimde kapandı")
+        yanit = json.loads(satir)
+        if "h" in yanit:
+            raise RuntimeError(f"JavaScript hatası ({yanit.get('t', 'Error')}): {yanit['h']}")
+        return self._coz(yanit["s"])
+
+    def _kodla(self, v):
+        if isinstance(v, _JSNesne):
+            if v._yol:
+                return {"$n": self.istek({"op": "al", "n": v._n, "yol": v._yol})._n}
+            return {"$n": v._n}
+        if isinstance(v, _KopruNesne):
+            return self._kodla(object.__getattribute__(v, "_tyd_n"))
+        if callable(v):
+            raise TypeError("JavaScript paketine Node.js üzerinden komut verilemiyor (geri çağrı); bu "
+                            "özellik web sayfasında çalışır.")
+        raise TypeError(f"{_tyd_yazi(v)} JavaScript'e verilemiyor.")
+
+    def _coz(self, v):
+        if isinstance(v, dict) and "$n" in v:
+            return _JSNesne(self, v["$n"], "")
+        if isinstance(v, list):
+            return [self._coz(x) for x in v]
+        return v
+
+
+class _JSNesne:
+    """Node.js'teki bir JS nesnesi (ya da onun bir yolu: paket.a.b); çağrılınca Node'da çalışır."""
+    __slots__ = ("_k", "_n", "_yol")
+
+    def __init__(self, kanal, n, yol):
+        object.__setattr__(self, "_k", kanal)
+        object.__setattr__(self, "_n", n)
+        object.__setattr__(self, "_yol", yol)
+
+    def __getattr__(self, ad):
+        if ad.startswith("__"):
+            raise AttributeError(ad)
+        return _JSNesne(self._k, self._n, f"{self._yol}.{ad}" if self._yol else ad)
+
+    def __setattr__(self, ad, deger):
+        self._k.istek({"op": "ata", "n": self._n, "yol": f"{self._yol}.{ad}" if self._yol else ad,
+                       "deger": deger})
+
+    def __call__(self, *args):
+        if self._yol.endswith(".new"):
+            return self._k.istek({"op": "yeni", "n": self._n, "yol": self._yol[:-4], "args": list(args)})
+        return self._k.istek({"op": "cagir", "n": self._n, "yol": self._yol, "args": list(args)})
+
+    def _al(self):
+        return self._k.istek({"op": "al", "n": self._n, "yol": self._yol}) if self._yol else self
+
+    def __str__(self):
+        return self._k.istek({"op": "yazi", "n": self._n, "yol": self._yol})
+
+    __repr__ = __str__
+
+
+# ------------------------------------------------------------------ eşzamansız sonuçlar
+# TYD eşzamanlıdır: Python'un async komutları (coroutine), Java'nın Future'ı ve .NET'in Task'ı
+# bitene kadar beklenir, sonucu verilir. Python için tek bir olay döngüsü kullanılır (async
+# kitaplıkların nesneleri çağrılar arasında aynı döngüye bağlı kalır).
+_ASYNC_DONGU = []
+
+
+def _bekle(deger):
+    if deger is None or isinstance(deger, (str, int, float, list, bool)):
+        return deger
+    import inspect
+    if inspect.isawaitable(deger):
+        import asyncio
+        if not _ASYNC_DONGU:
+            _ASYNC_DONGU.append(asyncio.new_event_loop())
+        dongu = _ASYNC_DONGU[0]
+
+        async def bekle():
+            return await deger
+        return dongu.run_until_complete(bekle())
+    tur = type(deger)
+    ad = f"{tur.__module__}.{tur.__name__}"
+    if "Task" in ad and hasattr(deger, "GetAwaiter"):                 # .NET Task / Task<T>
+        return deger.GetAwaiter().GetResult()
+    if ad.startswith(("java", "jpype", "_jpype")) and hasattr(deger, "get") and hasattr(deger, "isDone"):
+        return deger.get()                                            # Java Future
+    return deger
+
+
+# ------------------------------------------------------------------ .NET temsilci ve olaylar
+def _net_tip(t):
+    """System.Type → pythonnet'in Python türü (generic türler de: Comparison`1[String])."""
+    if t.IsGenericType and not t.IsGenericTypeDefinition:
+        taban = _net_tip(t.GetGenericTypeDefinition())
+        girdiler = [_net_tip(a) for a in t.GetGenericArguments()]
+        return taban[girdiler[0] if len(girdiler) == 1 else tuple(girdiler)]
+    ad = t.Name.split("`")[0]
+    if t.IsNested:
+        return getattr(_net_tip(t.DeclaringType), ad)
+    return getattr(importlib.import_module(t.Namespace), ad)
+
+
+class _NetCagri:
+    """.NET yöntemi: TYD komutu temsilci (delegate) bekleyen girdiye verilince uygun temsilci
+    türüne sarılır (List.Sort(karşılaştır), Array.ForEach(..., yazdır))."""
+    __slots__ = ("islev", "ust", "ad")
+
+    def __init__(self, islev, ust, ad):
+        self.islev, self.ust, self.ad = islev, ust, ad
+
+    def __call__(self, *args, **adli):
+        try:
+            return self.islev(*args, **adli)
+        except TypeError:
+            if adli or not any(callable(a) and not hasattr(a, "GetType") for a in args):
+                raise
+        import clr
+        import System
+        delege = System.Type.GetType("System.Delegate")
+        tur = clr.GetClrType(self.ust) if isinstance(self.ust, type) else self.ust.GetType()
+        for m in tur.GetMethods():
+            parametreler = list(m.GetParameters())
+            if m.Name != self.ad or len(parametreler) != len(args) or m.ContainsGenericParameters:
+                continue
+            yeni = []
+            for a, p in zip(args, parametreler):
+                pt = p.ParameterType
+                if callable(a) and not hasattr(a, "GetType") and delege.IsAssignableFrom(pt):
+                    yeni.append(_net_tip(pt)(a))
+                else:
+                    yeni.append(a)
+            try:
+                return getattr(self.ust, self.ad)(*yeni)
+            except TypeError:
+                continue
+        raise TypeError(f"\"{self.ad}\" komutuna verilen komut, .NET'in beklediği biçime uymuyor "
+                        "(girdi sayısına bakın).")
+
+
+def _olay_komutu(nesne, yol, islem):
+    """Köprüde `= Click+=`: komut bir TYD komutunu .NET olayına bağlar (-= çözer)."""
+    parcalar = _yol_parcalari(yol)
+    ust = _kopru_yol(nesne, ".".join(parcalar[:-1])) if len(parcalar) > 1 else nesne
+    ad = parcalar[-1]
+
+    def bagla(komut):
+        baglanti = getattr(ust, ad)
+        if islem == "+=":
+            baglanti += komut
+        else:
+            baglanti -= komut
+        try:
+            setattr(ust, ad, baglanti)
+        except (AttributeError, TypeError):
+            pass
+    bagla.__name__ = ad
+    return bagla
+
+
 def _yabanci_deger(deger, tur):
     """Java / .NET değeri → TYD değeri (JInt → sayı, Java listesi → liste ...)."""
     if deger is None or isinstance(deger, (str, list)):
@@ -518,7 +879,7 @@ def _yabanci_deger(deger, tur):
 def _yabanci_cagir(islev, adsiz, adli, kopru):
     dil = "Java" if "java" in kopru["hedefler"] else ".NET"
     try:
-        return islev(*adsiz, **adli)
+        return _bekle(islev(*adsiz, **adli))
     except TypeError as e:
         mesaj = str(e)
         if "No matching overloads" in mesaj or "No method matches" in mesaj or "overload" in mesaj:
@@ -622,11 +983,15 @@ def _c_turleri():
     return {"int32": ctypes.c_int32, "int64": ctypes.c_int64, "uint32": ctypes.c_uint32,
             "uint64": ctypes.c_uint64, "long": ctypes.c_long, "ulong": ctypes.c_ulong,
             "double": ctypes.c_double, "float": ctypes.c_float,
-            "bool": ctypes.c_bool, "char*": ctypes.c_char_p, "pointer": ctypes.c_void_p, "void": None}
+            "bool": ctypes.c_bool, "char*": ctypes.c_char_p, "pointer": ctypes.c_void_p, "void": None,
+            "uint8": ctypes.c_uint8}
+
+
+_TAM_C = ("int32", "int64", "uint32", "uint64", "long", "ulong", "uint8")
 
 
 def _c_girdi(deger, c_tur, komut, ad):
-    if c_tur in ("int32", "int64", "uint32", "uint64", "long", "ulong"):
+    if c_tur in _TAM_C:
         if isinstance(deger, bool) or not isinstance(deger, (int, float)) or deger != int(deger):
             raise TypeError(f"\"{komut}\" komutunun \"{ad}\" girdisi tam sayı olmalı; "
                             f"burada {_tyd_yazi(deger)} var.")
@@ -663,44 +1028,180 @@ def _c_donus(deger, c_tur):
 
 
 class _CKopru:
+    """C kitaplığı: işlevler, değerler, yapılar (ctypes.Structure, alanları Türkçe adlarıyla),
+    dizi girdileri (çağrıdan sonra listeye geri yazılır) ve geri çağrılar (CFUNCTYPE)."""
+
     def __init__(self, ozet):
         self._ozet = ozet
         self._k = _c_kitaplik_ac(ozet["hedefler"]["c"], ozet.get("dizin"))
         self._islevler = {}
+        self._yapilar = {}
+        self._geri_turleri = {}
+        self._tutulan = []           # C'ye verilen geri çağrılar: C onları sonra da çağırabilir
 
+    # ---------------------------------------------------------------- türler
+    def _ct(self, c_tur):
+        import ctypes
+        if c_tur.startswith("struct:"):
+            return self._yapi(c_tur[7:])
+        if c_tur.startswith("struct*:"):
+            return ctypes.POINTER(self._yapi(c_tur[8:]))
+        if c_tur.startswith("cb:"):
+            return self._geri_turu(c_tur[3:])
+        if c_tur.endswith("[]"):
+            return ctypes.POINTER(_c_turleri()[c_tur[:-2]])
+        return _c_turleri()[c_tur]
+
+    def _yapi(self, ad):
+        import ctypes
+        if ad in self._yapilar:
+            return self._yapilar[ad]
+        alanlar = self._ozet.get("yapilar", {}).get(ad)
+        if alanlar is None:
+            raise LookupError(f"\"{ad}\" diye bir C yapısı yok.")
+        kopru = self
+
+        def okuyucu(a, t):
+            def oku(nesne):
+                return kopru._c_deger(getattr(nesne, "_a_" + a), t)
+            return oku
+
+        def yazici(a, t):
+            def yaz(nesne, deger):
+                if t.startswith("struct:"):
+                    if not isinstance(deger, kopru._yapi(t[7:])):
+                        raise TypeError(f"\"{a}\" alanı bir {t[7:]} olmalı.")
+                    setattr(nesne, "_a_" + a, deger)
+                    return
+                c = _c_girdi(deger, t, ad, a)
+                if t == "char*":
+                    nesne.__dict__.setdefault("_tyd_yazilar", {})[a] = c   # bellekte kalsın
+                setattr(nesne, "_a_" + a, c)
+            return yaz
+
+        def yazi(nesne):
+            return f"{ad}(" + ", ".join(f"{a}: {_tyd_yazi(getattr(nesne, a))}" for a, _t in alanlar) + ")"
+
+        govde = {"_fields_": [("_a_" + a, self._ct(t)) for a, t in alanlar], "__str__": yazi,
+                 "__repr__": yazi}
+        for a, t in alanlar:
+            govde[a] = property(okuyucu(a, t), yazici(a, t))
+        sinif = type(ad, (ctypes.Structure,), govde)
+        self._yapilar[ad] = sinif
+        return sinif
+
+    def _geri_turu(self, ad):
+        import ctypes
+        if ad not in self._geri_turleri:
+            girdiler, donus = self._ozet["geri"][ad]
+            self._geri_turleri[ad] = ctypes.CFUNCTYPE(_c_turleri()[donus], *[_c_turleri()[t] for t in girdiler])
+        return self._geri_turleri[ad]
+
+    def _c_deger(self, deger, c_tur):
+        """C'den gelen değer → TYD değeri."""
+        if c_tur.startswith("struct*:"):
+            return deger.contents if deger else None
+        if c_tur.startswith("struct:"):
+            return deger
+        if c_tur in ("pointer", "char*", "float"):
+            if c_tur == "char*" and isinstance(deger, int):     # geri çağrıya gelen char*
+                import ctypes
+                deger = ctypes.c_char_p(deger).value
+            return _c_donus(deger, c_tur)
+        return deger
+
+    def _girdi(self, deger, c_tur, komut, ad, sonra):
+        """TYD değeri → C girdisi; sonra: çağrıdan sonra yapılacaklar (diziyi geri yazma)."""
+        import ctypes
+        if c_tur.endswith("[]"):
+            if not isinstance(deger, list):
+                raise TypeError(f"\"{komut}\" komutunun \"{ad}\" girdisi bir liste olmalı.")
+            taban = c_tur[:-2]
+            dizi = (_c_turleri()[taban] * max(len(deger), 1))(*[_c_girdi(x, taban, komut, ad) for x in deger])
+
+            def geri_yaz(liste=deger, dizi=dizi, taban=taban):
+                liste[:] = [_c_donus(dizi[i], taban) for i in range(len(liste))]
+            sonra.append(geri_yaz)
+            return dizi
+        if c_tur.startswith(("struct:", "struct*:")):
+            yapi_adi = c_tur.split(":", 1)[1]
+            if deger is None and c_tur.startswith("struct*:"):
+                return None
+            if not isinstance(deger, self._yapi(yapi_adi)):
+                raise TypeError(f"\"{komut}\" komutunun \"{ad}\" girdisi bir {yapi_adi} olmalı.")
+            return deger                                     # gösterici ise ctypes kendisi byref yapar
+        if c_tur.startswith("cb:"):
+            if deger is None:
+                return None
+            if not callable(deger):
+                raise TypeError(f"\"{komut}\" komutunun \"{ad}\" girdisi bir komut olmalı.")
+            girdiler, donus = self._ozet["geri"][c_tur[3:]]
+            kopru = self
+
+            def kopru_islevi(*c_girdiler):
+                sonuc = deger(*[kopru._c_deger(x, t) for x, t in zip(c_girdiler, girdiler)])
+                if donus == "void":
+                    return None
+                if donus == "char*":
+                    b = (sonuc or "").encode("utf-8")
+                    kopru._tutulan.append(b)
+                    return b
+                return _c_girdi(sonuc, donus, c_tur[3:], "dönüş")
+            sarili = self._geri_turu(c_tur[3:])(kopru_islevi)
+            self._tutulan.append(sarili)
+            return sarili
+        return _c_girdi(deger, c_tur, komut, ad)
+
+    # ---------------------------------------------------------------- üyeler
     def __getattr__(self, ad):
         if ad.startswith("_"):
             raise AttributeError(ad)
-        import ctypes
         ozet = self._ozet
         u = ozet["uyeler"].get(ad)
         if u is None:
             raise AttributeError(f"\"{ad}\" bu C köprüsünde yok.")
         yabanci, cesit, _yg, girdiler, _tur = u
         c_girdiler, c_donus = ozet["c"][ad]
-        turler = _c_turleri()
+        if c_donus.startswith("yeni:"):                     # yapı kurucusu
+            sinif = self._yapi(c_donus[5:])
+
+            def kur(*args):
+                if len(args) > len(girdiler):
+                    raise TypeError(f"\"{ad}\" en çok {len(girdiler)} girdi alıyor.")
+                nesne = sinif()
+                for g, a in zip(girdiler, args):
+                    setattr(nesne, g, a)
+                return nesne
+            kur.__name__ = ad
+            return kur
         if cesit == "değer":
             try:
-                return _c_donus(turler[c_donus].in_dll(self._k, yabanci).value, c_donus)
+                return self._c_deger(self._ct(c_donus).in_dll(self._k, yabanci).value
+                                     if not c_donus.startswith("struct") else
+                                     self._ct(c_donus).in_dll(self._k, yabanci), c_donus)
             except ValueError:
                 raise LookupError(f"\"{ad}\" köprüde var ama C kitaplığında \"{yabanci}\" "
-                                     "değeri bulunamadı.") from None
+                                  "değeri bulunamadı.") from None
         f = self._islevler.get(ad)
         if f is None:
             try:
                 f = getattr(self._k, yabanci)
             except AttributeError:
                 raise LookupError(f"\"{ad}\" köprüde var ama C kitaplığında \"{yabanci}\" "
-                                     "işlevi bulunamadı.") from None
-            f.argtypes = [turler[t] for t in c_girdiler]
-            f.restype = turler[c_donus]
+                                  "işlevi bulunamadı.") from None
+            f.argtypes = [self._ct(t) for t in c_girdiler]
+            f.restype = self._ct(c_donus)
             self._islevler[ad] = f
 
         def komut(*args):
             if len(args) != len(girdiler):
                 raise TypeError(f"\"{ad}\" {len(girdiler)} girdi alıyor, burada {len(args)} verildi.")
-            return _c_donus(f(*[_c_girdi(a, t, ad, g) for a, t, g in zip(args, c_girdiler, girdiler)]),
-                            c_donus)
+            sonra = []
+            c_args = [self._girdi(a, t, ad, g, sonra) for a, t, g in zip(args, c_girdiler, girdiler)]
+            sonuc = f(*c_args)
+            for s in sonra:
+                s()
+            return self._c_deger(sonuc, c_donus)
         komut.__name__ = ad
         return komut
 

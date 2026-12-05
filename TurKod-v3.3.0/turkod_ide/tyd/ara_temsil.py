@@ -189,13 +189,18 @@ def pencereli_mi(bilgi) -> bool:
     return bool(bilgi.pencereler)
 
 
+def _wasm(k):
+    from .kopru import c_wasm_bul
+    return c_wasm_bul(k)
+
+
 def web_kopruleri(agac: Dugum, bilgi) -> dict:
     """Birleştirilmiş programda javascript karşılığıyla kalan köprüler: takma ad → Kopru."""
     sonuc = {}
     for d in agac.deyimler:
         if d.tur == "Kullan" and id(d) in bilgi.kopru_dugumleri:
             k = bilgi.kopruler[bilgi.kopru_dugumleri[id(d)]]
-            if "javascript" in k.hedefler:
+            if "javascript" in k.hedefler or _wasm(k):     # C köprüsü: .wasm hâli varsa
                 sonuc[d.takma or k.ad] = k
     return sonuc
 

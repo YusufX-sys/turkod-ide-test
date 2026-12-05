@@ -153,11 +153,12 @@ class Calisma(KlasorluTest):
         self.assertEqual(cikti, ["4 3 120 doğru", "doğru", "18", "2", "liste(0.333333333333, 1, 1)"],
                          hata)
 
-    def test_python_karsiligi_yoksa(self):
+    def test_npm_paketi_kurulu_degilse(self):
         with open(os.path.join(self.klasor, "js.tydk"), "w", encoding="utf-8") as f:
             f.write("köprü js_kitabı\njavascript paket\nkomut f() -> sayı\n")
         _c, hata = _calistir('kullan "js.tydk"\nyazdır js_kitabı.f()\n', self.klasor)
-        self.assertIn("Python karşılığı yok", hata)
+        # npm köprüsü Python'da Node.js ile çalışır: paket ya da Node.js yoksa ne yapılacağı söylenir
+        self.assertTrue("npm install paket" in hata or "Node.js" in hata, hata)
 
 
 class YerlesikKopruler(unittest.TestCase):

@@ -136,7 +136,8 @@ class _Birlestirici:
                 if k is None:
                     raise BirlestirmeHatasi(f"\"{d.dosya}\" köprüsü okunamadı.")
                 takma = d.takma or k.ad
-                if self.yerli and (self.yerli in k.hedefler or (self.hedef == "exe" and "c" in k.hedefler)):
+                if self.yerli and (self.yerli in k.hedefler or (self.hedef == "exe" and "c" in k.hedefler)
+                                   or (self.hedef == "web" and KOPRU.c_wasm_bul(k))):
                     deyimler.append(d)
                     yeni.moduller.append((takma, d.dosya, d))
                     continue

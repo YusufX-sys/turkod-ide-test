@@ -21,6 +21,14 @@ C'de sayının tam türü gerekir: tamsayı, uzun_tamsayı, işaretsiz, uzun_iş
 tek_ondalık, mantık, yazı (UTF-8 char*), adres (gösterici), yok (void); C adları da olur
 (int, int64_t, double, float, bool, char_p, void_p, void). Kitaplık adı uzantısız yazılır
 (Windows'ta .dll, Linux'ta lib*.so, macOS'ta lib*.dylib aranır).
+C köprüsünde ayrıca:
+- dizi girdisi: tamsayı_dizisi, uzun_tamsayı_dizisi, ondalık_dizisi, tek_ondalık_dizisi,
+  bayt_dizisi (TYD listesi C dizisi olarak verilir; C'nin yaptığı değişiklik listeye geri yazılır);
+- geri çağrı: `geri_çağrı Karşılaştır(a: tamsayı, b: tamsayı) -> tamsayı` satırı, girdi türü
+  olarak `Karşılaştır` (TYD komutu C'ye verilir);
+- yapı (struct): `tür Nokta` bloğu, içinde sırayla `özellik x: ondalık` alanları; `Nokta` değer
+  olarak, `Nokta_adresi` gösterici olarak geçer; `komut Nokta(x: ondalık, y: ondalık) -> Nokta = Nokta`
+  yeni yapı kurar.
 
 Java kapısı (`java "java.lang.Math"`) ve .NET kapısı (`dotnet "System.Math"`, C#, F#, VB):
 karşılık bir sınıf ya da paket / ad alanıdır; üyeler Python köprüsündeki gibi yazılır. Java
@@ -52,6 +60,9 @@ C_TURLERI = {
     "adres": ("herhangi", "pointer"), "void_p": ("herhangi", "pointer"),
     "yok": ("yok", "void"), "void": ("yok", "void"),
 }
+# C köprüsünde dizi girdileri (TYD listesi ↔ C dizisi)
+C_DIZILERI = {"tamsayı_dizisi": "int32[]", "uzun_tamsayı_dizisi": "int64[]",
+              "ondalık_dizisi": "double[]", "tek_ondalık_dizisi": "float[]", "bayt_dizisi": "uint8[]"}
 
 
 def c_kitaplik_adlari(ad: str, sistem: Optional[str] = None) -> List[str]:
@@ -70,6 +81,22 @@ def c_kitaplik_adlari(ad: str, sistem: Optional[str] = None) -> List[str]:
     return [os.path.join(taban, a) for a in adlar]
 
 
+def c_wasm_bul(k) -> Optional[str]:
+    """C köprüsünün WebAssembly hâli (köprünün klasöründe hesap.wasm ya da libhesap.wasm):
+    varsa köprü web sayfasında da çalışır."""
+    if "c" not in k.hedefler or not k.dosya:
+        return None
+    dizin = os.path.dirname(os.path.abspath(k.dosya))
+    kok = os.path.splitext(os.path.basename(k.hedefler["c"]))[0]
+    if kok.startswith("lib") and len(kok) > 3:
+        kok = kok[3:]
+    for ad in (kok + ".wasm", "lib" + kok + ".wasm"):
+        yol = os.path.join(dizin, ad)
+        if os.path.isfile(yol):
+            return yol
+    return None
+
+
 def c_kitaplik_bul(ad: str, dizinler) -> Optional[str]:
     """Kitaplık dosyasının tam yolu (verilen klasörlerde) ya da None (sistemde aranacak)."""
     for dizin in dizinler:
@@ -84,10 +111,13 @@ def c_kitaplik_bul(ad: str, dizinler) -> Optional[str]:
 # Anahtar kelimelerin ASCII yazımları da olur (TYD'deki gibi).
 _ANAHTAR = {"köprü": "köprü", "kopru": "köprü", "komut": "komut", "değer": "değer",
             "deger": "değer", "tür": "tür", "tur": "tür", "özellik": "özellik",
-            "ozellik": "özellik"}
+            "ozellik": "özellik", "geri_çağrı": "geri_çağrı", "geri_cagri": "geri_çağrı"}
 _TR_AD = r"[^\W\d]\w*"
-_YABANCI = r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*"
-_KOMUT = re.compile(rf"^({_TR_AD})\s*\((.*)\)\s*(?:->\s*({_TR_AD}))?\s*(?:=\s*({_YABANCI}))?$")
+# Yabancı ad: a.b.c; .NET generic türü List[String] olabilir. Komutta sonda += / -= .NET
+# olayına bağlar (komut tıklanınca(k: herhangi) -> yok = Click+=).
+_YABANCI_PARCA = r"[A-Za-z_$][\w$]*(?:\[[\w$.,\s\[\]]*\])?"
+_YABANCI = rf"{_YABANCI_PARCA}(?:\.{_YABANCI_PARCA})*"
+_KOMUT = re.compile(rf"^({_TR_AD})\s*\((.*)\)\s*(?:->\s*({_TR_AD}))?\s*(?:=\s*({_YABANCI}(?:\+=|-=)?))?$")
 _DEGER = re.compile(rf"^({_TR_AD})\s*(?::\s*({_TR_AD}))?\s*(?:=\s*({_YABANCI}))?$")
 _GIRDI = re.compile(rf"^({_TR_AD})\s*(\?|\.\.\.)?\s*(?::\s*({_TR_AD}))?\s*(?:=\s*({_YABANCI}))?$")
 _TUR = re.compile(rf"^({_TR_AD})\s*(?:=\s*({_YABANCI}))?$")
@@ -141,6 +171,7 @@ class Kopru:
     turler: Dict[str, KopruTuru] = field(default_factory=dict)
     dosya: str = ""
     kapi: bool = False               # Python kapısının yerleşik köprüsü: köprüde olmayan ad uyarıdır
+    geri_cagrilar: Dict[str, Uye] = field(default_factory=dict)   # C köprüsü: geri çağrı imzaları
 
     def yabanci_adlar(self, tur: Optional[str] = None) -> Dict[str, str]:
         """yabancı ad → Türkçe ad (yabancı adı yazana Türkçesini önermek için)."""
@@ -156,8 +187,10 @@ class Kopru:
         o = {"ad": self.ad, "hedefler": dict(self.hedefler), "uyeler": uyeler(self.uyeler),
              "turler": {t.ad: uyeler(t.uyeler) for t in self.turler.values()}}
         if "c" in self.hedefler:
-            # C işlevlerinin tam türleri
+            # C işlevlerinin tam türleri, yapıların alanları ve geri çağrı imzaları
             o["c"] = {u.ad: [[g.c_tur for g in u.girdiler], u.c_tur] for u in self.uyeler.values()}
+            o["yapilar"] = {t.ad: [[u.ad, u.c_tur] for u in t.uyeler.values()] for t in self.turler.values()}
+            o["geri"] = {g.ad: [[x.c_tur for x in g.girdiler], g.c_tur] for g in self.geri_cagrilar.values()}
         if {"c", "java", "dotnet"} & set(self.hedefler):
             # kitaplığın (.dll/.so, .jar, .NET .dll) aranacağı köprü klasörü
             o["dizin"] = os.path.dirname(os.path.abspath(self.dosya)) if self.dosya else ""
@@ -248,6 +281,19 @@ def coz(metin: str, dosya: str = "") -> Tuple[Kopru, List[Tuple[int, str]]]:
             girdiler = [g for g in girdiler if g.ad != "**"]
             _ekle(tur.uyeler if tur else k.uyeler,
                   Uye(ad, "komut", yabanci or ad, donus or "herhangi", girdiler, no, serbest), hatalar)
+        elif anahtar == "geri_çağrı" and not girintili:
+            m = _KOMUT.match(kalan)
+            if not m or m.group(4):
+                hatalar.append((no, "Geri çağrıyı anlayamadım; örnek: geri_çağrı Karşılaştır(a: tamsayı, "
+                                    "b: tamsayı) -> tamsayı"))
+                continue
+            girdiler = _girdileri_coz(m.group(2), hatalar, no)
+            if girdiler is None:
+                continue
+            if m.group(1) in k.geri_cagrilar:
+                hatalar.append((no, f"\"{m.group(1)}\" iki kez tanımlanmış."))
+            k.geri_cagrilar[m.group(1)] = Uye(m.group(1), "geri_çağrı", m.group(1), m.group(3) or "yok",
+                                              girdiler, no)
         elif anahtar in ("değer", "özellik"):
             if (anahtar == "özellik") != girintili:
                 hatalar.append((no, "özellik yalnızca bir tür bloğunda, değer yalnızca dışında olur."))
@@ -275,6 +321,9 @@ def coz(metin: str, dosya: str = "") -> Tuple[Kopru, List[Tuple[int, str]]]:
         hatalar.append((1, "Köprünün adı yok; ilk satıra köprü <ad> yazın."))
     if not k.hedefler:
         hatalar.append((1, "Köprünün hangi kitaplığa bağlandığı yazılmamış; örnek: python colorsys"))
+    if k.geri_cagrilar and "c" not in k.hedefler:
+        hatalar.append((next(iter(k.geri_cagrilar.values())).satir,
+                        "geri_çağrı yalnızca C köprüsünde olur; başka dillerde TYD komutu doğrudan verilir."))
     if "c" in k.hedefler:
         _c_turlerini_coz(k, hatalar)
     gecerli = set(TEMEL_TURLER) | set(k.turler)
@@ -288,28 +337,72 @@ def coz(metin: str, dosya: str = "") -> Tuple[Kopru, List[Tuple[int, str]]]:
 
 
 def _c_turlerini_coz(k: Kopru, hatalar):
-    """C köprüsü: yazılan C türleri TYD türüne çevrilir, C türü ayrıca saklanır."""
-    if k.turler:
-        t = next(iter(k.turler.values()))
-        hatalar.append((1, f"C köprüsünde tür bloğu olmaz (\"{t.ad}\"); C nesneleri adres olarak "
-                           "taşınır."))
+    """C köprüsü: yazılan C türleri TYD türüne çevrilir, C türü ayrıca saklanır. Tür blokları
+    C yapılarıdır (struct), geri_çağrı satırları C işlev göstericisi türleridir."""
+    yapilar = set(k.turler)
 
-    def cevir(t, satir, ne, donus=False):
+    def cevir(t, satir, ne, donus=False, yalniz_temel=False):
         if t in C_TURLERI:
             return C_TURLERI[t]
+        if not yalniz_temel:
+            if t in C_DIZILERI:
+                if donus:
+                    hatalar.append((satir, "C işlevi dizi döndüremez; diziyi girdi olarak verin "
+                                           "(C onu doldurur), ya da adres kullanın."))
+                return ("liste", C_DIZILERI[t])
+            if t in yapilar:
+                return (t, f"struct:{t}")
+            if t.endswith("_adresi") and t[:-7] in yapilar:
+                return (t[:-7], f"struct*:{t[:-7]}")
+            if t in k.geri_cagrilar:
+                if donus:
+                    hatalar.append((satir, "C işlevinin geri çağrı döndürmesi desteklenmiyor; adres kullanın."))
+                return ("herhangi", f"cb:{t}")
         if t in ("sayı", "herhangi"):
             hatalar.append((satir, f"C köprüsünde {ne} türünü tam yaz: tamsayı, uzun_tamsayı, "
                                    "ondalık, tek_ondalık, işaretsiz ya da adres."))
         elif t == "liste":
-            hatalar.append((satir, "C köprüsünde liste taşınamaz; adres kullanın."))
+            hatalar.append((satir, "C köprüsünde liste için dizi türünü yazın: tamsayı_dizisi, "
+                                   "ondalık_dizisi ... ya da adres."))
         else:
-            hatalar.append((satir, f"\"{t}\" bir C türü değil; {', '.join(sorted(set(C_TURLERI)))} "
-                                   "olabilir."))
+            hatalar.append((satir, f"\"{t}\" bir C türü değil; {', '.join(sorted(set(C_TURLERI)))}, "
+                                   "dizi türleri, yapılar ya da geri çağrılar olabilir."))
         return ("yok" if donus else "herhangi", "void" if donus else "pointer")
 
+    for t in k.turler.values():                         # yapılar: yalnızca alanlar (özellik)
+        for u in t.uyeler.values():
+            if u.cesit != "özellik":
+                hatalar.append((u.satir, f"C yapısında (\"{t.ad}\") yalnızca özellik (alan) olur."))
+                continue
+            if u.tur in C_DIZILERI or u.tur in k.geri_cagrilar or u.tur.endswith("_adresi"):
+                hatalar.append((u.satir, f"\"{u.ad}\" alanı için bu tür desteklenmiyor; adres kullanın."))
+                u.tur, u.c_tur = "herhangi", "pointer"
+                continue
+            if u.tur in yapilar:
+                hatalar.append((u.satir, f"Yapı içinde yapı (\"{u.ad}: {u.tur}\") desteklenmiyor; adres "
+                                         "kullanın."))
+                u.tur, u.c_tur = "herhangi", "pointer"
+                continue
+            u.tur, u.c_tur = cevir(u.tur, u.satir, f"\"{u.ad}\" alanının")
+            if u.c_tur == "void":
+                hatalar.append((u.satir, f"\"{u.ad}\" alanı yok (void) olamaz."))
+    for g in k.geri_cagrilar.values():                   # geri çağrı imzaları: yalnızca temel türler
+        g.tur, g.c_tur = cevir(g.tur, g.satir, "geri çağrının dönüş", donus=True, yalniz_temel=True)
+        for x in g.girdiler:
+            x.tur, x.c_tur = cevir(x.tur, g.satir, f"\"{x.ad}\" girdisinin", yalniz_temel=True)
     for u in k.uyeler.values():
         if u.cesit == "değer" and u.tur in ("yazı", "char_p"):
             hatalar.append((u.satir, "C köprüsünde değer yazı olamaz; bir komutla okuyun."))
+        if u.cesit == "komut" and u.yabanci in yapilar:
+            # yeni yapı kurucusu: girdileri yapının alanlarıdır
+            alanlar = k.turler[u.yabanci].uyeler
+            u.tur, u.c_tur = u.yabanci, f"yeni:{u.yabanci}"
+            for g in u.girdiler:
+                if g.ad not in alanlar:
+                    hatalar.append((u.satir, f"\"{g.ad}\" \"{u.yabanci}\" yapısının bir alanı değil."))
+                    continue
+                g.tur, g.c_tur = alanlar[g.ad].tur, alanlar[g.ad].c_tur
+            continue
         u.tur, u.c_tur = cevir(u.tur, u.satir, f"\"{u.ad}\" dönüşünün", donus=True)
         for g in u.girdiler:
             if g.secimli or g.coklu or g.yalniz_adli:

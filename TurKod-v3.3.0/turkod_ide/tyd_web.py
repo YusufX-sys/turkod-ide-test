@@ -17,6 +17,7 @@ try:
     from .diller.tyd_dili import _cozumle_denetle
     from .exe_donusturucu import _boyut_mb, _calistir_akit, _gecersiz_karakterleri_at
     from .tyd.ara_temsil import ara_temsil, web_kopruleri
+    from .tyd.kopru import c_wasm_bul
     from .tyd.birlestir import birlestir, python_gerekir
     from .tyd_exe import _pencere_degerleri, _resimler, sablon_dizini, sdk_bul
 except ImportError:  # paketsiz çalıştırma
@@ -24,6 +25,7 @@ except ImportError:  # paketsiz çalıştırma
     from diller.tyd_dili import _cozumle_denetle  # type: ignore
     from exe_donusturucu import _boyut_mb, _calistir_akit, _gecersiz_karakterleri_at  # type: ignore
     from tyd.ara_temsil import ara_temsil, web_kopruleri  # type: ignore
+    from tyd.kopru import c_wasm_bul  # type: ignore
     from tyd.birlestir import birlestir, python_gerekir  # type: ignore
     from tyd_exe import _pencere_degerleri, _resimler, sablon_dizini, sdk_bul  # type: ignore
 
@@ -41,21 +43,63 @@ def paket_adresi(hedef):
     return "https://esm.sh/" + hedef
 
 
+_WASM_JS = '\n// C köprüsünün WebAssembly hâli: .wasm yüklenir, işlevler TYD\'nin anlayacağı biçimde sarılır\n// (yazılar wasm belleğine malloc ile yazılır; i64 girdiler BigInt\'e çevrilir).\nconst TAM = ["int32", "uint32", "long", "ulong", "int64", "uint64"];\nwindow.__tydWasm = async (adres, imza, degerler) => {\n  const bayt = await (await fetch(adres)).arrayBuffer();\n  const mod = await WebAssembly.compile(bayt);\n  const al = {};\n  for (const i of WebAssembly.Module.imports(mod)) {\n    al[i.module] = al[i.module] || {};\n    if (i.kind === "function") al[i.module][i.name] = i.name === "proc_exit"\n      ? (c) => { throw new Error("WebAssembly kitaplığı kapandı (" + c + ")"); } : () => 0;\n    else if (i.kind === "memory") al[i.module][i.name] = new WebAssembly.Memory({ initial: 256, maximum: 65536 });\n    else if (i.kind === "table") al[i.module][i.name] = new WebAssembly.Table({ initial: 0, element: "anyfunc" });\n    else if (i.kind === "global") al[i.module][i.name] = new WebAssembly.Global({ value: "i32", mutable: true }, 0);\n  }\n  const ex = (await WebAssembly.instantiate(mod, al)).exports;\n  if (typeof ex._initialize === "function") ex._initialize();\n  const bellek = () => (ex.memory || Object.values(al).flatMap(Object.values).find((v) => v instanceof WebAssembly.Memory)).buffer;\n  const ayir = ex.malloc || ex._malloc || ex.alloc;\n  const birak = ex.free || ex._free || ex.dealloc;\n  const kod = new TextEncoder(), coz = new TextDecoder();\n  const bul = (ad) => ex[ad] || ex["_" + ad];\n  const yer = (n, ayrilan) => {\n    if (!ayir) throw new Error("Bu WebAssembly kitaplığı yazı ya da dizi alamıyor: malloc (ya da alloc) dışa açılmamış.");\n    const p = Number(ayir(n)); ayrilan.push([p, n]); return p;\n  };\n  const DIZI = { "int32[]": Int32Array, "int64[]": BigInt64Array, "double[]": Float64Array, "float[]": Float32Array, "uint8[]": Uint8Array };\n  const cevir = (v, t, ayrilan, komut) => {\n    if (TAM.includes(t)) {\n      if (!Number.isInteger(v)) throw new Error(\'"\' + komut + \'" komutuna tam sayı verilmeli; burada \' + v + " var.");\n      return v;\n    }\n    if (t === "double" || t === "float") return Number(v);\n    if (t === "bool") return v ? 1 : 0;\n    if (t === "pointer") return v || 0;\n    if (t === "char*") {\n      if (v === null || v === undefined) return 0;\n      const b = kod.encode(String(v)); const p = yer(b.length + 1, ayrilan);\n      const m = new Uint8Array(bellek()); m.set(b, p); m[p + b.length] = 0; return p;\n    }\n    if (DIZI[t]) {\n      const T = DIZI[t]; const p = yer(Math.max(v.length, 1) * T.BYTES_PER_ELEMENT, ayrilan);\n      new T(bellek(), p, v.length).set(t === "int64[]" ? v.map((x) => BigInt(x)) : v); return p;\n    }\n    return v;\n  };\n  const geri = (r, t) => {\n    if (typeof r === "bigint") r = Number(r);\n    if (t === "void") return null;\n    if (t === "bool") return r !== 0;\n    if (t === "pointer") return r || null;\n    if (t === "float") return parseFloat(r.toFixed(7));\n    if (t === "char*") {\n      if (!r) return null;\n      const m = new Uint8Array(bellek()); let n = r; while (m[n]) n++; return coz.decode(m.subarray(r, n));\n    }\n    return r;\n  };\n  const nesne = {};\n  for (const [ad, ts] of Object.entries(imza)) {\n    nesne[ad] = (...a) => {\n      if (ts === null) throw new Error(\'"\' + ad + \'" web sayfasında çalışmıyor (yapı ya da geri çağrı); programı Çalıştır ya da EXE ile deneyin.\');\n      const f = bul(ad);\n      if (typeof f !== "function") throw new Error(\'"\' + ad + \'" WebAssembly kitaplığında yok.\');\n      const [girdiler, donus] = ts; const ayrilan = [];\n      try {\n        const c = a.map((v, i) => cevir(v, girdiler[i], ayrilan, ad));\n        let r;\n        try { r = f(...c); }\n        catch (e) {\n          if (!(e instanceof TypeError) || !/BigInt/.test(e.message)) throw e;\n          r = f(...c.map((v, i) => TAM.includes(girdiler[i]) ? BigInt(v) : v));\n        }\n        return geri(r, donus);\n      } finally {\n        if (birak) for (const [p, n] of ayrilan) { birak.length >= 2 ? birak(p, n) : birak(p); }\n      }\n    };\n  }\n  for (const [ad, t] of Object.entries(degerler)) {\n    Object.defineProperty(nesne, ad, { get() {\n      const g = bul(ad); if (!(g instanceof WebAssembly.Global)) return null;\n      const d = new DataView(bellek()), a = Number(g.value);\n      return { int32: () => d.getInt32(a, true), uint32: () => d.getUint32(a, true), long: () => d.getInt32(a, true),\n               ulong: () => d.getUint32(a, true), int64: () => Number(d.getBigInt64(a, true)),\n               uint64: () => Number(d.getBigUint64(a, true)), double: () => d.getFloat64(a, true),\n               float: () => parseFloat(d.getFloat32(a, true).toFixed(7)), bool: () => d.getUint8(a) !== 0,\n               pointer: () => d.getUint32(a, true) || null }[t]();\n    } });\n  }\n  return nesne;\n};'
+
+
+def wasm_dosyalari(kopruler):
+    """C köprülerinin web'de yüklenen .wasm dosyaları: [(sayfadaki adı, tam yolu)]."""
+    sonuc = []
+    for k in kopruler.values():
+        if "javascript" not in k.hedefler and c_wasm_bul(k):
+            yol = c_wasm_bul(k)
+            sonuc.append((os.path.basename(yol), yol))
+    return sonuc
+
+
+def _wasm_imzasi(k):
+    """C köprüsü → (işlevler {yabancı: [girdi C türleri, dönüş] | None}, değerler {yabancı: tür})."""
+    o = k.ozet()
+    islevler, degerler = {}, {}
+    for u in k.uyeler.values():
+        girdiler, donus = o["c"][u.ad]
+        if u.cesit == "değer":
+            if not donus.startswith("struct"):
+                degerler[u.yabanci] = donus
+            continue
+        destekli = not any(t.startswith(("struct", "cb:", "yeni:")) for t in girdiler + [donus])
+        islevler[u.yabanci if not donus.startswith("yeni:") else u.ad] = [girdiler, donus] if destekli else None
+    return islevler, degerler
+
+
 def paket_yukleme_betigi(kopruler):
     """index.html: köprülerin paketleri yüklenir (window.__tydPaketler), sonra Flutter başlar.
-    Paket yüklenemezse sayfa yine açılır; köprü kullanılınca Türkçe hata verilir."""
+    C köprülerinin .wasm hâli de "c:<kitaplık>" adıyla yüklenir. Paket yüklenemezse sayfa yine
+    açılır; köprü kullanılınca Türkçe hata verilir."""
     if not kopruler:
         return ""
-    hedefler = sorted({k.hedefler["javascript"] for k in kopruler.values()})
-    yukle = ", ".join(f"yukle({json.dumps(h)}, {json.dumps(paket_adresi(h))})" for h in hedefler)
+    js = {k.hedefler["javascript"] for k in kopruler.values() if "javascript" in k.hedefler}
+    yukle = ", ".join(f"yukle({json.dumps(h)}, {json.dumps(paket_adresi(h))})" for h in sorted(js))
+    wasm = []
+    for k in kopruler.values():
+        if "javascript" in k.hedefler:
+            continue
+        islevler, degerler = _wasm_imzasi(k)
+        wasm.append(f"wasmYukle({json.dumps('c:' + k.hedefler['c'])}, "
+                    f"{json.dumps(os.path.basename(c_wasm_bul(k)))}, {json.dumps(islevler, ensure_ascii=False)}, "
+                    f"{json.dumps(degerler)})")
     return "\n".join([
         '<script type="module">',
         "    window.__tydPaketler = {};",
+        *(["    " + s for s in _WASM_JS.strip().splitlines()] if wasm else []),
         "    const yukle = async (ad, adres) => {",
         "      try { window.__tydPaketler[ad] = await import(adres); }",
         '      catch (e) { console.error("TYD: paket yüklenemedi", ad, e); }',
         "    };",
-        f"    await Promise.all([{yukle}]);",
+        "    const wasmYukle = async (ad, adres, imza, degerler) => {",
+        "      try { window.__tydPaketler[ad] = await window.__tydWasm(adres, imza, degerler); }",
+        '      catch (e) { console.error("TYD: WebAssembly kitaplığı yüklenemedi", adres, e); }',
+        "    };",
+        f"    await Promise.all([{', '.join(([yukle] if yukle else []) + wasm)}]);",
         '    const s = document.createElement("script");',
         '    s.src = "flutter_bootstrap.js";',
         "    document.body.appendChild(s);",
@@ -170,6 +214,9 @@ def web_yap(dosya, ayar=None, yaz=print):
         hedef = os.path.join(klasor, goreli)
         os.makedirs(os.path.dirname(hedef), exist_ok=True)
         shutil.copy2(tam, hedef)
+    for ad, tam in wasm_dosyalari(web_kopruleri(*birlestir(agac, bilgi, "web"))):
+        shutil.copy2(tam, os.path.join(klasor, ad))         # C köprüsünün WebAssembly hâli
+        yaz(f"  WebAssembly kitaplığı sayfaya kondu: {ad}")
     baslik(f"Hazır! ({time.monotonic() - bas:.0f} sn, {_boyut_mb(klasor):.1f} MB)")
     yaz(f"  {klasor}")
     yaz("  Klasörün tamamını bir web sitesine yükle (ör. GitHub Pages); sayfa index.html'dir.")

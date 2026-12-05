@@ -168,11 +168,11 @@ class Sozlesme(unittest.TestCase):
             _k, h = kopru.coz('köprü k\nc "x"\n' + govde)
             return " | ".join(m for _s, m in h)
         self.assertIn("türünü tam yaz", hatalar("komut f(x: sayı) -> tamsayı\n"))
-        self.assertIn("liste taşınamaz", hatalar("komut f(x: liste) -> yok\n"))
+        self.assertIn("dizi türünü", hatalar("komut f(x: liste) -> yok\n"))
         self.assertIn("bir C türü değil", hatalar("komut f(x: kayan) -> yok\n"))
         self.assertIn("seçimli", hatalar("komut f(x?: tamsayı) -> yok\n"))
         self.assertIn("değer yazı olamaz", hatalar("değer ad: yazı\n"))
-        self.assertIn("tür bloğu olmaz", hatalar("tür Kutu\n    özellik a: tamsayı\n"))
+        self.assertEqual(hatalar("tür Kutu\n    özellik a: tamsayı\n"), "")    # yapı (struct)
         self.assertEqual(hatalar("komut f(x: tamsayı, y: adres) -> yok\n"), "")
 
     def test_kitaplik_adlari(self):

@@ -166,7 +166,7 @@ class DartUretici:
         on = f"{i}tydSatir = {satir};"
         if t == "Atama":
             h = d.hedef
-            if h.tur == "Uye" and (self.kopruler or self.alanlar()):
+            if h.tur == "Uye" and (self.kopruler or self.c_kopruler or self.alanlar()):
                 return [on, f"{i}tydKopruAta({self.ifade(h.nesne)}, {dart_yazi(h.ad)}, "
                             f"{self.ifade(d.deger)});"]
             if h.tur != "Ad":
@@ -482,43 +482,150 @@ class DartUretici:
 
     def _c_kopru_tanimi(self, n: int, ad: str, k) -> List[str]:
         """C kitaplığına bağlanan köprü (dart:ffi): her işlev türü belli bir bağlamayla bulunur
-        (kitaplık ve işlevler ilk kullanımda açılır: Dart'ta en üstteki final'lar tembeldir)."""
+        (kitaplık ve işlevler ilk kullanımda açılır: Dart'ta en üstteki final'lar tembeldir).
+        Yapılar Struct sınıfı olur (bellek C tarafında, TydCYapi onu sarar); dizi girdileri
+        çağrıdan önce C belleğine kopyalanıp sonra listeye geri yazılır; geri çağrılar
+        NativeCallable ile TYD komutunu çağırır."""
         import os
         dizin = os.path.dirname(os.path.abspath(k.dosya)) if k.dosya else ""
         kit = f"_c{n}kit"
         kitaplik = k.hedefler["c"]
         out = [f"final {kit} = tydCKitaplikAc({dart_yazi(kitaplik)}, {dart_yazi(dizin)});"]
+
+        def yapi_sinifi(y):
+            return f"_c{n}y_{_kodla(y)}"
+
+        def geri_turu(g):
+            return f"_c{n}g_{_kodla(g)}"
+
+        def yerel(c_tur):
+            """(dart:ffi yerel türü, Dart türü)"""
+            if c_tur.startswith("struct:"):
+                return yapi_sinifi(c_tur[7:]), yapi_sinifi(c_tur[7:])
+            if c_tur.startswith("struct*:"):
+                t = f"Pointer<{yapi_sinifi(c_tur[8:])}>"
+                return t, t
+            if c_tur.startswith("cb:"):
+                t = f"Pointer<NativeFunction<{geri_turu(c_tur[3:])}>>"
+                return t, t
+            if c_tur.endswith("[]"):
+                t = f"Pointer<{_C_DIZI[c_tur][0]}>"
+                return t, t
+            return _C_YEREL[c_tur]
+
+        def tyd_e(c_tur, ifade):
+            """C değeri → TYD değeri"""
+            if c_tur.startswith("struct*:"):
+                y = c_tur[8:]
+                return f"(({ifade}).address == 0 ? null : {yapi_sinifi(y)}_sar(({ifade}).cast<Void>(), false))"
+            if c_tur.startswith("struct:"):
+                return f"{yapi_sinifi(c_tur[7:])}_kopya({ifade})"
+            return _c_donus(c_tur, ifade)
+
+        def c_ye(c_tur, ifade, komut, gad, dizi_no=None):
+            """TYD değeri → C girdisi"""
+            if c_tur.startswith("struct:"):
+                return f"tydCYapiAl({ifade}, {dart_yazi(c_tur[7:])}, {komut}, {gad}).cast<{yapi_sinifi(c_tur[7:])}>().ref"
+            if c_tur.startswith("struct*:"):
+                return f"tydCYapiAl({ifade}, {dart_yazi(c_tur[8:])}, {komut}, {gad}, bos: true).cast<{yapi_sinifi(c_tur[8:])}>()"
+            if c_tur.startswith("cb:"):
+                return f"{geri_turu(c_tur[3:])}_yap({ifade}, {komut}, {gad})"
+            if c_tur.endswith("[]"):
+                return f"_d{dizi_no}"
+            return {"int32": "tydCTam", "int64": "tydCTam", "uint32": "tydCTam", "uint64": "tydCTam",
+                    "long": "tydCTam", "ulong": "tydCTam", "double": "tydCOndalik", "float": "tydCOndalik",
+                    "bool": "tydCMantik", "pointer": "tydCAdres"}.get(c_tur, "") + f"({ifade}, {komut}, {gad})" \
+                if c_tur != "char*" else f"tydCYazi({ifade}, _s, {komut}, {gad})"
+
+        # ---- yapılar
+        for t in k.turler.values():
+            sinif = yapi_sinifi(t.ad)
+            alanlar = list(t.uyeler.values())
+            out.append(f"final class {sinif} extends Struct {{")
+            for i, u in enumerate(alanlar):
+                yt, dt = yerel(u.c_tur)
+                notu = "" if yt.startswith("Pointer") else f"@{yt}() "
+                out.append(f"  {notu}external {dt} f{i};")
+            out.append("}")
+            al = ", ".join(f"{dart_yazi(u.ad)}: (dynamic n) => {tyd_e(u.c_tur, f'p.cast<{sinif}>().ref.f{i}')}"
+                           for i, u in enumerate(alanlar))
+            ata = []
+            for i, u in enumerate(alanlar):
+                deger = c_ye(u.c_tur, "v", dart_yazi(t.ad), dart_yazi(u.ad)).replace("_s, ", "tydCKalici, ")
+                ata.append(f"{dart_yazi(u.ad)}: (dynamic n, Object? v) {{ p.cast<{sinif}>().ref.f{i} = {deger}; }}")
+            adlar = ", ".join(dart_yazi(u.ad) for u in alanlar)
+            out += [f"TydCYapi {sinif}_sar(Pointer<Void> p, bool sahip) => TydCYapi({dart_yazi(t.ad)}, [{adlar}], p, sahip,",
+                    f"    {{{al}}},",
+                    f"    {{{', '.join(ata)}}});",
+                    f"TydCYapi {sinif}_yeni() => {sinif}_sar(tydCYapiAyir(sizeOf<{sinif}>()), true);",
+                    f"TydCYapi {sinif}_kopya({sinif} k) {{",
+                    f"  final y = {sinif}_yeni();",
+                    f"  final h = y.p.cast<{sinif}>().ref;"]
+            out += [f"  h.f{i} = k.f{i};" for i in range(len(alanlar))]
+            out += ["  return y;", "}"]
+
+        # ---- geri çağrılar
+        for g in k.geri_cagrilar.values():
+            tur = geri_turu(g.ad)
+            c_imza = f"{yerel(g.c_tur)[0]} Function({', '.join(yerel(x.c_tur)[0] for x in g.girdiler)})"
+            out.append(f"typedef {tur} = {c_imza};")
+            girdiler = ", ".join(f"{yerel(x.c_tur)[1]} g{i}" for i, x in enumerate(g.girdiler))
+            tyd_girdiler = ", ".join(tyd_e(x.c_tur, f"g{i}") for i, x in enumerate(g.girdiler))
+            cagri = f"tydCagir(f, [{tyd_girdiler}])"
+            if g.c_tur == "void":
+                govde, istisna = f"{{ {cagri}; }}", ""
+            else:
+                donus = c_ye(g.c_tur, cagri, dart_yazi(g.ad), "'dönüş'").replace("_s, ", "tydCKalici, ")
+                govde = f"=> {donus}"
+                istisna = {"double": ", exceptionalReturn: 0.0", "float": ", exceptionalReturn: 0.0",
+                           "bool": ", exceptionalReturn: false", "pointer": "", "char*": ""}.get(g.c_tur,
+                                                                                                ", exceptionalReturn: 0")
+            out += [f"Pointer<NativeFunction<{tur}>> {tur}_yap(Object? f, String komut, String ad) {{",
+                    "  if (f == null) return nullptr;",
+                    f"  final c = NativeCallable<{tur}>.isolateLocal(({girdiler}) {govde}{istisna});",
+                    "  c.keepIsolateAlive = false;           // program bitince kapanabilsin",
+                    "  tydCTutulan.add(c);",
+                    "  return c.nativeFunction;",
+                    "}"]
+
+        # ---- işlevler ve değerler
         al = []
         for u in k.uyeler.values():
             f = f"_c{n}_{_kodla(u.ad)}"
-            if u.cesit == "değer":
-                yerel = _C_YEREL[u.c_tur][0]
-                al.append(f"    {dart_yazi(u.ad)}: (dynamic n) => "
-                          + _c_donus(u.c_tur, f"tydCAra(() => {kit}.lookup<{yerel}>({dart_yazi(u.yabanci)}), "
-                                              f"{dart_yazi(u.yabanci)}, {dart_yazi(kitaplik)}).value") + ",")
+            if u.c_tur.startswith("yeni:"):                     # yapı kurucusu
+                y = u.c_tur[5:]
+                atamalar = " ".join(f"tydKopruAta(y, {dart_yazi(g.ad)}, a[{i}]);" for i, g in enumerate(u.girdiler))
+                sayi = len(u.girdiler)
+                al.append(f"    {dart_yazi(u.ad)}: (dynamic n) => TydYerlesik({dart_yazi(u.ad)}, 0, {sayi}, "
+                          f"(a) {{ final y = {yapi_sinifi(y)}_yeni(); {atamalar} return y; }}),")
                 continue
-            c_imza = (f"{_C_YEREL[u.c_tur][0]} Function("
-                      + ", ".join(_C_YEREL[g.c_tur][0] for g in u.girdiler) + ")")
-            d_imza = (f"{_C_YEREL[u.c_tur][1]} Function("
-                      + ", ".join(_C_YEREL[g.c_tur][1] for g in u.girdiler) + ")")
+            if u.cesit == "değer":
+                if u.c_tur.startswith("struct:"):
+                    ifade = (f"{yapi_sinifi(u.c_tur[7:])}_sar(tydCAra(() => {kit}.lookup<{yapi_sinifi(u.c_tur[7:])}>"
+                             f"({dart_yazi(u.yabanci)}), {dart_yazi(u.yabanci)}, {dart_yazi(kitaplik)}).cast<Void>(), false)")
+                else:
+                    ifade = _c_donus(u.c_tur, f"tydCAra(() => {kit}.lookup<{_C_YEREL[u.c_tur][0]}>({dart_yazi(u.yabanci)}), "
+                                              f"{dart_yazi(u.yabanci)}, {dart_yazi(kitaplik)}).value")
+                al.append(f"    {dart_yazi(u.ad)}: (dynamic n) => {ifade},")
+                continue
+            c_imza = f"{yerel(u.c_tur)[0]} Function(" + ", ".join(yerel(g.c_tur)[0] for g in u.girdiler) + ")"
+            d_imza = f"{yerel(u.c_tur)[1]} Function(" + ", ".join(yerel(g.c_tur)[1] for g in u.girdiler) + ")"
             out.append(f"final {f} = tydCAra(() => {kit}.lookupFunction<{c_imza}, {d_imza}>("
                        f"{dart_yazi(u.yabanci)}), {dart_yazi(u.yabanci)}, {dart_yazi(kitaplik)});")
-            argler = []
+            onceden, sonradan, argler = [], [], []
             for i, g in enumerate(u.girdiler):
-                a, komut, gad = f"a[{i}]", dart_yazi(u.ad), dart_yazi(g.ad)
-                argler.append({
-                    "int32": f"tydCTam({a}, {komut}, {gad})", "int64": f"tydCTam({a}, {komut}, {gad})",
-                    "uint32": f"tydCTam({a}, {komut}, {gad})", "uint64": f"tydCTam({a}, {komut}, {gad})",
-                    "long": f"tydCTam({a}, {komut}, {gad})", "ulong": f"tydCTam({a}, {komut}, {gad})",
-                    "double": f"tydCOndalik({a}, {komut}, {gad})", "float": f"tydCOndalik({a}, {komut}, {gad})",
-                    "bool": f"tydCMantik({a}, {komut}, {gad})",
-                    "char*": f"tydCYazi({a}, _s, {komut}, {gad})",
-                    "pointer": f"tydCAdres({a}, {komut}, {gad})"}[g.c_tur])
+                komut, gad = dart_yazi(u.ad), dart_yazi(g.ad)
+                if g.c_tur.endswith("[]"):
+                    tip = _C_DIZI[g.c_tur][1]
+                    onceden.append(f"final _d{i} = tydCDizi{tip}(a[{i}], _s, {komut}, {gad});")
+                    sonradan.append(f"tydCDiziGeri{tip}(a[{i}], _d{i});")
+                argler.append(c_ye(g.c_tur, f"a[{i}]", komut, gad, i))
             cagri = f"{f}({', '.join(argler)})"
             if u.c_tur == "void":
-                govde = f"{cagri}; return null;"
+                govde = " ".join(onceden + [f"{cagri};"] + sonradan + ["return null;"])
             else:
-                govde = f"return {_c_donus(u.c_tur, cagri)};"
+                govde = " ".join(onceden + [f"final _r = {cagri};"] + sonradan
+                                 + [f"return {tyd_e(u.c_tur, '_r')};"])
             sayi = len(u.girdiler)
             al.append(f"    {dart_yazi(u.ad)}: (dynamic n) => TydYerlesik({dart_yazi(u.ad)}, {sayi}, {sayi}, "
                       f"(a) {{ final _s = <Pointer<Void>>[]; try {{ {govde} }} finally {{ tydCBirak(_s); }} }}),")
@@ -617,6 +724,11 @@ _C_YEREL = {"int32": ("Int32", "int"), "int64": ("Int64", "int"), "uint32": ("Ui
             "double": ("Double", "double"), "float": ("Float", "double"),
             "bool": ("Bool", "bool"), "char*": ("Pointer<Int8>", "Pointer<Int8>"),
             "pointer": ("Pointer<Void>", "Pointer<Void>"), "void": ("Void", "void")}
+
+
+# C dizi türü → (dart:ffi öğe türü, c_kopru.dart yardımcılarının adı)
+_C_DIZI = {"int32[]": ("Int32", "Int32"), "int64[]": ("Int64", "Int64"), "double[]": ("Double", "Double"),
+           "float[]": ("Float", "Float"), "uint8[]": ("Uint8", "Uint8")}
 
 
 def _c_donus(c_tur: str, ifade: str) -> str:

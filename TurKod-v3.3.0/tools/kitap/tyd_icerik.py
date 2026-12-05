@@ -605,10 +605,15 @@ SAYFALAR = [
                      "--paketle` ekle: TürKod paketi yayına hazırlar, yayımlama düğmesine bir büyüğünle "
                      "birlikte sen basarsın."),
         ("kutu", "bilgi", "**Büyükler için:** Köprüye hedef başına karşılık yazılabilir: `python`, "
-                          "`javascript` (npm paketi), `dart` (Dart paketi), `godot` (oyun), `c` (C, C++, Rust, "
-                          "Go, Zig, Swift kitaplıkları: çalıştırırken ve EXE'de), `java` (JPype ile), `dotnet` (C#, "
-                          "pythonnet ile) ve `tyd \"yedek.tyd\"`. Bir yerde karşılık yoksa TYD ile yazılmış yedek çalışır; "
-                          "böylece aynı köprü EXE'de, web'de ve oyunda da kullanılabilir."),
+                          "`javascript` (npm paketi: web'de tarayıcıda, çalıştırırken ve EXE'de Node.js ile), "
+                          "`dart` (Dart paketi), `godot` (oyun), `c` (C, C++, Rust, Go, Zig, Swift kitaplıkları; "
+                          "kitaplığın `.wasm` hâli yanındaysa web'de de), `java` (JPype ile; EXE'nin yanına küçük "
+                          "bir Java konur), `dotnet` (C#, pythonnet ile) ve `tyd \"yedek.tyd\"`. C köprüsünde "
+                          "`tür` bir yapı (struct) olur; `tamsayı_dizisi` gibi diziler ve `geri_çağrı` ile TYD "
+                          "komutları da geçer. Java ve .NET'e TYD komutu doğrudan verilir; `List[String]` gibi "
+                          "generic türler ve `Olay+=` ile olaylar yazılır. Program Python'la çalışırken eşzamansız "
+                          "(async) sonuçlar kendiliğinden beklenir. Bir yerde karşılık yoksa TYD ile yazılmış "
+                          "yedek çalışır; oyunda bu yedek gerekir."),
         ("kutu", "gorev", "Kendi `hesap.tyd` kitaplığını yaz, içine iki komut koy. Sonra başka bir dosyada "
                           "`kullan \"hesap.tyd\"` ile kullan ve canlı önizlemede dene."),
     ]),

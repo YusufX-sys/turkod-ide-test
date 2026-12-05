@@ -421,6 +421,19 @@ def _python_programi(dosya, kod, agac, bilgi, ayar, yaz):
                 gizli += ["clr", "pythonnet", "clr_loader"]
                 topla += ["pythonnet", "clr_loader"]
             yabanci_dosyalar += _kopru_kitaplik_dosyalari(k)
+        # npm köprüsü: program Node.js'le çalışır; paket ve bağımlılıkları EXE'nin yanına
+        # (node_modules). C köprüsü: kitaplık dosyası EXE'nin yanına.
+        npm_klasorleri = []
+        for k in bilgi.kopruler:
+            if "python" in k.hedefler:
+                continue
+            if "javascript" in k.hedefler and not ({"java", "dotnet", "c"} & set(k.hedefler)):
+                npm_klasorleri += _npm_klasorleri(k)
+            elif "c" in k.hedefler and not ({"java", "dotnet"} & set(k.hedefler)):
+                yol = _c_kitaplik_yolu(k)
+                if yol:
+                    yabanci_dosyalar.append(yol)
+        npm_klasorleri = list(dict.fromkeys(npm_klasorleri))
         gizli = list(dict.fromkeys(gizli))
         topla = list(dict.fromkeys(topla))
         ayar2 = dict(ayar)
@@ -454,8 +467,30 @@ def _python_programi(dosya, kod, agac, bilgi, ayar, yaz):
             def sonra(klasor, onceki=onceki):
                 for tam in yabanci_dosyalar:
                     shutil.copy2(tam, os.path.join(klasor, os.path.basename(tam)))
-                yaz(f"  Java / .NET kitaplıkları programın yanına kondu: "
+                yaz(f"  Kitaplıklar programın yanına kondu: "
                     f"{', '.join(os.path.basename(t) for t in yabanci_dosyalar)}")
+                if onceki:
+                    onceki(klasor)
+        if any("java" in k.hedefler and "python" not in k.hedefler for k in bilgi.kopruler):
+            jarlar = [t for t in yabanci_dosyalar if t.lower().endswith(".jar")]
+            onceki_java = sonra
+
+            def sonra(klasor, onceki=onceki_java):
+                _java_ortami_koy(klasor, jarlar, yaz)
+                if onceki:
+                    onceki(klasor)
+        if npm_klasorleri:
+            onceki_npm = sonra
+
+            def sonra(klasor, onceki=onceki_npm):
+                for kaynak, goreli in npm_klasorleri:
+                    h = os.path.join(klasor, goreli)
+                    if os.path.isdir(h):
+                        shutil.rmtree(h)
+                    shutil.copytree(kaynak, h, symlinks=False,
+                                    ignore=shutil.ignore_patterns(".cache", "*.md", "test", "tests"))
+                yaz(f"  npm paketleri programın yanına kondu (node_modules, {len(npm_klasorleri)} paket). "
+                    "Program çalışırken bilgisayarda Node.js kurulu olmalı.")
                 if onceki:
                     onceki(klasor)
         haric = []
@@ -675,6 +710,110 @@ def _kopru_kitaplik_dosyalari(k):
         return [os.path.join(dizin, f) for f in sorted(os.listdir(dizin)) if f.lower().endswith(uzantilar)]
     except OSError:
         return []
+
+
+def _java_ortami_koy(klasor, jarlar, yaz):
+    """Java köprüsü olan programın yanına küçük bir Java ortamı (java klasörü) koyar: JDK'nın
+    jlink aracıyla yalnızca gereken Java modülleri alınır (~35 MB). Böylece programın açılacağı
+    bilgisayarda Java kurulu olması gerekmez. JDK yoksa uyarır, program yine yapılır."""
+    import subprocess
+    jdk = platform_katmani.jdk_bul()
+    if not jdk:
+        yaz("  [UYARI] Bilgisayarda jlink'i olan bir JDK bulunamadı; Java ortamı programın yanına "
+            "konamadı. Programın açılacağı bilgisayarda Java 9 ya da yenisi kurulu olmalı.")
+        return
+    araclar = os.path.join(jdk, "bin")
+    uzanti = ".exe" if platform_katmani.windows_mu() else ""
+    # java.sql ve jdk.zipfs: JPype'ın kendi Java parçası bunları ister
+    moduller = {"java.base", "java.sql", "jdk.zipfs"}
+    if jarlar:
+        try:
+            r = subprocess.run([os.path.join(araclar, "jdeps" + uzanti), "--print-module-deps",
+                                "--ignore-missing-deps", "--multi-release", "base", *jarlar],
+                               capture_output=True, text=True, timeout=300,
+                               **platform_katmani.gizli_surec_ayarlari())
+            if r.returncode == 0 and r.stdout.strip():
+                moduller |= {m.strip() for m in r.stdout.strip().splitlines()[-1].split(",") if m.strip()}
+        except (OSError, subprocess.SubprocessError):
+            pass
+    hedef = os.path.join(klasor, "java")
+    if os.path.isdir(hedef):
+        shutil.rmtree(hedef)
+    r, hata = None, ""
+    for sikistirma in ("zip-6", "2"):          # yeni JDK'lar zip-6, eskiler 2 ister
+        shutil.rmtree(hedef, ignore_errors=True)
+        try:
+            r = subprocess.run([os.path.join(araclar, "jlink" + uzanti), "--add-modules",
+                                ",".join(sorted(moduller)), "--strip-debug", "--no-man-pages",
+                                "--no-header-files", "--compress=" + sikistirma, "--output", hedef],
+                               capture_output=True, text=True, timeout=600,
+                               **platform_katmani.gizli_surec_ayarlari())
+        except (OSError, subprocess.SubprocessError) as e:
+            r, hata = None, str(e)
+            break
+        hata = (r.stderr or r.stdout).strip()
+        if r.returncode == 0:
+            break
+    if r is None or r.returncode != 0:
+        shutil.rmtree(hedef, ignore_errors=True)
+        yaz(f"  [UYARI] Java ortamı hazırlanamadı ({hata[:200]}). Programın açılacağı bilgisayarda "
+            "Java 9 ya da yenisi kurulu olmalı.")
+        return
+    yaz(f"  Küçük bir Java ortamı programın yanına kondu (java klasörü: {', '.join(sorted(moduller))}).")
+
+
+def _c_kitaplik_yolu(k):
+    """C köprüsünün kitaplık dosyası (köprünün klasöründe ya da sistemde); yoksa None."""
+    try:
+        from .tyd.kopru import c_kitaplik_bul
+    except ImportError:
+        from tyd.kopru import c_kitaplik_bul  # type: ignore
+    dizin = os.path.dirname(os.path.abspath(k.dosya)) if k.dosya else ""
+    yol = c_kitaplik_bul(k.hedefler["c"], [dizin])
+    # Sistem kitaplığı (C çalışma kitaplığı gibi) kopyalanmaz: her bilgisayarda vardır.
+    if yol and dizin and os.path.dirname(os.path.abspath(yol)) == dizin:
+        return yol
+    return None
+
+
+def _npm_klasorleri(k):
+    """npm köprüsünün paketi ve bütün bağımlılıkları: [(kaynak klasör, "node_modules/ad")].
+    Paketler köprünün klasöründen yukarı doğru node_modules klasörlerinde aranır."""
+    import json
+    if not k.dosya:
+        return []
+    baslangic = os.path.dirname(os.path.abspath(k.dosya))
+    sonuc, gorulen = [], set()
+
+    def bul(ad, nereden):
+        d = nereden
+        while True:
+            aday = os.path.join(d, "node_modules", *ad.split("/"))
+            if os.path.isfile(os.path.join(aday, "package.json")):
+                return aday
+            ust = os.path.dirname(d)
+            if ust == d:
+                return None
+            d = ust
+
+    yigin = [(k.hedefler["javascript"], baslangic)]
+    while yigin:
+        ad, nereden = yigin.pop()
+        if ad in gorulen:
+            continue
+        yer = bul(ad, nereden)
+        if yer is None:
+            continue
+        gorulen.add(ad)
+        sonuc.append((yer, os.path.join("node_modules", *ad.split("/"))))
+        try:
+            with open(os.path.join(yer, "package.json"), encoding="utf-8") as f:
+                bilgi = json.load(f)
+        except (OSError, ValueError):
+            continue
+        for b in list(bilgi.get("dependencies") or {}) + list(bilgi.get("optionalDependencies") or {}):
+            yigin.append((b, yer))
+    return sonuc
 
 
 def _c_kitapliklarini_koy(agac, bilgi, hedef_dizin, yaz):

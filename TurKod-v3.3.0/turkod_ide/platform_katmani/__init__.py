@@ -313,6 +313,46 @@ def tyd_ek_dosyalar():
     return secili().TYD_EK_DOSYALAR
 
 
+def jdk_bul():
+    """jlink'i olan JDK'nın klasörü (programın yanına küçük bir Java ortamı yapmak için):
+    JAVA_HOME, PATH'teki java / jlink ve sistemin bilinen klasörleri; en yeni seçilir. Yoksa None."""
+    import glob
+    import shutil
+    jlink_adi = "jlink.exe" if windows_mu() else "jlink"
+    adaylar = [os.environ[d] for d in ("JAVA_HOME", "JDK_HOME") if os.environ.get(d)]
+    for komut in ("jlink", "java"):
+        yol = shutil.which(komut)
+        if yol:
+            adaylar.append(os.path.dirname(os.path.dirname(os.path.realpath(yol))))
+    if windows_mu():
+        for kok in {os.environ.get("ProgramFiles", r"C:\Program Files"),
+                    os.environ.get("ProgramW6432", r"C:\Program Files")}:
+            adaylar += glob.glob(os.path.join(kok, "*", "jdk*")) + glob.glob(os.path.join(kok, "Java", "*"))
+    elif macos_mu():
+        adaylar += glob.glob("/Library/Java/JavaVirtualMachines/*/Contents/Home")
+        adaylar += glob.glob(os.path.expanduser("~/Library/Java/JavaVirtualMachines/*/Contents/Home"))
+        adaylar += glob.glob("/opt/homebrew/opt/openjdk*/libexec/openjdk.jdk/Contents/Home")
+        adaylar += glob.glob("/usr/local/opt/openjdk*/libexec/openjdk.jdk/Contents/Home")
+    else:
+        adaylar += glob.glob("/usr/lib/jvm/*") + glob.glob("/usr/java/*") + glob.glob("/opt/java/*")
+    adaylar += glob.glob(os.path.expanduser(os.path.join("~", ".jdks", "*")))
+    en_iyi = None
+    for ev in adaylar:
+        if not os.path.isfile(os.path.join(ev, "bin", jlink_adi)):
+            continue
+        surum = 0
+        try:
+            with open(os.path.join(ev, "release"), encoding="utf-8", errors="replace") as f:
+                for satir in f:
+                    if satir.startswith("JAVA_VERSION="):
+                        surum = int(satir.split("=", 1)[1].strip().strip('"').split(".")[0].split("-")[0])
+        except (OSError, ValueError):
+            pass
+        if en_iyi is None or surum > en_iyi[0]:
+            en_iyi = (surum, ev)
+    return en_iyi[1] if en_iyi else None
+
+
 def godot_bul():
     """TYD oyunlarını çalıştıran Godot 4'ün yolu ya da None. Sıra: TYD_GODOT ortam
     değişkeni, PATH (godot, godot4), TürKod veri klasöründeki godot/ klasörü, veri

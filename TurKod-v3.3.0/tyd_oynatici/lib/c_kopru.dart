@@ -152,3 +152,137 @@ void tydCBirak(List<Pointer<Void>> ayrilan) {
   }
   ayrilan.clear();
 }
+
+// ------------------------------------------------------------------ yapılar (struct)
+/// Yapı alanlarına yazılan yazılar (yapı yaşadıkça geçerli kalmalı; bırakılmaz).
+final tydCKalici = <Pointer<Void>>[];
+
+/// C'ye verilen geri çağrılar: C onları sonra da çağırabilir, program boyunca tutulur.
+final tydCTutulan = <Object>[];
+
+final Pointer<NativeFinalizerFunction> _birakAdresi =
+    _bellek.lookup<NativeFinalizerFunction>(Platform.isWindows ? 'CoTaskMemFree' : 'free');
+final _yapiBirakici = NativeFinalizer(_birakAdresi);
+
+/// Sıfırlanmış bellek (yeni yapı için).
+Pointer<Void> tydCYapiAyir(int boyut) {
+  final p = _ayir(boyut);
+  if (p.address == 0) throw TydHata('Bellek ayrılamadı.');
+  p.cast<Uint8>().asTypedList(boyut).fillRange(0, boyut, 0);
+  return p;
+}
+
+/// C yapısı: bellek C tarafında; alanlar Türkçe adlarıyla okunup yazılır. Bizim ayırdığımız
+/// bellek (sahip) nesne silinince bırakılır; C'nin gösterdiği belleğe dokunulmaz.
+class TydCYapi extends TydKopruNesne implements Finalizable {
+  final String yapi;
+  final List<String> alanlar;
+  final Pointer<Void> p;
+  TydCYapi(this.yapi, this.alanlar, this.p, bool sahip, Map<String, Object? Function(dynamic)> al,
+      Map<String, void Function(dynamic, Object?)> ata)
+      : super(p, al, ata) {
+    if (sahip) _yapiBirakici.attach(this, p, detach: this);
+  }
+  @override
+  String toString() =>
+      '$yapi(${[for (final a in alanlar) '$a: ${yaziya(al[a]!(p))}'].join(', ')})';
+}
+
+Pointer<Void> tydCYapiAl(Object? v, String yapi, String komut, String ad, {bool bos = false}) {
+  if (v == null && bos) return nullptr;
+  if (v is TydCYapi && v.yapi == yapi) return v.p;
+  throw TydHata('"$komut" komutunun "$ad" girdisi bir $yapi olmalı.');
+}
+
+// ------------------------------------------------------------------ diziler
+List<Object?> _liste(Object? v, String komut, String ad) {
+  if (v is List<Object?>) return v;
+  throw TydHata('"$komut" komutunun "$ad" girdisi bir liste olmalı.');
+}
+
+Pointer<T> _diziAyir<T extends NativeType>(int n, int boyut, List<Pointer<Void>> ayrilan) {
+  final p = tydCYapiAyir((n == 0 ? 1 : n) * boyut);
+  ayrilan.add(p);
+  return p.cast<T>();
+}
+
+Pointer<Int32> tydCDiziInt32(Object? v, List<Pointer<Void>> s, String komut, String ad) {
+  final l = _liste(v, komut, ad);
+  final p = _diziAyir<Int32>(l.length, 4, s);
+  for (var i = 0; i < l.length; i++) {
+    p[i] = tydCTam(l[i], komut, ad);
+  }
+  return p;
+}
+
+Pointer<Int64> tydCDiziInt64(Object? v, List<Pointer<Void>> s, String komut, String ad) {
+  final l = _liste(v, komut, ad);
+  final p = _diziAyir<Int64>(l.length, 8, s);
+  for (var i = 0; i < l.length; i++) {
+    p[i] = tydCTam(l[i], komut, ad);
+  }
+  return p;
+}
+
+Pointer<Uint8> tydCDiziUint8(Object? v, List<Pointer<Void>> s, String komut, String ad) {
+  final l = _liste(v, komut, ad);
+  final p = _diziAyir<Uint8>(l.length, 1, s);
+  for (var i = 0; i < l.length; i++) {
+    p[i] = tydCTam(l[i], komut, ad);
+  }
+  return p;
+}
+
+Pointer<Double> tydCDiziDouble(Object? v, List<Pointer<Void>> s, String komut, String ad) {
+  final l = _liste(v, komut, ad);
+  final p = _diziAyir<Double>(l.length, 8, s);
+  for (var i = 0; i < l.length; i++) {
+    p[i] = tydCOndalik(l[i], komut, ad);
+  }
+  return p;
+}
+
+Pointer<Float> tydCDiziFloat(Object? v, List<Pointer<Void>> s, String komut, String ad) {
+  final l = _liste(v, komut, ad);
+  final p = _diziAyir<Float>(l.length, 4, s);
+  for (var i = 0; i < l.length; i++) {
+    p[i] = tydCOndalik(l[i], komut, ad);
+  }
+  return p;
+}
+
+// Çağrıdan sonra C'nin dizide yaptığı değişiklik listeye geri yazılır.
+void tydCDiziGeriInt32(Object? v, Pointer<Int32> p) {
+  final l = v as List<Object?>;
+  for (var i = 0; i < l.length; i++) {
+    l[i] = p[i];
+  }
+}
+
+void tydCDiziGeriInt64(Object? v, Pointer<Int64> p) {
+  final l = v as List<Object?>;
+  for (var i = 0; i < l.length; i++) {
+    l[i] = p[i];
+  }
+}
+
+void tydCDiziGeriUint8(Object? v, Pointer<Uint8> p) {
+  final l = v as List<Object?>;
+  for (var i = 0; i < l.length; i++) {
+    l[i] = p[i];
+  }
+}
+
+void tydCDiziGeriDouble(Object? v, Pointer<Double> p) {
+  final l = v as List<Object?>;
+  for (var i = 0; i < l.length; i++) {
+    l[i] = p[i];
+  }
+}
+
+void tydCDiziGeriFloat(Object? v, Pointer<Float> p) {
+  final l = v as List<Object?>;
+  for (var i = 0; i < l.length; i++) {
+    l[i] = tydCTekOndalik(p[i]);
+  }
+}

@@ -13,7 +13,9 @@ import 'yorumlayici.dart';
 /// web_giris.dart main() başında çağırır.
 void webKopruleriniKur() {
   tydKopruYukleyici = (Map ozet) {
-    final hedef = (ozet['hedefler'] as Map)['javascript'] as String;
+    // npm paketi ya da C köprüsünün WebAssembly hâli (index.html "c:<kitaplık>" adıyla yükler)
+    final hedefler = ozet['hedefler'] as Map;
+    final hedef = (hedefler['javascript'] ?? 'c:${hedefler['c']}') as String;
     final paketler = globalContext['__tydPaketler'];
     final paket = paketler == null ? null : (paketler as JSObject)[hedef];
     if (paket == null) {
