@@ -10,6 +10,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from . import alanlar as ALAN
 from . import arayuz_sozluk as AS
+from . import kopru as KOPRU
 from .agac import Dugum
 from .sozcuk import ANAHTAR, ANAHTARLAR, GELECEK
 from .teshis import Teshis, ileti, oner
@@ -47,6 +48,9 @@ class Bilgi:
     ogeler: Dict[str, Dugum] = field(default_factory=dict)      # kendi öğelerin (öğe Ad(...):)
     pencereler: List[Dugum] = field(default_factory=list)
     baglar: Set[str] = field(default_factory=set)
+    kopruler: list = field(default_factory=list)                 # kullanılan köprüler (Kopru)
+    kopru_dugumleri: Dict[int, int] = field(default_factory=dict)  # id(kullan düğümü) -> köprü sırası
+    dizin: Optional[str] = None            # programın klasörü (kullan ile gelen dosyalar için)
 
 
 def _konum(d):
@@ -73,7 +77,7 @@ class Denetci:
         self.agac = agac
         self.dizin = dizin
         self.t: List[Teshis] = []
-        self.b = Bilgi()
+        self.b = Bilgi(dizin=dizin)
         self.program = _Kapsam(None)
         self.dongu = 0
         self.hesapla_ici: Optional[str] = None
@@ -82,9 +86,76 @@ class Denetci:
 
     # --------------------------------------------------------------- teşhis
     def tesh(self, kod, yer, notlar=(), oneriler=(), **d):
+        d = {a: self.gorunen_tur(v) if isinstance(v, str) else v for a, v in d.items()}
         s, c, bs, bc = _konum(yer)
         self.t.append(Teshis(kod, s, c, bs, bc, ileti(kod, **d), notlar=list(notlar),
                              oneriler=list(oneriler)))
+
+    # --------------------------------------------------------------- köprü
+    # Köprü türleri: modül "köprü#<sıra>", köprü türü "köprü#<sıra>.<TürAdı>".
+    def kopru_kaydet(self, k, d) -> int:
+        self.b.kopruler.append(k)
+        i = len(self.b.kopruler) - 1
+        self.b.kopru_dugumleri[id(d)] = i
+        return i
+
+    def kopru_cozumle(self, tip):
+        sira, _, tur = tip[len("köprü#"):].partition(".")
+        k = self.b.kopruler[int(sira)]
+        return int(sira), k, (k.turler[tur].uyeler if tur else k.uyeler), (tur or None)
+
+    @staticmethod
+    def kopru_turu(i, t):
+        return t if t in KOPRU.TEMEL_TURLER else f"köprü#{i}.{t}"
+
+    def gorunen_tur(self, v):
+        if not v.startswith("köprü#"):
+            return v
+        try:
+            _i, k, _u, tur = self.kopru_cozumle(v)
+        except (ValueError, IndexError, KeyError):
+            return v
+        return tur or k.ad
+
+    def kopru_uyesi(self, tip, ad, ad_b):
+        """Köprüdeki üye ya da (bilinmiyorsa teşhisle) None."""
+        i, k, uyeler, tur = self.kopru_cozumle(tip)
+        u = uyeler.get(ad)
+        if u is not None:
+            return i, u
+        tr = k.yabanci_adlar(tur).get(ad)
+        if tr:
+            self.tesh("TYD0904", ad_b, oneriler=[(_konum(ad_b), tr, f"\"{tr}\" yaz")], ad=ad, tr=tr)
+            return i, None
+        o = oner(ad, sorted(uyeler))
+        if k.kapi and o is None:
+            self.tesh("TYD0905", ad_b, ad=ad, kitaplik=k.hedefler.get("python", k.ad))
+            return i, None
+        notlar = [f"\"{o}\" mu demek istediniz?"] if o else ()
+        oneriler = [(_konum(ad_b), o, f"\"{o}\" yaz")] if o else ()
+        if tur:
+            self.tesh("TYD0306", ad_b, notlar=notlar, oneriler=oneriler, tur=tur, uye=ad)
+        else:
+            self.tesh("TYD0604", ad_b, notlar=notlar, oneriler=oneriler, kopru=k.ad, uye=ad)
+        return i, None
+
+    def kopru_girdileri(self, d, argtur, adli, adtur, imza):
+        girdiler, i = imza[4], imza[5]
+        konumlu = [g for g in girdiler if not g.coklu and not g.yalniz_adli]
+        coklu = next((g for g in girdiler if g.coklu and not g.yalniz_adli), None)
+        adla = {g.ad: g for g in girdiler if not g.coklu}
+        ciftler = []
+        for j, (a, at) in enumerate(zip(d.argumanlar, argtur)):
+            g = konumlu[j] if j < len(konumlu) else coklu
+            if g is not None:
+                ciftler.append((g, a, at))
+        for (ab, a), at in zip(adli, adtur):
+            if ab.metin in adla:
+                ciftler.append((adla[ab.metin], a, at))
+        for g, a, at in ciftler:
+            beklenen = self.kopru_turu(i, g.tur)
+            if beklenen != H and at not in (H, beklenen, "yerleşik", "işlev", "yöntem"):
+                self.tesh("TYD0602", a, ad=g.ad, beklenen=beklenen, verilen=at)
 
     # --------------------------------------------------------------- ön tarama
     def on_tara(self):
@@ -161,8 +232,16 @@ class Denetci:
             for _a, d in self.b.alanlar:
                 if d is not oyun[0] and (d.alan_adi not in ALAN.OYUN_ALANLARI):
                     self.tesh("TYD0518", d.cocuklar[0])
-            for d in self.b.moduller:
-                self.tesh("TYD0518", d[2].cocuklar[0])
+            for _ad, dosya, d in self.b.moduller:
+                # TYD kitaplıkları ve oyunda karşılığı olan köprüler oyunla birleştirilir
+                # (birlestir.py); yalnızca Python'la çalışanlar oyunda kullanılamaz.
+                if dosya.lower().endswith(".tyd"):
+                    continue
+                if id(d) in self.b.kopru_dugumleri:
+                    k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
+                    if "godot" in k.hedefler or "tyd" in k.hedefler:
+                        continue
+                self.tesh("TYD0518", d.cocuklar[0])
             for d in self.b.pencereler:
                 self.tesh("TYD0518", d.cocuklar[0])
         return self.b, self.t
@@ -423,6 +502,15 @@ class Denetci:
             self.tanimla(h.ad, tip, kapsam)
         elif h.tur == "Uye":
             nesne_turu = self.ifade(h.nesne, kapsam)
+            if isinstance(nesne_turu, str) and nesne_turu.startswith("köprü#"):
+                i, u = self.kopru_uyesi(nesne_turu, h.ad, h.ad_b)
+                if u is not None and u.cesit == "komut":
+                    self.tesh("TYD0603", h.ad_b, ad=h.ad)
+                elif u is not None:
+                    beklenen = self.kopru_turu(i, u.tur)
+                    if beklenen not in (H, tip) and tip != H:
+                        self.tesh("TYD0314", d.deger, ad=h.ad, beklenen=beklenen, verilen=tip)
+                return
             uyeler = ALAN.TURLER.get(nesne_turu)
             if uyeler is not None:
                 if h.ad not in uyeler:
@@ -448,18 +536,35 @@ class Denetci:
         if self.dizin is not None and uzanti:
             if not os.path.isfile(os.path.join(self.dizin, dosya)):
                 self.tesh("TYD0207", d.cocuklar[1], dosya=dosya)
-        if uzanti != ".tyd":
+        tip = "modül"
+        if uzanti == ".tydk":
+            yol = os.path.join(self.dizin, dosya) if self.dizin is not None else dosya
+            if os.path.isfile(yol):
+                k, hatalar = KOPRU.dosyadan(yol)
+                for satir, mesaj in hatalar[:3]:
+                    self.tesh("TYD0601", d.cocuklar[1], dosya=dosya, satir=satir, mesaj=mesaj)
+                if not hatalar:
+                    ad = d.takma or k.ad
+                    tip = f"köprü#{self.kopru_kaydet(k, d)}"
+            if not self.ad_kontrol(ad, d.cocuklar[1]):
+                return
+        elif uzanti != ".tyd":
             self.tesh("TYD0902", d.cocuklar[1], ad=dosya)
         self.b.moduller.append((ad, dosya, d))
-        self.program.turler[ad] = "modül"
+        self.program.turler[ad] = tip
         self.b.tanim_satiri.setdefault(ad, d.cocuklar[0].satir)
 
     def kullan_alan(self, d):
         """kullan yapay_zekâ [olarak yz] | kullan python "modül" [olarak ad]"""
         if d.python is not None:
             ad = d.takma or d.python.split(".")[-1]
-            self.tesh("TYD0903", d.cocuklar[1], ad=d.python)
-            tip = "python"
+            k = KOPRU.yerlesik_python(d.python)
+            if k is None:
+                self.tesh("TYD0903", d.cocuklar[1], ad=d.python)
+                tip = "python"
+            else:
+                k.kapi = True
+                tip = f"köprü#{self.kopru_kaydet(k, d)}"
         else:
             if d.alan_adi not in ALAN.ALANLAR:
                 o = oner(d.alan_adi, list(ALAN.ALANLAR))
@@ -574,8 +679,7 @@ class Denetci:
     def cagri(self, d, kapsam):
         argtur = [self.ifade(a, kapsam) for a in d.argumanlar]
         adli = getattr(d, "adli", None) or []
-        for _ab, a in adli:
-            self.ifade(a, kapsam)
+        adtur = [self.ifade(a, kapsam) for _ab, a in adli]
         h = d.hedef
         n = len(d.argumanlar)
         imza = None
@@ -623,7 +727,17 @@ class Denetci:
         if imza is ALAN.ALANLAR["oyun"]["uyeler"]["sahne"] and d.argumanlar \
                 and d.argumanlar[0].tur == "Yazi":
             self.sahne_denetle(d.argumanlar[0])
-        if n < enaz or (encok is not None and n > encok):
+        verilen_sayi = n
+        if len(imza) > 5:
+            # Köprüde zorunlu girdiler adıyla da verilebilir: tamsayı(en_az: 1, en_çok: 6).
+            zorunlu = [g.ad for g in imza[4] if not (g.coklu or g.yalniz_adli or g.secimli)]
+            adlilar = {ab.metin for ab, _a in adli}
+            eksik = [a for a in zorunlu[n:] if a not in adlilar]
+            if eksik and adli and n < enaz:
+                self.tesh("TYD0312", d, islev=ad, ad=eksik[0])
+                return donus
+            verilen_sayi = n + len(zorunlu[n:]) - len(eksik)
+        if verilen_sayi < enaz or (encok is not None and n > encok):
             if enaz == encok:
                 beklenen = str(enaz)
             elif encok is None:
@@ -631,6 +745,8 @@ class Denetci:
             else:
                 beklenen = f"{enaz} ile {encok} arası"
             self.tesh("TYD0303", d, ad=ad, beklenen=beklenen, verilen=n)
+        elif len(imza) > 5:
+            self.kopru_girdileri(d, argtur, adli, adtur, imza)
         return donus
 
     def sahne_denetle(self, deger):
@@ -678,6 +794,14 @@ class Denetci:
 
     def uye(self, d, kapsam):
         tip = self.ifade(d.nesne, kapsam)
+        if isinstance(tip, str) and tip.startswith("köprü#"):
+            i, u = self.kopru_uyesi(tip, d.ad, d.ad_b)
+            if u is None:
+                return H, None
+            if u.cesit == "komut":
+                enaz, encok, donus, adlar, girdiler = u.imza()
+                return "yöntem", (enaz, encok, self.kopru_turu(i, donus), adlar, girdiler, i)
+            return self.kopru_turu(i, u.tur), None
         if isinstance(tip, str) and tip.startswith("alan:"):
             uyeler = ALAN.ALANLAR[tip[5:]]["uyeler"]
             if d.ad not in uyeler:

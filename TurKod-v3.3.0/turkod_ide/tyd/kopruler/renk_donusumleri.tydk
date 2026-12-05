@@ -1,0 +1,11 @@
+-- Python'un colorsys kitaplığı için TYD köprüsü (TürKod'la gelir). kullan python "colorsys" yazınca kendiliğinden kullanılır.
+-- kym: kırmızı-yeşil-mavi (RGB), tdp: ton-doygunluk-parlaklık (HSV), tad: ton-açıklık-doygunluk (HLS); değerler 0 ile 1 arası.
+köprü renk_dönüşümleri
+python colorsys
+
+komut kym_den_tdp_ye(kırmızı: sayı = r, yeşil: sayı = g, mavi: sayı = b) -> liste = rgb_to_hsv
+komut tdp_den_kym_ye(ton: sayı = h, doygunluk: sayı = s, parlaklık: sayı = v) -> liste = hsv_to_rgb
+komut kym_den_tad_a(kırmızı: sayı = r, yeşil: sayı = g, mavi: sayı = b) -> liste = rgb_to_hls
+komut tad_dan_kym_ye(ton: sayı = h, açıklık: sayı = l, doygunluk: sayı = s) -> liste = hls_to_rgb
+komut kym_den_yiq_ya(kırmızı: sayı = r, yeşil: sayı = g, mavi: sayı = b) -> liste = rgb_to_yiq
+komut yiq_dan_kym_ye(y: sayı, i: sayı, q: sayı) -> liste = yiq_to_rgb

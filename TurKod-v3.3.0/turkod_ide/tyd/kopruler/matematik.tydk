@@ -1,0 +1,65 @@
+-- Python'un math kitaplığı için TYD köprüsü (TürKod'la gelir). kullan python "math" yazınca kendiliğinden kullanılır.
+köprü matematik
+python math
+
+komut arkkosinüs(x: sayı) -> sayı = acos
+komut arkkosinüs_h(x: sayı) -> sayı = acosh
+komut arksinüs(x: sayı) -> sayı = asin
+komut arksinüs_h(x: sayı) -> sayı = asinh
+komut arktanjant(x: sayı) -> sayı = atan
+komut arktanjant2(y: sayı, x: sayı) -> sayı = atan2
+komut arktanjant_h(x: sayı) -> sayı = atanh
+komut küpkök(x: sayı) -> sayı = cbrt
+komut tavana_yuvarla(x: sayı) -> sayı = ceil
+komut kombinasyon(n: sayı, k: sayı) -> sayı = comb
+komut işaret_kopyala(x: sayı, y: sayı) -> sayı = copysign
+komut kosinüs(x: sayı) -> sayı = cos
+komut kosinüs_h(x: sayı) -> sayı = cosh
+komut açı_derece(x: sayı) -> sayı = degrees
+komut mesafe(p: liste, q: liste) -> sayı = dist
+değer e_sayısı: sayı = e
+komut hata_fonksiyonu(x: sayı) -> sayı = erf
+komut tümleyen_hata_fonksiyonu(x: sayı) -> sayı = erfc
+komut üstel(x: sayı) -> sayı = exp
+komut iki_üssü(x: sayı) -> sayı = exp2
+komut üstel_eksi_1(x: sayı) -> sayı = expm1
+komut mutlak_değer(x: sayı) -> sayı = fabs
+komut faktöriyel(n: sayı) -> sayı = factorial
+komut tabana_yuvarla(x: sayı) -> sayı = floor
+komut ondalıklı_kalan(x: sayı, y: sayı) -> sayı = fmod
+komut kesirli_üst(x: sayı) -> liste = frexp
+komut toplam_hassas(dizi: liste = seq) -> sayı = fsum
+komut gama_fonksiyonu(x: sayı) -> sayı = gamma
+komut ebob(sayılar...: sayı = integers) -> sayı = gcd
+komut hipotenüs(kenarlar...: sayı) -> sayı = hypot
+değer sonsuz: sayı = inf
+komut yakın_mı(a: sayı, b: sayı, *, göreli_pay?: sayı = rel_tol, mutlak_pay?: sayı = abs_tol) -> mantık = isclose
+komut sonlu_mu(x: sayı) -> mantık = isfinite
+komut sonsuz_mu(x: sayı) -> mantık = isinf
+komut sayı_değil_mi(x: sayı) -> mantık = isnan
+komut tamsayı_kök(n: sayı) -> sayı = isqrt
+komut ekok(sayılar...: sayı = integers) -> sayı = lcm
+komut kesirli_çarp(x: sayı, i: sayı) -> sayı = ldexp
+komut gama_logaritma(x: sayı) -> sayı = lgamma
+komut logaritma(x: sayı, taban?: sayı) -> sayı = log
+komut logaritma10(x: sayı) -> sayı = log10
+komut logaritma_eksi_1(x: sayı) -> sayı = log1p
+komut logaritma2(x: sayı) -> sayı = log2
+komut kesirli_ayır(x: sayı) -> liste = modf
+değer sayı_değil: sayı = nan
+komut sonraki_kayan_sayı(x: sayı, y: sayı, *, adım?: sayı = steps) -> sayı = nextafter
+komut permütasyon(n: sayı, k?: sayı) -> sayı = perm
+değer pi_sayısı: sayı = pi
+komut üs_al(x: sayı, y: sayı) -> sayı = pow
+komut çarpım(dizi: liste = iterable, *, başlangıç?: sayı = start) -> sayı = prod
+komut açı_radyan(x: sayı) -> sayı = radians
+komut kalan(x: sayı, y: sayı) -> sayı = remainder
+komut sinüs(x: sayı) -> sayı = sin
+komut sinüs_h(x: sayı) -> sayı = sinh
+komut karekök(x: sayı) -> sayı = sqrt
+komut çarpımlar_toplamı(p: liste, q: liste) -> sayı = sumprod
+komut tanjant(x: sayı) -> sayı = tan
+komut tanjant_h(x: sayı) -> sayı = tanh
+değer tau_sayısı: sayı = tau
+komut tam_kısım(x: sayı) -> sayı = trunc
+komut son_basamak_birimi(x: sayı) -> sayı = ulp

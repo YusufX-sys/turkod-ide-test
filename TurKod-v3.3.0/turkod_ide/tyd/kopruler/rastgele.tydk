@@ -1,0 +1,18 @@
+-- Python'un random kitaplığı için TYD köprüsü (TürKod'la gelir). kullan python "random" yazınca kendiliğinden kullanılır.
+köprü rastgele
+python random
+
+komut tamsayı(en_az: sayı = a, en_çok: sayı = b) -> sayı = randint
+komut ondalık() -> sayı = random
+komut düzgün(en_az: sayı = a, en_çok: sayı = b) -> sayı = uniform
+komut aralıkta_rastgele(başlangıç: sayı = start, bitiş?: sayı = stop, adım?: sayı = step) -> sayı = randrange
+komut seç(dizi: liste = seq) -> herhangi = choice
+komut seçimler(dizi: liste = population, ağırlıklar?: liste = weights, *, toplam_ağırlıklar?: liste = cum_weights, kaç?: sayı = k) -> liste = choices
+komut örneklem(dizi: liste = population, kaç: sayı = k, *, adetler?: liste = counts) -> liste = sample
+komut karıştır(dizi: liste = x) -> yok = shuffle
+komut tohum(a?: herhangi, sürüm?: sayı = version) -> yok = seed
+komut dağılım_gauss(ortalama?: sayı = mu, sapma?: sayı = sigma) -> sayı = gauss
+komut dağılım_olağan(ortalama?: sayı = mu, sapma?: sayı = sigma) -> sayı = normalvariate
+komut dağılım_üçgen(en_az?: sayı = low, en_çok?: sayı = high, tepe?: sayı = mode) -> sayı = triangular
+komut dağılım_üstel(lambd?: sayı) -> sayı = expovariate
+komut rastgele_bitler(kaç: sayı = k) -> sayı = getrandbits

@@ -7906,15 +7906,16 @@ class _HayaletPainter extends CustomPainter {
 List<TextSpan> dileGoreSpanlar(
     Dil dil, String text, AppSyntaxPalette palette, TextStyle base) {
   if (dil.kimlik == 'tyd') return tydSpanlar(text, palette, base);
+  if (dil.kimlik == 'tydk') return tydSpanlar(text, palette, base, kopru: true);
   if (!dil.renklendir) return [TextSpan(text: text, style: base)];
   return SyntaxHighlightingController._tokenize(text, palette, base);
 }
 
-List<TextSpan> tydSpanlar(String text, AppSyntaxPalette p, TextStyle base) {
+List<TextSpan> tydSpanlar(String text, AppSyntaxPalette p, TextStyle base, {bool kopru = false}) {
   if (text.isEmpty) return const [];
   final spans = <TextSpan>[];
   var son = 0;
-  for (final parca in tydParcalari(text)) {
+  for (final parca in tydParcalari(text, kopru: kopru)) {
     if (parca.bas > son) {
       spans.add(TextSpan(text: text.substring(son, parca.bas), style: base));
     }

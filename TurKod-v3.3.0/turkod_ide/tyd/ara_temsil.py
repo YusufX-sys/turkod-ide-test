@@ -100,7 +100,8 @@ class _Cevirici:
                     "baslik": self.ifade(d.baslik) if d.baslik is not None else None,
                     "ayarlar": self.ayarlar(d.ayarlar), "govde": self.ekran(d.govde.deyimler)}
         if t == "Kullan":
-            raise ValueError("Pencereli programlarda kullan şimdilik desteklenmiyor.")
+            raise ValueError("Bu köprü yalnızca Python'la çalışıyor; köprüye TYD ile yazılmış bir "
+                             "yedek ekleyin: tyd \"yedek.tyd\"")
         if t == "KullanAlan":
             raise ValueError(ONIZLEMESIZ)
         raise ValueError(f"Çevrilemeyen deyim: {t}")
@@ -161,6 +162,8 @@ def pencereli_mi(bilgi) -> bool:
 
 
 def ara_temsil(agac: Dugum, bilgi, dosya: str = "") -> dict:
+    from .birlestir import birlestir
+    agac, bilgi = birlestir(agac, bilgi, "ara")       # kullan "x.tyd": kitaplık programa eklenir
     c = _Cevirici(bilgi)
     return {
         "tyd": SURUM,

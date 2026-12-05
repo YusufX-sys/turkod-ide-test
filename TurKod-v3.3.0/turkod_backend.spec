@@ -76,8 +76,17 @@ datas.append((os.path.join(PAKET, "tyd", "kitaplik", "yapay_zeka.py"),
               os.path.join("turkod_ide", "tyd", "kitaplik")))
 datas.append((os.path.join(PAKET, "tyd", "kitaplik", "standart.py"),
               os.path.join("turkod_ide", "tyd", "kitaplik")))
+# turkod dışa_aktar --dil javascript: npm paketine kopyalanan çalışma kitaplığı
+datas.append((os.path.join(PAKET, "tyd", "kitaplik", "tyd_calisma.js"),
+              os.path.join("turkod_ide", "tyd", "kitaplik")))
+# TürKod'la gelen köprüler (kullan python "math" ... Türkçe adlar).
+for _k in os.listdir(os.path.join(PAKET, "tyd", "kopruler")):
+    if _k.endswith(".tydk"):
+        datas.append((os.path.join(PAKET, "tyd", "kopruler", _k),
+                      os.path.join("turkod_ide", "tyd", "kopruler")))
 # İşlev içinden yüklenenler: EXE'ye Dönüştür (Dart'a derleme) ve canlı önizleme.
-hiddenimports += ["turkod_ide.tyd_exe", "turkod_ide.tyd_web", "turkod_ide.tyd.dart_uretici",
+hiddenimports += ["turkod_ide.tyd_exe", "turkod_ide.tyd_web", "turkod_ide.tyd.kopru",
+                  "turkod_ide.tyd.kopru_cikar", "turkod_ide.tyd.kopru_sozluk", "turkod_ide.tyd.disa_aktar", "turkod_ide.tyd.js_uretici", "turkod_ide.tyd.dart_uretici",
                   "turkod_ide.tyd.ara_temsil", "turkod_ide.tyd.bicimleyici"]
 # Kütüphane Rehberi (Öğren menüsü) yalnızca ilk açılışta, işlev içinden yüklenir.
 hiddenimports += ["turkod_ide.kutuphane_rehberi", "turkod_ide.kutuphane_aciklamalari"]

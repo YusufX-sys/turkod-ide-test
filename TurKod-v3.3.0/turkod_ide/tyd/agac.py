@@ -18,6 +18,8 @@ class Dugum:
         self.alan: Dict[str, object] = alan
 
     def __getattr__(self, ad):
+        if ad.startswith("__") or ad == "alan":     # copy.deepcopy: henüz kurulmamış düğüm
+            raise AttributeError(ad)
         try:
             return self.alan[ad]
         except KeyError:

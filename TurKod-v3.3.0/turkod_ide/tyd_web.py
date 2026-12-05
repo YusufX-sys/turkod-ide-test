@@ -17,12 +17,14 @@ try:
     from .diller.tyd_dili import _cozumle_denetle
     from .exe_donusturucu import _boyut_mb, _calistir_akit, _gecersiz_karakterleri_at
     from .tyd.ara_temsil import ara_temsil
+    from .tyd.birlestir import python_gerekir
     from .tyd_exe import _pencere_degerleri, _resimler, sablon_dizini, sdk_bul
 except ImportError:  # paketsiz çalıştırma
     import platform_katmani  # type: ignore
     from diller.tyd_dili import _cozumle_denetle  # type: ignore
     from exe_donusturucu import _boyut_mb, _calistir_akit, _gecersiz_karakterleri_at  # type: ignore
     from tyd.ara_temsil import ara_temsil  # type: ignore
+    from tyd.birlestir import python_gerekir  # type: ignore
     from tyd_exe import _pencere_degerleri, _resimler, sablon_dizini, sdk_bul  # type: ignore
 
 _SABLON_DOSYALARI = ("pubspec.yaml", "pubspec.lock", "analysis_options.yaml", "simge.png")
@@ -62,9 +64,9 @@ def web_yap(dosya, ayar=None, yaz=print):
     if bilgi.oyun:
         yaz("[HATA] Oyunlar şimdilik web sayfasına dönüştürülemiyor; EXE'ye dönüştürebilirsin.")
         return None
-    if bilgi.alanlar or bilgi.moduller:
-        yaz("[HATA] Python gerektiren programlar (yapay zekâ, hazır kitaplık, kullan, Python "
-            "kapısı) tarayıcıda çalışmaz; EXE'ye dönüştürebilirsin.")
+    if python_gerekir(agac, bilgi, "ara"):
+        yaz("[HATA] Python gerektiren programlar (yapay zekâ, hazır kitaplık, Python kapısı, "
+            "yalnızca Python'la çalışan köprü) tarayıcıda çalışmaz; EXE'ye dönüştürebilirsin.")
         return None
     flutter = sdk_bul("flutter")
     sablon = sablon_dizini()

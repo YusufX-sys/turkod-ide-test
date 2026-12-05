@@ -15,6 +15,8 @@ _BUYUGE = str.maketrans({"i": "İ", "ı": "I"})
 
 
 def _tyd_yazi(x):
+    if isinstance(x, _KopruNesne):
+        x = object.__getattribute__(x, "_tyd_n")
     if x is True:
         return "doğru"
     if x is False:
@@ -208,9 +210,108 @@ def _tyd_uye(nesne, ad):
     try:
         return getattr(nesne, ad)
     except AttributeError:
+        hesapla = getattr(nesne, "_h_" + ad, None) if isinstance(nesne, type(os)) else None
+        if hesapla is not None:
+            return hesapla()               # kullan ile gelen dosyanın hesapla değeri
         if ad == "öğe" and hasattr(nesne, "__getitem__"):
             return _python_oge(nesne)      # Python dizileri de 1'den sayılır
         raise AttributeError(f"\"{ad}\" diye bir şey bulamadım.") from None
+
+
+# ------------------------------------------------------------------ köprü (.tydk)
+# Köprü, yabancı kitaplığın Türkçe sözleşmesidir (bkz. turkod_ide/tyd/kopru.py). Burada
+# Türkçe adlar ve adlı girdiler kitaplığın kendi adlarına çevrilir; dönen nesne köprüde
+# tanımlı bir türse o da sarılır. Köprüde olmayan adlar kitaplığa olduğu gibi gider.
+def _kopru_coz(x):
+    return object.__getattribute__(x, "_tyd_n") if isinstance(x, _KopruNesne) else x
+
+
+def _kopru_yol(nesne, yol):
+    for parca in yol.split("."):
+        nesne = getattr(nesne, parca)
+    return nesne
+
+
+def _kopru_donus(deger, tur, kopru):
+    if tur == "liste" and isinstance(deger, (tuple, set, frozenset)):
+        return list(deger)
+    if deger is not None and tur in kopru["turler"]:
+        return _KopruNesne(deger, kopru["turler"][tur], kopru)
+    return deger
+
+
+def _kopru_islev(islev, yabanci_girdiler, girdiler, tur, kopru):
+    def cagir(*adsiz, **adli):
+        ceviri = {}
+        for ad, deger in adli.items():
+            if ad in girdiler:
+                ad = yabanci_girdiler[girdiler.index(ad)]
+            ceviri[ad] = _kopru_coz(deger)
+        return _kopru_donus(islev(*[_kopru_coz(a) for a in adsiz], **ceviri), tur, kopru)
+    return cagir
+
+
+class _KopruNesne:
+    __slots__ = ("_tyd_n", "_tyd_u", "_tyd_k")
+
+    def __init__(self, nesne, uyeler, kopru):
+        object.__setattr__(self, "_tyd_n", nesne)
+        object.__setattr__(self, "_tyd_u", uyeler)
+        object.__setattr__(self, "_tyd_k", kopru)
+
+    def __getattr__(self, ad):
+        nesne = object.__getattribute__(self, "_tyd_n")
+        kopru = object.__getattribute__(self, "_tyd_k")
+        u = object.__getattribute__(self, "_tyd_u").get(ad)
+        if u is None:
+            return getattr(nesne, ad)
+        yabanci, cesit, yabanci_girdiler, girdiler, tur = u
+        try:
+            deger = _kopru_yol(nesne, yabanci)
+        except AttributeError:
+            raise AttributeError(f"\"{ad}\" köprüde var ama kitaplıkta \"{yabanci}\" bulunamadı; "
+                                 "kitaplığın sürümü farklı olabilir.") from None
+        if cesit == "komut":
+            return _kopru_islev(deger, yabanci_girdiler, girdiler, tur, kopru)
+        return _kopru_donus(deger, tur, kopru)
+
+    def __setattr__(self, ad, deger):
+        u = object.__getattribute__(self, "_tyd_u").get(ad)
+        yol = (u[0] if u else ad).split(".")
+        hedef = _kopru_yol(object.__getattribute__(self, "_tyd_n"), ".".join(yol[:-1])) \
+            if len(yol) > 1 else object.__getattribute__(self, "_tyd_n")
+        setattr(hedef, yol[-1], _kopru_coz(deger))
+
+    def __str__(self):
+        return str(object.__getattribute__(self, "_tyd_n"))
+
+    __repr__ = __str__
+
+    def __eq__(self, diger):
+        return object.__getattribute__(self, "_tyd_n") == _kopru_coz(diger)
+
+    def __hash__(self):
+        return hash(object.__getattribute__(self, "_tyd_n"))
+
+    def __iter__(self):
+        return iter(object.__getattribute__(self, "_tyd_n"))
+
+    def __len__(self):
+        return len(object.__getattribute__(self, "_tyd_n"))
+
+    def __getitem__(self, sira):
+        return object.__getattribute__(self, "_tyd_n")[sira]
+
+
+def _tyd_kopru(ozet):
+    hedef = ozet["hedefler"].get("python")
+    if not hedef and ozet["hedefler"].get("tyd"):
+        # TYD yedeği: köprüdeki Türkçe adlarla yazılmış TYD kitaplığı (derlenmiş modül)
+        return _tyd_kullan(ozet["hedefler"]["tyd"])
+    if not hedef:
+        raise ImportError(f"\"{ozet['ad']}\" köprüsünün Python karşılığı yok; bu köprü "
+                          f"{', '.join(ozet['hedefler'])} için yazılmış.")
+    return _KopruNesne(_tyd_python(hedef), ozet["uyeler"], ozet)
 
 
 def _tyd_kullan(dosya):

@@ -850,6 +850,8 @@ SAYFALAR = [
             ["`turkod exe_yap dosya.trpy`", "Programı EXE yapar (seçenekler: `turkod exe_yap --yardim`)."],
             ["`turkod kaynak oyun.exe`", "Bir TürKod EXE'sinin kodunu gösterir."],
             ["`turkod godot kur`", "TYD oyunları için Godot oyun motorunu indirir (bir kez, ~80 MB)."],
+            ["`turkod köprü python math`", "Başka dildeki kitaplık için TYD köprüsü (.tydk) yapar."],
+            ["`turkod dışa_aktar hesap.tyd`", "TYD kitaplığını Python, npm ya da Dart paketi yapar (`--dil python`)."],
             ["`turkod --surum`", "Sürümü gösterir."],
         ], [1.8, 2.6]),
         ("kutu", "gorev", "Terminale `turkod --anlam yazdır` yaz. TürKod sana ne anlattı?"),
@@ -1337,6 +1339,7 @@ SAYFALAR = [
             ["`logo`", "TürKod logosunu harflerle bütün terminale kocaman çizer."],
             ["`godot kur` / `durum` / `kaldır`", "TYD oyunlarının motoru Godot'u indirir, durumunu söyler, siler."],
             ["`godot şablon`", "Oyunları temiz ve küçük EXE yapmak için Godot'un oyun şablonunu kurar (bir kez)."],
+            ["`köprü` / `dışa_aktar`", "TYD köprüsü yapar / TYD kitaplığını başka dilin paketi yapar."],
         ], [1.7, 2.9]),
         ("kutu", "ipucu", "Bir komutla aynı adda bir kutun varsa satırın başına nokta koy: `.yardım` her zaman "
                           "komut olarak çalışır."),

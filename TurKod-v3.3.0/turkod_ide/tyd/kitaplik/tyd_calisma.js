@@ -1,0 +1,392 @@
+// TYD çalışma kitaplığı (JavaScript). TYD'den JavaScript'e çevrilen kod bunu kullanır
+// (turkod dışa_aktar --dil javascript; turkod_ide/tyd/js_uretici.py).
+//
+// Anlamı Python (turkod_ide/tyd/calisma.py) ve Dart (tyd_oynatici/lib/yorumlayici.dart)
+// hedefleriyle aynıdır: tek sayı türü, 7 / 2 = 3.5, tam değerler .0 olmadan, listeler
+// 1'den sayılır, ı/İ kuralı.
+
+export class TydHata extends Error {
+  constructor(mesaj) {
+    super(mesaj);
+    this.name = "TydHata";
+  }
+}
+
+/** Derlenmiş komutlarda "bu girdi verilmedi" işareti (varsayılan değer için). */
+export const YOK = Symbol("tydYok");
+
+/** yazdır'ın çıktısı (değiştirilebilir). */
+export const ayar = { cikti: (s) => console.log(s) };
+
+class Yerlesik {
+  constructor(ad, enAz, enCok, f) {
+    Object.assign(this, { ad, enAz, enCok, f });
+  }
+}
+
+const y = (ad, enAz, enCok, f) => new Yerlesik(ad, enAz, enCok, f);
+
+// ------------------------------------------------------------------ değerler
+export const kucuk = (s) => s.replaceAll("I", "ı").replaceAll("İ", "i").toLowerCase();
+export const buyuk = (s) => s.replaceAll("i", "İ").replaceAll("ı", "I").toUpperCase();
+
+function g12(x) {
+  // Python'daki "%.12g" ile aynı biçim.
+  let s = x.toPrecision(12);
+  if (s.includes("e")) {
+    let [m, e] = s.split("e");
+    if (m.includes(".")) m = m.replace(/\.?0+$/, "");
+    const n = parseInt(e, 10);
+    return `${m}e${n < 0 ? "-" : "+"}${String(Math.abs(n)).padStart(2, "0")}`;
+  }
+  if (s.includes(".")) s = s.replace(/\.?0+$/, "");
+  return s;
+}
+
+export function yaziya(x) {
+  if (x === true) return "doğru";
+  if (x === false) return "yanlış";
+  if (x === null || x === undefined) return "yok";
+  if (typeof x === "number") {
+    if (!Number.isFinite(x)) return "tanımsız";
+    if (Number.isInteger(x) && Math.abs(x) < 1e15) return String(x);
+    return g12(x);
+  }
+  if (Array.isArray(x)) {
+    return "liste(" + x.map((e) => (typeof e === "string" ? `"${e}"` : yaziya(e))).join(", ") + ")";
+  }
+  if (x instanceof Yerlesik) return `komut ${x.ad}`;
+  if (typeof x === "function") return "komut";
+  return String(x);
+}
+
+export function esit(a, b) {
+  if (a instanceof KopruNesne) a = a.n;
+  if (b instanceof KopruNesne) b = b.n;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((e, i) => esit(e, b[i]));
+  }
+  return a === b;
+}
+
+export function turAdi(x) {
+  if (typeof x === "boolean") return "doğru/yanlış";
+  if (typeof x === "number") return "sayı";
+  if (typeof x === "string") return "yazı";
+  if (Array.isArray(x)) return "liste";
+  if (x === null || x === undefined) return "yok";
+  return "komut";
+}
+
+// ------------------------------------------------------------------ işlemler
+export const yazdir = (degerler) => ayar.cikti(degerler.map(yaziya).join(" "));
+
+export function kosul(v) {
+  if (typeof v !== "boolean") throw new TydHata(`Koşul doğru ya da yanlış olmalı; burada ${turAdi(v)} var.`);
+  return v;
+}
+
+export function eksi(v) {
+  if (typeof v !== "number") throw new TydHata(`${turAdi(v)} eksi yapılamaz.`);
+  return -v;
+}
+
+export function degil(v) {
+  if (typeof v !== "boolean") throw new TydHata("değil yalnızca doğru/yanlış ile kullanılır.");
+  return !v;
+}
+
+export function kez(n) {
+  if (typeof n !== "number") throw new TydHata("Tekrar sayısı bir sayı olmalı.");
+  return Math.max(0, Math.trunc(n));
+}
+
+export function gez(l) {
+  if (Array.isArray(l)) return [...l];
+  if (typeof l === "string") return [...l];
+  throw new TydHata(`Bir ${turAdi(l)} içinde gezilemez; liste ya da yazı olmalı.`);
+}
+
+const karsilastir = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+export function islem(op, a, b) {
+  switch (op) {
+    case "=":
+      return esit(a, b);
+    case "<>":
+      return !esit(a, b);
+    case "<":
+    case ">":
+    case "<=":
+    case ">=": {
+      if (!((typeof a === "number" && typeof b === "number") || (typeof a === "string" && typeof b === "string"))) {
+        throw new TydHata(`${turAdi(a)} ile ${turAdi(b)} karşılaştırılamaz.`);
+      }
+      const c = karsilastir(a, b);
+      return op === "<" ? c < 0 : op === ">" ? c > 0 : op === "<=" ? c <= 0 : c >= 0;
+    }
+    case "+":
+      if (typeof a === "string" || typeof b === "string") return yaziya(a) + yaziya(b);
+      if (Array.isArray(a) && Array.isArray(b)) return [...a, ...b];
+      if (typeof a === "boolean" || typeof b === "boolean") {
+        throw new TydHata("doğru/yanlış değerleriyle toplama yapılamaz.");
+      }
+      if (typeof a === "number" && typeof b === "number") return a + b;
+      throw new TydHata(`${turAdi(a)} ile ${turAdi(b)} arasında toplama yapamam.`);
+  }
+  if (typeof a !== "number" || typeof b !== "number") {
+    const adlar = { "-": "çıkarma", "*": "çarpma", "/": "bölme", "%": "kalan" };
+    throw new TydHata(`${turAdi(a)} ile ${turAdi(b)} arasında ${adlar[op]} yapamam.`);
+  }
+  switch (op) {
+    case "-":
+      return a - b;
+    case "*":
+      return a * b;
+    case "/":
+      if (b === 0) throw new TydHata("Sıfıra bölünemez.");
+      return a / b;
+    case "%":
+      if (b === 0) throw new TydHata("Sıfıra bölünemez.");
+      return ((a % b) + b) % b;       // Python ve Dart gibi: sonuç bölenin işaretini alır
+  }
+  throw new TydHata(`Bilinmeyen işlem: ${op}`);
+}
+
+function beklenen(enAz, enCok) {
+  if (enAz === enCok) return `${enAz}`;
+  if (enCok === null) return `en az ${enAz}`;
+  return `${enAz} ile ${enCok} arası`;
+}
+
+export function girdiSayisi(ad, enAz, enCok, n) {
+  if (n < enAz || (enCok !== null && n > enCok)) {
+    throw new TydHata(`"${ad}" ${beklenen(enAz, enCok)} girdi alıyor, burada ${n} verildi.`);
+  }
+}
+
+const TURLER = {
+  "sayı": (x) => typeof x === "number",
+  "yazı": (x) => typeof x === "string",
+  "mantık": (x) => typeof x === "boolean",
+  "liste": (x) => Array.isArray(x),
+};
+
+/** Kitaplık dışarıdan çağrıldığında girdinin türünü denetler. */
+export function turDenetle(komut, girdi, deger, tur) {
+  if (TURLER[tur] && !TURLER[tur](deger)) {
+    throw new TydHata(`"${komut}" komutunun "${girdi}" girdisi ${tur === "mantık" ? "doğru/yanlış" : tur} olmalı; `
+      + `burada ${turAdi(deger)} var.`);
+  }
+}
+
+export function cagir(hedef, arg) {
+  if (hedef instanceof Yerlesik) {
+    girdiSayisi(hedef.ad, hedef.enAz, hedef.enCok, arg.length);
+    return hedef.f(arg);
+  }
+  if (typeof hedef === "function") return hedef(...arg);
+  throw new TydHata("Bu bir komut değil; çağrılamaz.");
+}
+
+// ------------------------------------------------------------------ köprü
+// Köprüdeki (`javascript paket` satırı) Türkçe adlar paketin kendi adlarına çevrilir; dönen
+// nesne köprüde tanımlı bir türse o da sarılır. Köprüde olmayan adlar pakete olduğu gibi gider.
+export class KopruNesne {
+  constructor(n, uyeler, kopru) {
+    Object.assign(this, { n, uyeler, kopru });
+  }
+
+  toString() {
+    return String(this.n);
+  }
+}
+
+/** import * as m from "paket" → köprü nesnesi (CommonJS paketlerinin default'una da bakılır). */
+export const kopru = (n, ozet) => new KopruNesne(n, ozet.uyeler, ozet);
+
+const kopruCoz = (x) => (x instanceof KopruNesne ? x.n : x);
+
+function kopruYol(nesne, yol) {
+  let ust = nesne;
+  let d = nesne;
+  yol.split(".").forEach((p, i) => {
+    ust = d;
+    let sonraki = d == null ? undefined : d[p];
+    if (sonraki === undefined && i === 0 && d != null && d.default != null) {
+      ust = d.default;
+      sonraki = d.default[p];
+    }
+    d = sonraki;
+  });
+  return [ust, d];
+}
+
+function kopruDonus(d, tur, k) {
+  if (d === undefined) return null;
+  if (d !== null && k.turler[tur]) return new KopruNesne(d, k.turler[tur], k);
+  if (tur === "liste" && d !== null && typeof d[Symbol.iterator] === "function" && typeof d !== "string") {
+    return [...d];
+  }
+  return d;
+}
+
+function kopruUye(nesne, ad) {
+  const u = nesne.uyeler[ad];
+  const [yabanci, cesit, , , tur] = u || [ad, null, null, null, "herhangi"];
+  const [ust, d] = kopruYol(nesne.n, yabanci);
+  if (d === undefined) {
+    throw new TydHata(u ? `"${ad}" köprüde var ama pakette "${yabanci}" bulunamadı; paketin sürümü farklı olabilir.`
+      : `"${ad}" diye bir şey bulamadım.`);
+  }
+  if (cesit === "komut" || (!u && typeof d === "function")) {
+    if (typeof d !== "function") throw new TydHata(`"${ad}" pakette bir komut değil.`);
+    return (...a) => kopruDonus(d.apply(ust, a.map(kopruCoz)), tur, nesne.kopru);
+  }
+  return kopruDonus(d, tur, nesne.kopru);
+}
+
+/** nesne.ad = deger (köprü özelliği). */
+export function ata(nesne, ad, deger) {
+  if (!(nesne instanceof KopruNesne)) throw new TydHata("Bu değer değiştirilemiyor.");
+  const u = nesne.uyeler[ad];
+  const yol = (u ? u[0] : ad).split(".");
+  const [, hedef] = yol.length > 1 ? kopruYol(nesne.n, yol.slice(0, -1).join(".")) : [null, nesne.n];
+  hedef[yol[yol.length - 1]] = kopruCoz(deger);
+}
+
+export function uye(nesne, ad) {
+  if (nesne instanceof KopruNesne) return kopruUye(nesne, ad);
+  if (Array.isArray(nesne)) {
+    switch (ad) {
+      case "ekle":
+        return y(ad, 1, 1, (a) => { nesne.push(a[0]); return null; });
+      case "çıkar":
+        return y(ad, 1, 1, (a) => {
+          const i = nesne.findIndex((e) => esit(e, a[0]));
+          if (i < 0) throw new TydHata(`${yaziya(a[0])} listede yok; çıkarılamadı.`);
+          nesne.splice(i, 1);
+          return null;
+        });
+      case "içerir":
+        return y(ad, 1, 1, (a) => nesne.some((e) => esit(e, a[0])));
+      case "sırala":
+        return y(ad, 0, 0, () => {
+          nesne.sort((p, q) => (typeof p === "number" && typeof q === "number"
+            ? karsilastir(p, q) : karsilastir(yaziya(p), yaziya(q))));
+          return null;
+        });
+      case "ters":
+        return y(ad, 0, 0, () => { nesne.reverse(); return null; });
+      case "öğe":
+        return y(ad, 1, 1, (a) => {
+          const s = a[0];
+          if (!Number.isInteger(s) || s < 1 || s > nesne.length) {
+            throw new TydHata(`Listede ${yaziya(s)}. öğe yok, listede ${nesne.length} öğe var.`);
+          }
+          return nesne[s - 1];
+        });
+    }
+    throw new TydHata(`liste türünde "${ad}" diye bir şey yok.`);
+  }
+  if (typeof nesne === "string") {
+    switch (ad) {
+      case "büyük":
+        return y(ad, 0, 0, () => buyuk(nesne));
+      case "küçük":
+        return y(ad, 0, 0, () => kucuk(nesne));
+      case "böl":
+        return y(ad, 0, 1, (a) => (a.length === 0
+          ? nesne.trim().split(/\s+/).filter((e) => e)
+          : nesne.split(yaziya(a[0]))));
+      case "içerir":
+        return y(ad, 1, 1, (a) => nesne.includes(yaziya(a[0])));
+      case "değiştir":
+        return y(ad, 2, 2, (a) => nesne.replaceAll(yaziya(a[0]), yaziya(a[1])));
+      case "kırp":
+        return y(ad, 0, 0, () => nesne.trim());
+    }
+    throw new TydHata(`yazı türünde "${ad}" diye bir şey yok.`);
+  }
+  throw new TydHata(`"${ad}" diye bir şey bulamadım.`);
+}
+
+function sayi(x, ad) {
+  if (typeof x === "number") return x;
+  throw new TydHata(`"${ad}" bir sayı bekliyor; burada ${turAdi(x)} var.`);
+}
+
+function yarimCift(x) {
+  // Python'un round() gibi: yarımlar çifte yuvarlanır.
+  const t = Math.floor(x);
+  const f = x - t;
+  if (f > 0.5) return t + 1;
+  if (f < 0.5) return t;
+  return t % 2 === 0 ? t : t + 1;
+}
+
+function uc(a, daha) {
+  const l = a.length === 1 && Array.isArray(a[0]) ? a[0] : a;
+  if (l.length === 0) throw new TydHata("Boş listede en büyük/en küçük yok.");
+  let en = l[0];
+  for (const x of l.slice(1)) {
+    if (!((typeof x === "number" && typeof en === "number") || (typeof x === "string" && typeof en === "string"))) {
+      throw new TydHata(`${turAdi(x)} ile ${turAdi(en)} karşılaştırılamaz.`);
+    }
+    if (daha(karsilastir(x, en))) en = x;
+  }
+  return en;
+}
+
+export const yerlesikler = {
+  "uzunluk": y("uzunluk", 1, 1, (a) => {
+    const x = a[0];
+    if (Array.isArray(x)) return x.length;
+    if (typeof x === "string") return [...x].length;
+    throw new TydHata(`${turAdi(x)} türünün uzunluğu olmaz.`);
+  }),
+  "liste": y("liste", 0, null, (a) => [...a]),
+  "sayıya": y("sayıya", 1, 1, (a) => {
+    const x = a[0];
+    if (typeof x === "number") return x;
+    const m = yaziya(x).trim().replace(",", ".");
+    const n = Number(m);
+    if (m === "" || Number.isNaN(n)) throw new TydHata(`"${yaziya(x)}" bir sayıya çevrilemiyor.`);
+    return n;
+  }),
+  "yazıya": y("yazıya", 1, 1, (a) => yaziya(a[0])),
+  "girdi": y("girdi", 0, 1, () => {
+    throw new TydHata("Kitaplıkta girdi kullanılamaz; bilgiyi komutun girdisi olarak verin.");
+  }),
+  "rastgele": y("rastgele", 2, 2, (a) => {
+    const p = Math.trunc(sayi(a[0], "rastgele"));
+    const q = Math.trunc(sayi(a[1], "rastgele"));
+    return p + Math.floor(Math.random() * (q - p + 1));
+  }),
+  "aralık": y("aralık", 1, 2, (a) => {
+    let p = 1;
+    let q = Math.trunc(sayi(a[0], "aralık"));
+    if (a.length === 2) {
+      p = q;
+      q = Math.trunc(sayi(a[1], "aralık"));
+    }
+    const l = [];
+    for (let i = p; i <= q; i++) l.push(i);
+    return l;
+  }),
+  "yuvarla": y("yuvarla", 1, 2, (a) => {
+    const x = sayi(a[0], "yuvarla");
+    const b = a.length > 1 ? Math.trunc(sayi(a[1], "yuvarla")) : 0;
+    if (b === 0) return yarimCift(x);
+    const k = 10 ** b;
+    return yarimCift(x * k) / k;
+  }),
+  "mutlak": y("mutlak", 1, 1, (a) => Math.abs(sayi(a[0], "mutlak"))),
+  "en_büyük": y("en_büyük", 1, null, (a) => uc(a, (c) => c > 0)),
+  "en_küçük": y("en_küçük", 1, null, (a) => uc(a, (c) => c < 0)),
+  "toplam": y("toplam", 1, 1, (a) => {
+    const l = a[0];
+    if (!Array.isArray(l)) throw new TydHata("toplam bir liste bekliyor.");
+    return l.reduce((t, x) => t + sayi(x, "toplam"), 0);
+  }),
+};

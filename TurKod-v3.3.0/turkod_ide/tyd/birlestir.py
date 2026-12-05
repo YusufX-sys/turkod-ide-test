@@ -1,0 +1,277 @@
+"""Her yerde aynı kitaplık: `kullan "x.tyd"` ile gelen TYD kitaplığını programla birleştirir.
+
+Python'da kitaplık gerçek bir modül olarak yüklenir. Python olmayan hedeflerde (EXE'nin Dart
+kodu, oynatıcı/önizleme/web'in ara temsili, oyunun GDScript'i, npm/Dart paketleri) kitaplığın
+komutları, değerleri ve hesapla değerleri programa `kitaplık.ad` adıyla eklenir ve
+`kitaplık.ad` kullanımları bu ada çevrilir. Böylece aynı kitaplık her hedefte aynı çalışır.
+
+Köprüler (.tydk) hedefe göre:
+- Köprüde bu hedefin kendi karşılığı varsa (oyun: `godot`, npm paketi: `javascript`,
+  Dart paketi: `dart`) köprü yerinde kalır; üretici onu o dilin kitaplığına bağlar.
+- Yoksa köprünün `tyd "yedek.tyd"` karşılığı kitaplık gibi birleştirilir (yedekteki
+  komutlar köprüdeki Türkçe adlarla yazılır).
+- İkisi de yoksa BirlestirmeHatasi: program bu hedefte çalışamaz.
+"""
+import copy
+import dataclasses
+import os
+from typing import Dict, List, Optional, Set
+
+from .agac import Dugum
+from . import kopru as KOPRU
+
+# Hedef → köprüde aranan kendi karşılığı (yoksa yalnızca tyd yedeği)
+YERLI = {"oyun": "godot", "javascript": "javascript", "dart": "dart", "exe": None, "ara": None}
+
+
+class BirlestirmeHatasi(ValueError):
+    pass
+
+
+def _cocuk_dugumler(d: Dugum):
+    """Düğümün anlamsal alanlarındaki alt düğümler (ağacın kayıpsız çocukları değil)."""
+    for deger in d.alan.values():
+        if isinstance(deger, Dugum):
+            yield deger
+        elif isinstance(deger, (list, tuple)):
+            for x in deger:
+                if isinstance(x, Dugum):
+                    yield x
+                elif isinstance(x, (list, tuple)):
+                    for y in x:
+                        if isinstance(y, Dugum):
+                            yield y
+
+
+def _ad_dugumu(uye: Dugum, yeni_ad: str):
+    """Uye düğümünü (kitaplık.ad) yerinde Ad düğümüne çevirir."""
+    uye.tur = "Ad"
+    uye.alan = {"ad": yeni_ad, "b": uye.alan.get("ad_b")}
+
+
+def _yereller(islev: Dugum, globaller: Set[str]) -> Set[str]:
+    from .uretici import _yerel_atamalar
+    return {g.ad for g in islev.girdiler} | _yerel_atamalar(islev.govde, globaller)
+
+
+class _Birlestirici:
+    def __init__(self, hedef: str):
+        self.hedef = hedef
+        self.yerli = YERLI.get(hedef)
+        self.agaclar = []           # birleştirilen ağaçlar canlı kalsın (id(düğüm) anahtarları)
+        self.zincir: List[str] = []
+
+    # ----------------------------------------------------------- dosya
+    def _yukle(self, yol: str):
+        try:
+            from ..diller.tyd_dili import _cozumle_denetle
+        except ImportError:
+            from diller.tyd_dili import _cozumle_denetle  # type: ignore
+        ad = os.path.basename(yol)
+        if yol in self.zincir:
+            raise BirlestirmeHatasi("Bu dosyalar birbirini çember gibi kullanıyor: " + " → ".join(
+                os.path.basename(z) for z in self.zincir + [yol]))
+        try:
+            with open(yol, encoding="utf-8-sig") as f:
+                kod = f.read()
+        except OSError:
+            raise BirlestirmeHatasi(f"\"{ad}\" dosyasını bulamadım.") from None
+        agac, bilgi, teshisler = _cozumle_denetle(kod, os.path.dirname(yol))
+        hatalar = [t for t in teshisler if t.onem == "hata"]
+        if hatalar:
+            raise BirlestirmeHatasi(f"{ad}: {hatalar[0].metin()}")
+        self.zincir.append(yol)
+        try:
+            agac, bilgi = self.birlestir(agac, bilgi, os.path.dirname(yol))
+        finally:
+            self.zincir.pop()
+        for d in agac.deyimler:
+            if d.tur in ("Pencere", "Tema", "Stil", "OgeTanim"):
+                raise BirlestirmeHatasi(f"{ad}: kullan ile gelen kitaplıkta pencere, tema, stil ve "
+                                        f"öğe şimdilik yalnızca Python'la çalışır.")
+        if bilgi.alanlar:
+            raise BirlestirmeHatasi(f"{ad}: yapay zekâ, hazır kitaplık ya da Python kapısı kullanan "
+                                    f"kitaplık yalnızca Python'la çalışır.")
+        return agac, bilgi
+
+    # ----------------------------------------------------------- birleştirme
+    def birlestir(self, agac: Dugum, bilgi, dizin: Optional[str]):
+        if not bilgi.moduller:
+            return agac, bilgi
+        # Ağaç kopyalanır (çağıranın ağacı Python üreticisi için olduğu gibi kalmalı); bilgideki
+        # düğüm kimlikleri (id) kopyalara çevrilir.
+        memo: dict = {}
+        agac = copy.deepcopy(agac, memo)
+        self.agaclar.append(memo)
+
+        def esle(d):
+            return memo.get(id(d), d)
+
+        def kimlik(k):
+            return id(memo[k]) if k in memo else k
+
+        yeni = dataclasses.replace(
+            bilgi, program_degerleri=set(bilgi.program_degerleri),
+            hesaplananlar={a: esle(d) for a, d in bilgi.hesaplananlar.items()},
+            islevler={a: esle(d) for a, d in bilgi.islevler.items()},
+            islev_globalleri={kimlik(k): list(v) for k, v in bilgi.islev_globalleri.items()},
+            stiller={a: esle(d) for a, d in bilgi.stiller.items()},
+            ogeler={a: esle(d) for a, d in bilgi.ogeler.items()},
+            pencereler=[esle(d) for d in bilgi.pencereler],
+            moduller=[], kopruler=list(bilgi.kopruler),
+            kopru_dugumleri={kimlik(k): v for k, v in bilgi.kopru_dugumleri.items()})
+        deyimler: List[Dugum] = []
+        kitapliklar: Dict[str, Set[str]] = {}       # takma ad → kitaplığın dışarıya açık adları
+        for d in agac.deyimler:
+            if d.tur != "Kullan":
+                deyimler.append(d)
+                continue
+            uzanti = os.path.splitext(d.dosya)[1].lower()
+            yol = os.path.normpath(os.path.join(dizin or "", d.dosya))
+            if uzanti == ".tydk":
+                k = yeni.kopruler[yeni.kopru_dugumleri[id(d)]] if id(d) in yeni.kopru_dugumleri else None
+                if k is None:
+                    raise BirlestirmeHatasi(f"\"{d.dosya}\" köprüsü okunamadı.")
+                takma = d.takma or k.ad
+                if self.yerli and self.yerli in k.hedefler:
+                    deyimler.append(d)
+                    yeni.moduller.append((takma, d.dosya, d))
+                    continue
+                if "tyd" not in k.hedefler:
+                    raise BirlestirmeHatasi(
+                        f"\"{k.ad}\" köprüsü yalnızca {', '.join(k.hedefler)} için yazılmış; burada "
+                        f"çalışması için köprüye TYD ile yazılmış bir yedek ekleyin: tyd \"yedek.tyd\"")
+                yol = os.path.normpath(os.path.join(os.path.dirname(yol), k.hedefler["tyd"]))
+            elif uzanti == ".tyd":
+                takma = d.takma or os.path.splitext(os.path.basename(d.dosya))[0]
+            else:
+                raise BirlestirmeHatasi(f"\"{d.dosya}\" yalnızca Python'la kullanılabilir.")
+            k_agac, k_bilgi = self._yukle(yol)
+            adlar = self._ekle(k_agac, k_bilgi, takma, yeni)
+            kitapliklar[takma] = adlar
+            deyimler += k_agac.deyimler
+        agac.alan["deyimler"] = deyimler
+        self._kullanimlari_cevir(deyimler, kitapliklar, yeni)
+        yeni.birlesik_agaclar = getattr(bilgi, "birlesik_agaclar", []) + self.agaclar
+        return agac, yeni
+
+    def _ekle(self, k_agac, k_bilgi, takma, yeni) -> Set[str]:
+        """Kitaplığın en üst düzey adlarını `takma.ad` yapar ve programın bilgisine ekler."""
+        self.agaclar.append(k_agac)
+        ust = (set(k_bilgi.islevler) | set(k_bilgi.program_degerleri) | set(k_bilgi.hesaplananlar)
+               | {m[0] for m in k_bilgi.moduller})
+        on = takma + "."
+
+        def cevir(d: Dugum, yereller: Set[str]):
+            if d.tur == "Ad" and d.ad in ust and d.ad not in yereller:
+                d.alan = dict(d.alan, ad=on + d.ad)
+            if d.tur == "Her" and d.degisken in ust and d.degisken not in yereller:
+                d.alan = dict(d.alan, degisken=on + d.degisken)
+            if d.tur == "Kullan" and (d.takma or "") in ust:
+                d.alan = dict(d.alan, takma=on + d.takma)
+            for c in _cocuk_dugumler(d):
+                cevir(c, yereller)
+
+        for d in k_agac.deyimler:
+            if d.tur == "Islev":
+                globaller = set(k_bilgi.islev_globalleri.get(id(d), []))
+                yereller = _yereller(d, globaller)
+                cevir(d.govde, yereller)
+                for g in d.girdiler:
+                    if g.varsayilan is not None:
+                        cevir(g.varsayilan, set())
+                yeni.islev_globalleri[id(d)] = [on + a if a in ust else a for a in globaller]
+                d.alan = dict(d.alan, ad=on + d.ad)
+            elif d.tur == "Hesapla":
+                cevir(d.deger, set())
+                d.alan = dict(d.alan, ad=on + d.ad)
+            elif d.tur == "Kullan":
+                if d.takma is None:            # köprünün kendi adı: takma olarak yazılır
+                    k = k_bilgi.kopruler[k_bilgi.kopru_dugumleri[id(d)]]
+                    d.alan = dict(d.alan, takma=on + k.ad)
+                else:
+                    cevir(d, set())
+            else:
+                cevir(d, set())
+        for ad in k_bilgi.islevler:
+            yeni.islevler[on + ad] = k_bilgi.islevler[ad]
+        for ad in k_bilgi.hesaplananlar:
+            yeni.hesaplananlar[on + ad] = k_bilgi.hesaplananlar[ad]
+        yeni.program_degerleri |= {on + a for a in k_bilgi.program_degerleri}
+        kayma = len(yeni.kopruler)
+        yeni.kopruler += k_bilgi.kopruler
+        for anahtar, sira in k_bilgi.kopru_dugumleri.items():
+            yeni.kopru_dugumleri[anahtar] = sira + kayma
+        for ad, dosya, d in k_bilgi.moduller:
+            yeni.moduller.append((on + ad, dosya, d))
+        self.agaclar += getattr(k_bilgi, "birlesik_agaclar", [])
+        return ust
+
+    def _kullanimlari_cevir(self, deyimler, kitapliklar, yeni):
+        """Programda `kitaplık.ad` → `kitaplık.ad` adlı tek ad (yerel bir adla gölgelenmemişse)."""
+        if not kitapliklar:
+            return
+
+        def cevir(d: Dugum, yereller: Set[str], islev: Optional[Dugum]):
+            if d.tur == "Uye" and d.nesne.tur == "Ad" and d.nesne.ad in kitapliklar \
+                    and d.nesne.ad not in yereller:
+                takma = d.nesne.ad
+                if d.ad not in kitapliklar[takma]:
+                    raise BirlestirmeHatasi(f"\"{takma}\" kitaplığında \"{d.ad}\" diye bir şey yok.")
+                _ad_dugumu(d, f"{takma}.{d.ad}")
+                return
+            if d.tur == "Ad" and d.ad in kitapliklar and d.ad not in yereller:
+                raise BirlestirmeHatasi(f"\"{d.ad}\" kitaplığı tek başına kullanılamaz; "
+                                        f"{d.ad}.ad biçiminde kullanın.")
+            if d.tur == "Atama" and islev is not None and d.hedef.tur == "Uye" \
+                    and d.hedef.nesne.tur == "Ad" and d.hedef.nesne.ad in kitapliklar:
+                g = yeni.islev_globalleri.setdefault(id(islev), [])
+                ad = f"{d.hedef.nesne.ad}.{d.hedef.ad}"
+                if ad not in g:
+                    g.append(ad)
+            for c in _cocuk_dugumler(d):
+                if c.tur == "Islev":
+                    globaller = set(yeni.islev_globalleri.get(id(c), []))
+                    for g in c.girdiler:
+                        if g.varsayilan is not None:
+                            cevir(g.varsayilan, set(), None)
+                    cevir(c.govde, _yereller(c, globaller), c)
+                else:
+                    cevir(c, yereller, islev)
+
+        kok = Dugum("Govde", [], deyimler=deyimler)
+        cevir(kok, set(), None)
+
+
+def birlestir(agac: Dugum, bilgi, hedef: str):
+    """(ağaç, bilgi) → kitaplıkları birleştirilmiş (ağaç, bilgi). hedef: exe, ara, oyun,
+    javascript, dart. Birleştirilemezse BirlestirmeHatasi (Türkçe ileti)."""
+    if not bilgi.moduller:
+        return agac, bilgi
+    onbellek = bilgi.__dict__.setdefault("_birlesik", {})
+    if hedef not in onbellek:
+        try:
+            onbellek[hedef] = _Birlestirici(hedef).birlestir(agac, bilgi, getattr(bilgi, "dizin", None))
+        except BirlestirmeHatasi as e:
+            onbellek[hedef] = e
+    sonuc = onbellek[hedef]
+    if isinstance(sonuc, BirlestirmeHatasi):
+        raise sonuc
+    return sonuc
+
+
+def python_gerekir(agac: Dugum, bilgi, hedef: str = "ara") -> bool:
+    """Program bu hedefte Python'suz çalışamıyor mu? (yapay zekâ, hazır kitaplık, Python kapısı,
+    yalnızca Python karşılığı olan köprü ...)"""
+    if any(d.alan_adi not in _oyun_alanlari() for _a, d in bilgi.alanlar):
+        return True
+    try:
+        birlestir(agac, bilgi, hedef)
+    except BirlestirmeHatasi:
+        return True
+    return False
+
+
+def _oyun_alanlari():
+    from . import alanlar as ALAN
+    return ALAN.OYUN_ALANLARI

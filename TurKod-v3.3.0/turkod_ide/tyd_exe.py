@@ -22,6 +22,7 @@ try:
                                   _sablon_dosyasi, _yazilabilir_mi, _AYRILMIS_ADLAR)
     from .tyd.ara_temsil import ara_temsil
     from .tyd.dart_uretici import darta
+    from .tyd.birlestir import python_gerekir
 except ImportError:  # paketsiz çalıştırma
     import platform_katmani  # type: ignore
     from diller.tyd_dili import _cozumle_denetle  # type: ignore
@@ -29,6 +30,7 @@ except ImportError:  # paketsiz çalıştırma
                                  _sablon_dosyasi, _yazilabilir_mi, _AYRILMIS_ADLAR)
     from tyd.ara_temsil import ara_temsil  # type: ignore
     from tyd.dart_uretici import darta  # type: ignore
+    from tyd.birlestir import python_gerekir  # type: ignore
 
 
 def _backend_dizini():
@@ -189,8 +191,9 @@ def tyd_exe_yap(dosya, ayar, yaz=print, kod=None):
         for h in hatalar:
             yaz(f"  {h.metin()}")
         return None
-    if (bilgi.moduller or bilgi.alanlar) and not bilgi.oyun:
-        # Python gerektiren program (kullan, yapay zekâ, hazır kitaplık, Python kapısı):
+    if not bilgi.oyun and python_gerekir(agac, bilgi, "exe"):
+        # Python gerektiren program (yapay zekâ, hazır kitaplık, Python kapısı, yalnızca
+        # Python karşılığı olan köprü; kullan "x.tyd" kitaplıkları birleştirilir):
         # TürKod'un EXE dönüştürücüsüyle (PyInstaller) paketlenir; pencereliyse yanına
         # TYD oynatıcı konur.
         return _python_programi(dosya, kod, agac, bilgi, ayar, yaz)
@@ -372,6 +375,8 @@ def _python_programi(dosya, kod, agac, bilgi, ayar, yaz):
                 gizli += ["numpy", "_tyd_yapay_zeka"]
             else:
                 gizli.append("_tyd_standart")
+        # Köprü (.tydk): bağlandığı Python kütüphanesi çalışırken içe aktarılır.
+        gizli += [k.hedefler["python"] for k in bilgi.kopruler if "python" in k.hedefler]
         ayar2 = dict(ayar)
         sonra = None
         if bilgi.pencereler:
@@ -398,7 +403,7 @@ def _python_programi(dosya, kod, agac, bilgi, ayar, yaz):
         # PIL'i de pakete alır (EXE ~140 MB büyür). Program kullanmıyorsa dışarıda kalır;
         # Python kapısı varsa hangi kütüphanenin gerektiği bilinmediğinden hiçbiri çıkarılmaz.
         haric = []
-        if not any(d.python is not None for _a, d in bilgi.alanlar):
+        if not any(d.python is not None for _a, d in bilgi.alanlar) and not bilgi.kopruler:
             haric = ["ursina", "panda3d", "panda3d_gltf", "simplepbr", "PIL", "matplotlib"]
             if "yapay_zekâ" not in kullanilan:
                 haric += ["numpy", "scipy", "pandas", "sklearn"]

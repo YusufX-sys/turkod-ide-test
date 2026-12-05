@@ -301,6 +301,42 @@ static func cagir(hedef, args: Array):
 	return null
 
 
+# ------------------------------------------------------------------ köprü (godot karşılığı)
+# Köprüdeki `godot Sınıf` satırı: Godot'un tekil nesnesi (Time, Input, OS ...) ya da
+# yeni bir nesnesi; köprü üyeleri bu nesnenin yöntemleri ve özellikleridir.
+static func godot_nesnesi(ad: String):
+	if Engine.has_singleton(ad):
+		return Engine.get_singleton(ad)
+	if ClassDB.class_exists(ad) and ClassDB.can_instantiate(ad):
+		var n = ClassDB.instantiate(ad)
+		if n is Node and kok != null:
+			kok.add_child(n)
+		return n
+	hata("Godot'ta \"%s\" diye bir sınıf yok; köprüdeki godot satırına bakın." % ad)
+	return null
+
+
+static func godot_cagir(nesne, yontem: String, a: Array):
+	if durdu or nesne == null or silinmis_mi(nesne):
+		return null
+	if not nesne.has_method(yontem):
+		hata("Godot'taki nesnede \"%s\" diye bir yöntem yok." % yontem)
+		return null
+	return nesne.callv(yontem, a)
+
+
+static func godot_al(nesne, ad: String):
+	if durdu or nesne == null or silinmis_mi(nesne):
+		return null
+	return nesne.get(ad)
+
+
+static func godot_ata(nesne, ad: String, deger) -> void:
+	if durdu or nesne == null or silinmis_mi(nesne):
+		return
+	nesne.set(ad, deger)
+
+
 # ------------------------------------------------------------------ üyeler
 static func silinmis_mi(nesne) -> bool:
 	if nesne is Object and not is_instance_valid(nesne):

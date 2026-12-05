@@ -552,6 +552,59 @@ SAYFALAR = [
         ("kutu", "gorev", "Ok tuşlarıyla küpü yürüt: `eğer oyun.tuş(\"sağ\"):` olunca `k.x = k.x + 3 * süre`. "
                           "Küreye değince `oyun.ses(\"para\")` çalsın."),
     ]),
+    ("Köprü: başka dillerin kitaplıkları", "İngilizce kitaplıkları Türkçe konuştur", [
+        ("paragraf", "Dünyada milyonlarca hazır kitaplık var, ama çoğu İngilizce konuşur. TYD'nin **köprüsü** "
+                     "onlara Türkçe adlar verir. Python'un matematik kitaplığına bak: `sqrt` yerine `karekök` "
+                     "yazıyorsun!"),
+        ("kod", "kopru.tyd", [
+            "kullan python \"math\" olarak m",
+            "yazdır m.karekök(81), m.faktöriyel(5)",
+            "yazdır yuvarla(m.pi_sayısı, 2)",
+        ]),
+        ("terminal", ["9 120", "3.14"]),
+        ("paragraf", "Köprü bir sözleşme gibidir: hangi komutun kaç girdi aldığını, girdilerin türünü ve ne "
+                     "döndürdüğünü bilir. Bu yüzden TürKod, program **daha çalışmadan** \"`karekök` bir sayı "
+                     "bekliyor\" diye seni uyarabilir. TürKod'la `math`, `random`, `statistics` ve `colorsys` "
+                     "köprüleri gelir."),
+        ("baslik", "Kendi köprünü yap"),
+        ("kod", "renkler.tydk", [
+            "köprü renk_dönüşümleri",
+            "python colorsys",
+            "komut kym_den_tdp_ye(k: sayı, y: sayı, m: sayı) -> liste = rgb_to_hsv",
+        ]),
+        ("paragraf", "`.tydk` dosyasında her satır bir Türkçe adı kitaplıktaki adına bağlar. Elle yazmana da "
+                     "gerek yok: terminale `turkod köprü python colorsys` yazarsan TürKod köprüyü kendisi "
+                     "çıkarır (JavaScript kitaplıkları için `turkod köprü dts dosya.d.ts`). Sonra "
+                     "`kullan \"renkler.tydk\"` ile kullanırsın."),
+        ("kodi", "Köprü, İngilizce bilen bir tercüman arkadaş gibi. Sen Türkçe söylüyorsun, o kitaplığa anlatıyor!"),
+    ]),
+    ("Kitaplığını dünyayla paylaş", "Bir kez yaz, her yerde kullan", [
+        ("paragraf", "Güzel komutlar yazdın mı? Onları bir **kitaplık** dosyasına koy, başka programların da "
+                     "kullansın. Kitaplıkta en üstte yalnızca komutlar ve değerler olur; komutun üstündeki "
+                     "`--` notu onun açıklaması olur."),
+        ("kod", "hesap.tyd", [
+            "-- İki sayının ortalaması",
+            "komut ortalama(a: sayı, b: sayı):",
+            "    ver (a + b) / 2",
+        ]),
+        ("paragraf", "`kullan \"hesap.tyd\"` yazan program bu komutu her yerde aynı şekilde kullanır: "
+                     "çalıştırınca, canlı önizlemede, EXE'de, web sayfasında, hatta oyununda!"),
+        ("baslik", "Başka dillerdeki programcılara hediye"),
+        ("terminal", [
+            "> turkod dışa_aktar hesap.tyd --dil python",
+            "[DIŞA AKTAR] C:\\Kodlarım\\hesap_python",
+            "  Kurmak için: pip install ./hesap_python",
+        ]),
+        ("paragraf", "`--dil javascript` bir npm paketi, `--dil dart` bir Dart paketi yapar. Türkçe harf "
+                     "yazamayanlar için adların bir de harfsiz hâli olur: `sayıları_topla` ile birlikte "
+                     "`sayilari_topla` da çalışır."),
+        ("kutu", "bilgi", "**Büyükler için:** Köprüye hedef başına karşılık yazılabilir: `python`, "
+                          "`javascript` (npm paketi), `dart` (Dart paketi), `godot` (oyun) ve "
+                          "`tyd \"yedek.tyd\"`. Bir yerde karşılık yoksa TYD ile yazılmış yedek çalışır; "
+                          "böylece aynı köprü EXE'de, web'de ve oyunda da kullanılabilir."),
+        ("kutu", "gorev", "Kendi `hesap.tyd` kitaplığını yaz, içine iki komut koy. Sonra başka bir dosyada "
+                          "`kullan \"hesap.tyd\"` ile kullan ve canlı önizlemede dene."),
+    ]),
     ("Paylaş ve birleştir", "EXE'ye Dönüştür ve TürKod ile birlikte", [
         ("baslik", "Programını arkadaşına ver"),
         ("paragraf", "**Çalıştır → EXE'ye Dönüştür** TYD programlarında da çalışır. TYD programın önce Dart "
@@ -569,10 +622,10 @@ SAYFALAR = [
         ("kutu", "bilgi", "**Büyükler için:** Pencereli TYD programları IDE'de TürKod'la gelen TYD "
                           "oynatıcısında çalışır (Flutter). EXE'ye dönüştürmek için bilgisayarda Flutter SDK "
                           "kurulu olmalıdır; yoksa program oynatıcıyla birlikte paylaşılabilir bir klasöre "
-                          "konur. Penceresiz programlar tek dosyalık bir uygulama olur. Yapay zekâ, hazır "
-                          "kitaplık ya da `kullan` içeren programlar Python'la paketlenir; pencereliyse "
-                          "yanına oynatıcı konur. Web sayfasına yalnızca Python gerektirmeyen programlar "
-                          "dönüştürülür."),
+                          "konur. Penceresiz programlar tek dosyalık bir uygulama olur. `kullan` ile gelen TYD "
+                          "dosyaları programın içine katılır. Yapay zekâ, hazır kitaplık, Python kapısı ya da "
+                          "TürKod dosyası kullanan programlar Python'la paketlenir; pencereliyse yanına oynatıcı "
+                          "konur. Web sayfasına yalnızca Python gerektirmeyen programlar dönüştürülür."),
         ("kodi", "TYD ile yaptığın ilk pencereyi bana da göster olur mu? Tebrikler, artık iki dil biliyorsun!"),
     ]),
 ]

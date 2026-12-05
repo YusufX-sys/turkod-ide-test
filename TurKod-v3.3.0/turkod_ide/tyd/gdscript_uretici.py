@@ -41,6 +41,13 @@ class GdUretici:
         self.dizin = dizin
         self.yereller: List[Set[str]] = []
         self.sayac = 0
+        # godot karşılığı olan köprüler: takma ad → Kopru (Godot sınıfına/tekiline bağlanır)
+        self.kopruler = {}
+        for d in agac.deyimler:
+            if d.tur == "Kullan" and id(d) in bilgi.kopru_dugumleri:
+                k = bilgi.kopruler[bilgi.kopru_dugumleri[id(d)]]
+                if "godot" in k.hedefler:
+                    self.kopruler[d.takma or k.ad] = k
 
     def _yeni(self, onek):
         self.sayac += 1
@@ -53,8 +60,17 @@ class GdUretici:
         return (ad in self.b.islevler and not self.yerel_mi(ad)
                 and ad not in self.b.program_degerleri)
 
+    def kopru(self, d: Dugum):
+        """d bir köprü üyesiyse (köprü.ad): (Kopru, köprü.Uye); değilse None."""
+        if d.tur == "Uye" and d.nesne.tur == "Ad" and d.nesne.ad in self.kopruler                 and not self.yerel_mi(d.nesne.ad):
+            k = self.kopruler[d.nesne.ad]
+            return k, k.uyeler[d.ad]
+        return None
+
     def ad(self, ad: str) -> str:
         if self.yerel_mi(ad):
+            return "v_" + gd_kodla(ad)
+        if ad in self.kopruler:
             return "v_" + gd_kodla(ad)
         if ad in self.b.hesaplananlar:
             return f"h_{gd_kodla(ad)}()"
@@ -89,6 +105,12 @@ class GdUretici:
         if t == "Cagri":
             return self.cagri(d)
         if t == "Uye":
+            ku = self.kopru(d)
+            if ku is not None:
+                nesne, u = self.ifade(d.nesne), ku[1]
+                if u.cesit == "komut":
+                    return f"Callable({nesne}, {gd_yazi(u.yabanci)})"
+                return f"T.godot_al({nesne}, {gd_yazi(u.yabanci)})"
             return f"T.uye({self.ifade(d.nesne)}, {gd_yazi(d.ad)})"
         raise ValueError(f"Çevrilemeyen düğüm: {t}")
 
@@ -96,6 +118,20 @@ class GdUretici:
         h = d.hedef
         konumlu = [self.ifade(a) for a in d.argumanlar]
         adli = {ab.metin: a for ab, a in (d.adli or [])}
+        ku = self.kopru(h)
+        if ku is not None:
+            # Godot yöntemleri yalnızca sırayla girdi alır: adlı girdiler köprüdeki sıraya dizilir.
+            girdiler = [g for g in ku[1].girdiler if not g.yalniz_adli]
+            parcalar = list(konumlu)
+            for g in girdiler[len(parcalar):]:
+                if g.ad not in adli:
+                    break
+                parcalar.append(self.ifade(adli.pop(g.ad)))
+            if adli:
+                raise ValueError(f"Godot'ta \"{h.ad}\" komutuna \"{next(iter(adli))}\" girdisi "
+                                 f"adıyla verilemiyor; girdileri sırayla yazın.")
+            return (f"T.godot_cagir({self.ifade(h.nesne)}, {gd_yazi(ku[1].yabanci)}, "
+                    f"[{', '.join(parcalar)}])")
         if h.tur == "Ad" and self.komut_mu(h.ad):
             f = self.b.islevler[h.ad]
             parcalar = list(konumlu)
@@ -127,11 +163,23 @@ class GdUretici:
         on = f"{i}T.satir = {satir}"
         if t == "Atama":
             h = d.hedef
+            ku = self.kopru(h) if h.tur == "Uye" else None
+            if ku is not None:
+                return [on, f"{i}T.godot_ata({self.ifade(h.nesne)}, {gd_yazi(ku[1].yabanci)}, "
+                            f"{self.ifade(d.deger)})"]
             if h.tur == "Uye":
                 return [on, f"{i}T.ata({self.ifade(h.nesne)}, {gd_yazi(h.ad)}, {self.ifade(d.deger)})"]
             return [on, f"{i}{self.ad(h.ad)} = {self.ifade(d.deger)}"]
         if t in ("Hesapla", "Islev"):
             return []
+        if t == "Kullan" and id(d) in self.b.kopru_dugumleri:
+            k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
+            ad = d.takma or k.ad
+            if ad in self.kopruler:
+                return [on, f"{i}v_{gd_kodla(ad)} = T.godot_nesnesi({gd_yazi(k.hedefler['godot'])})"]
+        if t == "Kullan":
+            raise ValueError("Bu köprü oyunda çalışmıyor; köprüye godot karşılığı ya da TYD ile "
+                             "yazılmış bir yedek ekleyin: tyd \"yedek.tyd\"")
         if t == "KullanAlan":
             ad = d.takma or d.alan_adi
             sinif = "O3.Oyun3B" if d.alan_adi == "oyun3b" else "O.Oyun"
@@ -197,7 +245,8 @@ class GdUretici:
                'const T = preload("res://tyd.gd")',
                'const O = preload("res://tyd_oyun.gd")',
                'const O3 = preload("res://tyd_oyun3b.gd")', ""]
-        adlar = sorted(set(self.b.program_degerleri) | {a[0] for a in self.b.alanlar})
+        adlar = sorted(set(self.b.program_degerleri) | {a[0] for a in self.b.alanlar}
+                       | set(self.kopruler))
         for ad in adlar:
             out.append(f"var v_{gd_kodla(ad)} = null")
         out.append("")
@@ -234,4 +283,6 @@ class GdUretici:
 
 
 def gdscripte(agac: Dugum, bilgi: Bilgi, dizin: str = "") -> str:
+    from .birlestir import birlestir
+    agac, bilgi = birlestir(agac, bilgi, "oyun")      # kullan "x.tyd": kitaplık oyuna eklenir
     return GdUretici(agac, bilgi, dizin).uret()

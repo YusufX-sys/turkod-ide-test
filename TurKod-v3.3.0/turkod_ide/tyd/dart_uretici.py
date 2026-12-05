@@ -40,6 +40,19 @@ class DartUretici:
         self.b = bilgi
         self.yereller: List[Set[str]] = []   # iç içe yerel ad kümeleri
         self.sayac = 0
+        # dart karşılığı olan köprüler (yalnızca Dart paketi): takma ad → Kopru
+        self.kopruler = {}
+        for d in agac.deyimler:
+            if d.tur == "Kullan" and id(d) in bilgi.kopru_dugumleri:
+                k = bilgi.kopruler[bilgi.kopru_dugumleri[id(d)]]
+                if "dart" in k.hedefler:
+                    self.kopruler[d.takma or k.ad] = k
+
+    def kopru(self, d: Dugum):
+        if d.tur == "Uye" and d.nesne.tur == "Ad" and d.nesne.ad in self.kopruler                 and not self.yerel_mi(d.nesne.ad):
+            k = self.kopruler[d.nesne.ad]
+            return k, k.uyeler.get(d.ad)
+        return None
 
     # ----------------------------------------------------------- adlar
     def _yeni(self, onek="_t"):
@@ -51,6 +64,8 @@ class DartUretici:
 
     def ad(self, ad: str) -> str:
         if self.yerel_mi(ad):
+            return "v_" + _kodla(ad)
+        if ad in self.kopruler:
             return "v_" + _kodla(ad)
         if ad in self.b.hesaplananlar:
             return "h_" + _kodla(ad)
@@ -86,6 +101,19 @@ class DartUretici:
             h = d.hedef
             komut = (h.tur == "Ad" and not self.yerel_mi(h.ad) and h.ad in self.b.islevler
                      and h.ad not in self.b.program_degerleri)
+            ku = self.kopru(h)
+            if d.adli and ku is not None and ku[1] is not None:
+                # Paket komutlarına girdiler sırayla verilir: adlı girdiler köprüdeki sıraya dizilir.
+                adli = {ab.metin: a for ab, a in d.adli}
+                parcalar = [self.ifade(a) for a in d.argumanlar]
+                for g in [g for g in ku[1].girdiler if not g.yalniz_adli][len(parcalar):]:
+                    if g.ad not in adli:
+                        break
+                    parcalar.append(self.ifade(adli.pop(g.ad)))
+                if adli:
+                    raise ValueError(f"Dart'ta \"{h.ad}\" komutuna \"{next(iter(adli))}\" girdisi "
+                                     f"adıyla verilemiyor; girdileri sırayla yazın.")
+                return f"tydCagir({self.ifade(h)}, [{', '.join(parcalar)}])"
             if d.adli and not komut:
                 raise ValueError("Adlı girdiler EXE'de yalnızca kendi komutlarında kullanılabilir.")
             if komut:
@@ -121,6 +149,9 @@ class DartUretici:
         on = f"{i}tydSatir = {satir};"
         if t == "Atama":
             h = d.hedef
+            if h.tur == "Uye" and self.kopruler:
+                return [on, f"{i}tydKopruAta({self.ifade(h.nesne)}, {dart_yazi(h.ad)}, "
+                            f"{self.ifade(d.deger)});"]
             if h.tur != "Ad":
                 return [on, f"{i}throw TydHata('Bu değer değiştirilemiyor.');"]
             return [on, f"{i}{self.ad(h.ad)} = {self.ifade(d.deger)};"]
@@ -163,9 +194,13 @@ class DartUretici:
         if t == "Iken":
             return ([on, f"{i}while ({self.kosul(d.kosul)}) {{"]
                     + self.govde(d.govde.deyimler, g + 1, olayda) + [f"{i}}}"])
+        if t == "Kullan" and id(d) in self.b.kopru_dugumleri:
+            k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
+            if (d.takma or k.ad) in self.kopruler:
+                return []                          # dosyanın başında tanımlandı
         if t == "Kullan":
-            raise ValueError("kullan ile kullanılan dosyalar EXE'ye henüz dönüştürülemiyor; "
-                             "kodu aynı dosyaya yazın.")
+            raise ValueError("Bu köprü EXE'de çalışmıyor; köprüye TYD ile yazılmış bir yedek "
+                             "ekleyin: tyd \"yedek.tyd\"")
         if t == "KullanAlan":
             raise ValueError("Yapay zekâ, hazır kitaplık ve Python kapısı kullanan programlar EXE'ye henüz "
                              "dönüştürülemiyor.")
@@ -353,6 +388,67 @@ class DartUretici:
                 .splitlines()
         return "\n".join(out) + "\n"
 
+    def kitaplik_uret(self) -> str:
+        """Kitaplık kipi (turkod dışa_aktar --dil dart): main yok; en üstteki değer atamaları
+        hazirla() içinde, kitaplığın genel yüzü (lib/<ad>.dart) ilk kullanımda bunu çağırır."""
+        deyimler = self.agac.deyimler
+        out = ["// TürKod tarafından TYD kitaplığından üretildi; elle değiştirmeyin.",
+               "// ignore_for_file: non_constant_identifier_names, unused_local_variable, "
+               "dead_code, unused_element, prefer_final_locals, unused_import",
+               "import 'tyd_calisma.dart';"]
+        for n, k in enumerate(self.kopruler.values()):
+            out.append(f"import {dart_yazi(k.hedefler['dart'])} as _paket{n};")
+        out.append("")
+        for n, (ad, k) in enumerate(self.kopruler.items()):
+            out += self._kopru_tanimi(n, ad, k)
+        for ad in sorted(self.b.program_degerleri):
+            out.append(f"Object? v_{_kodla(ad)};")
+        out.append("")
+        for d in deyimler:
+            if d.tur == "Hesapla":
+                out.append(f"Object? get h_{_kodla(d.ad)} => {self.ifade(d.deger)};")
+            elif d.tur == "Islev":
+                out += self.komut(d)
+        out += ["", "void hazirla() {"] + self.govde(deyimler, 1) + ["}"]
+        return "\n".join(out) + "\n"
+
+    def _kopru_tanimi(self, n: int, ad: str, k) -> List[str]:
+        """Dart paketine bağlanan köprü: Türkçe adlar Dart adlarına dinamik çağrıyla bağlanır
+        (Dart'ta adla üye aranamaz; her üye için küçük bir işlev üretilir)."""
+        def donus(tur, ifade):
+            if tur in k.turler:
+                return f"_kopru{n}Tur{_kodla(tur)}({ifade})"
+            if tur == "liste":
+                return f"tydKopruListe({ifade})"
+            return ifade
+
+        def uyeler(uyeler, nesne):
+            al, ata = [], []
+            for u in uyeler.values():
+                yol = ".".join(u.yabanci.split("."))
+                if u.cesit == "komut":
+                    enaz = sum(1 for g in u.girdiler if not g.secimli and not g.coklu and not g.yalniz_adli)
+                    encok = "null" if any(g.coklu for g in u.girdiler) else str(
+                        sum(1 for g in u.girdiler if not g.yalniz_adli))
+                    al.append(f"    {dart_yazi(u.ad)}: (dynamic n) => TydYerlesik({dart_yazi(u.ad)}, "
+                              f"{enaz}, {encok}, (a) => "
+                              f"{donus(u.tur, f'Function.apply({nesne}{yol}, tydKopruCoz(a))')}),")
+                else:
+                    al.append(f"    {dart_yazi(u.ad)}: (dynamic n) => {donus(u.tur, nesne + yol)},")
+                    if u.cesit == "özellik":
+                        ata.append(f"    {dart_yazi(u.ad)}: (dynamic n, Object? v) => {nesne}{yol} = v,")
+            return al, ata
+
+        out = []
+        for t in k.turler.values():
+            al, ata = uyeler(t.uyeler, "n.")
+            out += [f"TydKopruNesne? _kopru{n}Tur{_kodla(t.ad)}(Object? n) => n == null ? null : "
+                    f"TydKopruNesne(n, {{", *al, "  }, {", *ata, "  });", ""]
+        al, ata = uyeler(k.uyeler, f"_paket{n}.")
+        out += [f"final v_{_kodla(ad)} = TydKopruNesne({dart_yazi(k.hedefler['dart'])}, {{",
+                *al, "  }, {", *ata, "  });", ""]
+        return out
+
     def _ekran_sinifi(self) -> List[str]:
         tema = next((d for d in self.agac.deyimler if d.tur == "Tema"), None)
         pencere = next(d for d in self.agac.deyimler if d.tur == "Pencere")
@@ -439,4 +535,6 @@ void main() {
 
 
 def darta(agac: Dugum, bilgi: Bilgi, sonda_bekle: bool = False) -> str:
+    from .birlestir import birlestir
+    agac, bilgi = birlestir(agac, bilgi, "exe")       # kullan "x.tyd": kitaplık programa eklenir
     return DartUretici(agac, bilgi).uret(bool(bilgi.pencereler), sonda_bekle)

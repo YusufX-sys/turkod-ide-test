@@ -1,0 +1,37 @@
+-- Python'un statistics kitaplığı için TYD köprüsü (TürKod'la gelir). kullan python "statistics" yazınca kendiliğinden kullanılır.
+köprü istatistik
+python statistics
+
+komut ortalama(veri: liste = data) -> sayı = mean
+komut hızlı_ortalama(veri: liste = data, ağırlıklar?: liste = weights) -> sayı = fmean
+komut geometrik_ortalama(veri: liste = data) -> sayı = geometric_mean
+komut harmonik_ortalama(veri: liste = data, ağırlıklar?: liste = weights) -> sayı = harmonic_mean
+komut ortanca(veri: liste = data) -> sayı = median
+komut küçük_ortanca(veri: liste = data) -> sayı = median_low
+komut büyük_ortanca(veri: liste = data) -> sayı = median_high
+komut tepe_değer(veri: liste = data) -> herhangi = mode
+komut tepe_değerler(veri: liste = data) -> liste = multimode
+komut standart_sapma(veri: liste = data, ortalama?: sayı = xbar) -> sayı = stdev
+komut varyans(veri: liste = data, ortalama?: sayı = xbar) -> sayı = variance
+komut evren_standart_sapma(veri: liste = data, ortalama?: sayı = mu) -> sayı = pstdev
+komut evren_varyans(veri: liste = data, ortalama?: sayı = mu) -> sayı = pvariance
+komut dilimler(veri: liste = data, *, kaç?: sayı = n, yöntem?: yazı = method) -> liste = quantiles
+komut ilişki(x: liste, y: liste, *, yöntem?: yazı = method) -> sayı = correlation
+komut kovaryans(x: liste, y: liste) -> sayı = covariance
+komut doğrusal_regresyon(x: liste, y: liste, *, orantılı?: mantık = proportional) -> Regresyon = linear_regression
+
+komut OlağanDağılım(ortalama?: sayı = mu, sapma?: sayı = sigma) -> OlağanDağılım = NormalDist
+tür OlağanDağılım = NormalDist
+    özellik ortalama: sayı = mean
+    özellik ortanca: sayı = median
+    özellik standart_sapma: sayı = stdev
+    özellik varyans: sayı = variance
+    komut olasılık_yoğunluğu(x: sayı) -> sayı = pdf
+    komut birikimli_olasılık(x: sayı) -> sayı = cdf
+    komut ters_birikimli(p: sayı) -> sayı = inv_cdf
+    komut örnekler(kaç: sayı = n, *, tohum?: herhangi = seed) -> liste = samples
+    komut z_puanı(x: sayı) -> sayı = zscore
+
+tür Regresyon = LinearRegression
+    özellik eğim: sayı = slope
+    özellik kesişim: sayı = intercept

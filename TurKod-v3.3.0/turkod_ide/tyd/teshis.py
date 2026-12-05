@@ -83,12 +83,19 @@ ILETILER = {
     "TYD0519": "içerik yalnızca bir öğe tanımının (öğe Ad(...):) içinde kullanılır.",
     "TYD0520": "\"{ad}\" bir komut; ekranda yalnızca öğeler kullanılır. Öğe yapmak için: öğe {ad}(...):",
     "TYD0521": "\"{ad}\" sahnesi için girdisiz bir komut gerekir: komut {ad}():",
-    "TYD0518": "Oyun programında pencere, yapay zekâ, Python kapısı ve başka dosya kullanılamaz; oyun kendi başına çalışır.",
+    "TYD0518": "Oyun programında pencere, yapay zekâ, Python kapısı ve yalnızca Python'la çalışan köprüler kullanılamaz; oyun kendi başına çalışır.",
     "TYD0517": "Pencereli programlarda yapay zekâ ve Python kapısı şimdilik yok; bunları penceresiz bir programda kullanın.",
+    # 06xx — köprü (başka dillerin kitaplıkları)
+    "TYD0601": "\"{dosya}\" köprü dosyasında {satir}. satırda: {mesaj}",
+    "TYD0602": "\"{ad}\" girdisi {beklenen} ister; burada {verilen} var.",
+    "TYD0603": "\"{ad}\" bir komut; değer verilemez, çağrılır: {ad}(...).",
+    "TYD0604": "\"{kopru}\" köprüsünde \"{uye}\" diye bir şey yok.",
     # 09xx — bilgi
     "TYD0901": "\"{yazilan}\" yerine \"{dogru}\" yazılır; ikisi de çalışır.",
     "TYD0902": "\"{ad}\" TYD dışı bir modül; içindekileri denetleyemiyorum.",
     "TYD0903": "Python kapısı: \"{ad}\" modülü denetlenmez; adları ve girdileri program çalışınca anlaşılır.",
+    "TYD0904": "\"{ad}\" yerine Türkçesi \"{tr}\" yazılabilir; ikisi de çalışır.",
+    "TYD0905": "\"{ad}\" bu köprüde yok; denetlenmeden doğrudan {kitaplik} kitaplığına gider.",
 }
 
 _ONEMLER = {"09": "bilgi"}

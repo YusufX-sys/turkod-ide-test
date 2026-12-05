@@ -702,6 +702,20 @@ def cli_main(argv):
         neden = platform_katmani.son_terminal_hatasi()
         print("Kabuk penceresi açılamadı." + (f" {neden}" if neden else ""), file=sys.stderr)
         return 1
+    if ilk.lower() in ("köprü", "kopru"):
+        _konsol_hazirla()
+        try:
+            from .tyd import kopru_cikar
+        except ImportError:
+            from tyd import kopru_cikar
+        return kopru_cikar.kopru_komutu(argv[1:], lambda m="": print(m, flush=True))
+    if ilk.lower() in ("dışa_aktar", "disa_aktar"):
+        _konsol_hazirla()
+        try:
+            from .tyd import disa_aktar
+        except ImportError:
+            from tyd import disa_aktar
+        return disa_aktar.disa_aktar_komutu(argv[1:], lambda m="": print(m, flush=True))
     if ilk.lower() == "web":
         _konsol_hazirla()
         try:

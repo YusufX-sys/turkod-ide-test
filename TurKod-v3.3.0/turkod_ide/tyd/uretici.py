@@ -99,6 +99,9 @@ class Uretici:
             self.yaz(satir, g, "break")
         elif t == "Sonraki":
             self.yaz(satir, g, "continue")
+        elif t == "Kullan" and id(d) in self.b.kopru_dugumleri:
+            k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
+            self.yaz(satir, g, f"{py_ad(d.takma or k.ad)} = _tyd_kopru({k.ozet()!r})")
         elif t == "Kullan":
             ad = d.takma or __import__("os").path.splitext(
                 __import__("os").path.basename(d.dosya))[0]
@@ -112,7 +115,11 @@ class Uretici:
         elif t == "OgeTanim":
             self.oge_tanimi(d, g)
         elif t == "KullanAlan":
-            if d.python is not None:
+            if d.python is not None and id(d) in self.b.kopru_dugumleri:
+                k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
+                ad = d.takma or d.python.split(".")[-1]
+                self.yaz(satir, g, f"{py_ad(ad)} = _tyd_kopru({k.ozet()!r})")
+            elif d.python is not None:
                 ad = d.takma or d.python.split(".")[-1]
                 self.yaz(satir, g, f"{py_ad(ad)} = _tyd_python({d.python!r})")
             else:

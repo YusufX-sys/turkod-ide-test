@@ -67,7 +67,19 @@ const tydDili = Dil(
   calistirilabilir: true,
 );
 
-const diller = [turkodDili, pythonDili, tydDili];
+/// TYD köprüsü (.tydk): başka dildeki bir kitaplığın Türkçe sözleşmesi. TYD gibi
+/// renklendirilir; kendi başına çalıştırılmaz, TYD programında `kullan` ile kullanılır.
+const tydkDili = Dil(
+  kimlik: 'tydk',
+  ad: 'TYD köprüsü',
+  uzantilar: ['.tydk'],
+  yorumIsareti: '--',
+  renklendir: true,
+  denetle: false,
+  calistirilabilir: false,
+);
+
+const diller = [turkodDili, pythonDili, tydDili, tydkDili];
 
 String? _uzanti(String ad) {
   final nokta = ad.lastIndexOf('.');
@@ -106,6 +118,12 @@ const tydAnahtarlar = [
 
 const tydTurler = ['sayı', 'yazı', 'mantık', 'liste', 'herhangi'];
 
+/// Köprü dosyalarının (.tydk) sözcükleri (turkod_ide/tyd/kopru.py ile aynı).
+const tydkAnahtarlar = [
+  'köprü', 'kopru', 'komut', 'değer', 'deger', 'tür', 'tur', 'özellik', 'ozellik',
+  'python', 'javascript', 'godot', 'dart', 'tyd',
+];
+
 const tydYerlesikler = [
   'uzunluk', 'liste', 'sayıya', 'yazıya', 'girdi', 'rastgele', 'aralık',
   'yuvarla', 'mutlak', 'en_büyük', 'en_küçük', 'toplam',
@@ -143,7 +161,7 @@ final RegExp _tydDesen = RegExp(
   unicode: true,
 );
 
-List<TydParca> tydParcalari(String satir) {
+List<TydParca> tydParcalari(String satir, {bool kopru = false}) {
   final sonuc = <TydParca>[];
   for (final m in _tydDesen.allMatches(satir)) {
     String tur;
@@ -155,7 +173,7 @@ List<TydParca> tydParcalari(String satir) {
       tur = 'sayi';
     } else if (m.group(4) != null) {
       final k = m.group(4)!;
-      if (_tydAnahtarKumesi.contains(k)) {
+      if (kopru ? tydkAnahtarlar.contains(k) : _tydAnahtarKumesi.contains(k)) {
         tur = 'anahtar';
       } else if (tydTurler.contains(k)) {
         tur = 'tur';

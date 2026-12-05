@@ -24,6 +24,16 @@ _KITAPLIK = os.path.join(os.path.dirname(_CALISMA), "kitaplik")
 _KITAPLIKLAR = {"yapay_zeka.py": "_tyd_yapay_zeka.py", "standart.py": "_tyd_standart.py"}
 
 
+def _python_gerekir(agac, bilgi):
+    """Pencereli program / önizleme Python'suz (oynatıcıda) çalışabilir mi? kullan "x.tyd"
+    kitaplıkları ve TYD yedekli köprüler programla birleştirilir (tyd/birlestir.py)."""
+    try:
+        from ..tyd.birlestir import python_gerekir
+    except ImportError:
+        from tyd.birlestir import python_gerekir  # type: ignore
+    return python_gerekir(agac, bilgi, "ara")
+
+
 def _cozumle_denetle(kod, dizin=None):
     try:
         agac, teshisler = cozumle(kod or "")
@@ -100,7 +110,7 @@ def hazirla(kod, kaynak_dizin, hedef_dizin):
     agac, bilgi, teshisler = _cozumle_denetle(kod, kaynak_dizin)
     if bilgi.oyun and not [t for t in teshisler if t.onem == "hata"]:
         return _oyun_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin)
-    sunucu = bilgi.pencereler and (bilgi.alanlar or bilgi.moduller)
+    sunucu = bilgi.pencereler and _python_gerekir(agac, bilgi)
     if bilgi.pencereler and not sunucu and not [t for t in teshisler if t.onem == "hata"]:
         return _pencereli_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin)
     gorulen = set()
@@ -349,6 +359,13 @@ def _derle(kod, kaynak_dizin, hedef_dizin, gorulen, zincir):
         raise _HazirlikHatasi(onek + hatalar[0].metin())
     for _ad, dosya, _d in bilgi.moduller:
         uzanti = os.path.splitext(dosya)[1].lower()
+        if uzanti == ".tydk" and kaynak_dizin and id(_d) in bilgi.kopru_dugumleri:
+            # Python karşılığı olmayan köprü: TYD yedeği (tyd "yedek.tyd") modül olarak derlenir.
+            k = bilgi.kopruler[bilgi.kopru_dugumleri[id(_d)]]
+            if "python" in k.hedefler or "tyd" not in k.hedefler:
+                continue
+            dosya = os.path.join(os.path.dirname(dosya), k.hedefler["tyd"])
+            uzanti = ".tyd"
         if uzanti not in (".tyd", ".trpy") or not kaynak_dizin:
             continue
         yol = os.path.normpath(os.path.join(kaynak_dizin, dosya))
@@ -474,7 +491,7 @@ def onizleme(kod, dosya=None):
     if not hatalar and bilgi.oyun:
         return {"ir": None, "hatalar": [], "pencereli": False,
                 "bilgi": "Oyunlar önizlemede çalışmaz; oynamak için Çalıştır'a (F5) basın."}
-    if not hatalar and (bilgi.alanlar or bilgi.moduller):
+    if not hatalar and _python_gerekir(agac, bilgi):
         # Python gerektirir: önizleme panelinde düğmeyle çalıştırılır (onizleme_hazirla).
         return {"ir": None, "hatalar": [], "pencereli": bool(bilgi.pencereler),
                 "bilgi": ONIZ_BILGI, "calistirilabilir": True}

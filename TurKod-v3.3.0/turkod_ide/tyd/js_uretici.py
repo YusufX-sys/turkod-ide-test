@@ -1,0 +1,250 @@
+"""TYD → JavaScript üretici (kitaplıkları npm paketine dönüştürmek için).
+
+Denetlenmiş bir TYD kitaplığından ES modülü üretir. Değer anlamı çalışma kitaplığındaki
+(kitaplik/tyd_calisma.js) işlevlerle sağlanır; bu kitaplık Python (calisma.py) ve Dart
+(tyd_oynatici/lib/yorumlayici.dart) çalışma kitaplıklarıyla aynı davranır.
+
+Adlar Dart üreticideki gibidir: değerler ve yerel adlar `v_`, komutlar `k_`, hesaplanan
+değerler `h_` (her çağrıda yeniden hesaplanır) önekini alır; ASCII dışı harfler `$<onaltılık>$`
+biçiminde kodlanır. Dışarıya Türkçe adlarla (ve ASCII takma adlarıyla) verilir.
+"""
+import json
+from typing import List, Set
+
+from .agac import Dugum
+from .denetci import YERLESIKLER, Bilgi
+from .dart_uretici import _kodla
+from .uretici import _yerel_atamalar
+
+
+def js_yazi(metin: str) -> str:
+    return json.dumps(metin, ensure_ascii=False)
+
+
+def _sayi(deger) -> str:
+    if isinstance(deger, float):
+        return repr(deger)
+    return str(deger)
+
+
+_TUR_DENETIMI = ("sayı", "yazı", "mantık", "liste")
+
+
+class JsUretici:
+    def __init__(self, agac: Dugum, bilgi: Bilgi):
+        self.agac = agac
+        self.b = bilgi
+        self.yereller: List[Set[str]] = []
+        self.sayac = 0
+        # javascript karşılığı olan köprüler: takma ad → Kopru (npm paketine bağlanır)
+        self.kopruler = {}
+        for d in agac.deyimler:
+            if d.tur == "Kullan" and id(d) in bilgi.kopru_dugumleri:
+                k = bilgi.kopruler[bilgi.kopru_dugumleri[id(d)]]
+                if "javascript" in k.hedefler:
+                    self.kopruler[d.takma or k.ad] = k
+
+    def kopru(self, d: Dugum):
+        if d.tur == "Uye" and d.nesne.tur == "Ad" and d.nesne.ad in self.kopruler                 and not self.yerel_mi(d.nesne.ad):
+            k = self.kopruler[d.nesne.ad]
+            return k, k.uyeler.get(d.ad)
+        return None
+
+    def _yeni(self, onek="_t"):
+        self.sayac += 1
+        return f"{onek}{self.sayac}"
+
+    def yerel_mi(self, ad):
+        return any(ad in k for k in self.yereller)
+
+    def ad(self, ad: str) -> str:
+        if self.yerel_mi(ad):
+            return "v_" + _kodla(ad)
+        if ad in self.kopruler:
+            return "v_" + _kodla(ad)
+        if ad in self.b.hesaplananlar:
+            return f"h_{_kodla(ad)}()"
+        if ad in self.b.program_degerleri:
+            return "v_" + _kodla(ad)
+        if ad in self.b.islevler:
+            return "k_" + _kodla(ad)
+        if ad in YERLESIKLER:
+            return f"T.yerlesikler[{js_yazi(ad)}]"
+        return "v_" + _kodla(ad)
+
+    # ----------------------------------------------------------- ifadeler
+    def ifade(self, d: Dugum) -> str:
+        t = d.tur
+        if t == "Sayi":
+            return _sayi(d.deger)
+        if t == "Yazi":
+            return js_yazi(d.deger)
+        if t == "Sabit":
+            return {True: "true", False: "false", None: "null"}[d.deger]
+        if t == "Ad":
+            return self.ad(d.ad)
+        if t == "Paren":
+            return f"({self.ifade(d.ic)})"
+        if t == "Tekli":
+            return f"T.{'eksi' if d.op == '-' else 'degil'}({self.ifade(d.ic)})"
+        if t == "Ikili":
+            if d.op in ("ve", "veya"):
+                return (f"(T.kosul({self.ifade(d.sol)}) {'&&' if d.op == 've' else '||'} "
+                        f"T.kosul({self.ifade(d.sag)}))")
+            return f"T.islem({js_yazi(d.op)}, {self.ifade(d.sol)}, {self.ifade(d.sag)})"
+        if t == "Cagri":
+            h = d.hedef
+            komut = (h.tur == "Ad" and not self.yerel_mi(h.ad) and h.ad in self.b.islevler
+                     and h.ad not in self.b.program_degerleri)
+            ku = self.kopru(h)
+            if d.adli and ku is not None and ku[1] is not None:
+                # Paket komutları yalnızca sırayla girdi alır: adlı girdiler köprüdeki sıraya dizilir.
+                adli = {ab.metin: a for ab, a in d.adli}
+                parcalar = [self.ifade(a) for a in d.argumanlar]
+                for g in [g for g in ku[1].girdiler if not g.yalniz_adli][len(parcalar):]:
+                    if g.ad not in adli:
+                        break
+                    parcalar.append(self.ifade(adli.pop(g.ad)))
+                if adli:
+                    raise ValueError(f"JavaScript'te \"{h.ad}\" komutuna \"{next(iter(adli))}\" "
+                                     f"girdisi adıyla verilemiyor; girdileri sırayla yazın.")
+                return f"T.cagir({self.ifade(h)}, [{', '.join(parcalar)}])"
+            if d.adli and not komut:
+                raise ValueError("Adlı girdiler JavaScript'te yalnızca kendi komutlarında "
+                                 "kullanılabilir.")
+            if komut:
+                f = self.b.islevler[h.ad]
+                parcalar = [self.ifade(a) for a in d.argumanlar]
+                adli = {ab.metin: a for ab, a in (d.adli or [])}
+                if adli:
+                    for g in f.girdiler[len(parcalar):]:
+                        parcalar.append(self.ifade(adli[g.ad]) if g.ad in adli else "T.YOK")
+                    while parcalar and parcalar[-1] == "T.YOK":
+                        parcalar.pop()
+                return f"k_{_kodla(h.ad)}({', '.join(parcalar)})"
+            arg = ", ".join(self.ifade(a) for a in d.argumanlar)
+            return f"T.cagir({self.ifade(h)}, [{arg}])"
+        if t == "Uye":
+            return f"T.uye({self.ifade(d.nesne)}, {js_yazi(d.ad)})"
+        raise ValueError(f"Çevrilemeyen düğüm: {t}")
+
+    def kosul(self, d: Dugum) -> str:
+        return f"T.kosul({self.ifade(d)})"
+
+    # ----------------------------------------------------------- deyimler
+    def govde(self, deyimler, g: int) -> List[str]:
+        satirlar = []
+        for d in deyimler:
+            satirlar += self.deyim(d, g)
+        return satirlar
+
+    def deyim(self, d: Dugum, g: int) -> List[str]:
+        t = d.tur
+        i = "  " * g
+        if t == "Atama":
+            h = d.hedef
+            if h.tur == "Uye":
+                return [f"{i}T.ata({self.ifade(h.nesne)}, {js_yazi(h.ad)}, {self.ifade(d.deger)});"]
+            if h.tur != "Ad":
+                return [f"{i}throw new T.TydHata(\"Bu değer değiştirilemiyor.\");"]
+            return [f"{i}{self.ad(h.ad)} = {self.ifade(d.deger)};"]
+        if t in ("Hesapla", "Islev"):
+            return []
+        if t == "Kullan" and id(d) in self.b.kopru_dugumleri:
+            k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
+            if (d.takma or k.ad) in self.kopruler:
+                return []                         # dosyanın başında içe aktarıldı
+        if t == "Kullan":
+            raise ValueError("Bu köprü JavaScript'te çalışmıyor; köprüye javascript karşılığı ya da "
+                             "TYD ile yazılmış bir yedek ekleyin: tyd \"yedek.tyd\"")
+        if t == "Yazdir":
+            return [f"{i}T.yazdir([{', '.join(self.ifade(x) for x in d.degerler)}]);"]
+        if t == "Dondur":
+            return [f"{i}return {self.ifade(d.deger) if d.deger is not None else 'null'};"]
+        if t == "Dur":
+            return [f"{i}break;"]
+        if t == "Sonraki":
+            return [f"{i}continue;"]
+        if t == "IfadeDeyim":
+            return [f"{i}{self.ifade(d.ifade)};"]
+        if t == "Eger":
+            sonuc = []
+            for n, (kosul, govde) in enumerate(d.kollar):
+                if kosul is None:
+                    sonuc.append(f"{i}}} else {{")
+                else:
+                    bas = "if" if n == 0 else "} else if"
+                    sonuc.append(f"{i}{bas} ({self.kosul(kosul)}) {{")
+                sonuc += self.govde(govde.deyimler, g + 1)
+            sonuc.append(f"{i}}}")
+            return sonuc
+        if t == "Tekrar":
+            s = self._yeni("_i")
+            return ([f"{i}for (let {s} = 0, {s}n = T.kez({self.ifade(d.sayi)}); {s} < {s}n; {s}++) {{"]
+                    + self.govde(d.govde.deyimler, g + 1) + [f"{i}}}"])
+        if t == "Her":
+            e = self._yeni("_e")
+            return ([f"{i}for (const {e} of T.gez({self.ifade(d.liste)})) {{",
+                     f"{i}  {self.ad(d.degisken)} = {e};"]
+                    + self.govde(d.govde.deyimler, g + 1) + [f"{i}}}"])
+        if t == "Iken":
+            return ([f"{i}while ({self.kosul(d.kosul)}) {{"]
+                    + self.govde(d.govde.deyimler, g + 1) + [f"{i}}}"])
+        raise ValueError(f"Çevrilemeyen deyim: {t}")
+
+    # ----------------------------------------------------------- tanımlar
+    def komut(self, d: Dugum) -> List[str]:
+        globaller = set(self.b.islev_globalleri.get(id(d), []))
+        zorunlu = [g for g in d.girdiler if g.varsayilan is None]
+        parametreler = ", ".join(
+            f"v_{_kodla(g.ad)}" + ("" if g.varsayilan is None else " = T.YOK") for g in d.girdiler)
+        girdi_adlari = {g.ad for g in d.girdiler}
+        yereller = _yerel_atamalar(d.govde, globaller) - girdi_adlari
+        satirlar = [f"function k_{_kodla(d.ad)}({parametreler}) {{",
+                    f"  T.girdiSayisi({js_yazi(d.ad)}, {len(zorunlu)}, {len(d.girdiler)}, "
+                    f"arguments.length);"]
+        for g in d.girdiler:
+            v = f"v_{_kodla(g.ad)}"
+            if g.varsayilan is not None:
+                satirlar.append(f"  if ({v} === T.YOK) {v} = {self.ifade(g.varsayilan)};")
+            elif g.tip in _TUR_DENETIMI:
+                satirlar.append(f"  T.turDenetle({js_yazi(d.ad)}, {js_yazi(g.ad)}, {v}, "
+                                f"{js_yazi(g.tip)});")
+        for y in sorted(yereller):
+            satirlar.append(f"  let v_{_kodla(y)} = null;")
+        self.yereller.append(girdi_adlari | yereller)
+        satirlar += self.govde(d.govde.deyimler, 1)
+        self.yereller.pop()
+        satirlar += ["  return null;", "}", ""]
+        return satirlar
+
+    def uret(self, disariya) -> str:
+        """disariya: [(tydAdı, [dışarıdaki adlar])] — komutlar ve değerler."""
+        deyimler = self.agac.deyimler
+        out = ["// TürKod tarafından TYD kitaplığından üretildi; elle değiştirmeyin.",
+               'import * as T from "./tyd_calisma.js";']
+        for n, (ad, k) in enumerate(self.kopruler.items()):
+            out.append(f"import * as _paket{n} from {js_yazi(k.hedefler['javascript'])};")
+        out.append("")
+        for n, (ad, k) in enumerate(self.kopruler.items()):
+            out.append(f"const v_{_kodla(ad)} = T.kopru(_paket{n}, "
+                       f"{json.dumps(k.ozet(), ensure_ascii=False)});")
+        for ad in sorted(self.b.program_degerleri):
+            out.append(f"let v_{_kodla(ad)} = null;")
+        out.append("")
+        for d in deyimler:
+            if d.tur == "Hesapla":
+                out.append(f"function h_{_kodla(d.ad)}() {{ return {self.ifade(d.deger)}; }}")
+            elif d.tur == "Islev":
+                out += self.komut(d)
+        out += ["", "// Kitaplığın en üstündeki değerler"]
+        out += self.govde(deyimler, 0)
+        out.append("")
+        aktar = []
+        for ad, adlar in disariya:
+            ic = ("k_" if ad in self.b.islevler else
+                  "h_" if ad in self.b.hesaplananlar else "v_") + _kodla(ad)
+            aktar += [f"{ic} as {a}" for a in adlar]
+        out.append("export { " + ", ".join(aktar) + " };")
+        out.append('export { TydHata } from "./tyd_calisma.js";')
+        return "\n".join(out) + "\n"
