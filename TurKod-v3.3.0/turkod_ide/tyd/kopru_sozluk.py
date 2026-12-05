@@ -222,3 +222,9 @@ ADLAR.update({
     "img": "resim", "btn": "düğme", "pos": "konum", 
     "opts": "seçenekler", "cb": "geri_çağrı", "idx": "sıra", "arr": "dizi", 
 })
+
+# C kitaplıklarında sık geçenler (4.0: C kapısı)
+FIILLER.update({"free": "bırak", "alloc": "ayır", "allocate": "ayır", "deinit": "kapat",
+                "cleanup": "temizle", "shutdown": "kapat", "seek": "konumlan", "flush": "boşalt"})
+ADLAR.update({"counter": "sayaç", "ptr": "gösterici", "ctx": "bağlam",
+              "out": "çıktı", "errno": "hata_no", "fd": "dosya_no", "byte": "bayt", "bytes": "baytlar", "capacity": "kapasite"})

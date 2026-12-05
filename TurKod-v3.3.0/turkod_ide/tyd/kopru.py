@@ -15,6 +15,12 @@ program çalışmadan önce denetler; üreticiler Türkçe adları hedef dildeki
 
 Girdi: `ad[?|...][: tür][= yabancı_ad]` (`?` seçimli, `...` sınırsız). Satır sonundaki
 `= ad` yabancı dildeki adı verir; verilmezse Türkçe adın kendisi kullanılır.
+
+C kapısı (`c "kitaplık"`): C, C++, Rust, Go, Zig ... kitaplıklarının dışarıya açtığı C işlevleri.
+C'de sayının tam türü gerekir: tamsayı, uzun_tamsayı, işaretsiz, uzun_işaretsiz, ondalık,
+tek_ondalık, mantık, yazı (UTF-8 char*), adres (gösterici), yok (void); C adları da olur
+(int, int64_t, double, float, bool, char_p, void_p, void). Kitaplık adı uzantısız yazılır
+(Windows'ta .dll, Linux'ta lib*.so, macOS'ta lib*.dylib aranır).
 Tasarım: docs/superpowers/specs/2026-12-05-tyd-kopru-design.md
 """
 import os
@@ -23,7 +29,52 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 TEMEL_TURLER = ("sayı", "yazı", "mantık", "liste", "herhangi", "yok")
-HEDEFLER = ("python", "javascript", "godot", "dart", "tyd")
+HEDEFLER = ("python", "javascript", "godot", "dart", "c", "tyd")
+
+# C köprüsünde yazılan tür → (TYD türü, C türü). C türleri: int32 int64 uint32 uint64 long
+# ulong double float bool char* pointer void (çalışma kitaplıkları bu adları kullanır; long
+# Windows'ta 32, Linux/macOS'ta 64 bittir).
+C_TURLERI = {
+    "tamsayı": ("sayı", "int32"), "int": ("sayı", "int32"), "int32_t": ("sayı", "int32"),
+    "uzun_tamsayı": ("sayı", "int64"), "int64_t": ("sayı", "int64"), "long_long": ("sayı", "int64"),
+    "işaretsiz": ("sayı", "uint32"), "unsigned": ("sayı", "uint32"), "uint32_t": ("sayı", "uint32"),
+    "uzun_işaretsiz": ("sayı", "uint64"), "uint64_t": ("sayı", "uint64"), "size_t": ("sayı", "uint64"),
+    "long": ("sayı", "long"), "unsigned_long": ("sayı", "ulong"),
+    "ondalık": ("sayı", "double"), "double": ("sayı", "double"),
+    "tek_ondalık": ("sayı", "float"), "float": ("sayı", "float"),
+    "mantık": ("mantık", "bool"), "bool": ("mantık", "bool"),
+    "yazı": ("yazı", "char*"), "char_p": ("yazı", "char*"),
+    "adres": ("herhangi", "pointer"), "void_p": ("herhangi", "pointer"),
+    "yok": ("yok", "void"), "void": ("yok", "void"),
+}
+
+
+def c_kitaplik_adlari(ad: str, sistem: Optional[str] = None) -> List[str]:
+    """`c "hesap"` için bu sistemde aranacak dosya adları (sistem: sys.platform taklidi için)."""
+    import sys
+    sistem = sistem or sys.platform
+    if os.path.splitext(ad)[1].lower() in (".dll", ".so", ".dylib") or ".so." in ad:
+        return [ad]
+    taban, kok = os.path.split(ad)
+    if sistem.startswith("win"):
+        adlar = [kok + ".dll", "lib" + kok + ".dll"]
+    elif sistem == "darwin":
+        adlar = ["lib" + kok + ".dylib", kok + ".dylib"]
+    else:
+        adlar = ["lib" + kok + ".so", kok + ".so"]
+    return [os.path.join(taban, a) for a in adlar]
+
+
+def c_kitaplik_bul(ad: str, dizinler) -> Optional[str]:
+    """Kitaplık dosyasının tam yolu (verilen klasörlerde) ya da None (sistemde aranacak)."""
+    for dizin in dizinler:
+        if not dizin:
+            continue
+        for a in c_kitaplik_adlari(ad):
+            yol = a if os.path.isabs(a) else os.path.join(dizin, a)
+            if os.path.isfile(yol):
+                return os.path.abspath(yol)
+    return None
 
 # Anahtar kelimelerin ASCII yazımları da olur (TYD'deki gibi).
 _ANAHTAR = {"köprü": "köprü", "kopru": "köprü", "komut": "komut", "değer": "değer",
@@ -47,6 +98,7 @@ class Girdi:
     coklu: bool = False
     yabanci: str = ""
     yalniz_adli: bool = False        # `*`tan sonra: yalnızca adıyla verilir
+    c_tur: str = ""                  # C köprüsünde: int32, double, char* ...
 
 
 @dataclass
@@ -58,6 +110,7 @@ class Uye:
     girdiler: List[Girdi] = field(default_factory=list)
     satir: int = 0
     serbest_adli: bool = False       # `**`: her adlı girdi olur
+    c_tur: str = ""                  # C köprüsünde dönüş / değer türü
 
     def imza(self):
         """Denetçinin beklediği imza: (en az, en çok, dönüş, izinli adlı girdiler, girdiler)."""
@@ -95,8 +148,13 @@ class Kopru:
             return {u.ad: [u.yabanci, u.cesit, [g.yabanci for g in u.girdiler if not g.coklu],
                            [g.ad for g in u.girdiler if not g.coklu], u.tur]
                     for u in t.values()}
-        return {"ad": self.ad, "hedefler": dict(self.hedefler), "uyeler": uyeler(self.uyeler),
-                "turler": {t.ad: uyeler(t.uyeler) for t in self.turler.values()}}
+        o = {"ad": self.ad, "hedefler": dict(self.hedefler), "uyeler": uyeler(self.uyeler),
+             "turler": {t.ad: uyeler(t.uyeler) for t in self.turler.values()}}
+        if "c" in self.hedefler:
+            # C işlevlerinin tam türleri ve kitaplığın aranacağı köprü klasörü
+            o["c"] = {u.ad: [[g.c_tur for g in u.girdiler], u.c_tur] for u in self.uyeler.values()}
+            o["dizin"] = os.path.dirname(os.path.abspath(self.dosya)) if self.dosya else ""
+        return o
 
 
 def _yorumu_at(satir: str) -> str:
@@ -210,6 +268,8 @@ def coz(metin: str, dosya: str = "") -> Tuple[Kopru, List[Tuple[int, str]]]:
         hatalar.append((1, "Köprünün adı yok; ilk satıra köprü <ad> yazın."))
     if not k.hedefler:
         hatalar.append((1, "Köprünün hangi kitaplığa bağlandığı yazılmamış; örnek: python colorsys"))
+    if "c" in k.hedefler:
+        _c_turlerini_coz(k, hatalar)
     gecerli = set(TEMEL_TURLER) | set(k.turler)
     for uyeler in [k.uyeler] + [t.uyeler for t in k.turler.values()]:
         for u in uyeler.values():
@@ -218,6 +278,41 @@ def coz(metin: str, dosya: str = "") -> Tuple[Kopru, List[Tuple[int, str]]]:
                     hatalar.append((u.satir, f"\"{t}\" diye bir tür yok; "
                                              f"{', '.join(sorted(gecerli))} olabilir."))
     return k, hatalar
+
+
+def _c_turlerini_coz(k: Kopru, hatalar):
+    """C köprüsü: yazılan C türleri TYD türüne çevrilir, C türü ayrıca saklanır."""
+    if k.turler:
+        t = next(iter(k.turler.values()))
+        hatalar.append((1, f"C köprüsünde tür bloğu olmaz (\"{t.ad}\"); C nesneleri adres olarak "
+                           "taşınır."))
+
+    def cevir(t, satir, ne, donus=False):
+        if t in C_TURLERI:
+            return C_TURLERI[t]
+        if t in ("sayı", "herhangi"):
+            hatalar.append((satir, f"C köprüsünde {ne} türünü tam yaz: tamsayı, uzun_tamsayı, "
+                                   "ondalık, tek_ondalık, işaretsiz ya da adres."))
+        elif t == "liste":
+            hatalar.append((satir, "C köprüsünde liste taşınamaz; adres kullanın."))
+        else:
+            hatalar.append((satir, f"\"{t}\" bir C türü değil; {', '.join(sorted(set(C_TURLERI)))} "
+                                   "olabilir."))
+        return ("yok" if donus else "herhangi", "void" if donus else "pointer")
+
+    for u in k.uyeler.values():
+        if u.cesit == "değer" and u.tur in ("yazı", "char_p"):
+            hatalar.append((u.satir, "C köprüsünde değer yazı olamaz; bir komutla okuyun."))
+        u.tur, u.c_tur = cevir(u.tur, u.satir, f"\"{u.ad}\" dönüşünün", donus=True)
+        for g in u.girdiler:
+            if g.secimli or g.coklu or g.yalniz_adli:
+                hatalar.append((u.satir, f"C işlevlerinin seçimli ya da sınırsız girdisi olmaz "
+                                         f"(\"{g.ad}\")."))
+            g.tur, g.c_tur = cevir(g.tur, u.satir, f"\"{g.ad}\" girdisinin")
+            if g.c_tur == "void":
+                hatalar.append((u.satir, f"\"{g.ad}\" girdisi yok (void) olamaz."))
+        if u.serbest_adli:
+            hatalar.append((u.satir, "C işlevlerinin adlı girdisi (**) olmaz."))
 
 
 def _ekle(uyeler, u: Uye, hatalar):

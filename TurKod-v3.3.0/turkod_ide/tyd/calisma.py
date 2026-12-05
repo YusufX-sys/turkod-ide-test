@@ -9,6 +9,7 @@ import builtins
 import importlib
 import os
 import random
+import sys
 
 _KUCUGE = str.maketrans({"I": "ı", "İ": "i"})
 _BUYUGE = str.maketrans({"i": "İ", "ı": "I"})
@@ -305,6 +306,8 @@ class _KopruNesne:
 
 def _tyd_kopru(ozet):
     hedef = ozet["hedefler"].get("python")
+    if not hedef and ozet["hedefler"].get("c"):
+        return _CKopru(ozet)
     if not hedef and ozet["hedefler"].get("tyd"):
         # TYD yedeği: köprüdeki Türkçe adlarla yazılmış TYD kitaplığı (derlenmiş modül)
         return _tyd_kullan(ozet["hedefler"]["tyd"])
@@ -312,6 +315,159 @@ def _tyd_kopru(ozet):
         raise ImportError(f"\"{ozet['ad']}\" köprüsünün Python karşılığı yok; bu köprü "
                           f"{', '.join(ozet['hedefler'])} için yazılmış.")
     return _KopruNesne(_tyd_python(hedef), ozet["uyeler"], ozet)
+
+
+# ------------------------------------------------------------------ C kapısı
+# `c "kitaplık"` köprüsü: C (ve C ile dışa açılan C++, Rust, Go ...) kitaplığının işlevleri
+# ctypes ile çağrılır. Türler köprüde tam yazılır (kopru.C_TURLERI).
+class _CAdres:
+    """C göstericisi (adres): TYD'de yalnızca taşınır, başka bir C işlevine verilir."""
+    __slots__ = ("deger",)
+
+    def __init__(self, deger):
+        self.deger = deger
+
+    def __eq__(self, o):
+        return isinstance(o, _CAdres) and o.deger == self.deger
+
+    def __hash__(self):
+        return hash(self.deger)
+
+    def __str__(self):
+        return f"adres(0x{self.deger:x})"
+
+    __repr__ = __str__
+
+
+def _c_kitaplik_adlari(ad):
+    if os.path.splitext(ad)[1].lower() in (".dll", ".so", ".dylib") or ".so." in ad:
+        return [ad]
+    taban, kok = os.path.split(ad)
+    if os.name == "nt":
+        adlar = [kok + ".dll", "lib" + kok + ".dll"]
+    elif sys.platform == "darwin":
+        adlar = ["lib" + kok + ".dylib", kok + ".dylib"]
+    else:
+        adlar = ["lib" + kok + ".so", kok + ".so"]
+    return [os.path.join(taban, a) for a in adlar]
+
+
+def _c_kitaplik_ac(ad, dizin):
+    import ctypes
+    import ctypes.util
+    klasorler = [os.path.dirname(os.path.abspath(sys.argv[0])) if sys.argv and sys.argv[0] else "",
+                 os.getcwd(), dizin or ""]
+    if getattr(sys, "frozen", False):
+        klasorler.insert(0, os.path.dirname(sys.executable))
+    for k in klasorler:
+        for a in _c_kitaplik_adlari(ad):
+            yol = a if os.path.isabs(a) else os.path.join(k, a)
+            if k and os.path.isfile(yol):
+                try:
+                    return ctypes.CDLL(os.path.abspath(yol))
+                except OSError as e:
+                    raise ImportError(f"\"{yol}\" C kitaplığı açılamadı ({e}); bilgisayarın türüne "
+                                      "(32/64 bit, işlemci) uygun olmayabilir.") from None
+    for a in _c_kitaplik_adlari(ad) + [ctypes.util.find_library(ad) or ""]:
+        if not a:
+            continue
+        try:
+            return ctypes.CDLL(a)
+        except OSError:
+            continue
+    raise ImportError(f"\"{ad}\" C kitaplığı bulunamadı. Kitaplık dosyasını ({_c_kitaplik_adlari(ad)[0]}) "
+                      "programın ya da köprünün klasörüne koyun.")
+
+
+def _c_turleri():
+    import ctypes
+    return {"int32": ctypes.c_int32, "int64": ctypes.c_int64, "uint32": ctypes.c_uint32,
+            "uint64": ctypes.c_uint64, "long": ctypes.c_long, "ulong": ctypes.c_ulong,
+            "double": ctypes.c_double, "float": ctypes.c_float,
+            "bool": ctypes.c_bool, "char*": ctypes.c_char_p, "pointer": ctypes.c_void_p, "void": None}
+
+
+def _c_girdi(deger, c_tur, komut, ad):
+    if c_tur in ("int32", "int64", "uint32", "uint64", "long", "ulong"):
+        if isinstance(deger, bool) or not isinstance(deger, (int, float)) or deger != int(deger):
+            raise TypeError(f"\"{komut}\" komutunun \"{ad}\" girdisi tam sayı olmalı; "
+                            f"burada {_tyd_yazi(deger)} var.")
+        return int(deger)
+    if c_tur in ("double", "float"):
+        if isinstance(deger, bool) or not isinstance(deger, (int, float)):
+            raise TypeError(f"\"{komut}\" komutunun \"{ad}\" girdisi sayı olmalı.")
+        return float(deger)
+    if c_tur == "bool":
+        if not isinstance(deger, bool):
+            raise TypeError(f"\"{komut}\" komutunun \"{ad}\" girdisi doğru ya da yanlış olmalı.")
+        return deger
+    if c_tur == "char*":
+        if deger is None:
+            return None
+        if not isinstance(deger, str):
+            raise TypeError(f"\"{komut}\" komutunun \"{ad}\" girdisi yazı olmalı.")
+        return deger.encode("utf-8")
+    if deger is None:                                       # adres
+        return None
+    if isinstance(deger, _CAdres):
+        return deger.deger
+    raise TypeError(f"\"{komut}\" komutunun \"{ad}\" girdisi bir adres (C işlevinden gelen) olmalı.")
+
+
+def _c_donus(deger, c_tur):
+    if c_tur == "char*":
+        return None if deger is None else deger.decode("utf-8", "replace")
+    if c_tur == "pointer":
+        return None if not deger else _CAdres(deger)
+    if c_tur == "float":
+        return round(deger, 7)                              # tek duyarlıklı: 0.1 → 0.1 (0.100000001 değil)
+    return deger
+
+
+class _CKopru:
+    def __init__(self, ozet):
+        self._ozet = ozet
+        self._k = _c_kitaplik_ac(ozet["hedefler"]["c"], ozet.get("dizin"))
+        self._islevler = {}
+
+    def __getattr__(self, ad):
+        if ad.startswith("_"):
+            raise AttributeError(ad)
+        import ctypes
+        ozet = self._ozet
+        u = ozet["uyeler"].get(ad)
+        if u is None:
+            raise AttributeError(f"\"{ad}\" bu C köprüsünde yok.")
+        yabanci, cesit, _yg, girdiler, _tur = u
+        c_girdiler, c_donus = ozet["c"][ad]
+        turler = _c_turleri()
+        if cesit == "değer":
+            try:
+                return _c_donus(turler[c_donus].in_dll(self._k, yabanci).value, c_donus)
+            except ValueError:
+                raise LookupError(f"\"{ad}\" köprüde var ama C kitaplığında \"{yabanci}\" "
+                                     "değeri bulunamadı.") from None
+        f = self._islevler.get(ad)
+        if f is None:
+            try:
+                f = getattr(self._k, yabanci)
+            except AttributeError:
+                raise LookupError(f"\"{ad}\" köprüde var ama C kitaplığında \"{yabanci}\" "
+                                     "işlevi bulunamadı.") from None
+            f.argtypes = [turler[t] for t in c_girdiler]
+            f.restype = turler[c_donus]
+            self._islevler[ad] = f
+
+        def komut(*args):
+            if len(args) != len(girdiler):
+                raise TypeError(f"\"{ad}\" {len(girdiler)} girdi alıyor, burada {len(args)} verildi.")
+            return _c_donus(f(*[_c_girdi(a, t, ad, g) for a, t, g in zip(args, c_girdiler, girdiler)]),
+                            c_donus)
+        komut.__name__ = ad
+        return komut
+
+    def __str__(self):
+        return f"C kitaplığı {self._ozet['hedefler']['c']}"
 
 
 def _tyd_kullan(dosya):

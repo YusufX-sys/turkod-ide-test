@@ -1,0 +1,154 @@
+// Köprünün C karşılığı (`c "kitaplık"`): EXE'ye derlenmiş TYD programı C (ve C ile dışa açılan
+// C++, Rust, Go, Zig ...) kitaplıklarının işlevlerini dart:ffi ile çağırır. Üretilen kod
+// (turkod_ide/tyd/dart_uretici.py) her işlev için türü belli bir bağlama yazar; bu dosya
+// kitaplığı bulur, TYD değerlerini C türlerine çevirir ve yazılar için bellek ayırır.
+// Yalnızca dart: kitaplıklarını kullanır (yeni paket gerekmez). Web sayfasında kullanılmaz.
+import 'dart:convert';
+import 'dart:ffi';
+import 'dart:io';
+
+import 'yorumlayici.dart';
+
+/// C göstericisi: TYD'de yalnızca taşınır, başka bir C işlevine verilir.
+class TydCAdres {
+  final Pointer<Void> p;
+  TydCAdres(this.p);
+  @override
+  bool operator ==(Object other) => other is TydCAdres && other.p.address == p.address;
+  @override
+  int get hashCode => p.address.hashCode;
+  @override
+  String toString() => 'adres(0x${p.address.toRadixString(16)})';
+}
+
+List<String> _dosyaAdlari(String ad) {
+  final k = ad.toLowerCase();
+  if (k.endsWith('.dll') || k.endsWith('.so') || k.endsWith('.dylib') || k.contains('.so.')) {
+    return [ad];
+  }
+  final ayrac = ad.lastIndexOf(RegExp(r'[\\/]'));
+  final taban = ayrac < 0 ? '' : ad.substring(0, ayrac + 1);
+  final kok = ayrac < 0 ? ad : ad.substring(ayrac + 1);
+  if (Platform.isWindows) return ['$taban$kok.dll', '${taban}lib$kok.dll'];
+  if (Platform.isMacOS) return ['${taban}lib$kok.dylib', '$taban$kok.dylib'];
+  return ['${taban}lib$kok.so', '$taban$kok.so'];
+}
+
+/// Kitaplığı açar: önce programın (EXE'nin) klasöründe, çalışma klasöründe ve köprünün
+/// klasöründe (derlendiği bilgisayarda), sonra sistemde arar.
+DynamicLibrary tydCKitaplikAc(String ad, String kopruDizini) {
+  final klasorler = [
+    File(Platform.resolvedExecutable).parent.path,
+    Directory.current.path,
+    kopruDizini,
+  ];
+  for (final k in klasorler) {
+    if (k.isEmpty) continue;
+    for (final a in _dosyaAdlari(ad)) {
+      final yol = File(a).isAbsolute ? a : '$k${Platform.pathSeparator}$a';
+      if (File(yol).existsSync()) {
+        try {
+          return DynamicLibrary.open(yol);
+        } catch (e) {
+          throw TydHata('"$yol" C kitaplığı açılamadı; bilgisayarın türüne (32/64 bit, işlemci) '
+              'uygun olmayabilir.');
+        }
+      }
+    }
+  }
+  final sistemde = [
+    ..._dosyaAdlari(ad),
+    // Linux'ta sistem kitaplıkları sürüm numarasıyla durur (libm.so.6); Python'da
+    // ctypes.util.find_library bunu bulur.
+    if (Platform.isLinux && !ad.contains('.so')) ...['lib$ad.so.6', 'lib$ad.so.1', 'lib$ad.so.0'],
+  ];
+  for (final a in sistemde) {
+    try {
+      return DynamicLibrary.open(a);
+    } catch (_) {}
+  }
+  throw TydHata('"$ad" C kitaplığı bulunamadı. Kitaplık dosyasını (${_dosyaAdlari(ad).first}) '
+      'programın klasörüne koyun.');
+}
+
+/// İşlevi ya da değeri kitaplıkta bulur; yoksa Türkçe hata.
+T tydCAra<T>(T Function() bul, String yabanci, String kitaplik) {
+  try {
+    return bul();
+  } on ArgumentError {
+    throw TydHata('"$yabanci" C kitaplığında ($kitaplik) bulunamadı; kitaplığın sürümü farklı '
+        'olabilir.');
+  }
+}
+
+int tydCTam(Object? v, String komut, String ad) {
+  if (v is int) return v;
+  if (v is double && v == v.truncateToDouble() && v.isFinite) return v.toInt();
+  throw TydHata('"$komut" komutunun "$ad" girdisi tam sayı olmalı; burada ${yaziya(v)} var.');
+}
+
+double tydCOndalik(Object? v, String komut, String ad) {
+  if (v is num) return v.toDouble();
+  throw TydHata('"$komut" komutunun "$ad" girdisi sayı olmalı.');
+}
+
+bool tydCMantik(Object? v, String komut, String ad) {
+  if (v is bool) return v;
+  throw TydHata('"$komut" komutunun "$ad" girdisi doğru ya da yanlış olmalı.');
+}
+
+Pointer<Void> tydCAdres(Object? v, String komut, String ad) {
+  if (v == null) return nullptr;
+  if (v is TydCAdres) return v.p;
+  throw TydHata('"$komut" komutunun "$ad" girdisi bir adres (C işlevinden gelen) olmalı.');
+}
+
+Object? tydCAdresDon(Pointer<Void> p) => p.address == 0 ? null : TydCAdres(p);
+
+/// Tek duyarlıklı (float) dönüş: 0.1 → 0.1 (0.100000001 değil); Python karşılığıyla aynı.
+double tydCTekOndalik(double v) => v.isFinite ? double.parse(v.toStringAsFixed(7)) : v;
+
+// ------------------------------------------------------------------ bellek (yazılar için)
+typedef _AyirC = Pointer<Void> Function(IntPtr);
+typedef _AyirD = Pointer<Void> Function(int);
+typedef _BirakC = Void Function(Pointer<Void>);
+typedef _BirakD = void Function(Pointer<Void>);
+
+final DynamicLibrary _bellek =
+    Platform.isWindows ? DynamicLibrary.open('ole32.dll') : DynamicLibrary.process();
+final _AyirD _ayir =
+    _bellek.lookupFunction<_AyirC, _AyirD>(Platform.isWindows ? 'CoTaskMemAlloc' : 'malloc');
+final _BirakD _birak =
+    _bellek.lookupFunction<_BirakC, _BirakD>(Platform.isWindows ? 'CoTaskMemFree' : 'free');
+
+/// TYD yazısı → C'nin UTF-8, sonu 0 olan yazısı. Ayrılan bellek `ayrilan`a eklenir; çağrıdan
+/// sonra tydCBirak ile bırakılır.
+Pointer<Int8> tydCYazi(Object? v, List<Pointer<Void>> ayrilan, String komut, String ad) {
+  if (v == null) return nullptr;
+  if (v is! String) throw TydHata('"$komut" komutunun "$ad" girdisi yazı olmalı.');
+  final baytlar = utf8.encode(v);
+  final p = _ayir(baytlar.length + 1);
+  if (p.address == 0) throw TydHata('Bellek ayrılamadı.');
+  ayrilan.add(p);
+  final dizi = p.cast<Uint8>().asTypedList(baytlar.length + 1);
+  dizi.setAll(0, baytlar);
+  dizi[baytlar.length] = 0;
+  return p.cast<Int8>();
+}
+
+String? tydCYaziOku(Pointer<Int8> p) {
+  if (p.address == 0) return null;
+  final b = p.cast<Uint8>();
+  var n = 0;
+  while (b[n] != 0) {
+    n++;
+  }
+  return utf8.decode(b.asTypedList(n), allowMalformed: true);
+}
+
+void tydCBirak(List<Pointer<Void>> ayrilan) {
+  for (final p in ayrilan) {
+    _birak(p);
+  }
+  ayrilan.clear();
+}

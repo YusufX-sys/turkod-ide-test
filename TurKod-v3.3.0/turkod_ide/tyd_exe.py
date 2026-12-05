@@ -21,7 +21,7 @@ try:
     from .exe_donusturucu import (_boyut_mb, _calistir_akit, _gecersiz_karakterleri_at,
                                   _sablon_dosyasi, _yazilabilir_mi, _AYRILMIS_ADLAR)
     from .tyd.ara_temsil import ara_temsil
-    from .tyd.dart_uretici import darta, exe_bagimliliklari
+    from .tyd.dart_uretici import c_kopruleri, darta, exe_bagimliliklari
     from .tyd.birlestir import python_gerekir
 except ImportError:  # paketsiz çalıştırma
     import platform_katmani  # type: ignore
@@ -29,7 +29,7 @@ except ImportError:  # paketsiz çalıştırma
     from exe_donusturucu import (_boyut_mb, _calistir_akit, _gecersiz_karakterleri_at,  # type: ignore
                                  _sablon_dosyasi, _yazilabilir_mi, _AYRILMIS_ADLAR)
     from tyd.ara_temsil import ara_temsil  # type: ignore
-    from tyd.dart_uretici import darta, exe_bagimliliklari  # type: ignore
+    from tyd.dart_uretici import c_kopruleri, darta, exe_bagimliliklari  # type: ignore
     from tyd.birlestir import python_gerekir  # type: ignore
 
 
@@ -145,7 +145,7 @@ def _proje_hazirla(proje, sablon, hedef, main_dart, ad, agac, simge, paketler=()
     for dosya in ("pubspec.yaml", "pubspec.lock", "analysis_options.yaml", "simge.png"):
         if os.path.isfile(os.path.join(sablon, dosya)):
             shutil.copy2(os.path.join(sablon, dosya), os.path.join(proje, dosya))
-    for dosya in ("cizici.dart", "yorumlayici.dart", "hazir_kitapliklar.dart"):
+    for dosya in ("cizici.dart", "yorumlayici.dart", "hazir_kitapliklar.dart", "c_kopru.dart"):
         shutil.copy2(os.path.join(sablon, "lib", dosya), os.path.join(proje, "lib", dosya))
     pubspec_paket_ekle(os.path.join(proje, "pubspec.yaml"), paketler)
     hedef_dizin = os.path.join(proje, hedef)
@@ -318,6 +318,8 @@ def tyd_exe_yap(dosya, ayar, yaz=print, kod=None):
             json.dump(ir, f, ensure_ascii=False)
 
     resim_dizini = os.path.dirname(program)
+    if flutter and sablon:
+        _c_kitapliklarini_koy(agac, bilgi, resim_dizini, yaz)
     for goreli, tam in _resimler(agac, kaynak_dizin):
         hedef_yol = os.path.join(resim_dizini, goreli)
         os.makedirs(os.path.dirname(hedef_yol), exist_ok=True)
@@ -607,7 +609,7 @@ def _konsol_programi(agac, bilgi, ad, uzanti, kayit_yeri, ayar, yaz, baslik, bas
     try:
         with open(os.path.join(gecici, "main.dart"), "w", encoding="utf-8", newline="\n") as f:
             f.write(main_dart)
-        for dosya in ("yorumlayici.dart", "hazir_kitapliklar.dart"):
+        for dosya in ("yorumlayici.dart", "hazir_kitapliklar.dart", "c_kopru.dart"):
             shutil.copy2(os.path.join(sablon, "lib", dosya), os.path.join(gecici, dosya))
         if paketler:
             # Köprü Dart paketine bağlıysa: küçük bir Dart projesi, paketler pub ile indirilir.
@@ -632,6 +634,31 @@ def _konsol_programi(agac, bilgi, ad, uzanti, kayit_yeri, ayar, yaz, baslik, bas
             return None
     finally:
         shutil.rmtree(gecici, ignore_errors=True)
+    _c_kitapliklarini_koy(agac, bilgi, os.path.dirname(program), yaz)
     baslik(f"Hazır! ({time.monotonic() - bas:.0f} sn, {_boyut_mb(program):.1f} MB)")
     yaz(f"  {program}")
     return program
+
+
+def _c_kitapliklarini_koy(agac, bilgi, hedef_dizin, yaz):
+    """C köprülerinin kitaplık dosyaları (.dll / .so / .dylib) EXE'nin yanına kopyalanır;
+    köprünün klasöründe bulunmayan kitaplık (ör. sistemin C kitaplığı) sistemde aranır."""
+    try:
+        from .tyd.kopru import c_kitaplik_bul
+    except ImportError:
+        from tyd.kopru import c_kitaplik_bul  # type: ignore
+    try:
+        kopruler = c_kopruleri(agac, bilgi)
+    except ValueError:
+        return
+    for k in kopruler:
+        dizin = os.path.dirname(os.path.abspath(k.dosya)) if k.dosya else ""
+        yol = c_kitaplik_bul(k.hedefler["c"], [dizin])
+        if yol is None:
+            yaz(f"  C kitaplığı \"{k.hedefler['c']}\" köprünün klasöründe yok; programın çalıştığı "
+                "bilgisayarda sistemde aranacak.")
+            continue
+        hedef = os.path.join(hedef_dizin, os.path.basename(yol))
+        if os.path.abspath(yol) != os.path.abspath(hedef):
+            shutil.copy2(yol, hedef)
+        yaz(f"  C kitaplığı programın yanına kondu: {os.path.basename(yol)}")

@@ -7,7 +7,8 @@ komutları, değerleri ve hesapla değerleri programa `kitaplık.ad` adıyla ekl
 
 Köprüler (.tydk) hedefe göre:
 - Köprüde bu hedefin kendi karşılığı varsa (oyun: `godot`, npm paketi: `javascript`,
-  Dart paketi: `dart`) köprü yerinde kalır; üretici onu o dilin kitaplığına bağlar.
+  Dart paketi: `dart`; EXE: `dart` ya da `c`) köprü yerinde kalır; üretici onu o dilin
+  kitaplığına bağlar.
 - Yoksa köprünün `tyd "yedek.tyd"` karşılığı kitaplık gibi birleştirilir (yedekteki
   komutlar köprüdeki Türkçe adlarla yazılır).
 - İkisi de yoksa BirlestirmeHatasi: program bu hedefte çalışamaz.
@@ -135,7 +136,7 @@ class _Birlestirici:
                 if k is None:
                     raise BirlestirmeHatasi(f"\"{d.dosya}\" köprüsü okunamadı.")
                 takma = d.takma or k.ad
-                if self.yerli and self.yerli in k.hedefler:
+                if self.yerli and (self.yerli in k.hedefler or (self.hedef == "exe" and "c" in k.hedefler)):
                     deyimler.append(d)
                     yeni.moduller.append((takma, d.dosya, d))
                     continue

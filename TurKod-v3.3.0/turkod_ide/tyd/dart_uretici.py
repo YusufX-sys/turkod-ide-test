@@ -42,11 +42,15 @@ class DartUretici:
         self.sayac = 0
         # dart karşılığı olan köprüler (yalnızca Dart paketi): takma ad → Kopru
         self.kopruler = {}
+        # c karşılığı olan köprüler (C kitaplığı, dart:ffi ile): takma ad → Kopru
+        self.c_kopruler = {}
         for d in agac.deyimler:
             if d.tur == "Kullan" and id(d) in bilgi.kopru_dugumleri:
                 k = bilgi.kopruler[bilgi.kopru_dugumleri[id(d)]]
                 if "dart" in k.hedefler:
                     self.kopruler[d.takma or k.ad] = k
+                elif "c" in k.hedefler:
+                    self.c_kopruler[d.takma or k.ad] = k
 
     @staticmethod
     def alan_var(d: Dugum) -> bool:
@@ -58,9 +62,10 @@ class DartUretici:
         return [a for a, d in self.b.alanlar if self.alan_var(d)]
 
     def kopru(self, d: Dugum):
-        if d.tur == "Uye" and d.nesne.tur == "Ad" and d.nesne.ad in self.kopruler                 and not self.yerel_mi(d.nesne.ad):
-            k = self.kopruler[d.nesne.ad]
-            return k, k.uyeler.get(d.ad)
+        if d.tur == "Uye" and d.nesne.tur == "Ad" and not self.yerel_mi(d.nesne.ad):
+            k = self.kopruler.get(d.nesne.ad) or self.c_kopruler.get(d.nesne.ad)
+            if k is not None:
+                return k, k.uyeler.get(d.ad)
         return None
 
     # ----------------------------------------------------------- adlar
@@ -74,7 +79,7 @@ class DartUretici:
     def ad(self, ad: str) -> str:
         if self.yerel_mi(ad):
             return "v_" + _kodla(ad)
-        if ad in self.kopruler:
+        if ad in self.kopruler or ad in self.c_kopruler:
             return "v_" + _kodla(ad)
         if ad in self.b.hesaplananlar:
             return "h_" + _kodla(ad)
@@ -208,7 +213,7 @@ class DartUretici:
                     + self.govde(d.govde.deyimler, g + 1, olayda) + [f"{i}}}"])
         if t == "Kullan" and id(d) in self.b.kopru_dugumleri:
             k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
-            if (d.takma or k.ad) in self.kopruler:
+            if (d.takma or k.ad) in self.kopruler or (d.takma or k.ad) in self.c_kopruler:
                 return []                          # dosyanın başında tanımlandı
         if t == "Kullan":
             raise ValueError("Bu köprü EXE'de çalışmıyor; köprüye TYD ile yazılmış bir yedek "
@@ -378,16 +383,20 @@ class DartUretici:
         if pencereli:
             out += ["import 'package:flutter/material.dart';", "",
                     "import 'cizici.dart';"]
-        else:
+        if not pencereli or self.c_kopruler:
             out.append("import 'dart:ffi';")
         out += ["import 'yorumlayici.dart';"]
         if self.alanlar():
             out.append("import 'hazir_kitapliklar.dart';")
+        if self.c_kopruler:
+            out.append("import 'c_kopru.dart';")
         for n, k in enumerate(self.kopruler.values()):
             out.append(f"import {dart_yazi(k.hedefler['dart'])} as _paket{n};")
         out.append("")
         for n, (ad, k) in enumerate(self.kopruler.items()):
             out += self._kopru_tanimi(n, ad, k)
+        for n, (ad, k) in enumerate(self.c_kopruler.items()):
+            out += self._c_kopru_tanimi(n, ad, k)
         for ad in sorted(self.b.program_degerleri | self.b.baglar | set(self.alanlar())):
             out.append(f"Object? v_{_kodla(ad)};")
         out.append("")
@@ -469,6 +478,52 @@ class DartUretici:
         al, ata = uyeler(k.uyeler, f"_paket{n}.")
         out += [f"final v_{_kodla(ad)} = TydKopruNesne({dart_yazi(k.hedefler['dart'])}, {{",
                 *al, "  }, {", *ata, "  });", ""]
+        return out
+
+    def _c_kopru_tanimi(self, n: int, ad: str, k) -> List[str]:
+        """C kitaplığına bağlanan köprü (dart:ffi): her işlev türü belli bir bağlamayla bulunur
+        (kitaplık ve işlevler ilk kullanımda açılır: Dart'ta en üstteki final'lar tembeldir)."""
+        import os
+        dizin = os.path.dirname(os.path.abspath(k.dosya)) if k.dosya else ""
+        kit = f"_c{n}kit"
+        kitaplik = k.hedefler["c"]
+        out = [f"final {kit} = tydCKitaplikAc({dart_yazi(kitaplik)}, {dart_yazi(dizin)});"]
+        al = []
+        for u in k.uyeler.values():
+            f = f"_c{n}_{_kodla(u.ad)}"
+            if u.cesit == "değer":
+                yerel = _C_YEREL[u.c_tur][0]
+                al.append(f"    {dart_yazi(u.ad)}: (dynamic n) => "
+                          + _c_donus(u.c_tur, f"tydCAra(() => {kit}.lookup<{yerel}>({dart_yazi(u.yabanci)}), "
+                                              f"{dart_yazi(u.yabanci)}, {dart_yazi(kitaplik)}).value") + ",")
+                continue
+            c_imza = (f"{_C_YEREL[u.c_tur][0]} Function("
+                      + ", ".join(_C_YEREL[g.c_tur][0] for g in u.girdiler) + ")")
+            d_imza = (f"{_C_YEREL[u.c_tur][1]} Function("
+                      + ", ".join(_C_YEREL[g.c_tur][1] for g in u.girdiler) + ")")
+            out.append(f"final {f} = tydCAra(() => {kit}.lookupFunction<{c_imza}, {d_imza}>("
+                       f"{dart_yazi(u.yabanci)}), {dart_yazi(u.yabanci)}, {dart_yazi(kitaplik)});")
+            argler = []
+            for i, g in enumerate(u.girdiler):
+                a, komut, gad = f"a[{i}]", dart_yazi(u.ad), dart_yazi(g.ad)
+                argler.append({
+                    "int32": f"tydCTam({a}, {komut}, {gad})", "int64": f"tydCTam({a}, {komut}, {gad})",
+                    "uint32": f"tydCTam({a}, {komut}, {gad})", "uint64": f"tydCTam({a}, {komut}, {gad})",
+                    "long": f"tydCTam({a}, {komut}, {gad})", "ulong": f"tydCTam({a}, {komut}, {gad})",
+                    "double": f"tydCOndalik({a}, {komut}, {gad})", "float": f"tydCOndalik({a}, {komut}, {gad})",
+                    "bool": f"tydCMantik({a}, {komut}, {gad})",
+                    "char*": f"tydCYazi({a}, _s, {komut}, {gad})",
+                    "pointer": f"tydCAdres({a}, {komut}, {gad})"}[g.c_tur])
+            cagri = f"{f}({', '.join(argler)})"
+            if u.c_tur == "void":
+                govde = f"{cagri}; return null;"
+            else:
+                govde = f"return {_c_donus(u.c_tur, cagri)};"
+            sayi = len(u.girdiler)
+            al.append(f"    {dart_yazi(u.ad)}: (dynamic n) => TydYerlesik({dart_yazi(u.ad)}, {sayi}, {sayi}, "
+                      f"(a) {{ final _s = <Pointer<Void>>[]; try {{ {govde} }} finally {{ tydCBirak(_s); }} }}),")
+        out += [f"final v_{_kodla(ad)} = TydKopruNesne({dart_yazi('c:' + kitaplik)}, {{", *al,
+                "  }, {});", ""]
         return out
 
     def _ekran_sinifi(self) -> List[str]:
@@ -554,6 +609,31 @@ void main() {
     ),
   ));
 }"""
+
+
+# C türü → (dart:ffi yerel türü, Dart türü)
+_C_YEREL = {"int32": ("Int32", "int"), "int64": ("Int64", "int"), "uint32": ("Uint32", "int"),
+            "uint64": ("Uint64", "int"), "long": ("Long", "int"), "ulong": ("UnsignedLong", "int"),
+            "double": ("Double", "double"), "float": ("Float", "double"),
+            "bool": ("Bool", "bool"), "char*": ("Pointer<Int8>", "Pointer<Int8>"),
+            "pointer": ("Pointer<Void>", "Pointer<Void>"), "void": ("Void", "void")}
+
+
+def _c_donus(c_tur: str, ifade: str) -> str:
+    if c_tur == "char*":
+        return f"tydCYaziOku({ifade})"
+    if c_tur == "pointer":
+        return f"tydCAdresDon({ifade})"
+    if c_tur == "float":
+        return f"tydCTekOndalik({ifade})"
+    return ifade
+
+
+def c_kopruleri(agac: Dugum, bilgi: Bilgi) -> list:
+    """EXE'nin (darta) bağlandığı C köprüleri (kitaplık dosyaları EXE'nin yanına kopyalanır)."""
+    from .birlestir import birlestir
+    agac, bilgi = birlestir(agac, bilgi, "exe")
+    return list(DartUretici(agac, bilgi).c_kopruler.values())
 
 
 def dart_bagimliliklari(kopruler) -> List[str]:

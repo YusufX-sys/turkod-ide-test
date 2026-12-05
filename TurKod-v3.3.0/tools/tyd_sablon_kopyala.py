@@ -13,7 +13,7 @@ import sys
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OYNATICI = os.path.join(KOK, "tyd_oynatici")
 DOSYALAR = ("pubspec.yaml", "pubspec.lock", "analysis_options.yaml", "simge.png",
-            "lib/cizici.dart", "lib/yorumlayici.dart", "lib/hazir_kitapliklar.dart",
+            "lib/cizici.dart", "lib/yorumlayici.dart", "lib/hazir_kitapliklar.dart", "lib/c_kopru.dart",
             # Web sayfasına dönüştürme (turkod web): web girişi, köprüler ve sayfa şablonu.
             "lib/ekran.dart", "lib/web_giris.dart", "lib/web_kopru.dart", "lib/web_programi.dart")
 

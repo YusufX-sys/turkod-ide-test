@@ -1,13 +1,16 @@
-"""Köprüyü kendiliğinden çıkarır (turkod köprü python <modül> | turkod köprü dts <dosya>).
+"""Köprüyü kendiliğinden çıkarır (turkod köprü python <modül> | dts <dosya> | c <başlık.h>).
 
 Python: modül `inspect` ile incelenir; imzalar ve tür ipuçları TYD türlerine çevrilir.
 TypeScript: `.d.ts` bildirimleri (export function / const / class / interface) okunur.
+C: başlık dosyasındaki işlev bildirimleri ve `extern` değişkenler okunur (C, C++, Rust, Go ...
+kitaplıklarının C ile dışa açtığı işlevler); köprüye `c "kitaplık"` yazılır.
 Türkçe adlar önce TürKod'un kitaplık tablolarından, sonra kopru_sozluk.py'deki sözcüklerden
 bulunur; çevrilemeyen ad olduğu gibi kalır ve dosyada "-- Türkçesi yok" diye işaretlenir.
 Üretilen dosya elle düzeltilebilir; köprü biçimi: kopru.py.
 """
 import importlib
 import inspect
+import os
 import re
 import types
 from typing import Dict, List, Optional, Tuple
@@ -801,20 +804,263 @@ def dts_koprusu(metin: str, paket: str) -> str:
     return "\n".join(satirlar + tur_satirlari) + "\n"
 
 
+# ------------------------------------------------------------------ C başlık dosyası
+# Taban C türü (sözcükler sıralı, boşlukla) → köprüde yazılan tür (kopru.C_TURLERI).
+_C_TABAN = {
+    "int": "tamsayı", "signed": "tamsayı", "signed int": "tamsayı", "int32_t": "tamsayı",
+    "unsigned": "işaretsiz", "unsigned int": "işaretsiz", "uint32_t": "işaretsiz",
+    "long long": "uzun_tamsayı", "long long int": "uzun_tamsayı", "signed long long": "uzun_tamsayı",
+    "int64_t": "uzun_tamsayı", "ssize_t": "uzun_tamsayı", "ptrdiff_t": "uzun_tamsayı",
+    "intptr_t": "uzun_tamsayı",
+    "unsigned long long": "uzun_işaretsiz", "unsigned long long int": "uzun_işaretsiz",
+    "uint64_t": "uzun_işaretsiz", "size_t": "uzun_işaretsiz", "uintptr_t": "uzun_işaretsiz",
+    "long": "long", "long int": "long", "signed long": "long",
+    "unsigned long": "unsigned_long", "unsigned long int": "unsigned_long",
+    "double": "ondalık", "float": "tek_ondalık", "bool": "mantık", "_Bool": "mantık",
+    "void": "yok",
+    # Windows'un sık türleri
+    "BOOL": "tamsayı", "INT": "tamsayı", "LONG": "tamsayı", "UINT": "işaretsiz",
+    "DWORD": "işaretsiz", "ULONG": "işaretsiz", "HANDLE": "adres", "HWND": "adres",
+    "LPCSTR": "yazı", "LPSTR": "yazı", "LPVOID": "adres", "LPCVOID": "adres",
+}
+# Yazmaya gerek olmayan ya da çağrıyı etkilemeyen sözcükler
+_C_SIL = {"const", "volatile", "restrict", "__restrict", "__restrict__", "extern", "inline",
+          "__inline", "__inline__", "__cdecl", "__stdcall", "__fastcall", "WINAPI", "APIENTRY",
+          "CALLBACK", "__extension__", "register", "auto"}
+_C_KUCUK = {"char", "short", "short int", "unsigned short", "unsigned char", "signed char",
+            "int8_t", "int16_t", "uint8_t", "uint16_t", "wchar_t", "long double"}
+
+
+def _c_temizle(metin: str) -> str:
+    """Yorumlar, önişlemci satırları, `extern "C"` ve __attribute__/__declspec silinir;
+    süslü ayraç gövdeleri (yapı, enum, satır içi işlev) `{}` olarak kalır."""
+    metin = re.sub(r"/\*.*?\*/", " ", metin, flags=re.S)
+    metin = re.sub(r"//[^\n]*", "", metin)
+    metin = re.sub(r"\\\n", " ", metin)                  # satır sonu kaçışı (makrolar)
+    # Dışa açma makroları (#define HESAP_API __declspec(dllexport)) bildirimlerden silinir.
+    makrolar = {m.group(1) for m in re.finditer(r"(?m)^\s*#\s*define\s+(\w+)(?!\()[ \t]*(.*)$", metin)
+                if not m.group(2).strip() or re.search(
+                    r"__declspec|__attribute__|visibility|dllexport|dllimport|\bextern\b|__cdecl|__stdcall",
+                    m.group(2))}
+    metin = re.sub(r"(?m)^\s*#[^\n]*", "", metin)
+    metin = re.sub(r"\b[A-Z][A-Z0-9_]*_(?:API|EXPORT|EXPORTS|EXTERN|CALL|DECL|PUBLIC|CDECL)\b", " ", metin)
+    if makrolar:
+        metin = re.sub(r"\b(?:" + "|".join(map(re.escape, makrolar)) + r")\b", " ", metin)
+    metin = re.sub(r'\bextern\s+"C"\s*\{', " ", metin)
+    metin = re.sub(r'\bextern\s+"C"', " ", metin)
+    for anahtar in ("__attribute__", "__declspec", "__asm__", "__asm", "_Alignas", "alignas"):
+        while True:
+            m = re.search(rf"\b{anahtar}\s*\(", metin)
+            if not m:
+                break
+            son = _parantez_sonu(metin, m.end() - 1)
+            metin = metin[:m.start()] + " " + metin[son + 1:]
+    # Gövdeler: `{...}` boşaltılır (yapının içi köprüye girmez)
+    sonuc, i = [], 0
+    while i < len(metin):
+        c = metin[i]
+        if c == "{":
+            i = _parantez_sonu(metin, i, "{", "}") + 1
+            sonuc.append("{}")
+            continue
+        if c == "}":                                       # extern "C" { ... } kapanışı
+            i += 1
+            continue
+        sonuc.append(c)
+        i += 1
+    return re.sub(r"\)\s*\{\}", ") {};", "".join(sonuc))
+
+
+def _c_parcala(tur: str) -> Tuple[List[str], int]:
+    """`const char * const` → (["char"], 1): taban sözcükleri ve yıldız sayısı."""
+    yildiz = tur.count("*")
+    sozcukler = [w for w in re.findall(r"[A-Za-z_]\w*", tur) if w not in _C_SIL]
+    return sozcukler, yildiz
+
+
+def h_koprusu(metin: str, kitaplik: str) -> str:
+    """C başlık dosyasından köprü (.tydk) metni. Desteklenmeyen işlevler (sınırsız girdi,
+    yapı değeri, küçük tamsayı ...) atlanır ve dosyada nedeniyle yazılır."""
+    metin = _c_temizle(metin)
+    adlandirici = _Adlandirici()
+    typedef: Dict[str, str] = {}                    # ad → köprü türü ya da "yapı" / "atla:neden"
+    bildirimler: List[str] = []
+    for parca in metin.split(";"):
+        parca = " ".join(parca.split())
+        if not parca or parca == "{}":
+            continue
+        parca = re.sub(r"^(?:\{\}\s*)+", "", parca)
+        if re.match(r"typedef\b", parca):
+            govde = parca[7:].strip()
+            fm = re.search(r"\(\s*\*\s*(\w+)\s*\)\s*\(", govde)
+            if fm:                                     # işlev göstericisi: adres olarak taşınır
+                typedef[fm.group(1)] = "adres"
+                continue
+            m = re.match(r"(.*?)(\w+)\s*(\[[^\]]*\])?$", govde)
+            if not m:
+                continue
+            ad, kaynak = m.group(2), m.group(1).strip()
+            if m.group(3):
+                typedef[ad] = "adres"
+            elif re.search(r"\benum\b", kaynak):
+                typedef[ad] = "tamsayı"
+            elif re.search(r"\b(struct|union)\b", kaynak) and "*" not in kaynak:
+                typedef[ad] = "yapı"
+            else:
+                typedef[ad] = _c_tur_coz(kaynak, typedef) or "atla:" + kaynak
+            continue
+        if re.match(r"(?:static|struct|union|enum|class|namespace|template|using)\b", parca) \
+                and "(" not in parca:
+            continue
+        bildirimler.append(parca)
+
+    on_ek = _c_on_ek([m.group(1) for b in bildirimler
+                      for m in [re.search(r"(\w+)\s*\(", b)] if m])
+    kok = re.sub(r"\W", "_", os.path.splitext(os.path.basename(kitaplik))[0])
+    kok = re.sub(r"^lib(?=[a-z])", "", kok)
+    kopru_adi = sozlukle_cevir(kok, False) or kok
+    if not _gecerli_ad(kopru_adi):
+        kopru_adi = "kitaplık"
+    satirlar = [f"-- {kitaplik} için TYD köprüsü (C başlık dosyasından). turkod köprü ile üretildi; "
+                "adları ve türleri denetleyebilirsin.", f"köprü {kopru_adi}", f'c "{kitaplik}"', ""]
+    atlanan: List[str] = []
+    for b in bildirimler:
+        if re.match(r"static\b", b):                  # satır içi yardımcı: kitaplıkta yok
+            continue
+        if "(" in b:
+            if b.endswith("{}"):                       # gövdeli işlev: başlıkta tanımlı, kitaplıkta yok
+                continue
+            m = re.match(r"^(.*?)\b(\w+)\s*\((.*)\)$", b)
+            if not m:
+                continue
+            donus_metni, ad, girdi_metni = m.group(1), m.group(2), m.group(3)
+            if re.search(r"\(\s*\*", donus_metni + ad) or not donus_metni.strip():
+                continue
+            neden = None
+            donus = _c_tur_coz(donus_metni, typedef)
+            if donus is None or donus.startswith("atla:"):
+                neden = f"dönüş türü ({donus_metni.strip()}) taşınamıyor"
+            girdiler = []
+            parcalar = [g.strip() for g in _ts_ust_bol(girdi_metni, ",")] if girdi_metni.strip() else []
+            if parcalar in (["void"], [""]):
+                parcalar = []
+            for i, g in enumerate(parcalar, 1):
+                if g == "...":
+                    neden = neden or "sınırsız girdi (...) alıyor"
+                    break
+                gad, gtur = _c_girdi_ayir(g, typedef)
+                t = _c_tur_coz(gtur, typedef)
+                if t is None or t.startswith("atla:") or t == "yok":
+                    neden = neden or f"\"{g}\" girdisi taşınamıyor"
+                    break
+                girdiler.append((gad or f"x{i}", t))
+            if neden:
+                atlanan.append(f"--   {ad}: {neden}")
+                continue
+            tr, cevrildi = adlandirici.ad(_on_eksiz(ad, on_ek))
+            kapsam = f"girdi:{tr}"
+            yazilan = []
+            for gad, t in girdiler:
+                gtr, _ = adlandirici.ad(_on_eksiz(gad, on_ek), kapsam=kapsam, fiil_olabilir=False)
+                yazilan.append(f"{gtr}: {t}")
+            esle = f" = {ad}" if tr != ad else ""
+            satirlar.append(f"komut {tr}({', '.join(yazilan)}) -> {donus}{esle}"
+                            + ("" if cevrildi else "    -- Türkçesi yok"))
+        elif re.match(r"extern\b", b):
+            m = re.match(r"^(.*?)\b(\w+)\s*(\[[^\]]*\])?$", b)
+            if not m or m.group(3):
+                continue
+            ad, t = m.group(2), _c_tur_coz(m.group(1), typedef)
+            if t is None or t.startswith("atla:") or t in ("yazı", "yok"):
+                atlanan.append(f"--   {ad}: değerin türü ({m.group(1).replace('extern', '').strip()}) "
+                               "taşınamıyor")
+                continue
+            tr, cevrildi = adlandirici.ad(_on_eksiz(ad, on_ek), fiil_olabilir=False)
+            esle = f" = {ad}" if tr != ad else ""
+            satirlar.append(f"değer {tr}: {t}{esle}" + ("" if cevrildi else "    -- Türkçesi yok"))
+    if atlanan:
+        satirlar += ["", "-- Şu işlevler köprüye alınmadı (TYD'den çağrılamaz):"] + atlanan
+    cevrilmeyen = sum(1 for x in satirlar if x.endswith("-- Türkçesi yok"))
+    if cevrilmeyen:
+        satirlar.insert(1, f"-- {cevrilmeyen} adın Türkçesi bulunamadı; o adlar İngilizce kaldı.")
+    return "\n".join(satirlar) + "\n"
+
+
+def _c_tur_coz(tur: str, typedef: Dict[str, str]) -> Optional[str]:
+    """C türü → köprüde yazılan tür (tamsayı, yazı, adres ...); taşınamazsa "atla:neden"."""
+    sozcukler, yildiz = _c_parcala(tur)
+    sozcukler = [w for w in sozcukler if w not in ("struct", "union", "enum")
+                 or len(sozcukler) == 1]
+    if re.search(r"\benum\b", tur) and not yildiz:
+        return "tamsayı"
+    taban = " ".join(sozcukler)
+    if yildiz:
+        if yildiz == 1 and taban in ("char", "signed char", "unsigned char"):
+            return "yazı"
+        return "adres"
+    if taban in _C_TABAN:
+        return _C_TABAN[taban]
+    if taban in _C_KUCUK:
+        return f"atla:{taban} (küçük tamsayı)"
+    if len(sozcukler) == 1 and sozcukler[0] in typedef:
+        t = typedef[sozcukler[0]]
+        return "atla:yapı değeri" if t == "yapı" else t
+    if re.search(r"\b(struct|union)\b", tur):
+        return "atla:yapı değeri"
+    return None
+
+
+def _c_girdi_ayir(g: str, typedef: Dict[str, str]) -> Tuple[str, str]:
+    """`const char *ad` → ("ad", "const char *"); `int` → ("", "int"); `int a[]` → adres."""
+    g = re.sub(r"\[[^\]]*\]", "", g).strip() + ("*" if "[" in g else "")
+    if re.search(r"\(\s*\*", g):                       # işlev göstericisi girdisi
+        m = re.search(r"\(\s*\*\s*(\w*)\s*\)", g)
+        return (m.group(1) if m else ""), "void *"
+    m = re.match(r"^(.*?)(\w+)\s*(\**)$", g)
+    if not m:
+        return "", g
+    on, son = m.group(1), m.group(2)
+    sozcukler, _ = _c_parcala(on)
+    taban_kelimeler = {w for t in _C_TABAN for w in t.split()} | {w for t in _C_KUCUK for w in t.split()}
+    if (sozcukler or "*" in on) and son not in taban_kelimeler and son not in typedef \
+            and son not in ("struct", "union", "enum"):
+        return son, on + m.group(3)
+    return "", g
+
+
+def _c_on_ek(adlar: List[str]) -> str:
+    """İşlevlerin çoğunun paylaştığı önek (sqlite3_, curl_, hesap_): Türkçe ad için atılır."""
+    sayac: Dict[str, int] = {}
+    for a in adlar:
+        if "_" in a.strip("_"):
+            on = a[:a.index("_", 1) + 1]
+            sayac[on] = sayac.get(on, 0) + 1
+    if not sayac or len(adlar) < 2:
+        return ""
+    on, n = max(sayac.items(), key=lambda x: x[1])
+    return on if n >= max(2, len(adlar) * 0.6) else ""
+
+
+def _on_eksiz(ad: str, on_ek: str) -> str:
+    return ad[len(on_ek):] if on_ek and ad.startswith(on_ek) and len(ad) > len(on_ek) else ad
+
+
 # ------------------------------------------------------------------ komut
 def kopru_komutu(argv, yaz=print) -> int:
-    """turkod köprü python <modül> | turkod köprü dts <dosya.d.ts> [--paket AD]  [--çıktı DOSYA]"""
-    import os
+    """turkod köprü python <modül> | dts <dosya.d.ts> [--paket AD] | c <başlık.h> [--kitaplık AD]
+    [--çıktı DOSYA]"""
     argv = list(argv)
-    if len(argv) < 2 or argv[0] not in ("python", "dts"):
+    if len(argv) < 2 or argv[0] not in ("python", "dts", "c"):
         yaz("Kullanım: turkod köprü python <modül> [--çıktı DOSYA]")
         yaz("          turkod köprü dts <dosya.d.ts> [--paket AD] [--çıktı DOSYA]")
+        yaz("          turkod köprü c <başlık.h> [--kitaplık AD] [--çıktı DOSYA]")
         yaz("  Başka bir dildeki kitaplık için Türkçe köprü (.tydk) yapar; TYD'de")
         yaz('  kullan "dosya.tydk" ile kullanılır.')
         return 0 if argv[:1] in ([], ["--yardim"], ["--yardım"], ["-h"]) else 1
     tur, kaynak, ayar, i = argv[0], argv[1], {}, 2
     while i < len(argv):
-        secenek = {"--çıktı": "cikti", "--cikti": "cikti", "--paket": "paket"}.get(argv[i])
+        secenek = {"--çıktı": "cikti", "--cikti": "cikti", "--paket": "paket", "--kitaplık": "paket",
+                   "--kitaplik": "paket"}.get(argv[i])
         if secenek and i + 1 < len(argv):
             ayar[secenek] = argv[i + 1]
             i += 2
@@ -824,6 +1070,10 @@ def kopru_komutu(argv, yaz=print) -> int:
     try:
         if tur == "python":
             metin = python_koprusu(kaynak)
+        elif tur == "c":
+            with open(kaynak, encoding="utf-8-sig", errors="replace") as f:
+                h = f.read()
+            metin = h_koprusu(h, ayar.get("paket") or os.path.splitext(os.path.basename(kaynak))[0])
         else:
             with open(kaynak, encoding="utf-8-sig") as f:
                 ts = f.read()
