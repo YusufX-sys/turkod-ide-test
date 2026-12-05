@@ -851,7 +851,8 @@ SAYFALAR = [
             ["`turkod kaynak oyun.exe`", "Bir TürKod EXE'sinin kodunu gösterir."],
             ["`turkod godot kur`", "TYD oyunları için Godot oyun motorunu indirir (bir kez, ~80 MB)."],
             ["`turkod köprü python math`", "Başka dildeki kitaplık için TYD köprüsü (.tydk) yapar "
-                                             "(`dts dosya.d.ts`, `c başlık.h`, `java hesap.jar`, `dotnet Hesap.dll` de olur)."],
+                                             "(`dts dosya.d.ts`, `c başlık.h`, `java hesap.jar`, `dotnet Hesap.dll`, "
+                                             "`rust`, `go`, `zig`, `swift` de olur)."],
             ["`turkod dışa_aktar hesap.tyd`", "TYD kitaplığını Python, npm ya da Dart paketi yapar (`--dil python`); "
                                               "`--paketle` yayına hazırlar."],
             ["`turkod --surum`", "Sürümü gösterir."],

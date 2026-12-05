@@ -6,6 +6,8 @@ C: başlık dosyasındaki işlev bildirimleri ve `extern` değişkenler okunur (
 kitaplıklarının C ile dışa açtığı işlevler); köprüye `c "kitaplık"` yazılır.
 Java / .NET: sınıflar JPype / pythonnet ile yansıtılarak (reflection) okunur; bir sınıf adı ya
 da bir .jar / .dll dosyası verilir.
+Rust, Zig, Go, Swift: kaynak dosyalardaki C ile dışa açılan işlevler (`#[no_mangle] extern "C"`,
+`export fn`, `//export`, `@_cdecl`) okunur; köprü C kapısına (`c "kitaplık"`) bağlanır.
 Türkçe adlar önce TürKod'un kitaplık tablolarından, sonra kopru_sozluk.py'deki sözcüklerden
 bulunur; çevrilemeyen ad olduğu gibi kalır ve dosyada "-- Türkçesi yok" diye işaretlenir.
 Üretilen dosya elle düzeltilebilir; köprü biçimi: kopru.py.
@@ -1036,7 +1038,12 @@ def _c_on_ek(adlar: List[str]) -> str:
     for a in adlar:
         if "_" in a.strip("_"):
             on = a[:a.index("_", 1) + 1]
-            sayac[on] = sayac.get(on, 0) + 1
+        else:                                   # HesapAdd, hesapAdd (Go, Swift): ilk sözcük
+            m = re.match(r"[A-Za-z][a-z0-9]+(?=[A-Z])", a)
+            if not m:
+                continue
+            on = m.group(0)
+        sayac[on] = sayac.get(on, 0) + 1
     if not sayac or len(adlar) < 2:
         return ""
     on, n = max(sayac.items(), key=lambda x: x[1])
@@ -1044,7 +1051,350 @@ def _c_on_ek(adlar: List[str]) -> str:
 
 
 def _on_eksiz(ad: str, on_ek: str) -> str:
-    return ad[len(on_ek):] if on_ek and ad.startswith(on_ek) and len(ad) > len(on_ek) else ad
+    """Öneki atar; büyük harfli adlarda da (HESAP_SAYAC) çalışır."""
+    if on_ek and len(ad) > len(on_ek) and ad.lower().startswith(on_ek.lower()):
+        return ad[len(on_ek):]
+    return ad
+
+
+# ------------------------------------------------------------------ Rust, Zig, Go, Swift
+# Kaynak okuyucular ortak öğeler verir: ("komut", ad, [(girdi adı, tür)], dönüş),
+# ("değer", ad, tür) ya da ("atla", ad, neden); türler köprüde yazılan C türleridir (C_TURLERI).
+_DIL_ADLARI = {"rust": "Rust", "zig": "Zig", "go": "Go", "swift": "Swift"}
+
+
+def _c_kopru_yaz(kitaplik: str, dil: str, ogeler: List[tuple]) -> str:
+    adlandirici = _Adlandirici()
+    on_ek = _c_on_ek([o[1] for o in ogeler if o[0] == "komut"])
+    kok = re.sub(r"\W", "_", os.path.splitext(os.path.basename(kitaplik))[0])
+    kok = re.sub(r"^lib(?=[a-z])", "", kok)
+    kopru_adi = sozlukle_cevir(kok, False) or kok
+    if not _gecerli_ad(kopru_adi):
+        kopru_adi = "kitaplık"
+    satirlar = [f"-- {kitaplik} için TYD köprüsü ({_DIL_ADLARI.get(dil, dil)} kaynağından). turkod köprü "
+                "ile üretildi; adları ve türleri denetleyebilirsin.", f"köprü {kopru_adi}", f'c "{kitaplik}"', ""]
+    atlanan = []
+    for o in ogeler:
+        if o[0] == "atla":
+            atlanan.append(f"--   {o[1]}: {o[2]}")
+        elif o[0] == "komut":
+            _c, ad, girdiler, donus = o
+            tr, cevrildi = adlandirici.ad(_on_eksiz(ad, on_ek))
+            yazilan = []
+            for gad, t in girdiler:
+                gtr, _ = adlandirici.ad(gad, kapsam=f"girdi:{tr}", fiil_olabilir=False)
+                yazilan.append(f"{gtr}: {t}")
+            esle = f" = {ad}" if tr != ad else ""
+            satirlar.append(f"komut {tr}({', '.join(yazilan)}) -> {donus}{esle}"
+                            + ("" if cevrildi else "    -- Türkçesi yok"))
+        else:
+            _d, ad, t = o
+            tr, cevrildi = adlandirici.ad(_on_eksiz(ad, on_ek), fiil_olabilir=False)
+            esle = f" = {ad}" if tr != ad else ""
+            satirlar.append(f"değer {tr}: {t}{esle}" + ("" if cevrildi else "    -- Türkçesi yok"))
+    if atlanan:
+        satirlar += ["", "-- Şu işlevler köprüye alınmadı (TYD'den çağrılamaz):"] + atlanan
+    cevrilmeyen = sum(1 for x in satirlar if x.endswith("-- Türkçesi yok"))
+    if cevrilmeyen:
+        satirlar.insert(1, f"-- {cevrilmeyen} adın Türkçesi bulunamadı; o adlar İngilizce kaldı.")
+    return "\n".join(satirlar) + "\n"
+
+
+def _girdi_ogeleri(ad: str, parcalar: List[Tuple[str, str]], donus_metni: str, cevir) -> tuple:
+    """(girdi adı, tür metni) çiftleri ve dönüş türü → komut ya da atla öğesi."""
+    donus = cevir(donus_metni.strip(), True) if donus_metni.strip() else "yok"
+    if donus is None or donus.startswith("atla:"):
+        return ("atla", ad, f"dönüş türü ({donus_metni.strip()}) taşınamıyor"
+                + (f"; {donus[5:]}" if donus and donus.startswith("atla:") and donus[5:] else ""))
+    girdiler = []
+    for i, (gad, gtur) in enumerate(parcalar, 1):
+        t = cevir(gtur.strip(), False)
+        if t is None or t.startswith("atla:") or t == "yok":
+            return ("atla", ad, f"\"{gad or gtur}\" girdisi ({gtur.strip()}) taşınamıyor"
+                    + (f"; {t[5:]}" if t and t.startswith("atla:") and t[5:] else ""))
+        gad = gad if gad and gad != "_" and _gecerli_ad(gad) else f"x{i}"
+        girdiler.append((gad, t))
+    return ("komut", ad, girdiler, donus)
+
+
+_TAM_SAYILAR = {
+    "tamsayı": ("i32", "c_int", "int32", "Int32", "CInt", "C.int", "C.int32_t", "c_int32"),
+    "uzun_tamsayı": ("i64", "isize", "c_longlong", "int64", "int", "Int64", "Int", "CLongLong",
+                     "C.longlong", "C.int64_t", "C.ssize_t", "C.ptrdiff_t", "c_ssize_t"),
+    "işaretsiz": ("u32", "c_uint", "uint32", "UInt32", "CUnsignedInt", "C.uint", "C.uint32_t"),
+    "uzun_işaretsiz": ("u64", "usize", "c_ulonglong", "uint64", "uint", "uintptr", "UInt64", "UInt",
+                       "CUnsignedLongLong", "C.ulonglong", "C.uint64_t", "C.size_t", "size_t", "c_size_t"),
+    "long": ("c_long", "CLong", "C.long"),
+    "unsigned_long": ("c_ulong", "CUnsignedLong", "C.ulong"),
+    "ondalık": ("f64", "c_double", "float64", "Double", "CDouble", "C.double"),
+    "tek_ondalık": ("f32", "c_float", "float32", "Float", "CFloat", "C.float"),
+    "mantık": ("bool", "Bool", "CBool", "C.bool", "C._Bool"),
+}
+_TUR_ESLE = {k: tur for tur, kume in _TAM_SAYILAR.items() for k in kume}
+_KUCUK_TAMSAYI = ("i8", "i16", "u8", "u16", "c_char", "c_schar", "c_uchar", "c_short", "c_ushort",
+                  "int8", "int16", "uint8", "uint16", "byte", "rune", "Int8", "Int16", "UInt8", "UInt16",
+                  "CChar", "CShort", "C.char", "C.schar", "C.uchar", "C.short", "C.ushort")
+
+
+def _temel_tur(t: str, donus: bool) -> Optional[str]:
+    if t in _TUR_ESLE:
+        return _TUR_ESLE[t]
+    if t in _KUCUK_TAMSAYI:
+        return "atla:küçük tamsayılar desteklenmiyor, 32 bitlik tamsayı kullanın"
+    if t in ("()", "void", "Void", "") and donus:
+        return "yok"
+    return None
+
+
+def _rust_turu(t: str, donus: bool) -> Optional[str]:
+    t = re.sub(r"\b(?:std|core|libc)::(?:(?:os::raw|ffi)::)?", "", " ".join(t.split()))
+    m = re.fullmatch(r"\*\s*(?:const|mut)\s+(.+)", t)
+    if m:
+        ic = m.group(1).strip()
+        return "yazı" if ic in ("c_char", "i8", "u8", "c_uchar") else "adres"
+    if t.startswith(("&", "Box<", "Option<", "NonNull<", "extern ", "unsafe extern ")):
+        return "adres"
+    if t in ("String", "&str", "str") or t.startswith(("Vec<", "&[", "[")):
+        return "atla:Rust yazısı/dizisi C'den geçemez, *const c_char kullanın"
+    return _temel_tur(t, donus)
+
+
+def _rust_girdileri(metin: str) -> List[Tuple[str, str]]:
+    sonuc = []
+    for p in _ts_ust_bol(metin, ","):
+        p = p.strip()
+        if not p:
+            continue
+        ad, _, tur = p.partition(":")
+        sonuc.append((re.sub(r"^mut\s+", "", ad.strip()), tur.strip()))
+    return sonuc
+
+
+def rust_koprusu(metin: str, kitaplik: str) -> str:
+    """`#[no_mangle] pub extern "C" fn ad(x: i32) -> f64` ve `#[no_mangle] pub static AD: i32`."""
+    metin = _yorumsuz_rust(metin)
+    ogeler = []
+    nitelik = r"(?:#\s*\[[^\]]*\]\s*)*"
+    desen = re.compile(
+        rf"((?:#\s*\[\s*(?:unsafe\s*\(\s*)?(?:no_mangle|export_name\s*=\s*(\"[^\"]*\"))\s*\)?\s*\]\s*){nitelik})"
+        r"pub\s+(?:(unsafe)\s+)?extern\s+(?:\"C\"\s+)?(?:fn\s+(\w+)|(static)\s+(?:mut\s+)?(\w+)\s*:)")
+    for m in desen.finditer(metin):
+        disad = m.group(2).strip('"') if m.group(2) else None
+        if m.group(5):                                    # static
+            ad = disad or m.group(6)
+            son = metin.find(";", m.end())
+            tur_metni = metin[m.end():son].split("=")[0]
+            t = _rust_turu(tur_metni.strip(), False)
+            ogeler.append(("değer", ad, t) if t and not t.startswith("atla:") and t not in ("yazı", "adres")
+                          else ("atla", ad, f"değerin türü ({tur_metni.strip()}) taşınamıyor"))
+            continue
+        ad = disad or m.group(4)
+        ac = metin.index("(", m.end())
+        kapa = _parantez_sonu(metin, ac)
+        sonra = metin[kapa + 1:]
+        dm = re.match(r"\s*->\s*([^{;]+?)\s*(?:where\b[^{]*)?[{;]", sonra)
+        ogeler.append(_girdi_ogeleri(ad, _rust_girdileri(metin[ac + 1:kapa]), dm.group(1) if dm else "",
+                                     _rust_turu))
+    # pub static ... #[no_mangle] (extern olmadan)
+    for m in re.finditer(rf"#\s*\[\s*(?:unsafe\s*\(\s*)?no_mangle\s*\)?\s*\]\s*{nitelik}"
+                         r"pub\s+static\s+(?:mut\s+)?(\w+)\s*:\s*([^=;]+)", metin):
+        t = _rust_turu(m.group(2).strip(), False)
+        ogeler.append(("değer", m.group(1), t) if t and not t.startswith("atla:") and t not in ("yazı", "adres")
+                      else ("atla", m.group(1), f"değerin türü ({m.group(2).strip()}) taşınamıyor"))
+    return _c_kopru_yaz(kitaplik, "rust", ogeler)
+
+
+def _yorumsuz_rust(metin: str) -> str:
+    # Rust'ın "C" yazısı korunmalı: yalnızca yorumlar silinir
+    return re.sub(r"//[^\n]*|/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), metin, flags=re.S)
+
+
+def _zig_turu(t: str, donus: bool) -> Optional[str]:
+    t = " ".join(t.split())
+    if re.fullmatch(r"\[\*(?::0|c)?\]\s*(?:const\s+)?u8", t) or re.fullmatch(r"\[\*c\]\s*(?:const\s+)?c_char", t):
+        return "yazı"
+    if t.startswith(("?*", "*", "[*", "?[*")) or "callconv" in t or t.startswith(("?fn", "fn", "*const fn")):
+        return "adres"
+    if t in ("[]u8", "[]const u8") or t.startswith("[]"):
+        return "atla:Zig dilimi C'den geçemez, [*:0]const u8 kullanın"
+    return _temel_tur(t, donus)
+
+
+def zig_koprusu(metin: str, kitaplik: str) -> str:
+    """`export fn ad(x: i32) i32 { ... }` ve `export var ad: i32 = 0;`."""
+    metin = _yorumsuz_rust(metin)
+    ogeler = []
+    for m in re.finditer(r"\b(?:pub\s+)?export\s+(?:(fn)\s+(\w+)|var\s+(\w+)\s*:\s*([^=;]+))", metin):
+        if not m.group(1):
+            t = _zig_turu(m.group(4).strip(), False)
+            ogeler.append(("değer", m.group(3), t) if t and not t.startswith("atla:") and t not in ("yazı", "adres")
+                          else ("atla", m.group(3), f"değerin türü ({m.group(4).strip()}) taşınamıyor"))
+            continue
+        ad = m.group(2)
+        ac = metin.index("(", m.end())
+        kapa = _parantez_sonu(metin, ac)
+        govde = metin.find("{", kapa)
+        donus = re.sub(r"callconv\s*\([^)]*\)", "", metin[kapa + 1:govde]).strip()
+        girdiler = []
+        for p in _ts_ust_bol(metin[ac + 1:kapa], ","):
+            p = p.strip()
+            if p:
+                gad, _, gtur = p.partition(":")
+                girdiler.append((re.sub(r"^(?:noalias|comptime)\s+", "", gad.strip()), gtur.strip()))
+        ogeler.append(_girdi_ogeleri(ad, girdiler, donus or "void", _zig_turu))
+    return _c_kopru_yaz(kitaplik, "zig", ogeler)
+
+
+def _go_turu(t: str, donus: bool) -> Optional[str]:
+    t = " ".join(t.split())
+    if t in ("*C.char", "*C.uchar", "*C.schar"):
+        return "yazı"
+    if t in ("unsafe.Pointer", "uintptr_t") or t.startswith("*"):
+        return "adres"
+    if t == "string":
+        return "atla:Go yazısı C'den geçemez, *C.char kullanın"
+    if t == "bool":
+        return "atla:Go'nun bool türü yerine C.bool kullanın"
+    if t.startswith(("[]", "map[", "chan ", "func", "interface")) or t == "error":
+        return "atla:bu Go türü C'den geçemez"
+    return _temel_tur(t, donus)
+
+
+def go_koprusu(metin: str, kitaplik: str) -> str:
+    """cgo ile dışa açılan işlevler: `//export Ad` satırından sonraki `func Ad(x C.int) C.int`."""
+    ogeler = []
+    for m in re.finditer(r"^//export\s+(\w+)\s*\n(?:\s*//[^\n]*\n)*\s*func\s+(\w+)\s*\(", metin, re.M):
+        ad = m.group(1)
+        ac = m.end() - 1
+        kapa = _parantez_sonu(metin, ac)
+        govde = metin.find("{", kapa)
+        donus = metin[kapa + 1:govde].strip()
+        if donus.startswith("("):
+            ic = donus[1:-1]
+            if "," in ic:
+                ogeler.append(("atla", ad, "birden çok değer döndürüyor"))
+                continue
+            donus = ic.split()[-1] if ic.split() else ""
+        girdiler, bekleyen = [], []
+        for p in _ts_ust_bol(metin[ac + 1:kapa], ","):
+            p = p.strip()
+            if not p:
+                continue
+            parcalar = p.split(None, 1)
+            if len(parcalar) == 1:                      # func f(a, b C.int): tür sonra gelir
+                bekleyen.append(parcalar[0])
+                continue
+            for b in bekleyen:
+                girdiler.append((b, parcalar[1]))
+            bekleyen = []
+            girdiler.append((parcalar[0], parcalar[1]))
+        if bekleyen:                                    # adsız girdiler: func f(C.int, C.int)
+            girdiler += [("", b) for b in bekleyen]
+        ogeler.append(_girdi_ogeleri(ad, girdiler, donus, _go_turu))
+    return _c_kopru_yaz(kitaplik, "go", ogeler)
+
+
+def _swift_turu(t: str, donus: bool) -> Optional[str]:
+    t = " ".join(t.split()).rstrip("!")
+    opsiyonel = t.endswith("?")
+    t = t.rstrip("?")
+    if re.fullmatch(r"Unsafe(?:Mutable)?Pointer<\s*(?:CChar|Int8|UInt8|CUnsignedChar)\s*>", t):
+        return "yazı"
+    if t.startswith(("Unsafe", "OpaquePointer", "@convention(c)")) or t.startswith("("):
+        return "adres" if t != "()" else ("yok" if donus else None)
+    if opsiyonel:
+        return "atla:isteğe bağlı (?) değer C'den geçemez"
+    if t in ("String", "Character") or t.startswith(("[", "Array")):
+        return "atla:Swift yazısı/dizisi C'den geçemez, UnsafePointer<CChar> kullanın"
+    return _temel_tur(t, donus)
+
+
+def swift_koprusu(metin: str, kitaplik: str) -> str:
+    """`@_cdecl("ad") public func ad(_ x: Int32) -> Int32` (Swift 6: `@c`, `@c(ad)`)."""
+    metin = _yorumsuz_rust(metin)
+    ogeler = []
+    desen = re.compile(r'@(?:_cdecl\s*\(\s*"([^"]+)"\s*\)|c(?:\s*\(\s*(\w+)\s*\))?(?=\s))\s*'
+                       r"(?:@\w+(?:\([^)]*\))?\s*)*(?:(?:public|internal|open|final|static|nonisolated)\s+)*"
+                       r"func\s+(\w+)\s*\(")
+    for m in desen.finditer(metin):
+        ad = m.group(1) or m.group(2) or m.group(3)
+        ac = m.end() - 1
+        kapa = _parantez_sonu(metin, ac)
+        govde = metin.find("{", kapa)
+        sonra = metin[kapa + 1:govde]
+        dm = re.search(r"->\s*(.+)$", sonra.strip(), re.S)
+        girdiler = []
+        for p in _ts_ust_bol(metin[ac + 1:kapa], ","):
+            p = p.strip()
+            if not p:
+                continue
+            adlar, _, tur = p.partition(":")
+            tur = re.sub(r"=.*$", "", tur).strip()
+            girdiler.append((adlar.split()[-1] if adlar.split() else "", tur))
+        ogeler.append(_girdi_ogeleri(ad, girdiler, dm.group(1).strip() if dm else "", _swift_turu))
+    return _c_kopru_yaz(kitaplik, "swift", ogeler)
+
+
+def _kaynak_dosyalari(kaynak: str, uzanti: str) -> List[str]:
+    if os.path.isdir(kaynak):
+        dosyalar = []
+        for kok, klasorler, adlar in os.walk(kaynak):
+            klasorler[:] = [k for k in klasorler if k not in ("target", "zig-out", ".zig-cache",
+                                                                "zig-cache", ".build", "vendor", ".git")]
+            dosyalar += [os.path.join(kok, a) for a in sorted(adlar) if a.endswith(uzanti)]
+        return dosyalar
+    return [kaynak]
+
+
+def _rust_kitaplik_adi(kaynak: str) -> Optional[str]:
+    """Cargo.toml'daki [lib] name ya da [package] name (- → _)."""
+    dizin = kaynak if os.path.isdir(kaynak) else os.path.dirname(os.path.abspath(kaynak))
+    for _ in range(3):
+        yol = os.path.join(dizin, "Cargo.toml")
+        if os.path.isfile(yol):
+            with open(yol, encoding="utf-8", errors="replace") as f:
+                metin = f.read()
+            bolum, adlar = "", {}
+            for satir in metin.splitlines():
+                satir = satir.strip()
+                bm = re.match(r"\[(\w+)\]", satir)
+                if bm:
+                    bolum = bm.group(1)
+                am = re.match(r'name\s*=\s*"([^"]+)"', satir)
+                if am and bolum in ("lib", "package"):
+                    adlar.setdefault(bolum, am.group(1))
+            ad = adlar.get("lib") or adlar.get("package")
+            return ad.replace("-", "_") if ad else None
+        dizin = os.path.dirname(dizin)
+    return None
+
+
+_KAYNAK_DILLERI = {".rs": ("rust", rust_koprusu), ".zig": ("zig", zig_koprusu),
+                   ".go": ("go", go_koprusu), ".swift": ("swift", swift_koprusu)}
+
+
+def kaynak_koprusu(dil: str, kaynak: str, kitaplik: Optional[str] = None) -> str:
+    """turkod köprü rust|zig|go|swift <dosya ya da klasör>: dosyalar okunup tek köprü yapılır."""
+    uzanti = next(u for u, (d, _f) in _KAYNAK_DILLERI.items() if d == dil)
+    islev = _KAYNAK_DILLERI[uzanti][1]
+    dosyalar = _kaynak_dosyalari(kaynak, uzanti)
+    if not dosyalar:
+        raise LookupError(f"\"{kaynak}\" içinde {uzanti} dosyası yok.")
+    metin = ""
+    for d in dosyalar:
+        with open(d, encoding="utf-8-sig", errors="replace") as f:
+            metin += f.read() + "\n"
+    if not kitaplik:
+        kitaplik = (_rust_kitaplik_adi(kaynak) if dil == "rust" else None) or (
+            os.path.basename(os.path.abspath(kaynak)) if os.path.isdir(kaynak)
+            else os.path.splitext(os.path.basename(kaynak))[0])
+    sonuc = islev(metin, kitaplik)
+    if "\nkomut " not in sonuc and "\ndeğer " not in sonuc:
+        isaretler = {"rust": '#[no_mangle] pub extern "C" fn', "zig": "export fn",
+                     "go": "//export Ad", "swift": '@_cdecl("ad")'}
+        raise LookupError(f"{_DIL_ADLARI[dil]} kaynağında C ile dışa açılan işlev bulunamadı "
+                          f"({isaretler[dil]} ile işaretlenmiş olmalı).")
+    return sonuc
 
 
 # ------------------------------------------------------------------ Java ve .NET
@@ -1299,12 +1649,13 @@ def kopru_komutu(argv, yaz=print) -> int:
     """turkod köprü python <modül> | dts <dosya.d.ts> [--paket AD] | c <başlık.h> [--kitaplık AD]
     [--çıktı DOSYA]"""
     argv = list(argv)
-    if len(argv) < 2 or argv[0] not in ("python", "dts", "c", "java", "dotnet"):
+    if len(argv) < 2 or argv[0] not in ("python", "dts", "c", "java", "dotnet") + tuple(_DIL_ADLARI):
         yaz("Kullanım: turkod köprü python <modül> [--çıktı DOSYA]")
         yaz("          turkod köprü dts <dosya.d.ts> [--paket AD] [--çıktı DOSYA]")
         yaz("          turkod köprü c <başlık.h> [--kitaplık AD] [--çıktı DOSYA]")
         yaz("          turkod köprü java <sınıf | dosya.jar> [--çıktı DOSYA]")
         yaz("          turkod köprü dotnet <tür | dosya.dll> [--çıktı DOSYA]")
+        yaz("          turkod köprü rust|zig|go|swift <dosya | klasör> [--kitaplık AD] [--çıktı DOSYA]")
         yaz("  Başka bir dildeki kitaplık için Türkçe köprü (.tydk) yapar; TYD'de")
         yaz('  kullan "dosya.tydk" ile kullanılır.')
         return 0 if argv[:1] in ([], ["--yardim"], ["--yardım"], ["-h"]) else 1
@@ -1325,6 +1676,11 @@ def kopru_komutu(argv, yaz=print) -> int:
             metin = java_koprusu(kaynak)
         elif tur == "dotnet":
             metin = dotnet_koprusu(kaynak)
+        elif tur in _DIL_ADLARI:
+            metin = kaynak_koprusu(tur, kaynak, ayar.get("paket"))
+        elif tur == "c" and os.path.splitext(kaynak)[1].lower() in _KAYNAK_DILLERI:
+            metin = kaynak_koprusu(_KAYNAK_DILLERI[os.path.splitext(kaynak)[1].lower()][0], kaynak,
+                                   ayar.get("paket"))
         elif tur == "c":
             with open(kaynak, encoding="utf-8-sig", errors="replace") as f:
                 h = f.read()

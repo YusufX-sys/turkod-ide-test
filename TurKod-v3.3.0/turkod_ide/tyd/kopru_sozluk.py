@@ -224,7 +224,7 @@ ADLAR.update({
 })
 
 # C kitaplıklarında sık geçenler (4.0: C kapısı)
-FIILLER.update({"free": "bırak", "alloc": "ayır", "allocate": "ayır", "deinit": "kapat",
+FIILLER.update({"greet": "selamla", "mul": "çarp", "div": "böl", "sub": "çıkar", "free": "bırak", "alloc": "ayır", "allocate": "ayır", "deinit": "kapat",
                 "cleanup": "temizle", "shutdown": "kapat", "seek": "konumlan", "flush": "boşalt"})
 ADLAR.update({"math": "matematik", "counter": "sayaç", "ptr": "gösterici", "ctx": "bağlam",
               "out": "çıktı", "errno": "hata_no", "fd": "dosya_no", "byte": "bayt", "bytes": "baytlar", "capacity": "kapasite"})
