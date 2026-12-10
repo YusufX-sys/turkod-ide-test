@@ -371,8 +371,9 @@ def kod_renklendir(satir):
 TYD_ANAHTAR = {
     "eğer", "değilse", "iken", "kez", "tekrarla", "içindeki", "her", "için", "dur", "sonraki",
     "komut", "ver", "hesapla", "kullan", "olarak", "ve", "veya", "değil", "doğru", "yanlış",
-    "yok", "yazdır", "pencere", "stil", "tema", "öğe",
+    "yok", "yazdır", "pencere", "stil", "tema", "öğe", "olmazsa",
 }
+TYD_SATIR_BASI = {"tür", "dene"}       # yalnızca satırın başında anahtar sözcük (IDE ile aynı)
 TYD_EKRAN = {"yazı", "düğme", "giriş", "onay", "resim", "sütun", "satır", "kutu",
              "tıklanınca", "değişince", "gönderilince"}
 _TYD_PARCA = re.compile(r'(--.*$|"[^"]*"|\d+(?:\.\d+)?|[A-Za-z_ÇŞĞÜÖİçşğüöı][\wçşğüöıÇŞĞÜÖİ]*|\s+|.)')
@@ -392,7 +393,8 @@ def tyd_renklendir(satir):
             c = 0x86EFAC
         elif t[:1].isdigit():
             c = 0xFDBA74
-        elif t in TYD_ANAHTAR:
+        elif t in TYD_ANAHTAR or (t in TYD_SATIR_BASI and not "".join(parcalar[:i]).strip()) or (
+                t == "bu" and sonraki == "."):
             c = 0xF472B6
         elif t in TYD_EKRAN and onceki != ".":
             c = 0xA5B4FC

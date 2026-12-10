@@ -114,9 +114,13 @@ const tydAnahtarlar = [
   'eğer', 'değilse', 'iken', 'kez', 'tekrarla', 'içindeki', 'her', 'için', 'dur',
   'sonraki', 'komut', 'ver', 'hesapla', 'kullan', 'olarak', 've',
   'veya', 'değil', 'doğru', 'yanlış', 'yok', 'yazdır', 'pencere', 'stil', 'tema', 'öğe',
+  'olmazsa',
 ];
 
-const tydTurler = ['sayı', 'yazı', 'mantık', 'liste', 'herhangi'];
+/// Bağlama bağlı sözcükler: yalnızca satırın başında anahtar sözcüktür (tür Ad:, dene:).
+const tydSatirBasiAnahtarlar = ['tür', 'dene'];
+
+const tydTurler = ['sayı', 'yazı', 'mantık', 'liste', 'sözlük', 'herhangi'];
 
 /// Köprü dosyalarının (.tydk) sözcükleri (turkod_ide/tyd/kopru.py ile aynı).
 const tydkAnahtarlar = [
@@ -126,7 +130,7 @@ const tydkAnahtarlar = [
 
 const tydYerlesikler = [
   'uzunluk', 'liste', 'sayıya', 'yazıya', 'girdi', 'rastgele', 'aralık',
-  'yuvarla', 'mutlak', 'en_büyük', 'en_küçük', 'toplam',
+  'yuvarla', 'mutlak', 'en_büyük', 'en_küçük', 'toplam', 'hata_ver',
   // ekran öğeleri ve olaylar (pencere bloğunda)
   'düğme', 'giriş', 'onay', 'resim', 'sütun', 'satır', 'kutu',
   'tıklanınca', 'değişince', 'gönderilince',
@@ -174,6 +178,12 @@ List<TydParca> tydParcalari(String satir, {bool kopru = false}) {
     } else if (m.group(4) != null) {
       final k = m.group(4)!;
       if (kopru ? tydkAnahtarlar.contains(k) : _tydAnahtarKumesi.contains(k)) {
+        tur = 'anahtar';
+      } else if (!kopru &&
+          tydSatirBasiAnahtarlar.contains(k) &&
+          satir.substring(0, m.start).trim().isEmpty) {
+        tur = 'anahtar';
+      } else if (!kopru && k == 'bu' && m.end < satir.length && satir[m.end] == '.') {
         tur = 'anahtar';
       } else if (tydTurler.contains(k)) {
         tur = 'tur';

@@ -34,6 +34,11 @@ class _Cevirici:
             return {"t": "sayı", "v": d.deger}
         if t == "Yazi":
             return {"t": "yazı", "v": d.deger}
+        if t == "Bicimli":
+            return {"t": "biçimli", "parcalar": [
+                {"t": "yazı", "v": p} if isinstance(p, str) else self.ifade(p) for p in d.parcalar]}
+        if t == "Sozluk":
+            return {"t": "sözlük", "ciftler": [[self.ifade(k), self.ifade(v)] for k, v in d.ciftler]}
         if t == "Sabit":
             return {"t": "sabit", "v": d.deger}
         if t == "Ad":
@@ -100,6 +105,15 @@ class _Cevirici:
         if t == "Iken":
             return {"t": "iken", "s": s, "kosul": self.ifade(d.kosul),
                     "govde": self.govde(d.govde.deyimler)}
+        if t == "TurTanim":
+            # Görünen ad: kitaplıktan gelen tür "okul.Öğrenci" olsa da "Öğrenci".
+            return {"t": "tür", "s": s, "ad": d.ad, "gorunen": d.ad.rsplit(".", 1)[-1],
+                    "alanlar": [{"ad": a.ad, "varsayilan": self.ifade(a.varsayilan)
+                                 if a.varsayilan is not None else None} for a in d.alanlar],
+                    "komutlar": [self.deyim(k) for k in d.komutlar]}
+        if t == "Dene":
+            return {"t": "dene", "s": s, "govde": self.govde(d.govde.deyimler),
+                    "olmazsa": self.govde(d.hata_govde.deyimler)}
         if t == "Islev":
             return {"t": "komut", "s": s, "ad": d.ad, "girdiler": [
                 {"ad": g.ad, "varsayilan": self.ifade(g.varsayilan)

@@ -87,6 +87,8 @@ class DartUretici:
             return "v_" + _kodla(ad)
         if ad in self.b.islevler:
             return "k_" + _kodla(ad)
+        if ad in self.b.turler:
+            return "t_" + _kodla(ad)
         if ad in YERLESIKLER:
             return f"tydYerlesikler[{dart_yazi(ad)}]"
         return "v_" + _kodla(ad)
@@ -98,6 +100,12 @@ class DartUretici:
             return _sayi(d.deger)
         if t == "Yazi":
             return dart_yazi(d.deger)
+        if t == "Bicimli":
+            return "tydBicim([" + ", ".join(
+                dart_yazi(p) if isinstance(p, str) else self.ifade(p) for p in d.parcalar) + "])"
+        if t == "Sozluk":
+            return "tydSozluk([" + ", ".join(
+                f"{self.ifade(k)}, {self.ifade(v)}" for k, v in d.ciftler) + "])"
         if t == "Sabit":
             return {True: "true", False: "false", None: "null"}[d.deger]
         if t == "Ad":
@@ -116,6 +124,12 @@ class DartUretici:
             komut = (h.tur == "Ad" and not self.yerel_mi(h.ad) and h.ad in self.b.islevler
                      and h.ad not in self.b.program_degerleri)
             ku = self.kopru(h)
+            if h.tur == "Ad" and not self.yerel_mi(h.ad) and h.ad in self.b.turler \
+                    and h.ad not in self.b.program_degerleri:
+                # Tür kurucusu: alanlar sırayla ya da adıyla
+                arg = ", ".join(self.ifade(a) for a in d.argumanlar)
+                adli = ", ".join(f"{dart_yazi(ab.metin)}: {self.ifade(a)}" for ab, a in (d.adli or []))
+                return f"tydCagirAdli(t_{_kodla(h.ad)}, [{arg}], <String, Object?>{{{adli}}})"
             if d.adli and ku is not None and ku[1] is not None:
                 # Paket komutlarına girdiler sırayla verilir: adlı girdiler köprüdeki sıraya dizilir.
                 adli = {ab.metin: a for ab, a in d.adli}
@@ -166,13 +180,13 @@ class DartUretici:
         on = f"{i}tydSatir = {satir};"
         if t == "Atama":
             h = d.hedef
-            if h.tur == "Uye" and (self.kopruler or self.c_kopruler or self.alanlar()):
+            if h.tur == "Uye" and (self.kopruler or self.c_kopruler or self.alanlar() or self.b.turler):
                 return [on, f"{i}tydKopruAta({self.ifade(h.nesne)}, {dart_yazi(h.ad)}, "
                             f"{self.ifade(d.deger)});"]
             if h.tur != "Ad":
                 return [on, f"{i}throw TydHata('Bu değer değiştirilemiyor.');"]
             return [on, f"{i}{self.ad(h.ad)} = {self.ifade(d.deger)};"]
-        if t in ("Hesapla", "Islev", "Tema", "Stil", "Pencere", "OgeTanim"):
+        if t in ("Hesapla", "Islev", "Tema", "Stil", "Pencere", "OgeTanim", "TurTanim"):
             return []                                # üst düzeyde tanımlanır
         if t == "Yazdir":
             return [on, f"{i}tydYazdir([{', '.join(self.ifade(x) for x in d.degerler)}]);"]
@@ -211,6 +225,13 @@ class DartUretici:
         if t == "Iken":
             return ([on, f"{i}while ({self.kosul(d.kosul)}) {{"]
                     + self.govde(d.govde.deyimler, g + 1, olayda) + [f"{i}}}"])
+        if t == "Dene":
+            h = self._yeni("_h")
+            return ([on, f"{i}Object? {h};", f"{i}try {{"]
+                    + self.govde(d.govde.deyimler, g + 1, olayda)
+                    + [f"{i}}} catch (e) {{", f"{i}  {h} = e;", f"{i}}}",
+                       f"{i}if ({h} != null) {{", f"{i}  {self.ad('hata')} = tydHataMetni({h});"]
+                    + self.govde(d.hata_govde.deyimler, g + 1, olayda) + [f"{i}}}"])
         if t == "Kullan" and id(d) in self.b.kopru_dugumleri:
             k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
             if (d.takma or k.ad) in self.kopruler or (d.takma or k.ad) in self.c_kopruler:
@@ -226,17 +247,37 @@ class DartUretici:
         raise ValueError(f"Çevrilemeyen deyim: {t}")
 
     # ----------------------------------------------------------- tanımlar
-    def komut(self, d: Dugum) -> List[str]:
+    def tur_tanimi(self, d: Dugum) -> List[str]:
+        """tür Ad: → komutları üst düzey işlev (ilk girdi bu), tür bir TydTur nesnesi."""
+        out = []
+        komutlar = []
+        for k in d.komutlar:
+            islev = f"m_{_kodla(d.ad)}_{_kodla(k.ad)}"
+            out += self.komut(k, islev)
+            enaz = sum(1 for g in k.girdiler if g.varsayilan is None)
+            adlar = ", ".join(dart_yazi(g.ad) for g in k.girdiler)
+            komutlar.append(f"  {dart_yazi(k.ad)}: TydTurKomutu({enaz}, {len(k.girdiler)}, [{adlar}], "
+                            f"(bu, a) => Function.apply({islev}, [bu, ...a])),")
+        alanlar = ", ".join(dart_yazi(a.ad) for a in d.alanlar)
+        varsayilan = ", ".join(f"{dart_yazi(a.ad)}: () => {self.ifade(a.varsayilan)}"
+                               for a in d.alanlar if a.varsayilan is not None)
+        out += [f"final t_{_kodla(d.ad)} = TydTur({dart_yazi(d.ad.rsplit('.', 1)[-1])}, [{alanlar}], "
+                f"<String, Object? Function()>{{{varsayilan}}}, <String, TydTurKomutu>{{"]
+        out += komutlar + ["});", ""]
+        return out
+
+    def komut(self, d: Dugum, ad: Optional[str] = None) -> List[str]:
         globaller = set(self.b.islev_globalleri.get(id(d), []))
         zorunlu = [g for g in d.girdiler if g.varsayilan is None]
         secimli = [g for g in d.girdiler if g.varsayilan is not None]
-        parametreler = ", ".join(f"Object? v_{_kodla(g.ad)}" for g in zorunlu)
+        parametreler = ", ".join(["Object? v_bu"] * (ad is not None)
+                                 + [f"Object? v_{_kodla(g.ad)}" for g in zorunlu])
         if secimli:
             ek = ", ".join(f"Object? v_{_kodla(g.ad)} = tydYok" for g in secimli)
             parametreler = f"{parametreler}, [{ek}]" if parametreler else f"[{ek}]"
-        girdi_adlari = {g.ad for g in d.girdiler}
+        girdi_adlari = {g.ad for g in d.girdiler} | ({"bu"} if ad is not None else set())
         yereller = (_yerel_atamalar(d.govde, globaller) - girdi_adlari)
-        satirlar = [f"Object? k_{_kodla(d.ad)}({parametreler}) {{"]
+        satirlar = [f"Object? {ad or 'k_' + _kodla(d.ad)}({parametreler}) {{"]
         for g in secimli:
             satirlar.append(f"  if (identical(v_{_kodla(g.ad)}, tydYok)) "
                             f"v_{_kodla(g.ad)} = {self.ifade(g.varsayilan)};")
@@ -405,6 +446,8 @@ class DartUretici:
                 out.append(f"Object? get h_{_kodla(d.ad)} => {self.ifade(d.deger)};")
             elif d.tur == "Islev":
                 out += self.komut(d)
+            elif d.tur == "TurTanim":
+                out += self.tur_tanimi(d)
             elif d.tur == "Stil":
                 out.append(f"Map<String, Object?> s_{_kodla(d.ad)}() => "
                            f"{self.ayar_haritasi(d.ayarlar)};")
@@ -440,6 +483,8 @@ class DartUretici:
                 out.append(f"Object? get h_{_kodla(d.ad)} => {self.ifade(d.deger)};")
             elif d.tur == "Islev":
                 out += self.komut(d)
+            elif d.tur == "TurTanim":
+                out += self.tur_tanimi(d)
         out += ["", "void hazirla() {"] + self.govde(deyimler, 1) + ["}"]
         return "\n".join(out) + "\n"
 

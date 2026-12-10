@@ -82,12 +82,121 @@ String yaziya(Object? x) {
     return _g12(x);
   }
   if (x is List) {
-    return 'liste(${x.map((e) => e is String ? '"$e"' : yaziya(e)).join(', ')})';
+    return 'liste(${x.map(_icYazi).join(', ')})';
+  }
+  if (x is Map) {
+    return 'sözlük(${x.entries.map((e) => '${_icYazi(e.key)}: ${_icYazi(e.value)}').join(', ')})';
+  }
+  if (x is TydKayit) {
+    return '${x.tur.ad}(${x.tur.alanlar.map((a) => '$a: ${_icYazi(x.d[a])}').join(', ')})';
   }
   if (x is TydKomut) return 'komut ${x.ad}';
   if (x is TydYerlesik) return 'komut ${x.ad}';
   if (x is Function) return 'komut';
   return x.toString();
+}
+
+String _icYazi(Object? e) => e is String ? '"$e"' : yaziya(e);
+
+/// "Merhaba {ad}": parçalar yazıya çevrilip birleştirilir.
+String tydBicim(List<Object?> parcalar) => parcalar.map(yaziya).join();
+
+/// sözlük("Ece": 90, "Ali": 75): sıra korunur; anahtar yazı ya da sayıdır.
+Object? tydSozlukAnahtari(Object? k) {
+  if (k is String || (k is num && k is! bool)) return k;
+  throw TydHata('Sözlüğün anahtarı yazı ya da sayı olmalı; burada ${turAdi(k)} var.');
+}
+
+Map<Object?, Object?> tydSozluk(List<Object?> ogeler) {
+  final m = <Object?, Object?>{};
+  for (var i = 0; i + 1 < ogeler.length; i += 2) {
+    m[tydSozlukAnahtari(ogeler[i])] = ogeler[i + 1];
+  }
+  return m;
+}
+
+/// olmazsa bloğundaki "hata": olan yanlışın Türkçe iletisi (satır öneki olmadan).
+String tydHataMetni(Object e) {
+  if (e is TydHata) return e.mesaj;
+  if (e is StackOverflowError) return 'Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.';
+  return 'Beklenmedik bir sorun: $e';
+}
+
+// ------------------------------------------------------------------ kendi türler
+/// Türün bir komutu: `bu` nesnesi ve girdilerle çağrılır.
+class TydTurKomutu {
+  final int enAz;
+  final int enCok;
+  final List<String> adlar;
+  final Object? Function(TydKayit bu, List<Object?> arg) f;
+  TydTurKomutu(this.enAz, this.enCok, this.adlar, this.f);
+}
+
+/// `tür Ad:` ile yazılan tür: alanlar sırayla ya da adıyla verilerek kurulur.
+class TydTur {
+  final String ad;
+  final List<String> alanlar;
+  final Map<String, Object? Function()> varsayilanlar;
+  final Map<String, TydTurKomutu> komutlar;
+  TydTur(this.ad, this.alanlar, this.varsayilanlar, this.komutlar);
+
+  TydKayit kur(List<Object?> arg, Map<String, Object?> adli) {
+    if (arg.length > alanlar.length) {
+      throw TydHata('"$ad" en çok ${alanlar.length} değer alıyor, burada ${arg.length} verildi.');
+    }
+    final degerler = <String, Object?>{};
+    for (var i = 0; i < arg.length; i++) {
+      if (!identical(arg[i], tydYok)) degerler[alanlar[i]] = arg[i];
+    }
+    for (final e in adli.entries) {
+      if (!alanlar.contains(e.key)) throw TydHata('"$ad" türünde "${e.key}" diye bir alan yok.');
+      if (degerler.containsKey(e.key)) throw TydHata('"${e.key}" girdisi iki kez verildi.');
+      degerler[e.key] = e.value;
+    }
+    final k = TydKayit(this);
+    for (final a in alanlar) {
+      if (degerler.containsKey(a)) {
+        k.d[a] = degerler[a];
+      } else if (varsayilanlar.containsKey(a)) {
+        k.d[a] = varsayilanlar[a]!();
+      } else {
+        throw TydHata('"$ad" için "$a" girdisi verilmedi.');
+      }
+    }
+    return k;
+  }
+
+  @override
+  String toString() => 'tür $ad';
+}
+
+/// Kendi türünden bir nesne.
+class TydKayit extends TydNesne {
+  final TydTur tur;
+  final Map<String, Object?> d = {};
+  TydKayit(this.tur);
+
+  @override
+  String get turAdi => tur.ad;
+
+  @override
+  Object? uye(String ad) {
+    if (d.containsKey(ad)) return d[ad];
+    final k = tur.komutlar[ad];
+    if (k != null) {
+      return TydYerlesik(ad, k.enAz, k.enCok, (a) => k.f(this, a), adlar: k.adlar);
+    }
+    throw TydHata('${tur.ad} türünde "$ad" diye bir şey yok.');
+  }
+
+  @override
+  void ata(String ad, Object? deger) {
+    if (!d.containsKey(ad)) throw TydHata('${tur.ad} türünde "$ad" diye bir alan yok.');
+    d[ad] = deger;
+  }
+
+  @override
+  String toString() => yaziya(this);
 }
 
 /// Python'daki "%.12g" ile aynı biçim.
@@ -106,6 +215,20 @@ String _g12(double x) {
 }
 
 bool esit(Object? a, Object? b) {
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final e in a.entries) {
+      if (!b.containsKey(e.key) || !esit(e.value, b[e.key])) return false;
+    }
+    return true;
+  }
+  if (a is TydKayit && b is TydKayit) {
+    if (!identical(a.tur, b.tur)) return false;
+    for (final k in a.tur.alanlar) {
+      if (!esit(a.d[k], b.d[k])) return false;
+    }
+    return true;
+  }
   if (a is List && b is List) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -121,6 +244,7 @@ String turAdi(Object? x) {
   if (x is num) return 'sayı';
   if (x is String) return 'yazı';
   if (x is List) return 'liste';
+  if (x is Map) return 'sözlük';
   if (x == null) return 'yok';
   if (x is TydNesne) return x.turAdi;
   return 'komut';
@@ -151,6 +275,7 @@ int tydKez(Object? n) {
 
 Iterable<Object?> tydGez(Object? l) {
   if (l is List) return List.of(l);
+  if (l is Map) return List.of(l.keys);
   if (l is String) return l.split('');
   throw TydHata('Bir ${turAdi(l)} içinde gezilemez; liste ya da yazı olmalı.');
 }
@@ -219,6 +344,7 @@ void tydGirdiSayisi(String ad, int enAz, int? enCok, int n) {
 /// Yerleşik işlevi ya da yöntemi çağırır (derlenmiş kodda kullanıcı komutları
 /// doğrudan Dart işlevi olarak çağrılır).
 Object? tydCagir(Object? hedef, List<Object?> arg) {
+  if (hedef is TydTur) return hedef.kur(arg, const {});
   if (hedef is TydYerlesik) {
     tydGirdiSayisi(hedef.ad, hedef.enAz, hedef.enCok, arg.length);
     return hedef.f(arg);
@@ -229,6 +355,7 @@ Object? tydCagir(Object? hedef, List<Object?> arg) {
 
 /// Adlı girdilerle çağrı (hazır kitaplık komutları: tarih.oluştur(2026, 12, 3, saat: 14)).
 Object? tydCagirAdli(Object? hedef, List<Object?> arg, Map<String, Object?> adli) {
+  if (hedef is TydTur) return hedef.kur(arg, adli);
   if (adli.isEmpty) return tydCagir(hedef, arg);
   if (hedef is! TydYerlesik || hedef.adlar.isEmpty) {
     throw TydHata('Adlı girdiler burada yalnızca kendi komutlarında kullanılabilir.');
@@ -260,6 +387,36 @@ TydYerlesik _y(String ad, int enAz, int? enCok, Yerlesik f) => TydYerlesik(ad, e
 
 Object? tydUye(Object? nesne, String ad) {
   if (nesne is TydNesne) return nesne.uye(ad);
+  if (nesne is Map) {
+    switch (ad) {
+      case 'al':
+        return _y(ad, 1, 2, (a) {
+          if (nesne.containsKey(a[0])) return nesne[a[0]];
+          if (a.length > 1 && !identical(a[1], tydYok)) return a[1];
+          throw TydHata('Sözlükte ${_icYazi(a[0])} yok.');
+        });
+      case 'koy':
+        return _y(ad, 2, 2, (a) {
+          nesne[tydSozlukAnahtari(a[0])] = a[1];
+          return null;
+        });
+      case 'içerir':
+        return _y(ad, 1, 1, (a) => nesne.containsKey(a[0]));
+      case 'çıkar':
+        return _y(ad, 1, 1, (a) {
+          if (!nesne.containsKey(a[0])) {
+            throw TydHata('Sözlükte ${_icYazi(a[0])} yok; çıkarılamadı.');
+          }
+          nesne.remove(a[0]);
+          return null;
+        });
+      case 'anahtarlar':
+        return _y(ad, 0, 0, (a) => List<Object?>.of(nesne.keys));
+      case 'değerler':
+        return _y(ad, 0, 0, (a) => List<Object?>.of(nesne.values));
+    }
+    throw TydHata('sözlük türünde "$ad" diye bir şey yok.');
+  }
   if (nesne is TydKopruNesne) {
     final f = nesne.al[ad];
     if (f == null) throw TydHata('"$ad" bu köprüde yok.');
@@ -361,6 +518,7 @@ final Map<String, TydYerlesik> tydYerlesikler = {
   'uzunluk': _y('uzunluk', 1, 1, (a) {
     final x = a[0];
     if (x is List) return x.length;
+    if (x is Map) return x.length;
     if (x is String) return x.length;
     throw TydHata('${turAdi(x)} türünün uzunluğu olmaz.');
   }),
@@ -403,6 +561,7 @@ final Map<String, TydYerlesik> tydYerlesikler = {
   'mutlak': _y('mutlak', 1, 1, (a) => _sayi(a[0], 'mutlak').abs()),
   'en_büyük': _y('en_büyük', 1, null, (a) => _uc(a, (c) => c > 0)),
   'en_küçük': _y('en_küçük', 1, null, (a) => _uc(a, (c) => c < 0)),
+  'hata_ver': _y('hata_ver', 1, 1, (a) => throw TydHata(yaziya(a[0]))),
   'toplam': _y('toplam', 1, 1, (a) {
     final l = a[0];
     if (l is! List) throw TydHata('toplam bir liste bekliyor.');
@@ -545,6 +704,15 @@ class Yorumlayici {
       case 'komut':
         program[d['ad'] as String] =
             TydKomut(d['ad'] as String, d['girdiler'] as List, d['govde'] as List);
+      case 'tür':
+        program[d['ad'] as String] = turKur(d);
+      case 'dene':
+        try {
+          blok(d['govde'] as List, o);
+        } on TydHata catch (h) {
+          ata('hata', h.mesaj, o);
+          blok(d['olmazsa'] as List, o);
+        }
       case 'tema':
         tema = d;
       case 'stil':
@@ -556,6 +724,27 @@ class Yorumlayici {
       default:
         throw TydHata('Bu deyimi çalıştıramıyorum: ${d['t']}');
     }
+  }
+
+  TydTur turKur(Map d) {
+    final alanlar = [for (final a in d['alanlar'] as List) (a as Map)['ad'] as String];
+    final varsayilanlar = <String, Object? Function()>{
+      for (final a in d['alanlar'] as List)
+        if ((a as Map)['varsayilan'] != null)
+          a['ad'] as String: () => ifade(a['varsayilan'] as Map, null),
+    };
+    final komutlar = <String, TydTurKomutu>{};
+    for (final k in d['komutlar'] as List) {
+      final km = k as Map;
+      final girdiler = km['girdiler'] as List;
+      final komut = TydKomut(km['ad'] as String, girdiler, km['govde'] as List);
+      komutlar[komut.ad] = TydTurKomutu(
+          girdiler.where((g) => (g as Map)['varsayilan'] == null).length,
+          girdiler.length,
+          [for (final g in girdiler) (g as Map)['ad'] as String],
+          (bu, arg) => komutCagir(komut, arg, const {}, bu));
+    }
+    return TydTur((d['gorunen'] ?? d['ad']) as String, alanlar, varsayilanlar, komutlar);
   }
 
   /// Döngü gövdesi; `dur` gelirse true.
@@ -618,6 +807,15 @@ class Yorumlayici {
         return tydCagirAdli(hedef, arg, adli);
       case 'üye':
         return tydUye(ifade(d['nesne'] as Map, o), d['ad'] as String);
+      case 'biçimli':
+        return tydBicim([for (final p in d['parcalar'] as List) ifade(p as Map, o)]);
+      case 'sözlük':
+        return tydSozluk([
+          for (final c in d['ciftler'] as List) ...[
+            ifade((c as List)[0] as Map, o),
+            ifade(c[1] as Map, o),
+          ]
+        ]);
     }
     throw TydHata('Bu ifadeyi anlayamadım: ${d['t']}');
   }
@@ -633,15 +831,17 @@ class Yorumlayici {
     throw TydHata('"$ad" henüz bir değer almadı.');
   }
 
-  Object? komutCagir(TydKomut k, List<Object?> arg, [Map<String, Object?> adli = const {}]) {
+  Object? komutCagir(TydKomut k, List<Object?> arg,
+      [Map<String, Object?> adli = const {}, TydKayit? bu]) {
     final girdiler = k.girdiler;
     final enAz = girdiler.where((g) => g['varsayilan'] == null).length;
     if (adli.isEmpty) tydGirdiSayisi(k.ad, enAz, girdiler.length, arg.length);
     final o = Ortam();
+    if (bu != null) o.d['bu'] = bu;
     for (var i = 0; i < girdiler.length; i++) {
       final g = girdiler[i] as Map;
       final ad = g['ad'] as String;
-      if (i < arg.length) {
+      if (i < arg.length && !identical(arg[i], tydYok)) {
         o.d[ad] = arg[i];
       } else if (adli.containsKey(ad)) {
         o.d[ad] = adli[ad];

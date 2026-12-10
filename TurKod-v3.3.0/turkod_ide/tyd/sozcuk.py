@@ -15,7 +15,7 @@ AD, ANAHTAR, SAYI, YAZI, ISARET, SATIR, GIRINTI, CIKINTI, SON, HATA = (
 
 ANAHTARLAR = (
     "eğer değilse iken kez tekrarla içindeki her için dur sonraki komut ver "
-    "hesapla kullan olarak ve veya değil doğru yanlış yok yazdır pencere stil tema öğe"
+    "hesapla kullan olarak ve veya değil doğru yanlış yok yazdır pencere stil tema öğe olmazsa"
 ).split()
 ASCII_ANAHTAR = {turkce.ascii_katla(k): k for k in ANAHTARLAR if turkce.ascii_katla(k) != k}
 
@@ -25,7 +25,7 @@ ASCII_ANAHTAR = {turkce.ascii_katla(k): k for k in ANAHTARLAR if turkce.ascii_ka
 # anlam kazanırlar (bağlama bağlı sözcükler).
 GELECEK = (
     "canlandır tıklanınca sözleşme bağlantı sor beklerken "
-    "gelince olmazsa önizleme izle"
+    "gelince önizleme izle"
 ).split()
 
 _ISARETLER2 = ("<=", ">=", "<>", "==", "!=")
@@ -76,6 +76,38 @@ def _paren_kapanmamis(kaynak: str, i: int, acilis_girintisi: int) -> bool:
         girinti = sum(4 if ch == "\t" else 1 for ch in kaynak[i:j])
         return girinti <= acilis_girintisi and kaynak[j] not in ")]}"
     return False
+
+
+def _yazi_sonu(kaynak, i, n, suslu):
+    """Yazının bittiği yer. suslu: "{x.al("a")}" gibi süslü parantezin içindeki tırnaklar
+    yazıyı bitirmez ({{ ve }} süslünün kendisidir)."""
+    c = kaynak[i]
+    j, derinlik = i + 1, 0
+    while j < n and kaynak[j] not in "\r\n":
+        k = kaynak[j]
+        if k == "\\" and j + 1 < n and kaynak[j + 1] not in "\r\n":
+            j += 2
+            continue
+        if suslu and k == "{":
+            if derinlik == 0 and kaynak[j + 1:j + 2] == "{":
+                j += 2
+                continue
+            derinlik += 1
+        elif suslu and k == "}":
+            if derinlik == 0 and kaynak[j + 1:j + 2] == "}":
+                j += 2
+                continue
+            derinlik = max(0, derinlik - 1)
+        elif k in "\"'" and derinlik > 0:      # süslünün içindeki yazı
+            ic, kapandi = _yazi_sonu(kaynak, j, n, suslu=False)
+            if not kapandi:
+                return ic, False
+            j = ic
+            continue
+        elif k == c:
+            return j + 1, True
+        j += 1
+    return j, False
 
 
 def belirtecle(kaynak: str) -> Tuple[List[Belirtec], List[Teshis]]:
@@ -226,17 +258,9 @@ def belirtecle(kaynak: str) -> Tuple[List[Belirtec], List[Teshis]]:
 
         # --- yazı
         if c in "\"'":
-            j = i + 1
-            kapandi = False
-            while j < n and kaynak[j] not in "\r\n":
-                if kaynak[j] == "\\" and j + 1 < n and kaynak[j + 1] not in "\r\n":
-                    j += 2
-                    continue
-                if kaynak[j] == c:
-                    j += 1
-                    kapandi = True
-                    break
-                j += 1
+            j, kapandi = _yazi_sonu(kaynak, i, n, suslu=True)
+            if not kapandi:                       # "{" kapanmamış: süslüsüz yeniden bak
+                j, kapandi = _yazi_sonu(kaynak, i, n, suslu=False)
             metin = kaynak[i:j]
             if not kapandi:
                 tesh("TYD0005", s0, c0, len(metin))

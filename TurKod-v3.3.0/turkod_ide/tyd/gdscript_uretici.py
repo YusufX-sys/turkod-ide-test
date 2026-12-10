@@ -56,6 +56,10 @@ class GdUretici:
     def yerel_mi(self, ad):
         return any(ad in k for k in self.yereller)
 
+    def tur_mu(self, ad):
+        return (ad in self.b.turler and not self.yerel_mi(ad)
+                and ad not in self.b.program_degerleri)
+
     def komut_mu(self, ad):
         return (ad in self.b.islevler and not self.yerel_mi(ad)
                 and ad not in self.b.program_degerleri)
@@ -74,6 +78,8 @@ class GdUretici:
             return "v_" + gd_kodla(ad)
         if ad in self.b.hesaplananlar:
             return f"h_{gd_kodla(ad)}()"
+        if self.tur_mu(ad):
+            return f"t_{gd_kodla(ad)}"
         if ad in self.b.program_degerleri or any(a[0] == ad for a in self.b.alanlar):
             return "v_" + gd_kodla(ad)
         if ad in self.b.islevler:
@@ -89,6 +95,12 @@ class GdUretici:
             return _sayi(d.deger)
         if t == "Yazi":
             return gd_yazi(d.deger)
+        if t == "Bicimli":
+            return "T.bicim([" + ", ".join(
+                gd_yazi(p) if isinstance(p, str) else self.ifade(p) for p in d.parcalar) + "])"
+        if t == "Sozluk":
+            return "T.sozluk_yap([" + ", ".join(
+                f"{self.ifade(k)}, {self.ifade(v)}" for k, v in d.ciftler) + "])"
         if t == "Sabit":
             return {True: "true", False: "false", None: "null"}[d.deger]
         if t == "Ad":
@@ -132,6 +144,9 @@ class GdUretici:
                                  f"adıyla verilemiyor; girdileri sırayla yazın.")
             return (f"T.godot_cagir({self.ifade(h.nesne)}, {gd_yazi(ku[1].yabanci)}, "
                     f"[{', '.join(parcalar)}])")
+        if h.tur == "Ad" and self.tur_mu(h.ad):
+            sozluk = "{" + ", ".join(f"{gd_yazi(k)}: {self.ifade(v)}" for k, v in adli.items()) + "}"
+            return f"T.kayit_yap(t_{gd_kodla(h.ad)}, [{', '.join(konumlu)}], {sozluk})"
         if h.tur == "Ad" and self.komut_mu(h.ad):
             f = self.b.islevler[h.ad]
             parcalar = list(konumlu)
@@ -170,8 +185,10 @@ class GdUretici:
             if h.tur == "Uye":
                 return [on, f"{i}T.ata({self.ifade(h.nesne)}, {gd_yazi(h.ad)}, {self.ifade(d.deger)})"]
             return [on, f"{i}{self.ad(h.ad)} = {self.ifade(d.deger)}"]
-        if t in ("Hesapla", "Islev"):
+        if t in ("Hesapla", "Islev", "TurTanim"):
             return []
+        if t == "Dene":
+            raise ValueError("Oyunda dene/olmazsa kullanılamaz; değeri önce eğer ile denetleyin.")
         if t == "Kullan" and id(d) in self.b.kopru_dugumleri:
             k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
             ad = d.takma or k.ad
@@ -217,15 +234,37 @@ class GdUretici:
                     + self.govde(d.govde.deyimler, g + 1))
         raise ValueError(f"Oyunda kullanılamayan deyim: {t}")
 
-    def komut(self, d: Dugum) -> List[str]:
+    def tur_tanimi(self, d: Dugum):
+        """tür Ad: → alan varsayılanı işlevleri, bu'lu komut işlevleri ve _ready'de kurulan tanım."""
+        tk = gd_kodla(d.ad)
+        islevler, varsayilanlar, komutlar = [], [], []
+        for a in d.alanlar:
+            if a.varsayilan is None:
+                varsayilanlar.append("null")
+            else:
+                f = f"td_{tk}_{gd_kodla(a.ad)}"
+                islevler += [f"func {f}():", f"\treturn {self.ifade(a.varsayilan)}", ""]
+                varsayilanlar.append(f'Callable(self, "{f}")')
+        for k in d.komutlar:
+            f = f"m_{tk}_{gd_kodla(k.ad)}"
+            islevler += self.komut(k, ad=f, bu=True)
+            adlar = ", ".join(gd_yazi(g.ad) for g in k.girdiler)
+            komutlar.append(f'{gd_yazi(k.ad)}: [Callable(self, "{f}"), [{adlar}]]')
+        alanlar = ", ".join(gd_yazi(a.ad) for a in d.alanlar)
+        gorunen = gd_yazi(d.ad.rsplit(".", 1)[-1])   # kitaplıktan gelen tür: "okul.Öğrenci" → "Öğrenci"
+        kur = (f"\tt_{tk} = T.tur_tanim({gorunen},[{alanlar}], [{', '.join(varsayilanlar)}], "
+               f"{{{', '.join(komutlar)}}})")
+        return islevler, kur
+
+    def komut(self, d: Dugum, ad=None, bu=False) -> List[str]:
         globaller = set(self.b.islev_globalleri.get(id(d), []))
-        parametreler = []
+        parametreler = ["v_bu"] if bu else []
         for g in d.girdiler:
             p = f"v_{gd_kodla(g.ad)}"
             parametreler.append(p if g.varsayilan is None else f"{p} = {YOK}")
-        girdi_adlari = {g.ad for g in d.girdiler}
+        girdi_adlari = {g.ad for g in d.girdiler} | ({"bu"} if bu else set())
         yereller = _yerel_atamalar(d.govde, globaller) - girdi_adlari
-        satirlar = [f"func k_{gd_kodla(d.ad)}({', '.join(parametreler)}):"]
+        satirlar = [f"func {ad or 'k_' + gd_kodla(d.ad)}({', '.join(parametreler)}):"]
         for g in d.girdiler:
             if g.varsayilan is not None:
                 p = f"v_{gd_kodla(g.ad)}"
@@ -249,13 +288,22 @@ class GdUretici:
                        | set(self.kopruler))
         for ad in adlar:
             out.append(f"var v_{gd_kodla(ad)} = null")
+        turler = [d for d in self.agac.deyimler if d.tur == "TurTanim"]
+        for d in turler:
+            out.append(f"var t_{gd_kodla(d.ad)} = null")
         out.append("")
+        kurulumlar = []
         for d in self.agac.deyimler:
             if d.tur == "Hesapla":
                 out += [f"func h_{gd_kodla(d.ad)}():", f"\treturn {self.ifade(d.deger)}", ""]
             elif d.tur == "Islev":
                 out += self.komut(d)
+            elif d.tur == "TurTanim":
+                islevler, kur = self.tur_tanimi(d)
+                out += islevler
+                kurulumlar.append(kur)
         out += ["func _ready():", "\tT.kok = self", f"\tT.dizin = {gd_yazi(self.dizin)}"]
+        out += kurulumlar
         out += self.govde(self.agac.deyimler, 1)
         out.append("")
         if "her_kare" in self.b.islevler:

@@ -120,6 +120,7 @@ class _Birlestirici:
             islev_globalleri={kimlik(k): list(v) for k, v in bilgi.islev_globalleri.items()},
             stiller={a: esle(d) for a, d in bilgi.stiller.items()},
             ogeler={a: esle(d) for a, d in bilgi.ogeler.items()},
+            turler={a: esle(d) for a, d in bilgi.turler.items()},
             pencereler=[esle(d) for d in bilgi.pencereler],
             moduller=[], kopruler=list(bilgi.kopruler), alanlar=list(bilgi.alanlar),
             kopru_dugumleri={kimlik(k): v for k, v in bilgi.kopru_dugumleri.items()})
@@ -163,6 +164,7 @@ class _Birlestirici:
         """Kitaplığın en üst düzey adlarını `takma.ad` yapar ve programın bilgisine ekler."""
         self.agaclar.append(k_agac)
         ust = (set(k_bilgi.islevler) | set(k_bilgi.program_degerleri) | set(k_bilgi.hesaplananlar)
+               | set(getattr(k_bilgi, "turler", {}))
                | {m[0] for m in k_bilgi.moduller} | set(k_bilgi.ogeler) | set(k_bilgi.stiller)
                | {a for a, _d in k_bilgi.alanlar})
         on = takma + "."
@@ -196,6 +198,15 @@ class _Birlestirici:
             elif d.tur == "Hesapla":
                 cevir(d.deger, set())
                 d.alan = dict(d.alan, ad=on + d.ad)
+            elif d.tur == "TurTanim":
+                for a in d.alanlar:
+                    if a.varsayilan is not None:
+                        cevir(a.varsayilan, set())
+                for k in d.komutlar:
+                    globaller = set(k_bilgi.islev_globalleri.get(id(k), []))
+                    cevir(k.govde, _yereller(k, globaller) | {"bu"})
+                    yeni.islev_globalleri[id(k)] = [on + a if a in ust else a for a in globaller]
+                d.alan = dict(d.alan, ad=on + d.ad)
             elif d.tur == "OgeTanim":
                 cevir(d.govde, {g.ad for g in d.girdiler})
                 for g in d.girdiler:
@@ -218,6 +229,8 @@ class _Birlestirici:
             yeni.islevler[on + ad] = k_bilgi.islevler[ad]
         for ad in k_bilgi.hesaplananlar:
             yeni.hesaplananlar[on + ad] = k_bilgi.hesaplananlar[ad]
+        for ad in getattr(k_bilgi, "turler", {}):
+            yeni.turler[on + ad] = k_bilgi.turler[ad]
         yeni.program_degerleri |= {on + a for a in k_bilgi.program_degerleri}
         for ad in k_bilgi.ogeler:
             yeni.ogeler[on + ad] = k_bilgi.ogeler[ad]

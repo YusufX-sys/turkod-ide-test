@@ -72,6 +72,8 @@ class JsUretici:
             return "v_" + _kodla(ad)
         if ad in self.b.islevler:
             return "k_" + _kodla(ad)
+        if ad in self.b.turler:
+            return "t_" + _kodla(ad)
         if ad in YERLESIKLER:
             return f"T.yerlesikler[{js_yazi(ad)}]"
         return "v_" + _kodla(ad)
@@ -83,6 +85,12 @@ class JsUretici:
             return _sayi(d.deger)
         if t == "Yazi":
             return js_yazi(d.deger)
+        if t == "Bicimli":
+            return "T.bicim([" + ", ".join(
+                js_yazi(p) if isinstance(p, str) else self.ifade(p) for p in d.parcalar) + "])"
+        if t == "Sozluk":
+            return "T.sozluk([" + ", ".join(
+                f"{self.ifade(k)}, {self.ifade(v)}" for k, v in d.ciftler) + "])"
         if t == "Sabit":
             return {True: "true", False: "false", None: "null"}[d.deger]
         if t == "Ad":
@@ -98,6 +106,12 @@ class JsUretici:
             return f"T.islem({js_yazi(d.op)}, {self.ifade(d.sol)}, {self.ifade(d.sag)})"
         if t == "Cagri":
             h = d.hedef
+            if h.tur == "Ad" and not self.yerel_mi(h.ad) and h.ad in self.b.turler \
+                    and h.ad not in self.b.program_degerleri:
+                # Tür kurucusu: alanlar sırayla ya da adıyla.
+                arg = ", ".join(self.ifade(a) for a in d.argumanlar)
+                adli = ", ".join(f"{js_yazi(ab.metin)}: {self.ifade(a)}" for ab, a in (d.adli or []))
+                return f"T.kur(t_{_kodla(h.ad)}, [{arg}], {{{adli}}})"
             komut = (h.tur == "Ad" and not self.yerel_mi(h.ad) and h.ad in self.b.islevler
                      and h.ad not in self.b.program_degerleri)
             ku = self.kopru(h)
@@ -152,8 +166,13 @@ class JsUretici:
             if h.tur != "Ad":
                 return [f"{i}throw new T.TydHata(\"Bu değer değiştirilemiyor.\");"]
             return [f"{i}{self.ad(h.ad)} = {self.ifade(d.deger)};"]
-        if t in ("Hesapla", "Islev"):
+        if t in ("Hesapla", "Islev", "TurTanim"):
             return []
+        if t == "Dene":
+            h = self._yeni("_h")
+            return ([f"{i}try {{"] + self.govde(d.govde.deyimler, g + 1)
+                    + [f"{i}}} catch ({h}) {{", f"{i}  {self.ad('hata')} = T.hataMetni({h});"]
+                    + self.govde(d.hata_govde.deyimler, g + 1) + [f"{i}}}"])
         if t == "Kullan" and id(d) in self.b.kopru_dugumleri:
             k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
             if (d.takma or k.ad) in self.kopruler:
@@ -197,16 +216,23 @@ class JsUretici:
         raise ValueError(f"Çevrilemeyen deyim: {t}")
 
     # ----------------------------------------------------------- tanımlar
-    def komut(self, d: Dugum) -> List[str]:
+    def komut(self, d: Dugum, tur=None) -> List[str]:
         globaller = set(self.b.islev_globalleri.get(id(d), []))
         zorunlu = [g for g in d.girdiler if g.varsayilan is None]
         parametreler = ", ".join(
             f"v_{_kodla(g.ad)}" + ("" if g.varsayilan is None else " = T.YOK") for g in d.girdiler)
         girdi_adlari = {g.ad for g in d.girdiler}
+        ad = f"k_{_kodla(d.ad)}"
+        sayi = "arguments.length"
+        if tur is not None:                    # türün komutu: nesne gizli ilk girdi (bu)
+            girdi_adlari.add("bu")
+            parametreler = "v_bu" + (", " + parametreler if parametreler else "")
+            ad = f"m_{_kodla(tur)}__{_kodla(d.ad)}"
+            sayi = "arguments.length - 1"
         yereller = _yerel_atamalar(d.govde, globaller) - girdi_adlari
-        satirlar = [f"function k_{_kodla(d.ad)}({parametreler}) {{",
+        satirlar = [f"function {ad}({parametreler}) {{",
                     f"  T.girdiSayisi({js_yazi(d.ad)}, {len(zorunlu)}, {len(d.girdiler)}, "
-                    f"arguments.length);"]
+                    f"{sayi});"]
         for g in d.girdiler:
             v = f"v_{_kodla(g.ad)}"
             if g.varsayilan is not None:
@@ -220,6 +246,21 @@ class JsUretici:
         satirlar += self.govde(d.govde.deyimler, 1)
         self.yereller.pop()
         satirlar += ["  return null;", "}", ""]
+        return satirlar
+
+    def tur_tanimi(self, d: Dugum) -> List[str]:
+        """tür Ad: → komutları m_ işlevleri, tanımı t_ (T.tur: alanlar + varsayılanlar + komutlar)."""
+        satirlar = []
+        for k in d.komutlar:
+            satirlar += self.komut(k, tur=d.ad)
+        alanlar = ", ".join(
+            f"[{js_yazi(a.ad)}, " + ("null" if a.varsayilan is None
+                                    else f"() => {self.ifade(a.varsayilan)}") + "]"
+            for a in d.alanlar)
+        komutlar = ", ".join(f"{js_yazi(k.ad)}: m_{_kodla(d.ad)}__{_kodla(k.ad)}" for k in d.komutlar)
+        satirlar.append(f"const t_{_kodla(d.ad)} = T.tur({js_yazi(d.ad.rsplit('.', 1)[-1])}, "
+                        f"[{alanlar}], {{{komutlar}}});")
+        satirlar.append("")
         return satirlar
 
     def uret(self, disariya) -> str:
@@ -241,6 +282,9 @@ class JsUretici:
                 out.append(f"function h_{_kodla(d.ad)}() {{ return {self.ifade(d.deger)}; }}")
             elif d.tur == "Islev":
                 out += self.komut(d)
+        for d in deyimler:
+            if d.tur == "TurTanim":
+                out += self.tur_tanimi(d)
         out += ["", "// Kitaplığın en üstündeki değerler"]
         out += self.govde(deyimler, 0)
         out.append("")
@@ -253,8 +297,11 @@ class JsUretici:
                 out.append(f"function d_{_kodla(ad)}(...a) {{ return k_{_kodla(ad)}(...T.adliGirdiler("
                            f"{js_yazi(ad)}, a, {json.dumps(adlar, ensure_ascii=False)}, {zorunlu})); }}")
         aktar, varsayilan = [], []
+        for ad, _adlar in disariya:
+            if ad in self.b.turler and ad not in self.b.islevler:
+                out.append(f"function d_{_kodla(ad)}(...a) {{ return T.kurDisari(t_{_kodla(ad)}, a); }}")
         for ad, adlar in disariya:
-            if ad in self.b.islevler:
+            if ad in self.b.islevler or ad in self.b.turler:
                 ic = "d_" + _kodla(ad)
                 varsayilan += [f"  {js_yazi(a)}: {ic}," for a in adlar]
             elif ad in self.b.hesaplananlar:

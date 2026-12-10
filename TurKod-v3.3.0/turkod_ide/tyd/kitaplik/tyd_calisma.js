@@ -53,12 +53,23 @@ export function yaziya(x) {
     return g12(x);
   }
   if (Array.isArray(x)) {
-    return "liste(" + x.map((e) => (typeof e === "string" ? `"${e}"` : yaziya(e))).join(", ") + ")";
+    return "liste(" + x.map(icYazi).join(", ") + ")";
+  }
+  if (x instanceof Map) {
+    return "sözlük(" + [...x.entries()].map(([k, v]) => `${icYazi(k)}: ${icYazi(v)}`).join(", ") + ")";
+  }
+  if (x instanceof TydKayit) {
+    return x.tur.ad + "(" + x.tur.alanlar.map(([a]) => `${a}: ${icYazi(x.d.get(a))}`).join(", ") + ")";
   }
   if (x instanceof Yerlesik) return `komut ${x.ad}`;
   if (typeof x === "function") return "komut";
   return String(x);
 }
+
+const icYazi = (e) => (typeof e === "string" ? `"${e}"` : yaziya(e));
+
+/** "Merhaba {ad}": parçalar yazıya çevrilip birleştirilir. */
+export const bicim = (parcalar) => parcalar.map(yaziya).join("");
 
 export function esit(a, b) {
   if (a instanceof KopruNesne) a = a.n;
@@ -66,7 +77,96 @@ export function esit(a, b) {
   if (Array.isArray(a) && Array.isArray(b)) {
     return a.length === b.length && a.every((e, i) => esit(e, b[i]));
   }
+  if (a instanceof Map && b instanceof Map) {
+    if (a.size !== b.size) return false;
+    for (const [k, v] of a) {
+      if (!b.has(k) || !esit(v, b.get(k))) return false;
+    }
+    return true;
+  }
+  if (a instanceof TydKayit && b instanceof TydKayit) {
+    return a.tur === b.tur && a.tur.alanlar.every(([k]) => esit(a.d.get(k), b.d.get(k)));
+  }
   return a === b;
+}
+
+// ------------------------------------------------------------------ sözlük
+function anahtarDenetle(k) {
+  if (typeof k !== "string" && typeof k !== "number") {
+    throw new TydHata(`Sözlüğün anahtarı yazı ya da sayı olmalı; burada ${turAdi(k)} var.`);
+  }
+  return k;
+}
+
+/** sözlük("Ece": 90, "Ali": 75): [anahtar, değer, anahtar, değer ...] → Map (sıra korunur). */
+export function sozluk(ogeler) {
+  const s = new Map();
+  for (let i = 0; i < ogeler.length; i += 2) s.set(anahtarDenetle(ogeler[i]), ogeler[i + 1]);
+  return s;
+}
+
+// ------------------------------------------------------------------ kendi türler
+/** tür Ad: → tanım. alanlar: [[ad, varsayılan işlevi ya da null]], komutlar: {ad: (bu, ...) => ...}. */
+export class TydTur {
+  constructor(ad, alanlar, komutlar) {
+    Object.assign(this, { ad, alanlar, komutlar });
+  }
+
+  toString() {
+    return `tür ${this.ad}`;
+  }
+}
+
+/** Türden kurulan nesne: alanlar sıralı bir Map'te. */
+export class TydKayit {
+  constructor(tur, d) {
+    Object.assign(this, { tur, d });
+  }
+
+  toString() {
+    return yaziya(this);
+  }
+}
+
+export const tur = (ad, alanlar, komutlar) => new TydTur(ad, alanlar, komutlar);
+
+/** Tür kurucusu: alanlar sırayla (arg) ya da adıyla (adli) verilir. */
+export function kur(t, arg, adli = {}) {
+  const adlar = t.alanlar.map(([a]) => a);
+  if (arg.length > adlar.length) {
+    throw new TydHata(`"${t.ad}" en çok ${adlar.length} değer alıyor, burada ${arg.length} verildi.`);
+  }
+  const degerler = new Map(arg.map((v, i) => [adlar[i], v]));
+  for (const [a, v] of Object.entries(adli)) {
+    if (!adlar.includes(a)) throw new TydHata(`"${t.ad}" türünde "${a}" diye bir alan yok.`);
+    if (degerler.has(a)) throw new TydHata(`"${a}" girdisi iki kez verildi.`);
+    degerler.set(a, v);
+  }
+  const d = new Map();
+  for (const [a, varsayilan] of t.alanlar) {
+    if (degerler.has(a)) d.set(a, degerler.get(a));
+    else if (varsayilan !== null) d.set(a, varsayilan());
+    else throw new TydHata(`"${t.ad}" için "${a}" girdisi verilmedi.`);
+  }
+  return new TydKayit(t, d);
+}
+
+/** Paketten çağrı: k.Öğrenci("Ece", 90) ya da k.Öğrenci("Ece", { puan: 90 }). */
+export function kurDisari(t, a) {
+  const son = a.length ? a[a.length - 1] : undefined;
+  if (son !== null && typeof son === "object" && Object.getPrototypeOf(son) === Object.prototype) {
+    return kur(t, a.slice(0, -1), son);
+  }
+  return kur(t, a);
+}
+
+/** olmazsa bloğundaki "hata": olan yanlışın Türkçe iletisi. */
+export function hataMetni(h) {
+  if (h instanceof RangeError && /call stack/i.test(h.message)) {
+    return "Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.";
+  }
+  if (h instanceof Error) return h.message || h.name;
+  return yaziya(h);
 }
 
 export function turAdi(x) {
@@ -74,6 +174,8 @@ export function turAdi(x) {
   if (typeof x === "number") return "sayı";
   if (typeof x === "string") return "yazı";
   if (Array.isArray(x)) return "liste";
+  if (x instanceof Map) return "sözlük";
+  if (x instanceof TydKayit) return x.tur.ad;
   if (x === null || x === undefined) return "yok";
   return "komut";
 }
@@ -103,6 +205,7 @@ export function kez(n) {
 
 export function gez(l) {
   if (Array.isArray(l)) return [...l];
+  if (l instanceof Map) return [...l.keys()];
   if (typeof l === "string") return [...l];
   throw new TydHata(`Bir ${turAdi(l)} içinde gezilemez; liste ya da yazı olmalı.`);
 }
@@ -214,6 +317,7 @@ export function cagir(hedef, arg) {
     return hedef.f(arg);
   }
   if (typeof hedef === "function") return hedef(...arg);
+  if (hedef instanceof TydTur) return kur(hedef, arg);
   throw new TydHata("Bu bir komut değil; çağrılamaz.");
 }
 
@@ -281,6 +385,11 @@ function kopruUye(nesne, ad) {
 
 /** nesne.ad = deger (köprü özelliği). */
 export function ata(nesne, ad, deger) {
+  if (nesne instanceof TydKayit) {
+    if (!nesne.d.has(ad)) throw new TydHata(`${nesne.tur.ad} türünde "${ad}" diye bir alan yok.`);
+    nesne.d.set(ad, deger);
+    return;
+  }
   if (!(nesne instanceof KopruNesne)) throw new TydHata("Bu değer değiştirilemiyor.");
   const u = nesne.uyeler[ad];
   const yol = (u ? u[0] : ad).split(".");
@@ -290,6 +399,37 @@ export function ata(nesne, ad, deger) {
 
 export function uye(nesne, ad) {
   if (nesne instanceof KopruNesne) return kopruUye(nesne, ad);
+  if (nesne instanceof TydKayit) {
+    if (nesne.d.has(ad)) return nesne.d.get(ad);
+    const k = nesne.tur.komutlar[ad];
+    if (k) return (...a) => k(nesne, ...a);
+    throw new TydHata(`${nesne.tur.ad} türünde "${ad}" diye bir şey yok.`);
+  }
+  if (nesne instanceof Map) {
+    switch (ad) {
+      case "al":
+        return y(ad, 1, 2, (a) => {
+          if (nesne.has(a[0])) return nesne.get(a[0]);
+          if (a.length > 1) return a[1];
+          throw new TydHata(`Sözlükte ${icYazi(a[0])} yok.`);
+        });
+      case "koy":
+        return y(ad, 2, 2, (a) => { nesne.set(anahtarDenetle(a[0]), a[1]); return null; });
+      case "içerir":
+        return y(ad, 1, 1, (a) => nesne.has(a[0]));
+      case "çıkar":
+        return y(ad, 1, 1, (a) => {
+          if (!nesne.has(a[0])) throw new TydHata(`Sözlükte ${icYazi(a[0])} yok; çıkarılamadı.`);
+          nesne.delete(a[0]);
+          return null;
+        });
+      case "anahtarlar":
+        return y(ad, 0, 0, () => [...nesne.keys()]);
+      case "değerler":
+        return y(ad, 0, 0, () => [...nesne.values()]);
+    }
+    throw new TydHata(`sözlük türünde "${ad}" diye bir şey yok.`);
+  }
   if (Array.isArray(nesne)) {
     switch (ad) {
       case "ekle":
@@ -375,6 +515,7 @@ export const yerlesikler = {
   "uzunluk": y("uzunluk", 1, 1, (a) => {
     const x = a[0];
     if (Array.isArray(x)) return x.length;
+    if (x instanceof Map) return x.size;
     if (typeof x === "string") return [...x].length;
     throw new TydHata(`${turAdi(x)} türünün uzunluğu olmaz.`);
   }),
@@ -421,5 +562,8 @@ export const yerlesikler = {
     const l = a[0];
     if (!Array.isArray(l)) throw new TydHata("toplam bir liste bekliyor.");
     return l.reduce((t, x) => t + sayi(x, "toplam"), 0);
+  }),
+  "hata_ver": y("hata_ver", 1, 1, (a) => {
+    throw new TydHata(yaziya(a[0]));
   }),
 };

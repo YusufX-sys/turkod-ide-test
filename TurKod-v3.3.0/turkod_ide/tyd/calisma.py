@@ -31,9 +31,159 @@ def _tyd_yazi(x):
             return str(int(x))
         return "%.12g" % x
     if isinstance(x, list):
-        return "liste(" + ", ".join(
-            '"%s"' % e if isinstance(e, str) else _tyd_yazi(e) for e in x) + ")"
+        return "liste(" + ", ".join(_ic_yazi(e) for e in x) + ")"
+    if isinstance(x, dict):
+        return "sözlük(" + ", ".join(f"{_ic_yazi(k)}: {_ic_yazi(v)}" for k, v in x.items()) + ")"
+    if isinstance(x, _TydTur):
+        return x._tyd_yazi()
     return str(x)
+
+
+def _ic_yazi(e):
+    return '"%s"' % e if isinstance(e, str) else _tyd_yazi(e)
+
+
+class _TydAdAlani:
+    """Komutun içinden program değerine yazmak için: _tyd_ns(globals()).puan = 5
+    (`global` satırı gerekmez; döngü değişkeni de olabilir: for _tyd_ns(globals()).x in ...)."""
+    __slots__ = ("_g",)
+
+    def __init__(self, g):
+        object.__setattr__(self, "_g", g)
+
+    def __setattr__(self, ad, deger):
+        self._g[ad] = deger
+
+
+def _tyd_ns(g):
+    return _TydAdAlani(g)
+
+
+def _tyd_bicim(*parcalar):
+    """"Merhaba {ad}": parçalar yazıya çevrilip birleştirilir."""
+    return "".join(_tyd_yazi(p) for p in parcalar)
+
+
+class _TydHata(Exception):
+    """hata_ver(...) ile programın verdiği hata."""
+
+
+def _tyd_hata_ver(ileti):
+    raise _TydHata(_tyd_yazi(ileti))
+
+
+def _tyd_hata_metni(h):
+    """olmazsa bloğundaki "hata": olan yanlışın Türkçe iletisi."""
+    if isinstance(h, RecursionError):
+        return "Komutlar birbirini durmadan çağırıyor; bir yerde durmalı."
+    if isinstance(h, ZeroDivisionError):
+        return "Sıfıra bölünemez."
+    metin = str(h)
+    if isinstance(h, KeyError) and h.args:
+        metin = str(h.args[0])
+    return metin or type(h).__name__
+
+
+def _tyd_sozluk(*ogeler):
+    s = {}
+    for i in range(0, len(ogeler), 2):
+        k = ogeler[i]
+        if not isinstance(k, (str, int, float)) or isinstance(k, bool):
+            raise TypeError(f"Sözlüğün anahtarı yazı ya da sayı olmalı; burada {_tyd_tur_adi(k)} var.")
+        s[k] = ogeler[i + 1]
+    return s
+
+
+def _sozluk_al(s):
+    _yok = object()
+
+    def al(anahtar, varsayilan=_yok):
+        if anahtar in s:
+            return s[anahtar]
+        if varsayilan is not _yok:
+            return varsayilan
+        raise KeyError(f"Sözlükte {_ic_yazi(anahtar)} yok.")
+    return al
+
+
+def _sozluk_koy(s):
+    def koy(anahtar, deger):
+        if not isinstance(anahtar, (str, int, float)) or isinstance(anahtar, bool):
+            raise TypeError(f"Sözlüğün anahtarı yazı ya da sayı olmalı; burada {_tyd_tur_adi(anahtar)} var.")
+        s[anahtar] = deger
+    return koy
+
+
+def _sozluk_cikar(s):
+    def cikar(anahtar):
+        if anahtar not in s:
+            raise KeyError(f"Sözlükte {_ic_yazi(anahtar)} yok; çıkarılamadı.")
+        del s[anahtar]
+    return cikar
+
+
+_SOZLUK = {
+    "al": _sozluk_al, "koy": _sozluk_koy, "çıkar": _sozluk_cikar,
+    "içerir": lambda s: (lambda anahtar: anahtar in s),
+    "anahtarlar": lambda s: (lambda: list(s.keys())),
+    "değerler": lambda s: (lambda: list(s.values())),
+}
+
+
+class _TydAlanTanimi:
+    """tür içindeki alan: varsayılanı her nesne için yeniden hesaplanır (None: zorunlu)."""
+    __slots__ = ("varsayilan",)
+
+    def __init__(self, varsayilan):
+        self.varsayilan = varsayilan
+
+
+class _TydTur:
+    """TYD'de `tür Ad:` ile yazılan türlerin tabanı: alanlar sırayla ya da adıyla verilir."""
+    _tyd_alanlar = ()
+
+    def __init_subclass__(cls, **kw):
+        super().__init_subclass__(**kw)
+        cls._tyd_alanlar = tuple((a, v.varsayilan) for a, v in cls.__dict__.items()
+                                 if isinstance(v, _TydAlanTanimi))
+
+    def __init__(self, *girdiler, **adli):
+        tur = type(self).__name__
+        adlar = [a for a, _v in self._tyd_alanlar]
+        if len(girdiler) > len(adlar):
+            raise TypeError(f"\"{tur}\" en çok {len(adlar)} değer alıyor, burada {len(girdiler)} verildi.")
+        degerler = dict(zip(adlar, girdiler))
+        for a, v in adli.items():
+            a = a[:-1] if a.endswith("_") and a[:-1] in adlar else a
+            if a not in adlar:
+                raise TypeError(f"\"{tur}\" türünde \"{a}\" diye bir alan yok.")
+            if a in degerler:
+                raise TypeError(f"\"{a}\" girdisi iki kez verildi.")
+            degerler[a] = v
+        for a, varsayilan in self._tyd_alanlar:
+            if a in degerler:
+                object.__setattr__(self, a, degerler[a])
+            elif varsayilan is not None:
+                object.__setattr__(self, a, varsayilan())
+            else:
+                raise TypeError(f"\"{tur}\" için \"{a}\" girdisi verilmedi.")
+
+    def __setattr__(self, ad, deger):
+        if not any(a == ad for a, _v in self._tyd_alanlar):
+            raise AttributeError(f"{type(self).__name__} türünde \"{ad}\" diye bir alan yok.")
+        object.__setattr__(self, ad, deger)
+
+    def __eq__(self, diger):
+        return type(self) is type(diger) and all(
+            getattr(self, a) == getattr(diger, a) for a, _v in self._tyd_alanlar)
+
+    __hash__ = object.__hash__
+
+    def _tyd_yazi(self):
+        return type(self).__name__ + "(" + ", ".join(
+            f"{a}: {_ic_yazi(getattr(self, a))}" for a, _v in self._tyd_alanlar) + ")"
+
+    __str__ = __repr__ = _tyd_yazi
 
 
 def _tyd_yazdir(*degerler):
@@ -71,6 +221,8 @@ def _tyd_kez(n):
 def _tyd_gez(x):
     if isinstance(x, (int, float)) and not isinstance(x, bool):
         raise TypeError("Bir sayının içinde gezilemez; liste ya da yazı olmalı.")
+    if isinstance(x, dict):
+        return list(x.keys())
     return x
 
 
@@ -202,6 +354,15 @@ def _python_oge(nesne):
 
 
 def _tyd_uye(nesne, ad):
+    if isinstance(nesne, dict):
+        if ad in _SOZLUK:
+            return _SOZLUK[ad](nesne)
+        raise AttributeError(f"sözlük türünde \"{ad}\" diye bir şey yok.")
+    if isinstance(nesne, _TydTur):
+        try:
+            return getattr(nesne, ad)
+        except AttributeError:
+            raise AttributeError(f"{type(nesne).__name__} türünde \"{ad}\" diye bir şey yok.") from None
     tablo = _LISTE if isinstance(nesne, list) else _YAZI if isinstance(nesne, str) else None
     if tablo is not None:
         if ad in tablo:
@@ -913,6 +1074,8 @@ def _tyd_tur_adi(x):
         return "yazı"
     if isinstance(x, list):
         return "liste"
+    if isinstance(x, dict):
+        return "sözlük"
     return "yok" if x is None else type(x).__name__
 
 
@@ -1436,5 +1599,5 @@ def _tyd_arayuz_baslat(ekran, oynatici, dizin):
 
 
 for _ad, _deger in list(globals().items()):
-    if _ad.startswith("_tyd_"):
+    if _ad.startswith("_tyd_") or _ad in ("_TydTur", "_TydAlanTanimi"):
         setattr(builtins, _ad, _deger)

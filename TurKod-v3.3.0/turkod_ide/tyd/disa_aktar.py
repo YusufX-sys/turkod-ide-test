@@ -49,7 +49,7 @@ _DEYIM_ADLARI = {
     "Yazdir": "yazdır", "IfadeDeyim": "komut çağrısı", "Eger": "eğer", "Tekrar": "tekrarla",
     "Her": "her ... için", "Iken": "iken", "Dondur": "döndür", "Dur": "dur",
     "Sonraki": "sonraki", "Pencere": "pencere", "Tema": "tema", "Stil": "stil",
-    "OgeTanim": "öğe", "Atama": "bir öğeye atama",
+    "OgeTanim": "öğe", "Atama": "bir öğeye atama", "TurTanim": "tür", "Dene": "dene / olmazsa",
 }
 
 _DART_AYRILMIS = set("""abstract as assert async await base break case catch class const continue
@@ -143,8 +143,9 @@ def kitapligi_hazirla(yol: str, dil: str):
             uyeler.setdefault(d.ad, Uye(d.ad, "hesapla", aciklama=_belge(d, satirlar)))
         elif t == "Atama" and d.hedef.tur == "Ad":
             uyeler.setdefault(d.hedef.ad, Uye(d.hedef.ad, "değer", aciklama=_belge(d, satirlar)))
-        elif t == "Kullan":
-            pass                    # Python: modül; JavaScript/Dart: birleştirilir (aşağıda)
+        elif t in ("Kullan", "TurTanim"):
+            pass                    # kullan: Python'da modül, JavaScript/Dart'ta birleştirilir;
+                                    # tür: kitaplığın içinde kullanılır (komutlar nesne döndürebilir)
         elif t == "KullanAlan":
             if d.alan_adi in ALAN.OYUN_ALANLARI:
                 raise DisaAktarHatasi(f"{satir}. satır: oyunlar kitaplık olarak dışa aktarılamaz.")

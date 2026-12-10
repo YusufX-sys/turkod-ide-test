@@ -36,8 +36,12 @@ static func tur_adi(x) -> String:
 		return "yazı"
 	if x is Array:
 		return "liste"
+	if x is Dictionary:
+		return "sözlük"
 	if x == null:
 		return "yok"
+	if x is Object and x.has_method("tyd_tur_adi"):
+		return x.tyd_tur_adi()
 	return "nesne"
 
 
@@ -72,9 +76,27 @@ static func yazi(x) -> String:
 		for e in x:
 			p.append("\"%s\"" % e if e is String else yazi(e))
 		return "liste(" + ", ".join(p) + ")"
+	if x is Dictionary:
+		var p := PackedStringArray()
+		for k in x:
+			p.append(ic_yazi(k) + ": " + ic_yazi(x[k]))
+		return "sözlük(" + ", ".join(p) + ")"
 	if x is Object and x.has_method("tyd_yazi"):
 		return x.tyd_yazi()
 	return str(x)
+
+
+# Liste, sözlük ve kendi türlerin içindeki değer: yazılar tırnakla gösterilir.
+static func ic_yazi(e) -> String:
+	return "\"%s\"" % e if e is String else yazi(e)
+
+
+# "Merhaba {ad}": parçalar yazıya çevrilip birleştirilir.
+static func bicim(parcalar: Array) -> String:
+	var p := PackedStringArray()
+	for x in parcalar:
+		p.append(yazi(x))
+	return "".join(p)
 
 
 static func yazdir(degerler: Array) -> void:
@@ -94,6 +116,15 @@ static func esit(a, b) -> bool:
 			if not esit(a[i], b[i]):
 				return false
 		return true
+	if a is Dictionary and b is Dictionary:
+		if a.size() != b.size():
+			return false
+		for k in a:
+			if not b.has(k) or not esit(a[k], b[k]):
+				return false
+		return true
+	if a is Object and b is Object and a.has_method("tyd_esit"):
+		return a.tyd_esit(b)
 	if sayi_mi(a) and sayi_mi(b):
 		return a == b
 	if typeof(a) != typeof(b):
@@ -135,6 +166,8 @@ static func kez(n) -> int:
 static func gez(x) -> Array:
 	if x is Array:
 		return x.duplicate()
+	if x is Dictionary:
+		return x.keys()
 	if x is String:
 		var l := []
 		for c in x:
@@ -241,6 +274,8 @@ static func _uc(args: Array, buyuk_mu: bool):
 static func yer_cagir(ad: String, a: Array):
 	match ad:
 		"uzunluk":
+			if a[0] is Dictionary:
+				return a[0].size()
 			if a[0] is Array or a[0] is String:
 				return a[0].size() if a[0] is Array else a[0].length()
 			hata("%s türünün uzunluğu olmaz." % tur_adi(a[0]))
@@ -288,13 +323,18 @@ static func yer_cagir(ad: String, a: Array):
 			for x in a[0]:
 				t += _sayi(x, ad) if x is float else int(_sayi(x, ad))
 			return t
+		"hata_ver":
+			hata(yazi(a[0]))
+			return null
 	hata("\"%s\" diye bir komut yok." % ad)
 	return null
 
 
 static func cagir(hedef, args: Array):
+	if hedef is Dictionary and hedef.has("alanlar") and hedef.has("komutlar"):
+		return kayit_yap(hedef, args, {})        # tür değer olarak verilip çağrılınca
 	if hedef is Callable:
-		if hedef.get_method() == "yer_bagli":
+		if hedef.get_method() == "yer_bagli" or hedef.get_method() == "tyd_bagli":
 			return hedef.call(args)
 		return hedef.callv(args)
 	hata("Bu bir komut değil; çağrılamaz.")
@@ -371,6 +411,8 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 		return null
 	if nesne is Object and nesne.has_method("tyd_cagir"):
 		return nesne.tyd_cagir(ad, a, n)
+	if nesne is Dictionary:
+		return _sozluk_cagir(nesne, ad, a)
 	if nesne is Array:
 		match ad:
 			"ekle":
@@ -422,6 +464,152 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 		return null
 	hata("\"%s\" diye bir şey bulamadım." % ad)
 	return null
+
+
+# ------------------------------------------------------------------ sözlük
+# Sözlüğün anahtarı yazı ya da sayıdır; tam değerli ondalık sayılar tam sayı olarak saklanır
+# (Godot'ta 1 ile 1.0 ayrı anahtardır, TYD'de aynı sayı).
+static func _anahtar(k):
+	if k is float and k == floor(k) and absf(k) < 1e15:
+		return int(k)
+	if k is String or k is int or k is float:
+		return k
+	hata("Sözlüğün anahtarı yazı ya da sayı olmalı; burada %s var." % tur_adi(k))
+	return null
+
+
+static func sozluk_yap(ogeler: Array) -> Dictionary:
+	var s := {}
+	for i in range(0, ogeler.size(), 2):
+		s[_anahtar(ogeler[i])] = ogeler[i + 1]
+	return s
+
+
+static func _sozluk_cagir(s: Dictionary, ad: String, a: Array):
+	match ad:
+		"al":
+			var k = _anahtar(a[0])
+			if s.has(k):
+				return s[k]
+			if a.size() > 1:
+				return a[1]
+			hata("Sözlükte %s yok." % ic_yazi(a[0]))
+			return null
+		"koy":
+			s[_anahtar(a[0])] = a[1]
+			return null
+		"içerir":
+			return s.has(_anahtar(a[0]))
+		"çıkar":
+			var k = _anahtar(a[0])
+			if not s.has(k):
+				hata("Sözlükte %s yok; çıkarılamadı." % ic_yazi(a[0]))
+				return null
+			s.erase(k)
+			return null
+		"anahtarlar":
+			return s.keys()
+		"değerler":
+			return s.values()
+	hata("sözlük türünde \"%s\" diye bir şey yok." % ad)
+	return null
+
+
+# ------------------------------------------------------------------ kendi türler (tür Ad:)
+# Tür tanımı bir Dictionary'dir: ad, alanlar (adlar), varsayılanlar (Callable ya da null:
+# zorunlu), komutlar (ad → [Callable, girdi adları]). Komutların ilk girdisi nesnenin
+# kendisidir (bu). main.gd tanımı _ready'de T.tur_tanim ile kurar.
+static func tur_tanim(ad: String, alanlar: Array, varsayilanlar: Array, komutlar: Dictionary) -> Dictionary:
+	return {"ad": ad, "alanlar": alanlar, "varsayilanlar": varsayilanlar, "komutlar": komutlar}
+
+
+static func kayit_yap(tur: Dictionary, a: Array, n: Dictionary):
+	if durdu:
+		return null
+	var alanlar: Array = tur["alanlar"]
+	if a.size() > alanlar.size():
+		hata("\"%s\" en çok %d değer alıyor, burada %d verildi." % [tur["ad"], alanlar.size(), a.size()])
+		return null
+	for k in n:
+		if not alanlar.has(k):
+			hata("\"%s\" türünde \"%s\" diye bir alan yok." % [tur["ad"], k])
+			return null
+		if alanlar.find(k) < a.size():
+			hata("\"%s\" girdisi iki kez verildi." % k)
+			return null
+	var kayit := TydKayit.new()
+	kayit.tur = tur
+	for i in alanlar.size():
+		var alan: String = alanlar[i]
+		if i < a.size():
+			kayit.d[alan] = a[i]
+		elif n.has(alan):
+			kayit.d[alan] = n[alan]
+		elif tur["varsayilanlar"][i] != null:
+			kayit.d[alan] = tur["varsayilanlar"][i].call()
+		else:
+			hata("\"%s\" için \"%s\" girdisi verilmedi." % [tur["ad"], alan])
+			return null
+	return kayit
+
+
+class TydKayit:
+	extends RefCounted
+	var tur: Dictionary = {}
+	var d: Dictionary = {}
+
+	func tyd_tur_adi() -> String:
+		return tur["ad"]
+
+	func tyd_uye(ad: String):
+		if d.has(ad):
+			return d[ad]
+		if tur["komutlar"].has(ad):
+			# Komut değer olarak okunursa: bu'yu başa koyup çağıran bağlı komut
+			return Callable(self, "tyd_bagli").bind(ad)
+		load("res://tyd.gd").hata("%s türünde \"%s\" diye bir şey yok." % [tur["ad"], ad])
+		return null
+
+	func tyd_bagli(a: Array, ad: String):
+		return tyd_cagir(ad, a, {})
+
+	func tyd_ata(ad: String, deger) -> void:
+		if d.has(ad):
+			d[ad] = deger
+			return
+		load("res://tyd.gd").hata("%s türünde \"%s\" diye bir alan yok." % [tur["ad"], ad])
+
+	func tyd_cagir(ad: String, a: Array, n: Dictionary):
+		if not tur["komutlar"].has(ad):
+			if d.has(ad):
+				return load("res://tyd.gd").cagir(d[ad], a)
+			load("res://tyd.gd").hata("%s türünde \"%s\" diye bir şey yok." % [tur["ad"], ad])
+			return null
+		var k: Array = tur["komutlar"][ad]
+		var girdiler: Array = [self] + a
+		var adlar: Array = k[1]
+		for i in range(a.size(), adlar.size()):
+			girdiler.append(n.get(adlar[i], load("res://tyd.gd").YOK))
+		while girdiler.size() > a.size() + 1 and girdiler[-1] is String \
+				and girdiler[-1] == load("res://tyd.gd").YOK:
+			girdiler.pop_back()
+		return k[0].callv(girdiler)
+
+	func tyd_esit(b) -> bool:
+		if not b is TydKayit or b.tur["ad"] != tur["ad"]:
+			return false
+		var T = load("res://tyd.gd")
+		for alan in tur["alanlar"]:
+			if not T.esit(d[alan], b.d[alan]):
+				return false
+		return true
+
+	func tyd_yazi() -> String:
+		var T = load("res://tyd.gd")
+		var p := PackedStringArray()
+		for alan in tur["alanlar"]:
+			p.append(alan + ": " + T.ic_yazi(d[alan]))
+		return tur["ad"] + "(" + ", ".join(p) + ")"
 
 
 # ------------------------------------------------------------------ oyun yardımcıları

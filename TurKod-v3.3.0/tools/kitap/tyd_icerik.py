@@ -166,11 +166,13 @@ SAYFALAR = [
             ["mutlak(x)", "Eksi işaretini atar", "mutlak(-4) → 4"],
             ["en_büyük, en_küçük", "En büyük / en küçük", "en_küçük(4, 2, 8) → 2"],
             ["toplam(liste)", "Sayıların toplamı", "toplam(liste(1, 2)) → 3"],
+            ["hata_ver(ileti)", "Yanlışı bildirir (bkz. dene)", "hata_ver(\"Sıfır olmaz.\")"],
         ], [1.4, 2.0, 2.2]),
         ("baslik", "Noktayla çağrılanlar"),
         ("tablo", ["Kimin?", "Komutlar"], [
             ["Liste", "ekle(x), çıkar(x), içerir(x), sırala(), ters(), öğe(sıra)"],
             ["Yazı", "büyük(), küçük(), kırp(), böl(ayraç), içerir(x), değiştir(eski, yeni)"],
+            ["Sözlük", "al(ad), koy(ad, değer), içerir(ad), çıkar(ad), anahtarlar(), değerler()"],
         ], [1.0, 4.4]),
     ]),
     # ------------------------------------------------------------------ 8
@@ -198,6 +200,88 @@ SAYFALAR = [
                      "en dışında tanımlanmış bir değere doğrudan ekleme yapabilir; özel bir sözcük gerekmez."),
         ("kutu", "gorev", "`komut alan(en, boy):` yaz; dikdörtgenin alanını `ver` ile geri versin. "
                           "`yazdır alan(3, 4)` 12 yazmalı."),
+    ]),
+    # ------------------------------------------------------------------ 8b
+    ("Sözlük ve yazının içinde değer", "Her şeyi adıyla sakla", [
+        ("kod", "sozluk.tyd", [
+            "puanlar = sözlük(\"Ece\": 90, \"Ali\": 75)",
+            "puanlar.koy(\"Can\", 60)",
+            "",
+            "yazdır puanlar.al(\"Ece\")",
+            "yazdır puanlar.al(\"Zeynep\", 0)",
+            "",
+            "puanlar içindeki her ad için:",
+            "    yazdır \"{ad} {puanlar.al(ad)} puan aldı.\"",
+        ]),
+        ("terminal", ["90", "0", "Ece 90 puan aldı.", "Ali 75 puan aldı.", "Can 60 puan aldı."]),
+        ("paragraf", "**Sözlük**, her değeri bir adla saklar: `\"Ece\": 90` demek \"Ece'nin değeri 90\" demektir. "
+                     "`koy` yeni bir ad ekler, `al` adın değerini verir. İkinci girdi, ad yoksa ne verileceğidir: "
+                     "`al(\"Zeynep\", 0)` Zeynep yoksa 0 verir."),
+        ("tablo", ["Sözlük komutu", "Ne yapar?"], [
+            ["al(ad), al(ad, yoksa)", "Adın değerini verir"],
+            ["koy(ad, değer)", "Ekler ya da değiştirir"],
+            ["içerir(ad), çıkar(ad)", "Var mı bakar / siler"],
+            ["anahtarlar(), değerler()", "Bütün adlar / bütün değerler"],
+        ], [2.2, 3.2]),
+        ("paragraf", "Yazının içine **süslü parantezle** değer koyabilirsin: `\"{ad} {puanlar.al(ad)} puan aldı.\"` "
+                     "Artık `+` ile parça parça birleştirmen gerekmez. Süslü parantezin kendisini yazmak için "
+                     "`{{` ve `}}` yaz."),
+        ("kutu", "gorev", "Üç arkadaşının yaşını bir sözlüğe koy; her biri için "
+                          "`\"{ad} {yaş} yaşında.\"` yazdır."),
+    ]),
+    # ------------------------------------------------------------------ 8c
+    ("Kendi türün", "Bilgiyi ve komutları bir araya topla", [
+        ("kod", "tur.tyd", [
+            "tür Öğrenci:",
+            "    ad: yazı",
+            "    puan: sayı = 0",
+            "",
+            "    komut puan_ekle(kaç: sayı):",
+            "        bu.puan = bu.puan + kaç",
+            "",
+            "    komut geçti_mi():",
+            "        ver bu.puan >= 50",
+            "",
+            "ece = Öğrenci(\"Ece\", 40)",
+            "ece.puan_ekle(20)",
+            "yazdır ece",
+            "yazdır ece.geçti_mi()",
+        ]),
+        ("terminal", ["Öğrenci(ad: \"Ece\", puan: 60)", "doğru"]),
+        ("paragraf", "`tür` ile kendi türünü yaparsın. Önce **alanları** yazarsın: her öğrencinin bir adı ve "
+                     "puanı var. `= 0` varsayılan değerdir. Sonra türün **komutları** gelir. Komutun içinde "
+                     "`bu`, o anki öğrencidir: `bu.puan` \"bu öğrencinin puanı\" demektir."),
+        ("paragraf", "Yeni bir öğrenci için türün adını komut gibi çağır: `Öğrenci(\"Ece\", 40)`. Alanları "
+                     "adıyla da verebilirsin: `Öğrenci(ad: \"Ali\")`. Alanları aynı olan iki öğrenci eşittir."),
+        ("kutu", "bilgi", "TYD alanların türünü denetler: `Öğrenci(\"Ece\", \"çok\")` yazarsan program "
+                          "çalışmadan söyler: \"puan\" özelliği sayı ister; burada yazı var."),
+    ]),
+    # ------------------------------------------------------------------ 8d
+    ("Dene, olmazsa", "Yanlış olunca program durmasın", [
+        ("kod", "dene.tyd", [
+            "komut böl(a, b):",
+            "    eğer b = 0:",
+            "        hata_ver(\"Sıfıra bölünemez.\")",
+            "    ver a / b",
+            "",
+            "dene:",
+            "    yazdır böl(10, 4)",
+            "    yazdır böl(1, 0)",
+            "    yazdır \"Buraya gelinmez.\"",
+            "olmazsa:",
+            "    yazdır \"Olmadı: {hata}\"",
+            "",
+            "yazdır \"Program devam ediyor.\"",
+        ]),
+        ("terminal", ["2.5", "Olmadı: Sıfıra bölünemez.", "Program devam ediyor."]),
+        ("paragraf", "`dene:` bloğundaki satırlar sırayla çalışır. Bir yanlış olursa blok orada durur ve "
+                     "`olmazsa:` bloğu çalışır. `hata`, olan yanlışın Türkçe iletisidir. Yanlış olmazsa "
+                     "`olmazsa:` hiç çalışmaz."),
+        ("paragraf", "`hata_ver` ile yanlışı sen de bildirebilirsin. Onu yakalayan bir `dene` yoksa program "
+                     "durur ve iletin ekranda görünür."),
+        ("kutu", "ipucu", "Önceden denetleyebildiğin şeyler için `eğer` daha açıktır. `dene` ise "
+                          "**önceden bilemediğin** yanlışlar içindir: bir dosya, internet ya da kullanıcının "
+                          "yazdığı bir şey. Oyunlarda `dene` yoktur."),
     ]),
     # ------------------------------------------------------------------ 9
     ("TYD sana nasıl yardım eder?", "Hataların dostça anlatıldığı dil", [

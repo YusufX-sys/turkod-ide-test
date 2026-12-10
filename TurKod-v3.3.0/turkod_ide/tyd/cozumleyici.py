@@ -283,6 +283,15 @@ class Cozumleyici:
                 self.satir_sonu(c)
                 return Dugum("Tema", c, ad=ad.metin, ad_b=ad, ayarlar=ayarlar)
 
+        # tür Ad:  /  dene:   (bağlama bağlı sözcükler: yalnızca satır başında, bu biçimde)
+        if b.tur == AD and b.metin == "tür" and self.bak().tur == AD and self.isaret_mi(":", self.bak(2)):
+            return self.tur_tanimi()
+        if b.tur == AD and b.metin == "dene" and self.isaret_mi(":", self.bak()):
+            return self.dene()
+        if b.tur == ANAHTAR and b.deger == "olmazsa":
+            self.tesh("TYD0119", self.b_aralik(b))
+            raise _Kurtar()
+
         # Atama: "hedef = ifade" (hedef bir ad ya da a.b)
         if b.tur == AD:
             kayit_i, kayit_t = self.i, len(self.teshisler)
@@ -392,6 +401,67 @@ class Cozumleyici:
             kollar.append((None, self.govde(c)))
             break
         return Dugum("Eger", c, kollar=kollar)
+
+    def dene(self) -> Dugum:
+        c = [self.al(), self.al()]                   # dene :
+        govde = self.govde(c)
+        if not self.anahtar_mi("olmazsa"):
+            self.tesh("TYD0118", self.b_aralik(c[0]))
+            return Dugum("Dene", c, govde=govde, hata_govde=Dugum("Govde", [], deyimler=[]))
+        c.append(self.al())
+        c.append(self.bekle_isaret(":"))
+        hata_govde = self.govde(c)
+        return Dugum("Dene", c, govde=govde, hata_govde=hata_govde)
+
+    def tur_tanimi(self) -> Dugum:
+        """tür Ad:  alan: tür [= varsayılan] ... komut ad(...): ..."""
+        c = [self.al()]
+        ad = self.al()
+        c += [ad, self.al()]                         # ad :
+        alanlar, komutlar = [], []
+        gc = []
+        if self.simdi.tur == SATIR:
+            gc.append(self.al())
+        if self.simdi.tur != GIRINTI:
+            self.tesh("TYD0108", self.b_aralik(self.simdi))
+            raise _Kurtar()
+        gc.append(self.al())
+        self._dal()
+        try:
+            while self.simdi.tur not in (CIKINTI, SON):
+                bas = self.i
+                try:
+                    if self.anahtar_mi("komut"):
+                        k = self.islev()
+                        komutlar.append(k)
+                        gc.append(k)
+                        continue
+                    if self.simdi.tur == AD and self.isaret_mi(":", self.bak()):
+                        ac = [self.al(), self.al()]
+                        t = self.bekle_ad()
+                        ac.append(t)
+                        varsayilan = None
+                        if self.isaret_mi("="):
+                            ac.append(self.al())
+                            varsayilan = self.ifade()
+                            ac.append(varsayilan)
+                        self.satir_sonu(ac)
+                        a = Dugum("Alan", ac, ad=ac[0].metin, ad_b=ac[0], tip=t.metin, tip_b=t,
+                                  varsayilan=varsayilan)
+                        alanlar.append(a)
+                        gc.append(a)
+                        continue
+                    self.tesh("TYD0117", self.b_aralik(self.simdi))
+                    raise _Kurtar()
+                except _Kurtar:
+                    gc.append(self._hata_satir(bas))
+        finally:
+            self.derinlik -= 1
+        if self.simdi.tur == CIKINTI:
+            gc.append(self.al())
+        g = Dugum("Govde", gc, deyimler=[])
+        c.append(g)
+        return Dugum("TurTanim", c, ad=ad.metin, ad_b=ad, alanlar=alanlar, komutlar=komutlar)
 
     def islev(self) -> Dugum:
         c = [self.al()]
@@ -709,7 +779,15 @@ class Cozumleyici:
             return Dugum("Sayi", [b], deger=_sayi_coz(b.metin))
         if b.tur == YAZI:
             self.al()
+            parcalar = self.bicimli(b)
+            if parcalar is not None and any(isinstance(p, Dugum) for p in parcalar):
+                return Dugum("Bicimli", [b], parcalar=parcalar)
+            if parcalar is not None:                 # yalnızca {{ / }}: düz yazı
+                return Dugum("Yazi", [b], deger="".join(parcalar))
             return Dugum("Yazi", [b], deger=_yazi_coz(b.metin))
+        if b.tur == AD and b.metin == "sözlük" and self.isaret_mi("(", self.bak()) \
+                and self.bak().satir == b.satir:
+            return self.sozluk()
         if b.tur == AD:
             self.al()
             return Dugum("Ad", [b], ad=b.metin, b=b)
@@ -733,6 +811,102 @@ class Cozumleyici:
             raise _Kurtar()                        # sözcük çözümleyici zaten bildirdi
         self.tesh("TYD0100", self.b_aralik(b), beklenen="bir değer", bulunan=_tanim(b))
         raise _Kurtar()
+
+    def sozluk(self) -> Dugum:
+        """sözlük("Ece": 90, "Ali": 75)"""
+        c = [self.al()]
+        ac = self.al()
+        c.append(ac)
+        ciftler = []
+        if not self.isaret_mi(")"):
+            while True:
+                k = self.ifade()
+                c.append(k)
+                if not self.isaret_mi(":"):
+                    self.tesh("TYD0116", k.aralik())
+                    raise _Kurtar()
+                c.append(self.al())
+                v = self.ifade()
+                c.append(v)
+                ciftler.append((k, v))
+                if self.isaret_mi(","):
+                    c.append(self.al())
+                    continue
+                break
+        if not self.isaret_mi(")"):
+            self.tesh("TYD0104", self.b_aralik(ac))
+            raise _Kurtar()
+        c.append(self.al())
+        return Dugum("Sozluk", c, ciftler=ciftler)
+
+    def bicimli(self, b: Belirtec):
+        """"Merhaba {ad}": değerli yazı ise [yazı | ifade düğümü] parçaları, değilse None.
+        {{ ve }} süslü parantezin kendisidir. İfadenin belirteçleri yazının içindeki yerine
+        kaydırılır: teşhisler doğru sütunu gösterir."""
+        ham = b.metin
+        if "{" not in ham and "}" not in ham:
+            return None
+        bas = 1
+        son = len(ham) - 1 if len(ham) >= 2 and ham[-1] == ham[0] else len(ham)
+        parcalar, yazi, i = [], [], bas
+        while i < son:
+            ch = ham[i]
+            if ch == "\\" and i + 1 < son:
+                yazi.append(_yazi_coz('"' + ham[i:i + 2] + '"'))
+                i += 2
+                continue
+            if ham.startswith("{{", i) or ham.startswith("}}", i):
+                yazi.append(ch)
+                i += 2
+                continue
+            if ch == "{":
+                j = i + 1
+                tirnak = None
+                while j < son and (ham[j] != "}" or tirnak):
+                    if ham[j] in "\"'" and (tirnak is None or tirnak == ham[j]):
+                        tirnak = None if tirnak else ham[j]
+                    j += 1
+                if j >= son:
+                    self.tesh("TYD0114", (b.satir, b.sutun + i, b.satir, b.sutun + i + 1))
+                    raise _Kurtar()
+                metin = ham[i + 1:j]
+                if not metin.strip():
+                    self.tesh("TYD0115", (b.satir, b.sutun + i, b.satir, b.sutun + j + 1))
+                    raise _Kurtar()
+                if yazi:
+                    parcalar.append("".join(yazi))
+                    yazi = []
+                parcalar.append(self._ic_ifade(metin, b.satir, b.sutun + i + 1))
+                i = j + 1
+                continue
+            yazi.append(ch)
+            i += 1
+        if yazi:
+            parcalar.append("".join(yazi))
+        return parcalar
+
+    def _ic_ifade(self, metin, satir, sutun) -> Dugum:
+        belirtecler, teshisler = belirtecle(metin)
+        for t in belirtecler:
+            if t.satir == 1:
+                t.sutun += sutun - 1
+            t.satir += satir - 1
+        for t in teshisler:
+            if t.satir == 1:
+                t.sutun += sutun - 1
+                t.bitis_sutun += sutun - 1
+            t.satir += satir - 1
+            t.bitis_satir += satir - 1
+        self.teshisler.extend(teshisler)
+        if teshisler:
+            raise _Kurtar()
+        alt = Cozumleyici(belirtecler, self.teshisler)
+        d = alt.ifade()
+        if alt.simdi.tur not in (SATIR, SON):
+            alt.tesh("TYD0100", alt.b_aralik(alt.simdi), beklenen="yazının içinde tek bir değer",
+                     bulunan=_tanim(alt.simdi))
+            raise _Kurtar()
+        return d
 
     def _son_satir(self):
         return self.b[self.i - 1].satir if self.i else 1
