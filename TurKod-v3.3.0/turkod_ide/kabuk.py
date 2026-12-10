@@ -152,6 +152,7 @@ KOMUTLAR = [
     ("kaynak", "<program.exe> [--kaydet]", "EXE'nin TürKod kodunu gösterir"),
     ("godot", "kur | durum | kaldır", "TYD oyunlarının motoru Godot'u yönetir"),
     ("web", "<dosya.tyd> [--ac]", "TYD programını web sayfasına dönüştürür"),
+    ("test", "<dosya.tyd>", "TYD dosyasındaki test bloklarını çalıştırır"),
     ("köprü", "python <modül> | dts <dosya.d.ts> | c <başlık.h> | java | dotnet | rust | go | zig | swift <kaynak>", "Başka dildeki kitaplık için Türkçe köprü yapar"),
     ("dışa_aktar", "<kitaplık.tyd> --dil python|javascript|dart", "TYD kitaplığını başka dilin paketine dönüştürür"),
     ("değişkenler", "", "Oturumdaki değişkenleri listeler"),
@@ -342,7 +343,7 @@ class TurKodKabugu:
             "biçimlendir": "bicimlendir", "pythona": "pythona",
             "değişkenler": "degiskenler", "sıfırla": "sifirla", "temizle": "temizle",
             "editör": "editor", "sürüm": "surum", "çıkış": "cikis",
-            "exe_yap": "exe_yap", "kaynak": "kaynak", "logo": "logo", "godot": "godot", "web": "web", "köprü": "kopru", "kopru": "kopru",
+            "exe_yap": "exe_yap", "kaynak": "kaynak", "logo": "logo", "godot": "godot", "web": "web", "test": "test", "köprü": "kopru", "kopru": "kopru",
             "dışa_aktar": "disa_aktar", "disa_aktar": "disa_aktar",
         }[ad])
         return islev(arg)
@@ -487,6 +488,25 @@ class TurKodKabugu:
             kod = calistirici.konsolda_calistir(yol, ek, konsol_hazirla=False)
             if kod:
                 self.yaz(f"{_R.SOLUK}[Program {kod} koduyla sonlandı]{_R.SON}")
+
+    def _k_test(self, arg):
+        yol, ek = self._dosya_arg(arg, "test <dosya.tyd>")
+        if not yol:
+            return
+        if not yol.lower().endswith(".tyd"):
+            self.yaz("Test blokları yalnızca TYD dosyalarında (.tyd) olur.")
+            return
+        eski = os.environ.get("TYD_TEST")
+        os.environ["TYD_TEST"] = "1"
+        try:
+            kod = calistirici.konsolda_calistir(yol, ek, konsol_hazirla=False)
+        finally:
+            if eski is None:
+                os.environ.pop("TYD_TEST", None)
+            else:
+                os.environ["TYD_TEST"] = eski
+        if kod:
+            self.yaz(f"{_R.SOLUK}[Testlerin bazıları kaldı]{_R.SON}")
 
     def _k_kontrol(self, arg):
         yol, _ = self._dosya_arg(arg, "kontrol <dosya.trpy>")

@@ -419,6 +419,7 @@ Kod araçları:
   turkod --cevir "<TürKod kodu>"            Tek satırı Python'a çevirir
   turkod --anlam <kelime>                   Kelimenin ne işe yaradığını anlatır
   turkod --dersler                          TürKod derslerini listeler (kabukta: ders 1)
+  turkod test <dosya.tyd>                   TYD dosyasındaki test bloklarını çalıştırır
 
 EXE'ye dönüştürme:
   turkod exe_yap <dosya.trpy> [seçenekler]  Programı her bilgisayarda çalışan EXE yapar
@@ -716,6 +717,13 @@ def cli_main(argv):
         except ImportError:
             from tyd import disa_aktar
         return disa_aktar.disa_aktar_komutu(argv[1:], lambda m="": print(m, flush=True))
+    if ilk.lower() == "test":
+        if len(argv) < 2 or not argv[1].lower().endswith(".tyd"):
+            _konsol_hazirla()
+            print("Kullanım: turkod test <dosya.tyd>  (dosyadaki test bloklarını çalıştırır)")
+            return 2
+        os.environ["TYD_TEST"] = "1"
+        return konsolda_calistir(argv[1], argv[2:])
     if ilk.lower() == "web":
         _konsol_hazirla()
         try:

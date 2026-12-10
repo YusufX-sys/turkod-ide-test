@@ -14,6 +14,27 @@ const String kEposta = 'yusuftndgn.2@gmail.com';
 const String kKitapDosyasi = 'TurKod_ile_Kodlama_Macerasi.pdf';
 const String kKitapAdi = 'TürKod ile Kodlama Macerası';
 
+/// Kitabın üç ayrı kitap hâli (tools/kitap/kitaplari_bol.py tam kitaptan üretir).
+/// Tam kitap da kalır: isteyen hepsini tek kitapta okur.
+class KitapBilgisi {
+  final String dosya;
+  final String ad;
+  final String aciklama;
+  const KitapBilgisi(this.dosya, this.ad, this.aciklama);
+}
+
+const List<KitapBilgisi> kKitaplar = [
+  KitapBilgisi('TurKod_Giris_ve_IDE.pdf', "1. Kitap: TürKod'a Giriş ve IDE",
+      'Bilgisayar, kurulum ve TürKod IDE kılavuzu'),
+  KitapBilgisi('TurKod_Dili.pdf', '2. Kitap: TürKod Dili',
+      "yazdır'dan bilmecelere, Türkçe programlama"),
+  KitapBilgisi('TYD_Turkce_Yazilim_Dili.pdf', '3. Kitap: TYD',
+      'Türkçe Yazılım Dili: pencereler, oyunlar, türler'),
+];
+
+/// Programla gelen kitap dosyaları (tam kitap ve üç kitap).
+final Set<String> kKitapDosyalari = {kKitapDosyasi, for (final k in kKitaplar) k.dosya};
+
 /// Kurulumda belgeler, programın yanındaki "belgeler" klasöründedir
 /// (build_release.ps1 kopyalar). Geliştirme sırasında exe derleme
 /// klasöründe çalıştığından üst klasörlerde de aranır. macOS'ta belgeler
@@ -46,6 +67,33 @@ Future<bool> disaridaAc(String hedef) async {
   } catch (_) {
     return false;
   }
+}
+
+/// "Hangi kitabı açalım?" penceresi: tam kitap ve üç kitap. Seçilen dosyanın adını
+/// döndürür (vazgeçilirse null).
+Future<String?> kitapSec(BuildContext context, List<KitapBilgisi> parcalar) {
+  Widget secenek(BuildContext c, String dosya, String ad, String aciklama, IconData ikon) =>
+      SimpleDialogOption(
+        onPressed: () => Navigator.pop(c, dosya),
+        child: ListTile(
+          leading: Icon(ikon),
+          title: Text(ad),
+          subtitle: Text(aciklama),
+          contentPadding: EdgeInsets.zero,
+        ),
+      );
+  return showDialog<String>(
+    context: context,
+    builder: (c) => SimpleDialog(
+      title: const Text('Hangi kitabı açalım?'),
+      children: [
+        secenek(c, kKitapDosyasi, '$kKitapAdi (tam kitap)', 'Üç kitap bir arada',
+            Icons.auto_stories_outlined),
+        for (final k in parcalar)
+          secenek(c, k.dosya, k.ad, k.aciklama, Icons.menu_book_outlined),
+      ],
+    ),
+  );
 }
 
 void _bildir(BuildContext context, String mesaj) {
@@ -84,10 +132,17 @@ Future<void> epostaYaz(BuildContext context) async {
 Future<bool> Function(BuildContext context, String yol)? pdfSekmesiAcici;
 
 /// Programla gelen kitabı açar: önce IDE içinde bir PDF sekmesinde, olmazsa
-/// Windows'un PDF okuyucusuyla; kitap bulunamazsa dokümantasyon sitesine
-/// yönlendirir.
+/// sistemin PDF okuyucusuyla; kitap bulunamazsa dokümantasyon sitesine
+/// yönlendirir. Üç ayrı kitap da kuruluysa önce hangisinin açılacağı sorulur.
 Future<void> kitabiAc(BuildContext context) async {
-  final yol = belgeYolu(kKitapDosyasi);
+  var dosya = kKitapDosyasi;
+  final parcalar = [for (final k in kKitaplar) if (belgeYolu(k.dosya) != null) k];
+  if (parcalar.isNotEmpty) {
+    final secim = await kitapSec(context, parcalar);
+    if (secim == null || !context.mounted) return;
+    dosya = secim;
+  }
+  final yol = belgeYolu(dosya) ?? belgeYolu(kKitapDosyasi);
   if (yol != null) {
     final acici = pdfSekmesiAcici;
     if (acici != null && await acici(context, yol)) return;

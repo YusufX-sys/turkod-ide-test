@@ -156,6 +156,14 @@ class Uretici:
             self.islev(d, g)
         elif t == "TurTanim":
             self.tur_tanimi(d, g)
+        elif t == "Test":
+            self.test_blogu(d, g)
+        elif t == "Dogrula":
+            k = d.kosul
+            if k.tur == "Ikili" and k.op == "=" and not k.parenli:
+                self.yaz(satir, g, f"_tyd_dogrula_esit({self.ifade(k.sol)}, {self.ifade(k.sag)}, {satir})")
+            else:
+                self.yaz(satir, g, f"_tyd_dogrula({self.ifade(k)}, {satir})")
         elif t == "Dene":
             self.yaz(satir, g, "try:")
             self.govde(d.govde.deyimler, g + 1)
@@ -196,6 +204,19 @@ class Uretici:
             self.yaz(a.ilk().satir, g + 1, f"{a.ad} = _TydAlanTanimi({v})")
         for k in d.komutlar:
             self.islev(k, g + 1, bu=True)
+
+    def test_blogu(self, d: Dugum, g: int):
+        """test "ad": → def _tyd_test_<satır>(): (yalnızca turkod test ile çalışır)."""
+        satir = d.ilk().satir
+        globaller = self.b.islev_globalleri.get(id(d), [])
+        eski = self.yereller
+        self.yereller = _yerel_atamalar(d.govde, set(globaller))
+        self.yaz(satir, g, f"def _tyd_test_{satir}():")
+        if d.govde.deyimler:
+            self.govde(d.govde.deyimler, g + 1)
+        else:
+            self.yaz(satir + 1, g + 1, "pass")
+        self.yereller = eski
 
     def islev(self, d: Dugum, g: int, bu=False):
         globaller = self.b.islev_globalleri.get(id(d), [])

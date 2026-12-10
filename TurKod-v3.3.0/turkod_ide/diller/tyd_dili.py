@@ -109,6 +109,8 @@ def hazirla(kod, kaynak_dizin, hedef_dizin):
     except OSError as e:
         return None, f"Çalışma kitaplığı hazırlanamadı: {e}"
     agac, bilgi, teshisler = _cozumle_denetle(kod, kaynak_dizin)
+    if os.environ.get("TYD_TEST") == "1":
+        return _test_hazirla(kod, agac, bilgi, kaynak_dizin, hedef_dizin)
     if bilgi.oyun and not [t for t in teshisler if t.onem == "hata"]:
         return _oyun_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin)
     sunucu = bilgi.pencereler and _python_gerekir(agac, bilgi, "oynatıcı")
@@ -131,6 +133,20 @@ def hazirla(kod, kaynak_dizin, hedef_dizin):
                           "TürKod'u yeniden kurmayı deneyin.")
         python += (f"_tyd_arayuz_baslat(_tyd_ekran, {oynatici!r}, "
                    f"{(kaynak_dizin or os.getcwd())!r})\n")
+    return python, None
+
+
+def _test_hazirla(kod, agac, bilgi, kaynak_dizin, hedef_dizin):
+    """turkod test: program sessizce çalışır (pencere açılmaz), sonra test blokları çalışır."""
+    if bilgi.oyun:
+        return None, "Oyun programlarında test çalıştırılamaz; testleri oyunsuz bir .tyd dosyasına yazın."
+    try:
+        python = _derle(kod, kaynak_dizin, hedef_dizin, set(), [])
+    except _HazirlikHatasi as e:
+        return None, str(e)
+    testler = [(d.ad, d.ilk().satir) for d in agac.deyimler if d.tur == "Test"]
+    python += ("_tyd_testleri_calistir([" + ", ".join(
+        f"({ad!r}, _tyd_test_{satir}, {satir})" for ad, satir in testler) + "])\n")
     return python, None
 
 

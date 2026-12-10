@@ -158,6 +158,8 @@ class GdUretici:
         sozluk = "{" + ", ".join(f"{gd_yazi(k)}: {self.ifade(v)}" for k, v in adli.items()) + "}"
         if h.tur == "Ad" and h.ad in YERLESIKLER and not self.yerel_mi(h.ad) \
                 and h.ad not in self.b.program_degerleri:
+            if h.ad == "aralık" and "adım" in adli:
+                return f"T.aralik_adim([{', '.join(konumlu)}], {self.ifade(adli['adım'])})"
             return f"T.yer_cagir({gd_yazi(h.ad)}, [{', '.join(konumlu)}])"
         if h.tur == "Uye":
             return (f"T.uye_cagir({self.ifade(h.nesne)}, {gd_yazi(h.ad)}, "
@@ -185,8 +187,8 @@ class GdUretici:
             if h.tur == "Uye":
                 return [on, f"{i}T.ata({self.ifade(h.nesne)}, {gd_yazi(h.ad)}, {self.ifade(d.deger)})"]
             return [on, f"{i}{self.ad(h.ad)} = {self.ifade(d.deger)}"]
-        if t in ("Hesapla", "Islev", "TurTanim"):
-            return []
+        if t in ("Hesapla", "Islev", "TurTanim", "Test", "Dogrula"):
+            return []                       # test blokları yalnızca turkod test ile (Python'da)
         if t == "Dene":
             raise ValueError("Oyunda dene/olmazsa kullanılamaz; değeri önce eğer ile denetleyin.")
         if t == "Kullan" and id(d) in self.b.kopru_dugumleri:

@@ -118,7 +118,7 @@ const tydAnahtarlar = [
 ];
 
 /// Bağlama bağlı sözcükler: yalnızca satırın başında anahtar sözcüktür (tür Ad:, dene:).
-const tydSatirBasiAnahtarlar = ['tür', 'dene'];
+const tydSatirBasiAnahtarlar = ['tür', 'dene', 'sabit', 'test', 'doğrula'];
 
 const tydTurler = ['sayı', 'yazı', 'mantık', 'liste', 'sözlük', 'herhangi'];
 

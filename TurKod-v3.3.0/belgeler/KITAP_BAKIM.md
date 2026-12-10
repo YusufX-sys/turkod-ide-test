@@ -11,7 +11,7 @@ her işten sonra aşağıdaki kontrol listesini uygula.
 |---|---|
 | Kitap (tek kaynak) | `belgeler/TurKod_ile_Kodlama_Macerasi.pdf` |
 | Derleme kopyası | `dist/TurKod/belgeler/` (derleme sırasında kopyalanır; elle güncelleme) |
-| Programda açılışı | **Öğren → TürKod ile Kodlama Macerası (Kitap)**: `turkod_flutter/lib/yardim.dart` (`kKitapDosyasi`) |
+| Programda açılışı | **Öğren → TürKod ile Kodlama Macerası (Kitap)**: önce tam kitap mı üç kitaptan biri mi soruluyor; `turkod_flutter/lib/yardim.dart` (`kKitapDosyasi`, `kKitaplar`) |
 | Araçlar | `tools/kitap/` (aşağıda) |
 
 Kitabın **kaynak dosyası yok**. ReportLab ile üretilmiş, sonra PyMuPDF ile
@@ -28,6 +28,7 @@ metin `tools/kitap/fontlar/` içindeki tam DejaVu fontlarıyla yazılır (lisans
 | `tyd_icerik.py` | Bölüm 22 "TYD: Türkçe Yazılım Dili" içeriği (biçim kılavuzla aynı). **TYD değişince burayı düzenle.** Kod örnekleri doğrulanır: `python tools/kitap/tyd_icerik.py` (her `.tyd` kodu TYD ile çalıştırılır, ardındaki terminal çıktısıyla karşılaştırılır). `.tyd` kod kutuları TYD renkleriyle çizilir (`kitap_araclari.tyd_renklendir`). |
 | `kilavuz_ekle.py` | Bölüm 21 ve 22'yi kitaba ekler/yeniler (`BOLUMLER` listesi; yeni üretilen bölüm buraya eklenir). Tekrar çalıştırılabilir: eski "BÖLÜM 21" sayfalarını silip yeniden üretir, sertifikadan önce koyar, İçindekiler'i ve sertifika sayfa numarasını günceller. `--png KLASOR` değişen sayfaları resim olarak çizer. |
 | `kodi_bilgisi_uret.py` | Kılavuzu (`kilavuz_icerik.py`) programdaki Kodi'nin bilgi dosyasına (`turkod_ide/kodi_kilavuz.py`) çevirir. Kodi her soruda ilgili bölümleri buradan seçip yapay zekâya verir. **`kilavuz_ekle.py`'den sonra her seferinde çalıştır.** Kodi'nin kimliği ve temel bilgileri (yapımcı, bağlantılar, dilin temel kelimeleri) `turkod_ide/kodi.py` içindedir; bunlar değişirse oraya da bak. |
+| `kitaplari_bol.py` | Tam kitaptan üç ayrı kitap üretir: `TurKod_Giris_ve_IDE.pdf` (Bölüm 1-4, 20, 21), `TurKod_Dili.pdf` (Bölüm 5-19), `TYD_Turkce_Yazilim_Dili.pdf` (Bölüm 22). Her birinin kapağında "N. KİTAP", kendi İçindekiler'i, 1'den başlayan sayfa numaraları ve sertifikası olur; bölüm numaraları tam kitaptakiyle aynıdır. Tam kitap asıl kaynaktır, olduğu gibi kalır. **`kilavuz_ekle.py`'den (ya da tam kitapta her elle değişiklikten) sonra her seferinde çalıştır.** Program Öğren → Kitap'ta hangisinin açılacağını sorar (`yardim.dart`, `kKitaplar`). |
 | `kitap_ornek_testi.py` | Kitaptaki kod örneklerini Flutter arayüzünün WebSocket protokolüyle gerçek arka uçta çalıştırıp çıktıyı karşılaştırır; ayrıca TürKod → Python → TürKod gidiş-dönüşünde önerilen yazımdan sapmaları listeler. |
 | `ekran_araci.py` | Ekran görüntüleri için programı başlatır, pencereyi sabit boyuta getirir, tıklar, tuşa basar, yakalar. |
 | `goruntuler/` | Bölüm 21'deki ekran görüntüleri (PNG). |
@@ -42,6 +43,10 @@ python tools/kitap/kitap_ornek_testi.py
 python tools/kitap/kilavuz_ekle.py --png "%TEMP%\kitap_png"
 ```
 
+```bash
+python tools/kitap/kitaplari_bol.py
+```
+
 ## Kitabın yapısı
 
 - s.1 kapak, s.2 "Merhaba, ben Kodi!", s.3 İçindekiler (bölümler).
@@ -49,6 +54,7 @@ python tools/kitap/kilavuz_ekle.py --png "%TEMP%\kitap_png"
 - s.6-58: Bölüm 1-20 (asıl ders içeriği; elle düzenlenen sayfalar). Bölüm 4 (s.10-15) IDE'yi kısaca tanıtır.
 - s.59 ve sonrası: **Bölüm 21 "TürKod IDE tam kılavuzu"** (içerik `kilavuz_icerik.py`), ardından **Bölüm 22 "TYD: Türkçe Yazılım Dili"** (içerik `tyd_icerik.py`). İkisini de `kilavuz_ekle.py` üretir; elle düzenleme.
 - Son sayfa: sertifika.
+- Üç ayrı kitap (`kitaplari_bol.py` üretir, elle düzenleme): 1. Giriş ve IDE, 2. TürKod Dili, 3. TYD. Sırası: kapak ("N. KİTAP" hapıyla), "Merhaba, ben Kodi!", İçindekiler (seri notuyla), bölümün ayrıntılı içindekiler sayfası (Bölüm 21 / 22 varsa), bölümler, sertifika.
 - Her bölüm sayfasının sol üstünde "BÖLÜM N" hapı vardır; araçlar sayfaları buna göre bulur. Bölüm 21'in şablonu "BÖLÜM 16" sayfasıdır (içeriği silinip arka planı kopyalanır).
 - `kilavuz_ekle.py` her çalıştığında: s.4-5'i, Bölüm 21'i ve 22'yi yeniden üretir, **bütün sayfa numaralarını** (kapak hariç) baştan yazar ve s.3'teki numaraları bölümlerin gerçek yerinden ("BÖLÜM N" hapının ilk göründüğü sayfa) hesaplar. Bu yüzden sayfa eklemek/silmek numaraları bozmaz; ama s.3'e yeni bir satır gerekiyorsa (yeni bölüm) betiği de güncelle.
 - Kitapta bir sayfayı elle değiştirdikten sonra da `kilavuz_ekle.py` çalıştır (numaralar ve içindekiler tazelenir) ve sayfa numarası denetimini yap:

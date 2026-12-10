@@ -143,7 +143,7 @@ def kitapligi_hazirla(yol: str, dil: str):
             uyeler.setdefault(d.ad, Uye(d.ad, "hesapla", aciklama=_belge(d, satirlar)))
         elif t == "Atama" and d.hedef.tur == "Ad":
             uyeler.setdefault(d.hedef.ad, Uye(d.hedef.ad, "değer", aciklama=_belge(d, satirlar)))
-        elif t in ("Kullan", "TurTanim"):
+        elif t in ("Kullan", "TurTanim", "Test"):
             pass                    # kullan: Python'da modül, JavaScript/Dart'ta birleştirilir;
                                     # tür: kitaplığın içinde kullanılır (komutlar nesne döndürebilir)
         elif t == "KullanAlan":

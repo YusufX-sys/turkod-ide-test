@@ -493,7 +493,8 @@ SAYFALAR = [
         ], [1.6, 3]),
         ("baslik", "Öğren"),
         ("maddeler", [
-            "**TürKod ile Kodlama Macerası (Kitap)**: Şu an okuduğun bu kitabı yeni bir sekmede açar. Merhaba!",
+            "**TürKod ile Kodlama Macerası (Kitap)**: Kitabı yeni bir sekmede açar. Önce hangisini istediğini "
+            "sorar: tam kitap ya da üç kitaptan biri (TürKod'a Giriş ve IDE, TürKod Dili, TYD).",
             "**Öğrenme Kipi (TYD görevleri)**: sol tarafta görev panelini açar; görevleri yapıp "
             "\"Denetle\"ye basarsın (bkz. Bölüm 22, Öğrenme kipi).",
             "**Dokümantasyon Sitesi**: yusufx-sys.github.io/turkod-site adresini programın tarayıcısında açar.",

@@ -235,6 +235,32 @@ static func yer(ad: String) -> Callable:
 	return Callable(load("res://tyd.gd"), "yer_bagli").bind(ad)
 
 
+# aralık(a, b, adım: n): b dahil; adım eksi olabilir, 0 olamaz.
+static func aralik_adim(a: Array, adim) -> Array:
+	var x := 1
+	var y := int(_sayi(a[0], "aralık"))
+	if a.size() == 2:
+		x = y
+		y = int(_sayi(a[1], "aralık"))
+	var s := int(_sayi(adim, "aralık"))
+	if s == 0:
+		hata("aralık'ın adımı 0 olamaz.")
+		return []
+	return range(x, y + (1 if s > 0 else -1), s)
+
+
+# Komut değer olarak verilince (süz, dönüştür, bul, sırala(göre:)): tek girdiyle çağrılır.
+static func _f(f, x):
+	return cagir(f, [x])
+
+
+# parça(baş, son): 1'den sayılır, iki uç dahil; taşan uçlar kırpılır. [i, j)
+static func _parca_araligi(n: int, bas, son) -> Array:
+	var i: int = max(int(_sayi(bas, "parça")), 1) - 1
+	var j: int = max(min(int(_sayi(son, "parça")), n), 0)
+	return [i, max(i, j)]
+
+
 static func yer_bagli(args: Array, ad: String):
 	return yer_cagir(ad, args)
 
@@ -300,12 +326,7 @@ static func yer_cagir(ad: String, a: Array):
 		"rastgele":
 			return randi_range(int(_sayi(a[0], ad)), int(_sayi(a[1], ad)))
 		"aralık":
-			var x := 1
-			var y := int(_sayi(a[0], ad))
-			if a.size() == 2:
-				x = y
-				y = int(_sayi(a[1], ad))
-			return range(x, y + 1)
+			return aralik_adim(a, 1)
 		"yuvarla":
 			var b := int(_sayi(a[1], ad)) if a.size() > 1 else 0
 			if b == 0:
@@ -431,8 +452,66 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 						return true
 				return false
 			"sırala":
-				nesne.sort_custom(func(x, y): return x < y if sayi_mi(x) and sayi_mi(y) else yazi(x) < yazi(y))
+				var once = func(x, y): return x < y if sayi_mi(x) and sayi_mi(y) else yazi(x) < yazi(y)
+				if n.has("göre"):
+					# Kararlı sıralama (eşit anahtarlar yerini korur): ekleyerek sıralama.
+					var anahtar := []
+					for e in nesne:
+						anahtar.append(_f(n["göre"], e))
+					var sira := []
+					for k in nesne.size():
+						var yer := sira.size()
+						while yer > 0 and once.call(anahtar[k], anahtar[sira[yer - 1]]):
+							yer -= 1
+						sira.insert(yer, k)
+					var eski: Array = nesne.duplicate()
+					for k in sira.size():
+						nesne[k] = eski[sira[k]]
+					return null
+				nesne.sort_custom(once)
 				return null
+			"süz":
+				var l := []
+				for e in nesne:
+					var v = _f(a[0], e)
+					if typeof(v) == TYPE_BOOL and v:
+						l.append(e)
+				return l
+			"dönüştür":
+				var l := []
+				for e in nesne:
+					l.append(_f(a[0], e))
+				return l
+			"bul":
+				for e in nesne:
+					var v = _f(a[0], e)
+					if typeof(v) == TYPE_BOOL and v:
+						return e
+				return null
+			"parça":
+				var r := _parca_araligi(nesne.size(), a[0], a[1])
+				return nesne.slice(r[0], r[1])
+			"ilk", "son":
+				if nesne.is_empty():
+					hata("Liste boş; %s öğe yok." % ad)
+					return null
+				return nesne[0] if ad == "ilk" else nesne[-1]
+			"sıra":
+				for i in nesne.size():
+					if esit(nesne[i], a[0]):
+						return i + 1
+				return 0
+			"birleştir":
+				var ayrac := yazi(a[0]) if a.size() > 0 else ""
+				var parcalar := PackedStringArray()
+				for e in nesne:
+					parcalar.append(yazi(e))
+				return ayrac.join(parcalar)
+			"ekle_başa":
+				nesne.insert(0, a[0])
+				return null
+			"boş_mu":
+				return nesne.is_empty()
 			"ters":
 				nesne.reverse()
 				return null
@@ -456,6 +535,22 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 				return nesne.contains(yazi(a[0]))
 			"değiştir":
 				return nesne.replace(yazi(a[0]), yazi(a[1]))
+			"başlıyor_mu":
+				return nesne.begins_with(yazi(a[0]))
+			"bitiyor_mu":
+				return nesne.ends_with(yazi(a[0]))
+			"parça":
+				var r := _parca_araligi(nesne.length(), a[0], a[1])
+				return nesne.substr(r[0], r[1] - r[0])
+			"tekrar":
+				return nesne.repeat(max(0, int(_sayi(a[0], ad))))
+			"harfler":
+				var l := []
+				for c in nesne:
+					l.append(c)
+				return l
+			"boş_mu":
+				return nesne.is_empty()
 			"böl":
 				if a.is_empty():
 					return Array(nesne.split(" ", false))

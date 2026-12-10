@@ -178,6 +178,8 @@ class DartUretici:
         i = "  " * g
         satir = d.ilk().satir if d.ilk() else 0
         on = f"{i}tydSatir = {satir};"
+        if t in ("Test", "Dogrula"):
+            return []                    # test blokları yalnızca turkod test ile (Python) çalışır
         if t == "Atama":
             h = d.hedef
             if h.tur == "Uye" and (self.kopruler or self.c_kopruler or self.alanlar() or self.b.turler):

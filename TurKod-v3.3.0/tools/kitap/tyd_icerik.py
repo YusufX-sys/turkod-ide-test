@@ -158,6 +158,7 @@ SAYFALAR = [
             ["uzunluk(x)", "Listenin ya da yazının uzunluğu", "uzunluk(\"kedi\") → 4"],
             ["liste(...)", "Yeni bir liste", "liste(1, 2, 3)"],
             ["aralık(a, b)", "a'dan b'ye sayılar (b dahil)", "aralık(1, 3) → liste(1, 2, 3)"],
+            ["aralık(.., adım: n)", "n'er n'er sayar", "aralık(1, 7, adım: 3) → liste(1, 4, 7)"],
             ["sayıya(x)", "Yazıyı sayıya çevirir", "sayıya(\"3,5\") → 3.5"],
             ["yazıya(x)", "Sayıyı yazıya çevirir", "yazıya(12) → \"12\""],
             ["girdi(soru)", "Kullanıcıya soru sorar", "ad = girdi(\"Adın? \")"],
@@ -170,8 +171,11 @@ SAYFALAR = [
         ], [1.4, 2.0, 2.2]),
         ("baslik", "Noktayla çağrılanlar"),
         ("tablo", ["Kimin?", "Komutlar"], [
-            ["Liste", "ekle(x), çıkar(x), içerir(x), sırala(), ters(), öğe(sıra)"],
+            ["Liste", "ekle(x), ekle_başa(x), çıkar(x), içerir(x), sırala(), ters(), öğe(sıra)"],
+            ["", "ilk(), son(), sıra(x), parça(baş, son), birleştir(ayraç), boş_mu()"],
+            ["", "süz(komut), dönüştür(komut), bul(komut), sırala(göre: komut)"],
             ["Yazı", "büyük(), küçük(), kırp(), böl(ayraç), içerir(x), değiştir(eski, yeni)"],
+            ["", "başlıyor_mu(x), bitiyor_mu(x), parça(baş, son), tekrar(n), harfler(), boş_mu()"],
             ["Sözlük", "al(ad), koy(ad, değer), içerir(ad), çıkar(ad), anahtarlar(), değerler()"],
         ], [1.0, 4.4]),
     ]),
@@ -282,6 +286,64 @@ SAYFALAR = [
         ("kutu", "ipucu", "Önceden denetleyebildiğin şeyler için `eğer` daha açıktır. `dene` ise "
                           "**önceden bilemediğin** yanlışlar içindir: bir dosya, internet ya da kullanıcının "
                           "yazdığı bir şey. Oyunlarda `dene` yoktur."),
+    ]),
+    # ------------------------------------------------------------------ 8e
+    ("Komutu komuta ver", "Listeyi tek satırda süz, dönüştür, sırala", [
+        ("kod", "suz.tyd", [
+            "sabit GEÇME_NOTU = 50",
+            "",
+            "komut geçti_mi(not_):",
+            "    ver not_ >= GEÇME_NOTU",
+            "",
+            "komut iki_katı(x):",
+            "    ver x * 2",
+            "",
+            "notlar = liste(70, 30, 90, 45)",
+            "yazdır notlar.süz(geçti_mi)",
+            "yazdır notlar.dönüştür(iki_katı)",
+            "yazdır notlar.bul(geçti_mi)",
+            "yazdır aralık(10, 1, adım: -3)",
+        ]),
+        ("terminal", ["liste(70, 90)", "liste(140, 60, 180, 90)", "70", "liste(10, 7, 4, 1)"]),
+        ("paragraf", "Bir komutun adını başka bir komuta **girdi** olarak verebilirsin. `süz`, listedeki "
+                     "her not için `geçti_mi`'yi çağırır ve doğru dediklerini tutar. `dönüştür` her öğeyi "
+                     "değiştirir, `bul` uyan ilk öğeyi verir (yoksa `yok`). Sıralamak için: "
+                     "`adlar.sırala(göre: uzunluğu)`."),
+        ("paragraf", "`sabit` ile yazılan değer hiç değişmez: `GEÇME_NOTU = 60` yazarsan TYD seni hemen "
+                     "uyarır. Komut, kullanıldığı satırdan **yukarıda** yazılır."),
+        ("kutu", "gorev", "`komut kısa_mı(ad):` yaz (4 harften kısa mı?). Sonra "
+                          "`liste(\"Ali\", \"Zeynep\", \"Can\").süz(kısa_mı)` ne yazdırır?"),
+    ]),
+    # ------------------------------------------------------------------ 8f
+    ("Testlerle güvende ol", "Komutların doğru çalışıyor mu? TYD denesin", [
+        ("kod", "test.tyd", [
+            "komut ortalama(l: liste(sayı)):",
+            "    ver toplam(l) / uzunluk(l)",
+            "",
+            "yazdır ortalama(liste(70, 90))",
+            "",
+            "test \"ortalama\":",
+            "    doğrula ortalama(liste(2, 4)) = 3",
+            "    doğrula ortalama(liste(5)) = 5",
+            "",
+            "test \"boş liste\":",
+            "    doğrula ortalama(liste()) = 0",
+        ]),
+        ("terminal", ["80"]),
+        ("paragraf", "`test \"ad\":` bloğu bir denemedir; içindeki `doğrula` satırları doğru olmalıdır. "
+                     "Program çalışınca testler **çalışmaz**; onları terminalde `turkod test test.tyd` "
+                     "ile ya da Komut Paleti'nde **TYD: Testleri Çalıştır** ile çalıştırırsın:"),
+        ("terminal", [
+            "✓ ortalama",
+            "✗ boş liste (10. satırdaki test) — Sıfıra bölünemez.",
+            "",
+            "2 test: 1 geçti, 1 kaldı.",
+        ]),
+        ("paragraf", "`l: liste(sayı)` girdinin yalnızca sayı tutan bir liste olduğunu söyler; "
+                     "`sözlük(yazı, sayı)` da olur. Bir kitaplıkta adı `_` ile başlayan komutlar "
+                     "kitaplığın kendine aittir, dışarıdan kullanılamaz."),
+        ("kutu", "gorev", "Kaldığı görülen testi düzelt: `ortalama` boş listede 0 versin. "
+                          "İpucu: `eğer uzunluk(l) = 0:`"),
     ]),
     # ------------------------------------------------------------------ 9
     ("TYD sana nasıl yardım eder?", "Hataların dostça anlatıldığı dil", [

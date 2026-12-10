@@ -133,6 +133,31 @@ Future<void> tydWebeDonustur(BuildContext context) async {
   await term.sendCommand('turkod web ${komutSatiriTirnagi(dosya)} --ac');
 }
 
+/// Komut paleti → TYD: Testleri Çalıştır. Etkin .tyd dosyasının test bloklarını
+/// terminalde `turkod test` ile çalıştırır (✓ / ✗ ve özet terminalde görünür).
+Future<void> tydTestleriniCalistir(BuildContext context) async {
+  final ed = context.read<EditorProvider>();
+  final tab = ed.activeTab;
+  if (tab == null || !tab.path.toLowerCase().endsWith('.tyd')) {
+    showAppSnackbar(context, 'Testler yalnızca TYD dosyalarında (.tyd) olur',
+        kind: SnackKind.error);
+    return;
+  }
+  if (tab.isUntitled || tab.dirty) {
+    final kaydedildi = await ed.saveActive();
+    if (!kaydedildi || !context.mounted) return;
+  }
+  final dosya = ed.activeTab?.filePath;
+  if (dosya == null || !context.mounted) return;
+  final term = context.read<TerminalProvider>();
+  if (term.isRunning && !term._kabukModu) {
+    showAppSnackbar(context, 'Önce bu sekmede çalışan programı durdur', kind: SnackKind.error);
+    return;
+  }
+  context.read<UiProvider>().focusTerminal();
+  await term.sendCommand('turkod test ${komutSatiriTirnagi(dosya)}');
+}
+
 /// Çalıştır → EXE'nin Kaynak Kodunu Aç…: "Kaynak koduna bakılabilsin"
 /// seçilerek yapılmış bir TürKod EXE'sinin kodunu yeni sekmede açar.
 Future<void> exeKaynaginiAc(BuildContext context) async {

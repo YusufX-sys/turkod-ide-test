@@ -6850,6 +6850,13 @@ List<AppAction> _tanimliEylemler() {
         showBreakpointConditionDialog(c, ed.activeTab?.id, line);
       },
     ),
+    // Yalnızca komut paletinde (menüde değil): TYD test blokları.
+    AppAction(
+      id: 'run.tyd_test',
+      label: 'TYD: Testleri Çalıştır',
+      icon: Icons.fact_check_outlined,
+      run: (c) => tydTestleriniCalistir(c),
+    ),
     AppAction(
       id: 'run.args',
       label: 'Çalıştırma Argümanları…',

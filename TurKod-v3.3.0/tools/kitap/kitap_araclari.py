@@ -373,7 +373,7 @@ TYD_ANAHTAR = {
     "komut", "ver", "hesapla", "kullan", "olarak", "ve", "veya", "değil", "doğru", "yanlış",
     "yok", "yazdır", "pencere", "stil", "tema", "öğe", "olmazsa",
 }
-TYD_SATIR_BASI = {"tür", "dene"}       # yalnızca satırın başında anahtar sözcük (IDE ile aynı)
+TYD_SATIR_BASI = {"tür", "dene", "sabit", "test", "doğrula"}       # yalnızca satırın başında anahtar sözcük (IDE ile aynı)
 TYD_EKRAN = {"yazı", "düğme", "giriş", "onay", "resim", "sütun", "satır", "kutu",
              "tıklanınca", "değişince", "gönderilince"}
 _TYD_PARCA = re.compile(r'(--.*$|"[^"]*"|\d+(?:\.\d+)?|[A-Za-z_ÇŞĞÜÖİçşğüöı][\wçşğüöıÇŞĞÜÖİ]*|\s+|.)')

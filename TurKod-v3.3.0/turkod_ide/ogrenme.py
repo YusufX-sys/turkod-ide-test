@@ -223,6 +223,91 @@ GOREVLER = [
         "cozum": "komut selamla(ad, selam = \"Merhaba\"):\n    ver selam + \", \" + ad + \"!\"\n\n"
                  "yazdır selamla(\"Ali\")\nyazdır selamla(\"Ayşe\", \"Günaydın\")\n",
     },
+    # ------------------------------------------------------------- Veriler ve testler
+    {
+        "kimlik": "bicimli", "unite": "Veriler ve testler", "baslik": "Yazının içinde değer",
+        "kitap": "Sözlük ve yazının içinde değer",
+        "anlatim": "Yazının içine süslü parantezle değer koyabilirsin: `\"Merhaba {ad}!\"`. "
+                   "Süslünün içine hesap da yazılır: `{yaş + 1}`.\n\n"
+                   "**Görev:** `Ece 10 yaşında, seneye 11 olacak.` yazdır. `+` kullanma, "
+                   "değerleri süslü parantezle koy.",
+        "baslangic": "ad = \"Ece\"\nyaş = 10\n",
+        "kurallar": {"cikti": ["Ece 10 yaşında, seneye 11 olacak."], "kullanir": ["Bicimli"]},
+        "ipuclari": ["`yazdır \"{ad} ...\"` diye başla.",
+                     "`yazdır \"{ad} {yaş} yaşında, seneye {yaş + 1} olacak.\"`"],
+        "cozum": "ad = \"Ece\"\nyaş = 10\nyazdır \"{ad} {yaş} yaşında, seneye {yaş + 1} olacak.\"\n",
+    },
+    {
+        "kimlik": "sozluk", "unite": "Veriler ve testler", "baslik": "Sözlük",
+        "kitap": "Sözlük ve yazının içinde değer",
+        "anlatim": "Sözlük her değeri bir adla saklar: `sözlük(\"Ece\": 90)`. `koy` ekler, "
+                   "`al` adın değerini verir; `içindeki her ad için` adları sırayla gezer.\n\n"
+                   "**Görev:** Sözlüğe `Can`'ı 60 puanla ekle, sonra her öğrenciyi `Ece: 90` "
+                   "biçiminde yazdır.",
+        "baslangic": "puanlar = sözlük(\"Ece\": 90, \"Ali\": 75)\n",
+        "kurallar": {"cikti": ["Ece: 90", "Ali: 75", "Can: 60"], "kullanir": ["Sozluk", "uye:koy", "Her"]},
+        "ipuclari": ["`puanlar.koy(\"Can\", 60)`",
+                     "`puanlar içindeki her ad için:` ve içinde `yazdır \"{ad}: {puanlar.al(ad)}\"`"],
+        "cozum": "puanlar = sözlük(\"Ece\": 90, \"Ali\": 75)\npuanlar.koy(\"Can\", 60)\n"
+                 "puanlar içindeki her ad için:\n    yazdır \"{ad}: {puanlar.al(ad)}\"\n",
+    },
+    {
+        "kimlik": "tur", "unite": "Veriler ve testler", "baslik": "Kendi türün",
+        "kitap": "Kendi türün",
+        "anlatim": "`tür` ile kendi türünü yaparsın: önce alanlar (`ad: yazı`), sonra komutlar. "
+                   "Komutun içinde `bu` o anki nesnedir.\n\n**Görev:** `Kedi` türünü yaz: "
+                   "`ad` alanı ve `miyavla()` komutu olsun. Aşağıdaki satırlar `Tekir: miyav!` "
+                   "ve `Pamuk: miyav!` yazmalı.",
+        "baslangic": "-- türünü buraya yaz\n\nyazdır Kedi(\"Tekir\").miyavla()\n"
+                     "yazdır Kedi(\"Pamuk\").miyavla()\n",
+        "kurallar": {"cikti": ["Tekir: miyav!", "Pamuk: miyav!"], "kullanir": ["TurTanim"]},
+        "ipuclari": ["`tür Kedi:` ve içinde `ad: yazı`.",
+                     "`komut miyavla():` ve içinde `ver \"{bu.ad}: miyav!\"`"],
+        "cozum": "tür Kedi:\n    ad: yazı\n\n    komut miyavla():\n        ver \"{bu.ad}: miyav!\"\n\n"
+                 "yazdır Kedi(\"Tekir\").miyavla()\nyazdır Kedi(\"Pamuk\").miyavla()\n",
+    },
+    {
+        "kimlik": "dene", "unite": "Veriler ve testler", "baslik": "Dene, olmazsa",
+        "kitap": "Dene, olmazsa",
+        "anlatim": "`dene:` bloğunda bir yanlış olursa program durmaz, `olmazsa:` bloğu çalışır; "
+                   "`hata` yanlışın iletisidir.\n\n**Görev:** `böl(1, 0)` program durdurmasın: "
+                   "`dene` ile çağır, olmazsa `Olmadı: Sıfıra bölünemez.` yazdır.",
+        "baslangic": "komut böl(a, b):\n    eğer b = 0:\n        hata_ver(\"Sıfıra bölünemez.\")\n"
+                     "    ver a / b\n\nyazdır böl(1, 0)\n",
+        "kurallar": {"cikti": ["Olmadı: Sıfıra bölünemez."], "kullanir": ["Dene"]},
+        "ipuclari": ["`dene:` yaz, altına 4 boşluk içeriden `yazdır böl(1, 0)`.",
+                     "Sonra `olmazsa:` ve içinde `yazdır \"Olmadı: {hata}\"`"],
+        "cozum": "komut böl(a, b):\n    eğer b = 0:\n        hata_ver(\"Sıfıra bölünemez.\")\n"
+                 "    ver a / b\n\ndene:\n    yazdır böl(1, 0)\nolmazsa:\n"
+                 "    yazdır \"Olmadı: {hata}\"\n",
+    },
+    {
+        "kimlik": "suz", "unite": "Veriler ve testler", "baslik": "Komutu komuta ver",
+        "kitap": "Komutu komuta ver",
+        "anlatim": "Bir komutu başka bir komuta girdi olarak verebilirsin: `notlar.süz(geçti_mi)` "
+                   "listede `geçti_mi`'nin doğru dediklerini tutar.\n\n**Görev:** `geçti_mi` "
+                   "komutunu yaz (50 ve üstü geçer) ve geçen notları yazdır: `liste(70, 90)`.",
+        "baslangic": "notlar = liste(70, 30, 90, 45)\n",
+        "kurallar": {"cikti": ["liste(70, 90)"], "kullanir": ["Islev", "uye:süz"]},
+        "ipuclari": ["`komut geçti_mi(not_):` ve içinde `ver not_ >= 50`.",
+                     "Komut, kullanıldığı satırdan yukarıda olmalı. Sonra `yazdır notlar.süz(geçti_mi)`."],
+        "cozum": "komut geçti_mi(not_):\n    ver not_ >= 50\n\nnotlar = liste(70, 30, 90, 45)\n"
+                 "yazdır notlar.süz(geçti_mi)\n",
+    },
+    {
+        "kimlik": "test", "unite": "Veriler ve testler", "baslik": "Testlerle güvende ol",
+        "kitap": "Testlerle güvende ol",
+        "anlatim": "`test \"ad\":` bloğu komutlarının doğru çalıştığını denetler; içinde "
+                   "`doğrula` yazılır. Testler program çalışınca değil, `turkod test` ile çalışır.\n\n"
+                   "**Görev:** `iki_katı` komutu için bir test yaz: `doğrula iki_katı(3) = 6`. "
+                   "Program yine `8` yazmalı.",
+        "baslangic": "komut iki_katı(x):\n    ver x * 2\n\nyazdır iki_katı(4)\n",
+        "kurallar": {"cikti": ["8"], "kullanir": ["Test", "Dogrula"]},
+        "ipuclari": ["`test \"iki katı\":` ile başla.",
+                     "İçine 4 boşluk içeriden `doğrula iki_katı(3) = 6` yaz."],
+        "cozum": "komut iki_katı(x):\n    ver x * 2\n\nyazdır iki_katı(4)\n\n"
+                 "test \"iki katı\":\n    doğrula iki_katı(3) = 6\n",
+    },
     # ------------------------------------------------------------- Pencereler
     {
         "kimlik": "pencere", "unite": "Pencereler", "baslik": "İlk pencere",
@@ -397,6 +482,9 @@ def _yapi_eksikleri(agac, bilgi, kurallar):
         "Iken": "`iken` döngüsü", "Eger": "`eğer`", "Islev": "kendi komutun (`komut`)",
         "Dondur": "`ver`", "Hesapla": "`hesapla`", "EkranEger": "pencerenin içinde `eğer`",
         "Pencere": "`pencere`", "Olay": "`tıklanınca:` bloğu",
+        "Bicimli": "yazının içinde süslü parantezle değer (`\"{ad}\"`)", "Sozluk": "`sözlük(...)`",
+        "TurTanim": "kendi türün (`tür`)", "Dene": "`dene:` ve `olmazsa:`",
+        "Test": "bir `test` bloğu", "Dogrula": "`doğrula`",
     }
     for k in kurallar.get("kullanir", ()):
         tur, _, deger = k.partition(":")

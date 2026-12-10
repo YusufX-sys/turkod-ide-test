@@ -127,6 +127,12 @@ class JsUretici:
                     raise ValueError(f"JavaScript'te \"{h.ad}\" komutuna \"{next(iter(adli))}\" "
                                      f"girdisi adıyla verilemiyor; girdileri sırayla yazın.")
                 return f"T.cagir({self.ifade(h)}, [{', '.join(parcalar)}])"
+            if d.adli and not komut and (h.tur == "Uye" or (h.tur == "Ad" and h.ad in YERLESIKLER
+                                                            and not self.yerel_mi(h.ad))):
+                # Yerleşik komut / liste yöntemi: aralık(1, 9, adım: 2), sırala(göre: f)
+                arg = ", ".join(self.ifade(a) for a in d.argumanlar)
+                adli = ", ".join(f"{js_yazi(ab.metin)}: {self.ifade(a)}" for ab, a in d.adli)
+                return f"T.cagirAdli({self.ifade(h)}, [{arg}], {{{adli}}})"
             if d.adli and not komut:
                 raise ValueError("Adlı girdiler JavaScript'te yalnızca kendi komutlarında "
                                  "kullanılabilir.")
@@ -166,8 +172,8 @@ class JsUretici:
             if h.tur != "Ad":
                 return [f"{i}throw new T.TydHata(\"Bu değer değiştirilemiyor.\");"]
             return [f"{i}{self.ad(h.ad)} = {self.ifade(d.deger)};"]
-        if t in ("Hesapla", "Islev", "TurTanim"):
-            return []
+        if t in ("Hesapla", "Islev", "TurTanim", "Test"):
+            return []                             # test blokları yalnızca turkod test ile çalışır
         if t == "Dene":
             h = self._yeni("_h")
             return ([f"{i}try {{"] + self.govde(d.govde.deyimler, g + 1)

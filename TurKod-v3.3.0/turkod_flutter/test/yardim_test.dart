@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:turkod_ide/yardim.dart';
@@ -38,9 +39,32 @@ void main() {
 
   test('projedeki belgeler gerçekten var', () {
     final proje = p.dirname(Directory.current.path);
-    for (final ad in [kKitapDosyasi, 'LISANS.txt', 'SORUMLULUK_REDDI.txt',
+    for (final ad in [...kKitapDosyalari, 'LISANS.txt', 'SORUMLULUK_REDDI.txt',
         'UCUNCU_TARAF_LISANSLARI.txt']) {
       expect(File(p.join(proje, 'belgeler', ad)).existsSync(), isTrue, reason: ad);
     }
+  });
+
+  testWidgets('kitap seçimi: tam kitap ve üç kitap', (tester) async {
+    String? secilen = 'yok';
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (c) => TextButton(
+          onPressed: () async => secilen = await kitapSec(c, kKitaplar),
+          child: const Text('aç'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('aç'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hangi kitabı açalım?'), findsOneWidget);
+    expect(find.text('$kKitapAdi (tam kitap)'), findsOneWidget);
+    for (final k in kKitaplar) {
+      expect(find.text(k.ad), findsOneWidget);
+    }
+    await tester.tap(find.text('2. Kitap: TürKod Dili'));
+    await tester.pumpAndSettle();
+    expect(secilen, 'TurKod_Dili.pdf');
+    expect(find.text('Hangi kitabı açalım?'), findsNothing);
   });
 }

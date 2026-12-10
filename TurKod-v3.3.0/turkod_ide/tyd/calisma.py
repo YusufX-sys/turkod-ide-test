@@ -186,8 +186,55 @@ class _TydTur:
     __str__ = __repr__ = _tyd_yazi
 
 
+_TEST_KIPI = os.environ.get("TYD_TEST") == "1"     # turkod test: programın çıktısı gizlenir
+_TEST_SURUYOR = False
+
+
 def _tyd_yazdir(*degerler):
-    print(" ".join(_tyd_yazi(d) for d in degerler))
+    if _TEST_KIPI and not _TEST_SURUYOR:
+        return
+    print(("  │ " if _TEST_SURUYOR else "") + " ".join(_tyd_yazi(d) for d in degerler))
+
+
+class _TydDogrulamaHatasi(Exception):
+    """doğrula ... tutmadı."""
+
+
+def _tyd_dogrula(kosul, satir):
+    if kosul is not True:
+        raise _TydDogrulamaHatasi(f"{satir}. satır: doğru olmalıydı; bulunan: {_ic_yazi(kosul)}")
+
+
+def _tyd_dogrula_esit(bulunan, beklenen, satir):
+    if not bulunan == beklenen:
+        raise _TydDogrulamaHatasi(
+            f"{satir}. satır: Beklenen: {_ic_yazi(beklenen)}, bulunan: {_ic_yazi(bulunan)}")
+
+
+def _tyd_testleri_calistir(testler):
+    """turkod test: [(ad, işlev, satır)] sırayla çalışır; sonuç ✓ / ✗ ile yazılır."""
+    global _TEST_SURUYOR
+    if not testler:
+        print('Bu dosyada test yok. Test şöyle yazılır:\n  test "toplama":\n      doğrula 2 + 2 = 4')
+        return
+    kalan = 0
+    for ad, islev, satir in testler:
+        _TEST_SURUYOR = True
+        try:
+            islev()
+            print(f"✓ {ad}")
+        except _TydDogrulamaHatasi as e:
+            kalan += 1
+            print(f"✗ {ad} — {e}")
+        except Exception as e:  # noqa: BLE001 - testteki her yanlış raporlanır
+            kalan += 1
+            print(f"✗ {ad} ({satir}. satırdaki test) — {_tyd_hata_metni(e)}")
+        finally:
+            _TEST_SURUYOR = False
+    gecen = len(testler) - kalan
+    print(f"\n{len(testler)} test: {gecen} geçti" + (f", {kalan} kaldı." if kalan else ". Hepsi tamam!"))
+    if kalan:
+        raise SystemExit(1)
 
 
 def _tyd_topla(a, b):
@@ -255,6 +302,8 @@ _PANEL_ISARETI = "\x01TYD "
 
 
 def _tyd_girdi(soru=""):
+    if _TEST_KIPI:
+        return ""                     # testlerde kimse yazamaz
     if os.environ.get("TYD_ONIZLEME_PANELI"):
         raise RuntimeError("girdi() önizlemede kullanılamaz; programı Çalıştır (F5) ile dene.")
     return input(_tyd_yazi(soru))
@@ -264,10 +313,13 @@ def _tyd_rastgele(a, b):
     return random.randint(int(a), int(b))
 
 
-def _tyd_aralık(a, b=None):
+def _tyd_aralık(a, b=None, adım=1):
     if b is None:
         a, b = 1, a
-    return list(range(int(a), int(b) + 1))
+    adım = int(adım)
+    if adım == 0:
+        raise ValueError("aralık'ın adımı 0 olamaz.")
+    return list(range(int(a), int(b) + (1 if adım > 0 else -1), adım))
 
 
 def _tyd_yuvarla(x, basamak=0):
@@ -307,14 +359,76 @@ def _liste_cikar(liste):
     return cikar
 
 
+def _dogru_mu(x):
+    return x is True
+
+
+def _liste_sirala(l):
+    def sirala(göre=None):
+        l.sort(key=göre)
+    return sirala
+
+
+def _liste_bul(l):
+    def bul(f):
+        return next((x for x in l if _dogru_mu(f(x))), None)
+    return bul
+
+
+def _parca_araligi(n, bas, son):
+    """parça(baş, son): 1'den sayılır, iki uç da dahil; liste dışına taşan uçlar kırpılır."""
+    bas, son = int(bas), int(son)
+    return max(bas, 1) - 1, max(min(son, n), 0)
+
+
+def _liste_parca(l):
+    def parca(bas, son):
+        i, j = _parca_araligi(len(l), bas, son)
+        return l[i:j]
+    return parca
+
+
+def _liste_uc(l, ilk):
+    def uc():
+        if not l:
+            raise IndexError(f"Liste boş; {'ilk' if ilk else 'son'} öğe yok.")
+        return l[0] if ilk else l[-1]
+    return uc
+
+
+def _liste_sira(l):
+    def sira(x):
+        return l.index(x) + 1 if x in l else 0
+    return sira
+
+
 _LISTE = {
     "ekle": lambda l: l.append,
     "çıkar": _liste_cikar,
     "içerir": lambda l: (lambda x: x in l),
-    "sırala": lambda l: l.sort,
+    "sırala": _liste_sirala,
     "ters": lambda l: l.reverse,
     "öğe": _liste_oge,
+    "süz": lambda l: (lambda f: [x for x in l if _dogru_mu(f(x))]),
+    "dönüştür": lambda l: (lambda f: [f(x) for x in l]),
+    "bul": _liste_bul,
+    "parça": _liste_parca,
+    "ilk": lambda l: _liste_uc(l, True),
+    "son": lambda l: _liste_uc(l, False),
+    "sıra": _liste_sira,
+    "birleştir": lambda l: (lambda ayrac="": _tyd_yazi(ayrac).join(_tyd_yazi(x) for x in l)),
+    "ekle_başa": lambda l: (lambda x: l.insert(0, x)),
+    "boş_mu": lambda l: (lambda: len(l) == 0),
 }
+
+
+def _yazi_parca(s):
+    def parca(bas, son):
+        i, j = _parca_araligi(len(s), bas, son)
+        return s[i:j]
+    return parca
+
+
 _YAZI = {
     "büyük": lambda s: (lambda: s.translate(_BUYUGE).upper()),
     "küçük": lambda s: (lambda: s.translate(_KUCUGE).lower()),
@@ -322,6 +436,12 @@ _YAZI = {
     "içerir": lambda s: (lambda x: _tyd_yazi(x) in s),
     "değiştir": lambda s: (lambda eski, yeni: s.replace(_tyd_yazi(eski), _tyd_yazi(yeni))),
     "kırp": lambda s: s.strip,
+    "başlıyor_mu": lambda s: (lambda x: s.startswith(_tyd_yazi(x))),
+    "bitiyor_mu": lambda s: (lambda x: s.endswith(_tyd_yazi(x))),
+    "parça": _yazi_parca,
+    "tekrar": lambda s: (lambda n: s * max(0, int(n))),
+    "harfler": lambda s: (lambda: list(s)),
+    "boş_mu": lambda s: (lambda: len(s) == 0),
 }
 
 

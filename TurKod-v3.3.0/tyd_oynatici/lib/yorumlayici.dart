@@ -343,8 +343,16 @@ void tydGirdiSayisi(String ad, int enAz, int? enCok, int n) {
 
 /// Yerleşik işlevi ya da yöntemi çağırır (derlenmiş kodda kullanıcı komutları
 /// doğrudan Dart işlevi olarak çağrılır).
+/// Yorumlayıcı kurulunca dolar: yerleşiklerin içinden (süz, dönüştür ...) TYD komutu çağırmak için.
+Object? Function(TydKomut komut, List<Object?> arg)? tydKomutCagirici;
+
 Object? tydCagir(Object? hedef, List<Object?> arg) {
   if (hedef is TydTur) return hedef.kur(arg, const {});
+  if (hedef is TydKomut) {
+    final c = tydKomutCagirici;
+    if (c == null) throw TydHata('Bu komut burada çağrılamaz.');
+    return c(hedef, arg);
+  }
   if (hedef is TydYerlesik) {
     tydGirdiSayisi(hedef.ad, hedef.enAz, hedef.enCok, arg.length);
     return hedef.f(arg);
@@ -383,7 +391,8 @@ Object tydAlanAc(String ad) {
   return kur();
 }
 
-TydYerlesik _y(String ad, int enAz, int? enCok, Yerlesik f) => TydYerlesik(ad, enAz, enCok, f);
+TydYerlesik _y(String ad, int enAz, int? enCok, Yerlesik f, {List<String> adlar = const []}) =>
+    TydYerlesik(ad, enAz, enCok, f, adlar: adlar);
 
 Object? tydUye(Object? nesne, String ad) {
   if (nesne is TydNesne) return nesne.uye(ad);
@@ -439,11 +448,65 @@ Object? tydUye(Object? nesne, String ad) {
       case 'içerir':
         return _y(ad, 1, 1, (a) => nesne.any((e) => esit(e, a[0])));
       case 'sırala':
-        return _y(ad, 0, 0, (a) {
-          nesne.sort((x, y) =>
-              x is num && y is num ? x.compareTo(y) : yaziya(x).compareTo(yaziya(y)));
+        return _y(ad, 0, 1, (a) {
+          final gore = a.isNotEmpty && !identical(a[0], tydYok) ? a[0] : null;
+          int kars(Object? x, Object? y) =>
+              x is num && y is num ? x.compareTo(y) : yaziya(x).compareTo(yaziya(y));
+          if (gore == null) {
+            nesne.sort(kars);
+            return null;
+          }
+          // Kararlı sıralama: anahtar bir kez hesaplanır, eşitlerde eski sıra korunur.
+          final ciftler = [
+            for (var i = 0; i < nesne.length; i++) (i, tydCagir(gore, [nesne[i]]), nesne[i])
+          ];
+          ciftler.sort((p, q) {
+            final c = kars(p.$2, q.$2);
+            return c != 0 ? c : p.$1.compareTo(q.$1);
+          });
+          nesne
+            ..clear()
+            ..addAll(ciftler.map((c) => c.$3));
+          return null;
+        }, adlar: const ['göre']);
+      case 'süz':
+        return _y(ad, 1, 1,
+            (a) => [for (final x in List.of(nesne)) if (tydCagir(a[0], [x]) == true) x]);
+      case 'dönüştür':
+        return _y(ad, 1, 1, (a) => [for (final x in List.of(nesne)) tydCagir(a[0], [x])]);
+      case 'bul':
+        return _y(ad, 1, 1, (a) {
+          for (final x in List.of(nesne)) {
+            if (tydCagir(a[0], [x]) == true) return x;
+          }
           return null;
         });
+      case 'parça':
+        return _y(ad, 2, 2, (a) {
+          final r = _parcaAraligi(nesne.length, a[0], a[1]);
+          return r == null ? <Object?>[] : nesne.sublist(r.$1, r.$2);
+        });
+      case 'ilk':
+        return _y(ad, 0, 0, (a) {
+          if (nesne.isEmpty) throw TydHata('Liste boş; ilk öğe yok.');
+          return nesne.first;
+        });
+      case 'son':
+        return _y(ad, 0, 0, (a) {
+          if (nesne.isEmpty) throw TydHata('Liste boş; son öğe yok.');
+          return nesne.last;
+        });
+      case 'sıra':
+        return _y(ad, 1, 1, (a) => nesne.indexWhere((e) => esit(e, a[0])) + 1);
+      case 'birleştir':
+        return _y(ad, 0, 1, (a) => nesne.map(yaziya).join(a.isEmpty ? '' : yaziya(a[0])));
+      case 'ekle_başa':
+        return _y(ad, 1, 1, (a) {
+          nesne.insert(0, a[0]);
+          return null;
+        });
+      case 'boş_mu':
+        return _y(ad, 0, 0, (a) => nesne.isEmpty);
       case 'ters':
         return _y(ad, 0, 0, (a) {
           final t = nesne.reversed.toList();
@@ -479,10 +542,35 @@ Object? tydUye(Object? nesne, String ad) {
         return _y(ad, 2, 2, (a) => nesne.replaceAll(yaziya(a[0]), yaziya(a[1])));
       case 'kırp':
         return _y(ad, 0, 0, (a) => nesne.trim());
+      case 'başlıyor_mu':
+        return _y(ad, 1, 1, (a) => nesne.startsWith(yaziya(a[0])));
+      case 'bitiyor_mu':
+        return _y(ad, 1, 1, (a) => nesne.endsWith(yaziya(a[0])));
+      case 'parça':
+        return _y(ad, 2, 2, (a) {
+          final r = _parcaAraligi(nesne.length, a[0], a[1]);
+          return r == null ? '' : nesne.substring(r.$1, r.$2);
+        });
+      case 'tekrar':
+        return _y(ad, 1, 1, (a) {
+          final n = _sayi(a[0], 'tekrar').toInt();
+          return n <= 0 ? '' : nesne * n;
+        });
+      case 'harfler':
+        return _y(ad, 0, 0, (a) => <Object?>[for (final r in nesne.runes) String.fromCharCode(r)]);
+      case 'boş_mu':
+        return _y(ad, 0, 0, (a) => nesne.isEmpty);
     }
     throw TydHata('yazı türünde "$ad" diye bir şey yok.');
   }
   throw TydHata('"$ad" diye bir şey bulamadım.');
+}
+
+/// parça(baş, son): 1'den sayılır, iki uç dahil; taşan uçlar kırpılır. Boşsa null.
+(int, int)? _parcaAraligi(int n, Object? bas, Object? son) {
+  final i = math.max(_sayi(bas, 'parça').toInt(), 1) - 1;
+  final j = math.max(math.min(_sayi(son, 'parça').toInt(), n), 0);
+  return i >= j ? null : (i, j);
 }
 
 num _sayi(Object? x, String ad) {
@@ -543,14 +631,18 @@ final Map<String, TydYerlesik> tydYerlesikler = {
     final x = _sayi(a[0], 'rastgele').toInt(), y = _sayi(a[1], 'rastgele').toInt();
     return x + _rastgele.nextInt(y - x + 1);
   }),
-  'aralık': _y('aralık', 1, 2, (a) {
+  'aralık': _y('aralık', 1, 3, (a) {
     var x = 1, y = _sayi(a[0], 'aralık').toInt();
-    if (a.length == 2) {
+    if (a.length >= 2 && !identical(a[1], tydYok)) {
       x = y;
       y = _sayi(a[1], 'aralık').toInt();
     }
-    return [for (var i = x; i <= y; i++) i];
-  }),
+    final adim = a.length >= 3 && !identical(a[2], tydYok) ? _sayi(a[2], 'aralık').toInt() : 1;
+    if (adim == 0) throw TydHata("aralık'ın adımı 0 olamaz.");
+    return adim > 0
+        ? [for (var i = x; i <= y; i += adim) i]
+        : [for (var i = x; i >= y; i += adim) i];
+  }, adlar: const ['başlangıç', 'bitiş', 'adım']),
   'yuvarla': _y('yuvarla', 1, 2, (a) {
     final x = _sayi(a[0], 'yuvarla');
     final b = a.length > 1 ? _sayi(a[1], 'yuvarla').toInt() : 0;
@@ -609,6 +701,7 @@ class Yorumlayici {
   Yorumlayici(Iterable programAdlari, {void Function(String)? cikti})
       : programAdlari = programAdlari.map((e) => e.toString()).toSet() {
     if (cikti != null) tydCikti = cikti;
+    tydKomutCagirici = (k, arg) => komutCagir(k, arg);
   }
 
   void calistir(List govde) => blok(govde, null);

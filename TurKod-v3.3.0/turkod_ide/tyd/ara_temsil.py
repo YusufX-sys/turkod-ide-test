@@ -76,6 +76,8 @@ class _Cevirici:
 
     def deyim(self, d: Dugum):
         t = d.tur
+        if t in ("Test", "Dogrula"):
+            return None                  # test blokları yalnızca turkod test ile (Python) çalışır
         s = d.ilk().satir if d.ilk() else 0
         if t == "Atama":
             return {"t": "atama", "s": s, "hedef": self.ifade(d.hedef),

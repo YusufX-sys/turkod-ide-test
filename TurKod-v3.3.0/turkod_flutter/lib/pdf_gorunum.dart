@@ -73,7 +73,7 @@ class _PdfSekmesiState extends State<PdfSekmesi> {
   Offset _imlec = Offset.zero;
   Timer? _otoZamanlayici;
 
-  bool get _kitapMi => p.basename(widget.yol) == kKitapDosyasi;
+  bool get _kitapMi => kKitapDosyalari.contains(p.basename(widget.yol));
 
   /// Sayfa kutusunda ya da yazı kutusunda yazılırken klavye kısayolları
   /// (Ctrl+Z, Home, End ...) metin kutusunun kendisine kalır.

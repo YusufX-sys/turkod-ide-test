@@ -65,6 +65,7 @@ class Cozumleyici:
         self.teshisler = teshisler
         self.derinlik = 0
         self.derin_bildirildi = False
+        self.test_ici = False                # doğrula yalnızca test bloğunda anahtar sözcük
 
     def _dal(self):
         """İç içe düzey sayacı: çok derin kodda Python'un yığını taşmadan
@@ -288,9 +289,30 @@ class Cozumleyici:
             return self.tur_tanimi()
         if b.tur == AD and b.metin == "dene" and self.isaret_mi(":", self.bak()):
             return self.dene()
+        if b.tur == AD and b.metin == "test" and (
+                (self.bak().tur == YAZI and self.isaret_mi(":", self.bak(2))) or self.isaret_mi(":", self.bak())):
+            return self.test_blogu()
+        if b.tur == AD and b.metin == "doğrula" and self.test_ici and self.bak().tur not in (SATIR, SON) \
+                and not self.isaret_mi("=", self.bak()):
+            c = [self.al()]
+            kosul = self.ifade()
+            c.append(kosul)
+            self.satir_sonu(c)
+            return Dugum("Dogrula", c, kosul=kosul)
         if b.tur == ANAHTAR and b.deger == "olmazsa":
             self.tesh("TYD0119", self.b_aralik(b))
             raise _Kurtar()
+
+        # sabit AD = ifade   (bağlama bağlı sözcük: yalnızca satır başında, bu biçimde)
+        if b.tur == AD and b.metin == "sabit" and self.bak().tur == AD and self.isaret_mi("=", self.bak(2)):
+            c = [self.al()]
+            hedef = self.temel()
+            c += [hedef, self.al()]
+            deger = self.ifade()
+            c.append(deger)
+            self._ondalik_virgul(deger)
+            self.satir_sonu(c)
+            return Dugum("Atama", c, hedef=hedef, deger=deger, sabit=True)
 
         # Atama: "hedef = ifade" (hedef bir ad ya da a.b)
         if b.tur == AD:
@@ -402,6 +424,39 @@ class Cozumleyici:
             break
         return Dugum("Eger", c, kollar=kollar)
 
+    def test_blogu(self) -> Dugum:
+        c = [self.al()]                              # test
+        ad = None
+        if self.simdi.tur == YAZI:
+            ad = self.al()
+            c.append(ad)
+        else:
+            self.tesh("TYD0134", self.b_aralik(c[0]))
+        c.append(self.al())                          # :
+        eski, self.test_ici = self.test_ici, True
+        try:
+            govde = self.govde(c)
+        finally:
+            self.test_ici = eski
+        return Dugum("Test", c, ad=_yazi_coz(ad.metin) if ad else "test", govde=govde,
+                     girdiler=[], donus=None)
+
+    def tip_oku(self, gc):
+        """Girdi / alan türü: sayı, liste(sayı), sözlük(yazı, sayı) ... (tip, tip_b, öğe türleri)."""
+        t = self.bekle_ad()
+        gc.append(t)
+        ogeler = None
+        if t.metin in ("liste", "sözlük") and self.isaret_mi("("):
+            gc.append(self.al())
+            ogeler = [self.bekle_ad()]
+            gc.append(ogeler[0])
+            if t.metin == "sözlük":
+                gc.append(self.bekle_isaret(","))
+                ogeler.append(self.bekle_ad())
+                gc.append(ogeler[1])
+            gc.append(self.bekle_isaret(")"))
+        return t.metin, t, ogeler
+
     def dene(self) -> Dugum:
         c = [self.al(), self.al()]                   # dene :
         govde = self.govde(c)
@@ -438,8 +493,7 @@ class Cozumleyici:
                         continue
                     if self.simdi.tur == AD and self.isaret_mi(":", self.bak()):
                         ac = [self.al(), self.al()]
-                        t = self.bekle_ad()
-                        ac.append(t)
+                        _tm, t, ogeler = self.tip_oku(ac)
                         varsayilan = None
                         if self.isaret_mi("="):
                             ac.append(self.al())
@@ -447,7 +501,7 @@ class Cozumleyici:
                             ac.append(varsayilan)
                         self.satir_sonu(ac)
                         a = Dugum("Alan", ac, ad=ac[0].metin, ad_b=ac[0], tip=t.metin, tip_b=t,
-                                  varsayilan=varsayilan)
+                                  varsayilan=varsayilan, ogeler=ogeler)
                         alanlar.append(a)
                         gc.append(a)
                         continue
@@ -472,17 +526,16 @@ class Cozumleyici:
             while True:
                 gc = [self.bekle_ad()]
                 tur = None
-                varsayilan = None
+                varsayilan = ogeler = None
                 if self.isaret_mi(":"):
                     gc.append(self.al())
-                    t = self.bekle_ad()
-                    gc.append(t)
-                    tur = t.metin
+                    tur, _t, ogeler = self.tip_oku(gc)
                 if self.isaret_mi("="):
                     gc.append(self.al())
                     varsayilan = self.ifade()
                     gc.append(varsayilan)
-                g = Dugum("Girdi", gc, ad=gc[0].metin, ad_b=gc[0], tip=tur, varsayilan=varsayilan)
+                g = Dugum("Girdi", gc, ad=gc[0].metin, ad_b=gc[0], tip=tur, varsayilan=varsayilan,
+                          ogeler=ogeler)
                 girdiler.append(g)
                 c.append(g)
                 if self.isaret_mi(","):
@@ -553,17 +606,16 @@ class Cozumleyici:
         if not self.isaret_mi(")"):
             while True:
                 gc = [self.bekle_ad()]
-                tur = varsayilan = None
+                tur = varsayilan = ogeler = None
                 if self.isaret_mi(":"):
                     gc.append(self.al())
-                    t = self.bekle_ad()
-                    gc.append(t)
-                    tur = t.metin
+                    tur, _t, ogeler = self.tip_oku(gc)
                 if self.isaret_mi("="):
                     gc.append(self.al())
                     varsayilan = self.ifade()
                     gc.append(varsayilan)
-                g = Dugum("Girdi", gc, ad=gc[0].metin, ad_b=gc[0], tip=tur, varsayilan=varsayilan)
+                g = Dugum("Girdi", gc, ad=gc[0].metin, ad_b=gc[0], tip=tur, varsayilan=varsayilan,
+                          ogeler=ogeler)
                 girdiler.append(g)
                 c.append(g)
                 if self.isaret_mi(","):

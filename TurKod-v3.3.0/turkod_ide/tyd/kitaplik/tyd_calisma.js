@@ -311,6 +311,31 @@ export function turDenetle(komut, girdi, deger, tur) {
   }
 }
 
+/** Yerleşik komuta / yönteme adlı girdi: aralık(1, 9, adım: 2), sırala(göre: f). */
+export function cagirAdli(hedef, arg, adli) {
+  if (hedef instanceof Yerlesik) {
+    girdiSayisi(hedef.ad, hedef.enAz, hedef.enCok, arg.length);
+    const a = [...arg];
+    a.adli = adli;
+    return hedef.f(a);
+  }
+  throw new TydHata("Adlı girdiler JavaScript'te yalnızca kendi komutlarında kullanılabilir.");
+}
+
+/** Komut değer olarak verildiğinde (notlar.süz(geçti_mi)) onu bir öğeyle çağırır. */
+const birle = (f, x) => cagir(f, [x]);
+
+function parcaAraligi(n, bas, son) {
+  const b = Math.trunc(sayi(bas, "parça"));
+  const s = Math.trunc(sayi(son, "parça"));
+  return [Math.max(b, 1) - 1, Math.max(Math.min(s, n), 0)];
+}
+
+function siraKarsilastir(p, q) {
+  return typeof p === "number" && typeof q === "number"
+    ? karsilastir(p, q) : karsilastir(yaziya(p), yaziya(q));
+}
+
 export function cagir(hedef, arg) {
   if (hedef instanceof Yerlesik) {
     girdiSayisi(hedef.ad, hedef.enAz, hedef.enCok, arg.length);
@@ -444,11 +469,45 @@ export function uye(nesne, ad) {
       case "içerir":
         return y(ad, 1, 1, (a) => nesne.some((e) => esit(e, a[0])));
       case "sırala":
-        return y(ad, 0, 0, () => {
-          nesne.sort((p, q) => (typeof p === "number" && typeof q === "number"
-            ? karsilastir(p, q) : karsilastir(yaziya(p), yaziya(q))));
+        return y(ad, 0, 0, (a) => {
+          const gore = a.adli && a.adli["göre"];
+          if (gore === undefined) {
+            nesne.sort(siraKarsilastir);
+          } else {
+            const ciftler = nesne.map((x, i) => [birle(gore, x), i, x]);
+            ciftler.sort((p, q) => siraKarsilastir(p[0], q[0]) || p[1] - q[1]);
+            ciftler.forEach((c, i) => { nesne[i] = c[2]; });
+          }
           return null;
         });
+      case "süz":
+        return y(ad, 1, 1, (a) => nesne.filter((x) => birle(a[0], x) === true));
+      case "dönüştür":
+        return y(ad, 1, 1, (a) => nesne.map((x) => birle(a[0], x)));
+      case "bul":
+        return y(ad, 1, 1, (a) => {
+          for (const x of nesne) if (birle(a[0], x) === true) return x;
+          return null;
+        });
+      case "parça":
+        return y(ad, 2, 2, (a) => {
+          const [i, j] = parcaAraligi(nesne.length, a[0], a[1]);
+          return nesne.slice(i, j);
+        });
+      case "ilk":
+      case "son":
+        return y(ad, 0, 0, () => {
+          if (nesne.length === 0) throw new TydHata(`Liste boş; ${ad} öğe yok.`);
+          return ad === "ilk" ? nesne[0] : nesne[nesne.length - 1];
+        });
+      case "sıra":
+        return y(ad, 1, 1, (a) => nesne.findIndex((e) => esit(e, a[0])) + 1);
+      case "birleştir":
+        return y(ad, 0, 1, (a) => nesne.map(yaziya).join(a.length ? yaziya(a[0]) : ""));
+      case "ekle_başa":
+        return y(ad, 1, 1, (a) => { nesne.unshift(a[0]); return null; });
+      case "boş_mu":
+        return y(ad, 0, 0, () => nesne.length === 0);
       case "ters":
         return y(ad, 0, 0, () => { nesne.reverse(); return null; });
       case "öğe":
@@ -478,6 +537,22 @@ export function uye(nesne, ad) {
         return y(ad, 2, 2, (a) => nesne.replaceAll(yaziya(a[0]), yaziya(a[1])));
       case "kırp":
         return y(ad, 0, 0, () => nesne.trim());
+      case "başlıyor_mu":
+        return y(ad, 1, 1, (a) => nesne.startsWith(yaziya(a[0])));
+      case "bitiyor_mu":
+        return y(ad, 1, 1, (a) => nesne.endsWith(yaziya(a[0])));
+      case "parça":
+        return y(ad, 2, 2, (a) => {
+          const h = [...nesne];
+          const [i, j] = parcaAraligi(h.length, a[0], a[1]);
+          return h.slice(i, j).join("");
+        });
+      case "tekrar":
+        return y(ad, 1, 1, (a) => nesne.repeat(Math.max(0, Math.trunc(sayi(a[0], "tekrar")))));
+      case "harfler":
+        return y(ad, 0, 0, () => [...nesne]);
+      case "boş_mu":
+        return y(ad, 0, 0, () => nesne.length === 0);
     }
     throw new TydHata(`yazı türünde "${ad}" diye bir şey yok.`);
   }
@@ -544,8 +619,11 @@ export const yerlesikler = {
       p = q;
       q = Math.trunc(sayi(a[1], "aralık"));
     }
+    const adim = a.adli && a.adli["adım"] !== undefined ? Math.trunc(sayi(a.adli["adım"], "aralık")) : 1;
+    if (adim === 0) throw new TydHata("aralık'ın adımı 0 olamaz.");
     const l = [];
-    for (let i = p; i <= q; i++) l.push(i);
+    if (adim > 0) for (let i = p; i <= q; i += adim) l.push(i);
+    else for (let i = p; i >= q; i += adim) l.push(i);
     return l;
   }),
   "yuvarla": y("yuvarla", 1, 2, (a) => {
