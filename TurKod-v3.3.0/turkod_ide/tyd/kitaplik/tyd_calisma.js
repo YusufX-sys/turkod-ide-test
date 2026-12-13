@@ -155,9 +155,30 @@ export function kur(t, arg, adli = {}) {
 export function kurDisari(t, a) {
   const son = a.length ? a[a.length - 1] : undefined;
   if (son !== null && typeof son === "object" && Object.getPrototypeOf(son) === Object.prototype) {
-    return kur(t, a.slice(0, -1), son);
+    return disari(kur(t, a.slice(0, -1), son));
   }
-  return kur(t, a);
+  return disari(kur(t, a));
+}
+
+/** Paketten dışarı verilen tür nesnesi: alanları ve komutları JavaScript'te doğrudan
+ * kullanılır (n.x, n.x = 5, n.toplam()). Kitaplığa geri verilince yine TydKayit'tir. */
+export function disari(v) {
+  if (!(v instanceof TydKayit)) return v;
+  return new Proxy(v, {
+    get(h, ad, alici) {
+      if (typeof ad !== "string" || ad in h) return Reflect.get(h, ad, alici);
+      if (h.d.has(ad)) return disari(h.d.get(ad));
+      const k = h.tur.komutlar[ad];
+      return k ? (...a) => disari(k(h, ...a)) : undefined;
+    },
+    set(h, ad, deger, alici) {
+      if (typeof ad === "string" && h.d.has(ad)) {
+        h.d.set(ad, deger);
+        return true;
+      }
+      return Reflect.set(h, ad, deger, alici);
+    },
+  });
 }
 
 /** olmazsa bloğundaki "hata": olan yanlışın Türkçe iletisi. */
@@ -285,6 +306,32 @@ export function adliGirdiler(komut, a, adlar, zorunlu) {
   }
   if (dizi.length < zorunlu) {
     throw new TydHata(`"${komut}" için "${adlar[dizi.length][0]}" girdisi verilmedi.`);
+  }
+  while (dizi.length && dizi[dizi.length - 1] === YOK) dizi.pop();
+  return dizi;
+}
+
+/** Türün komutu: girdi adları ([[ad, ascii ad]]) ve en az girdi sayısı işleve iliştirilir. */
+export function yontem(f, adlar, enAz) {
+  return Object.assign(f, { adlar, enAz });
+}
+
+/** Çağrıda adıyla verilen girdileri (a.adli) yerlerine dizer. */
+function adliSirala(komut, a, adlar, zorunlu) {
+  const dizi = [...a];
+  for (const [k, v] of Object.entries(a.adli || {})) {
+    const i = adlar.findIndex((x) => x.includes(k));
+    if (i < 0) throw new TydHata(`"${komut}" komutunda "${k}" diye bir girdi yok.`);
+    if (i < a.length || (i < dizi.length && dizi[i] !== YOK)) {
+      throw new TydHata(`"${k}" girdisi iki kez verildi.`);
+    }
+    while (dizi.length <= i) dizi.push(YOK);
+    dizi[i] = v;
+  }
+  for (let i = 0; i < zorunlu; i++) {
+    if (i >= dizi.length || dizi[i] === YOK) {
+      throw new TydHata(`"${komut}" için "${adlar[i][0]}" girdisi verilmedi.`);
+    }
   }
   while (dizi.length && dizi[dizi.length - 1] === YOK) dizi.pop();
   return dizi;
@@ -427,6 +474,10 @@ export function uye(nesne, ad) {
   if (nesne instanceof TydKayit) {
     if (nesne.d.has(ad)) return nesne.d.get(ad);
     const k = nesne.tur.komutlar[ad];
+    if (k && k.adlar) {
+      // Adlı girdi alabilsin: n.ekle(2, sefer: 3). Girdi sayısını adlar dizilince komut denetler.
+      return y(ad, 0, k.adlar.length, (a) => k(nesne, ...adliSirala(ad, a, k.adlar, k.enAz)));
+    }
     if (k) return (...a) => k(nesne, ...a);
     throw new TydHata(`${nesne.tur.ad} türünde "${ad}" diye bir şey yok.`);
   }

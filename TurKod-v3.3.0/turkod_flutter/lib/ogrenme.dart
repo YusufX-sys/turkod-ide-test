@@ -115,10 +115,10 @@ class _OgrenmePaneliState extends State<OgrenmePaneli> {
   }
 
   Future<void> _kitapta(int sayfa) async {
-    final yol = belgeYolu(kKitapDosyasi);
-    if (yol == null) return;
-    PdfSekmesi.sayfaIstegi.value = (yol: yol, sayfa: sayfa);
-    await context.read<EditorProvider>().openFile(yol);
+    final yer = kitapSayfasiBul(sayfa);
+    if (yer == null) return;
+    PdfSekmesi.sayfaIstegi.value = yer;
+    await context.read<EditorProvider>().openFile(yer.yol);
   }
 
   void _kodiyeSor() {

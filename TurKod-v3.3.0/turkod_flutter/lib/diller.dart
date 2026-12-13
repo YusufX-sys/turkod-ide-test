@@ -165,14 +165,47 @@ final RegExp _tydDesen = RegExp(
   unicode: true,
 );
 
+/// Yazının bittiği yer (kapanan tırnaktan sonrası). Süslü ayraç içindeki değerde
+/// tırnaklı yazı olabilir: "{p.al("a")}" tek bir yazıdır (arka uçta sozcuk.py _yazi_sonu).
+int _yaziSonu(String s, int bas) {
+  var j = bas + 1;
+  var derinlik = 0;
+  while (j < s.length) {
+    final c = s[j];
+    if (c == r'\') {
+      j += 2;
+      continue;
+    }
+    if (c == '"') {
+      if (derinlik == 0) return j + 1;
+      j = _yaziSonu(s, j);
+      continue;
+    }
+    if (c == '{') {
+      derinlik++;
+    } else if (c == '}' && derinlik > 0) {
+      derinlik--;
+    }
+    j++;
+  }
+  return s.length;
+}
+
 List<TydParca> tydParcalari(String satir, {bool kopru = false}) {
   final sonuc = <TydParca>[];
-  for (final m in _tydDesen.allMatches(satir)) {
+  var i = 0;
+  while (i < satir.length) {
+    final eslesme = _tydDesen.allMatches(satir, i).iterator;
+    if (!eslesme.moveNext()) break;
+    final m = eslesme.current;
+    i = m.end;
     String tur;
     if (m.group(1) != null) {
       tur = 'not';
     } else if (m.group(2) != null) {
-      tur = 'yazi';
+      i = kopru ? m.end : _yaziSonu(satir, m.start);
+      sonuc.add(TydParca(m.start, i, 'yazi'));
+      continue;
     } else if (m.group(3) != null) {
       tur = 'sayi';
     } else if (m.group(4) != null) {

@@ -303,7 +303,7 @@ def birlestir(agac: Dugum, bilgi, hedef: str):
 # Dart karşılığı olan hazır kitaplıklar (tyd_oynatici/lib/hazir_kitapliklar.dart) ve bunların
 # çalıştığı hedefler: EXE ve TYD oynatıcı (masaüstü). Canlı önizleme ("ara") bunları kendiliğinden
 # çalıştırmaz (her tuşta dosya silmek, beklemek olmasın); web sayfasında dosya kitaplığı olamaz.
-DART_ALANLARI = ("dosya", "tarih")
+DART_ALANLARI = ("dosya", "tarih", "veritabanı")
 DART_ALAN_HEDEFLERI = ("exe", "oynatıcı")
 
 

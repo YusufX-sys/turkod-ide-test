@@ -26,6 +26,14 @@ void main() {
     expect(_turler('komut f(ad: yazı):')[5], 'yazı:tur');
   });
 
+  test('süslü ayraç içinde tırnaklı yazı tek yazıdır', () {
+    expect(_turler('yazdır "Ad: {p.al("ad")}!", 1'), [
+      'yazdır:anahtar', '"Ad: {p.al("ad")}!":yazi', ',:isaret', '1:sayi',
+    ]);
+    expect(_turler(r'x = "a\"b" -- "not"'), ['x:duz', '=:isaret', r'"a\"b":yazi', '-- "not":not']);
+    expect(_turler('x = "{y'), ['x:duz', '=:isaret', '"{y:yazi']);
+  });
+
   test('anahtar sözcükler arka uçla aynı', () {
     final kaynak = File('../turkod_ide/tyd/sozcuk.py').readAsStringSync();
     final m = RegExp(r'ANAHTARLAR = \(\s*"([^"]+)"\s*"([^"]+)"\s*\)\.split\(\)')

@@ -143,9 +143,12 @@ def kitapligi_hazirla(yol: str, dil: str):
             uyeler.setdefault(d.ad, Uye(d.ad, "hesapla", aciklama=_belge(d, satirlar)))
         elif t == "Atama" and d.hedef.tur == "Ad":
             uyeler.setdefault(d.hedef.ad, Uye(d.hedef.ad, "değer", aciklama=_belge(d, satirlar)))
-        elif t in ("Kullan", "TurTanim", "Test"):
-            pass                    # kullan: Python'da modül, JavaScript/Dart'ta birleştirilir;
-                                    # tür: kitaplığın içinde kullanılır (komutlar nesne döndürebilir)
+        elif t == "TurTanim":
+            # Tür dışarıda kurucu olarak açılır: Nokta(3, 4) ya da Nokta(x=3, y=4).
+            uyeler.setdefault(d.ad, Uye(d.ad, "tür", [
+                (a.ad, a.tip, a.varsayilan is not None) for a in d.alanlar], _belge(d, satirlar)))
+        elif t in ("Kullan", "Test"):
+            pass                    # kullan: Python'da modül, JavaScript/Dart'ta birleştirilir
         elif t == "KullanAlan":
             if d.alan_adi in ALAN.OYUN_ALANLARI:
                 raise DisaAktarHatasi(f"{satir}. satır: oyunlar kitaplık olarak dışa aktarılamaz.")
@@ -327,6 +330,13 @@ def python_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
                 init.append(f"{adlar[0]}.__doc__ = {u.aciklama!r}")
             for a in adlar[1:]:
                 init.append(f"{a} = {adlar[0]}")
+        elif u.cesit == "tür":
+            # TYD türü gerçek bir Python sınıfıdır; alanlar sırayla ya da adıyla verilir.
+            init.append(f"{adlar[0]} = _k.{py_ad(u.ad)}")
+            if u.aciklama:
+                init.append(f"{adlar[0]}.__doc__ = {u.aciklama!r}")
+            for a in adlar[1:]:
+                init.append(f"{a} = {adlar[0]}")
         else:
             hedef = degerler if u.cesit == "değer" else hesapla
             for a in adlar:
@@ -357,6 +367,11 @@ def python_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
                 parcalar = [f"{py_ad(g)}: {_PY_TURLERI.get(t, 'Any')}" + (" = ..." if s else "")
                             for g, t, s in u.girdiler]
                 pyi.append(f"def {a}({', '.join(parcalar)}) -> Any: ...")
+            elif u.cesit == "tür":
+                parcalar = [f"{py_ad(g)}: {_PY_TURLERI.get(t, 'Any')} = ..." for g, t, s in u.girdiler]
+                pyi += [f"class {a}:",
+                        f"    def __init__(self{''.join(', ' + x for x in parcalar)}) -> None: ...",
+                        "    def __getattr__(self, ad: str) -> Any: ..."]
             else:
                 pyi.append(f"{a}: Any")
     _yaz(os.path.join(pdizin, "__init__.pyi"), "\n".join(pyi) + "\n")
@@ -392,7 +407,7 @@ def _ornek_python(pkg, uyeler, takma):
     satirlar = [f"import {pkg}"]
     for u in uyeler[:3]:
         a = takma[u.ad][-1]
-        if u.cesit == "komut":
+        if u.cesit in ("komut", "tür"):
             arg = ", ".join(_ornek_deger(t) for _g, t, s in u.girdiler if not s)
             satirlar.append(f"print({pkg}.{a}({arg}))")
         else:
@@ -437,8 +452,8 @@ def js_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
         for a in takma[u.ad]:
             if u.aciklama:
                 dts.append("/** " + u.aciklama.replace("*/", "* /").replace("\n", "\n * ") + " */")
-            if u.cesit == "komut":
-                parcalar = [f"{_js_ad(g)}{'?' if s else ''}: {_TS_TURLERI.get(t, 'any')}"
+            if u.cesit in ("komut", "tür"):
+                parcalar = [f"{_js_ad(g)}{'?' if s or u.cesit == 'tür' else ''}: {_TS_TURLERI.get(t, 'any')}"
                             for g, t, s in u.girdiler]
                 dts.append(f"export function {a}({', '.join(parcalar)}): any;")
                 if u.girdiler:
@@ -489,7 +504,7 @@ def _ornek_js(npm, uyeler, takma):
     satirlar = [f'import {{ {", ".join(adlar)} }} from "{npm}";',
                 f'import kitaplik from "{npm}";   // hepsi tek nesnede']
     for u, a in zip(uyeler[:3], adlar):
-        if u.cesit == "komut":
+        if u.cesit in ("komut", "tür"):
             arg = ", ".join(_ornek_deger(t, "js") for _g, t, s in u.girdiler if not s)
             satirlar.append(f"console.log({a}({arg}));")
         elif u.cesit == "hesapla":
@@ -533,8 +548,8 @@ def dart_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
             "library;", "",
             "// ignore_for_file: non_constant_identifier_names",
             "import 'src/kitaplik.dart' as k;",
-            "import 'src/tyd_calisma.dart' show tydYok;",
-            "export 'src/tyd_calisma.dart' show TydHata, yaziya;", "",
+            "import 'src/tyd_calisma.dart' show tydYok, tydCagirAdli, TydNesne;",
+            "export 'src/tyd_calisma.dart' show TydHata, TydNesne, tydCagirAdli, yaziya;", "",
             "bool _hazir = false;",
             "void _baslat() {",
             "  if (!_hazir) {",
@@ -568,6 +583,19 @@ def dart_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
                     "  _baslat();",
                     f"  return k.k_{ic_ad}({', '.join(gecir)});",
                     "}", ""]
+        elif u.cesit == "tür":
+            # Tür kurucusu: alanlar adlı girdidir (Nokta(x: 3, y: 4)); dönen TydNesne'nin
+            # alanı uye('x') ile okunur. Verilmeyen alan, türdeki varsayılanını alır.
+            params, adli = [], []
+            for g, t, _s in u.girdiler:
+                p = paket_adi(g) if paket_adi(g) != "k" else "k_"
+                params.append(f"{_DART_TURLERI.get(t, 'Object')}? {p}")
+                adli.append(f"if ({p} != null) {json.dumps(g, ensure_ascii=False)}: {p}")
+            out += [f"TydNesne {a}({{{', '.join(params)}}}) {{" if params else f"TydNesne {a}() {{",
+                    "  _baslat();",
+                    f"  return tydCagirAdli(k.t_{ic_ad}, const [], <String, Object?>{{{', '.join(adli)}}})"
+                    " as TydNesne;",
+                    "}", ""]
         else:
             if u.cesit == "hesapla":
                 out.append("/// Her okunuşta yeniden hesaplanır.")
@@ -592,6 +620,10 @@ def dart_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
         a = takma[u.ad][0]
         if u.cesit == "komut":
             arg = ", ".join(_ornek_deger(t, "dart") for _g, t, s in u.girdiler if not s)
+            ornek.append(f"  print({pkg}.yaziya({pkg}.{a}({arg})));")
+        elif u.cesit == "tür":
+            arg = ", ".join(f"{paket_adi(g)}: {_ornek_deger(t, 'dart')}"
+                            for g, t, s in u.girdiler if not s)
             ornek.append(f"  print({pkg}.yaziya({pkg}.{a}({arg})));")
         else:
             ornek.append(f"  print({pkg}.yaziya({pkg}.{a}));")
@@ -619,6 +651,10 @@ def _readme(ad, belge, uyeler, takma, dil, kur, ornek) -> str:
         if u.cesit == "komut":
             girdiler = ", ".join(f"{g}{'?' if s else ''}: {t or 'herhangi'}" for g, t, s in u.girdiler)
             satirlar.append(f"- **komut** {adlar} ({girdiler})")
+        elif u.cesit == "tür":
+            alanlar = ", ".join(f"{g}: {t or 'herhangi'}" for g, t, _s in u.girdiler)
+            satirlar.append(f"- **tür** {adlar} ({alanlar}) — kurucu: alanlar sırayla ya da adıyla"
+                            if dil != "dart" else f"- **tür** {adlar} ({alanlar}) — kurucu: alanlar adıyla")
         else:
             ek = (" — her okunuşta yeniden hesaplanır" if dil != "javascript"
                   else " — her okunuşta yeniden hesaplanır: `kitaplık." + takma[u.ad][-1]

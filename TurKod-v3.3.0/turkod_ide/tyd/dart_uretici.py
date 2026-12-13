@@ -54,7 +54,7 @@ class DartUretici:
 
     @staticmethod
     def alan_var(d: Dugum) -> bool:
-        """Hazır kitaplığın Dart karşılığı var mı (hazir_kitapliklar.dart: dosya, tarih)?"""
+        """Hazır kitaplığın Dart karşılığı var mı (hazir_kitapliklar.dart: dosya, tarih, veritabanı)?"""
         from .birlestir import dartta_alan
         return dartta_alan(d, "exe")
 

@@ -263,7 +263,12 @@ class JsUretici:
             f"[{js_yazi(a.ad)}, " + ("null" if a.varsayilan is None
                                     else f"() => {self.ifade(a.varsayilan)}") + "]"
             for a in d.alanlar)
-        komutlar = ", ".join(f"{js_yazi(k.ad)}: m_{_kodla(d.ad)}__{_kodla(k.ad)}" for k in d.komutlar)
+        def adlar(k):
+            return json.dumps([[g.ad] + ([_katla(g.ad)] if _katla(g.ad) != g.ad else [])
+                               for g in k.girdiler], ensure_ascii=False)
+        komutlar = ", ".join(
+            f"{js_yazi(k.ad)}: T.yontem(m_{_kodla(d.ad)}__{_kodla(k.ad)}, {adlar(k)}, "
+            f"{sum(1 for g in k.girdiler if g.varsayilan is None)})" for k in d.komutlar)
         satirlar.append(f"const t_{_kodla(d.ad)} = T.tur({js_yazi(d.ad.rsplit('.', 1)[-1])}, "
                         f"[{alanlar}], {{{komutlar}}});")
         satirlar.append("")
@@ -300,8 +305,8 @@ class JsUretici:
                 f = self.b.islevler[ad]
                 adlar = [[g.ad] + ([_katla(g.ad)] if _katla(g.ad) != g.ad else []) for g in f.girdiler]
                 zorunlu = sum(1 for g in f.girdiler if g.varsayilan is None)
-                out.append(f"function d_{_kodla(ad)}(...a) {{ return k_{_kodla(ad)}(...T.adliGirdiler("
-                           f"{js_yazi(ad)}, a, {json.dumps(adlar, ensure_ascii=False)}, {zorunlu})); }}")
+                out.append(f"function d_{_kodla(ad)}(...a) {{ return T.disari(k_{_kodla(ad)}(...T.adliGirdiler("
+                           f"{js_yazi(ad)}, a, {json.dumps(adlar, ensure_ascii=False)}, {zorunlu}))); }}")
         aktar, varsayilan = [], []
         for ad, _adlar in disariya:
             if ad in self.b.turler and ad not in self.b.islevler:

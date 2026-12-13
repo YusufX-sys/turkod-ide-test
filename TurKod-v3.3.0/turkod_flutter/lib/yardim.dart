@@ -1,4 +1,5 @@
 // Öğrenme kitabı, lisanslar ve dış bağlantılar (Öğren / Yardım menüleri).
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -54,6 +55,31 @@ String? belgeYolu(String ad, {String? baslangic}) {
     dizin = ust;
   }
   return null;
+}
+
+/// Kodi ve öğrenme kipi tam kitabın sayfa numarasını verir. Ayrı kitaplar kuruluysa
+/// o sayfayı içeren kitabı ve oradaki sayfayı döndürür (eşleme
+/// belgeler/kitap_sayfalari.json'dadır, tools/kitap/kitaplari_bol.py yazar);
+/// değilse tam kitabı. Kitap hiç yoksa null.
+({String yol, int sayfa})? kitapSayfasiBul(int tamSayfa, {String? baslangic}) {
+  final esleme = belgeYolu('kitap_sayfalari.json', baslangic: baslangic);
+  if (esleme != null) {
+    try {
+      final veri = jsonDecode(File(esleme).readAsStringSync()) as Map<String, dynamic>;
+      for (final MapEntry(key: dosya, value: araliklar) in veri.entries) {
+        for (final a in araliklar as List) {
+          final [ilk, son, burada] = [for (final x in a as List) x as int];
+          if (tamSayfa < ilk || tamSayfa > son) continue;
+          final yol = belgeYolu(dosya, baslangic: baslangic);
+          if (yol != null) return (yol: yol, sayfa: burada + tamSayfa - ilk);
+        }
+      }
+    } catch (_) {
+      // Bozuk eşleme dosyası: tam kitaba düşülür.
+    }
+  }
+  final tam = belgeYolu(kKitapDosyasi, baslangic: baslangic);
+  return tam == null ? null : (yol: tam, sayfa: tamSayfa);
 }
 
 /// Bağlantıyı, e-postayı (mailto:) ya da dosyayı sistemin varsayılan

@@ -14,6 +14,7 @@ Tam kitap her değiştiğinde (kilavuz_ekle.py'den sonra) bunu da çalıştırı
     python tools/kitap/kitaplari_bol.py --png DIR  # kapak ve içindekileri PNG'ye çizer
 """
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -30,6 +31,7 @@ KITAPLAR = [
     ("TYD_Turkce_Yazilim_Dili.pdf", 3, "TYD: Türkçe Yazılım Dili", [22]),
 ]
 SON_BOLUM = 22
+ESLEME_DOSYASI = "kitap_sayfalari.json"
 SERI_NOTU = ("Bu seride üç kitap var: TürKod'a Giriş ve IDE, TürKod Dili ve TYD. Üçünü bir arada "
              "okumak istersen TürKod'da Öğren menüsünden kitabı açarken \"tam kitap\"ı seç.")
 
@@ -120,7 +122,9 @@ def kitap_uret(kaynak_yol, cikti_yol, no, ad, bolumler):
     doc.save(gecici, garbage=3, deflate=True)
     doc.close()
     Path(gecici).replace(cikti_yol)
-    return len(sira), [g for g in girdiler]
+    # Tam kitabın sayfası -> bu kitabın sayfası (1 tabanlı): [tam ilk, tam son, bu kitaptaki ilk]
+    esleme = [[araliklar[n][0] + 1, araliklar[n][1], yeni[araliklar[n][0]] + 1] for n in bolumler]
+    return len(sira), [g for g in girdiler], esleme
 
 
 def main():
@@ -131,9 +135,10 @@ def main():
     ap.add_argument("--klasor", default=str(k.KITAP.parent))
     ap.add_argument("--png", default=None)
     a = ap.parse_args()
+    eslemeler = {}
     for dosya, no, ad, bolumler in KITAPLAR:
         yol = Path(a.klasor) / dosya
-        sayfa, girdiler = kitap_uret(a.girdi, yol, no, ad, bolumler)
+        sayfa, girdiler, eslemeler[dosya] = kitap_uret(a.girdi, yol, no, ad, bolumler)
         print(f"{no}. kitap {dosya}: {sayfa} sayfa; "
               + ", ".join(f"{b.split('. ')[0]}→s.{s}" for b, s in girdiler if b[0].isdigit()))
         if a.png:
@@ -142,6 +147,11 @@ def main():
             for i in (0, 2):
                 d[i].get_pixmap(dpi=70).save(str(Path(a.png) / f"k{no}_s{i + 1}.png"))
             d.close()
+    # Program (Kodi, öğrenme kipi) tam kitabın sayfasını verir; bu dosyayla o sayfayı
+    # içeren kitabı ve oradaki sayfayı bulur (yardim.dart kitapSayfasiBul).
+    (Path(a.klasor) / ESLEME_DOSYASI).write_text(
+        json.dumps(eslemeler, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"{ESLEME_DOSYASI} yazıldı.")
 
 
 if __name__ == "__main__":

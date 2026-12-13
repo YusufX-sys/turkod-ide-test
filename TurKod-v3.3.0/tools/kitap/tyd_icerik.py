@@ -256,7 +256,8 @@ SAYFALAR = [
                      "puanı var. `= 0` varsayılan değerdir. Sonra türün **komutları** gelir. Komutun içinde "
                      "`bu`, o anki öğrencidir: `bu.puan` \"bu öğrencinin puanı\" demektir."),
         ("paragraf", "Yeni bir öğrenci için türün adını komut gibi çağır: `Öğrenci(\"Ece\", 40)`. Alanları "
-                     "adıyla da verebilirsin: `Öğrenci(ad: \"Ali\")`. Alanları aynı olan iki öğrenci eşittir."),
+                     "adıyla da verebilirsin: `Öğrenci(ad: \"Ali\")`. Türün komutlarında da öyle: "
+                     "`ece.puan_ekle(kaç: 20)`. Alanları aynı olan iki öğrenci eşittir."),
         ("kutu", "bilgi", "TYD alanların türünü denetler: `Öğrenci(\"Ece\", \"çok\")` yazarsan program "
                           "çalışmadan söyler: \"puan\" özelliği sayı ister; burada yazı var."),
     ]),
@@ -587,8 +588,8 @@ SAYFALAR = [
         ]),
         ("kutu", "gorev", "Bir oyun puanını veritabanına kaydet; program her açılışta rekoru yazsın, "
                           "yeni puan daha büyükse rekoru güncellesin."),
-        ("kutu", "bilgi", "**Büyükler için:** `dosya` ve `tarih` pencereli programlarda ve EXE'de Python "
-                          "olmadan da çalışır; `internet`, `veritabanı` ve yapay zekâ Python'la çalışır."),
+        ("kutu", "bilgi", "**Büyükler için:** `dosya`, `tarih` ve `veritabanı` pencereli programlarda ve EXE'de "
+                          "Python olmadan da çalışır; `internet` ve yapay zekâ Python'la çalışır."),
     ]),
     # ------------------------------------------------------------------ 18
     ("Yapay zekâ", "Öğrenen ve konuşan programlar", [
@@ -747,7 +748,7 @@ SAYFALAR = [
         ]),
         ("paragraf", "`--dil javascript` bir npm paketi, `--dil dart` bir Dart paketi yapar. Türkçe harf "
                      "yazamayanlar için adların bir de harfsiz hâli olur: `sayıları_topla` ile birlikte "
-                     "`sayilari_topla` da çalışır. Paketini herkese açmaya hazır mısın? `--lisans MIT "
+                     "`sayilari_topla` da çalışır. Kitaplıktaki türler de pakete girer: `Nokta(3, 4)`. Paketini herkese açmaya hazır mısın? `--lisans MIT "
                      "--paketle` ekle: TürKod paketi yayına hazırlar, yayımlama düğmesine bir büyüğünle "
                      "birlikte sen basarsın."),
         ("kutu", "bilgi", "**Büyükler için:** Köprüye hedef başına karşılık yazılabilir: `python`, "
@@ -781,7 +782,7 @@ SAYFALAR = [
                           "oynatıcısında çalışır (Flutter). EXE'ye dönüştürmek için bilgisayarda Flutter SDK "
                           "kurulu olmalıdır; yoksa program oynatıcıyla birlikte paylaşılabilir bir klasöre "
                           "konur. Penceresiz programlar tek dosyalık bir uygulama olur. `kullan` ile gelen TYD "
-                          "dosyaları programın içine katılır. Yapay zekâ, internet, veritabanı, Python kapısı ya "
+                          "dosyaları programın içine katılır. Yapay zekâ, internet, Python kapısı ya "
                           "da TürKod dosyası kullanan programlar Python'la paketlenir; pencereliyse yanına oynatıcı "
                           "konur. Web sayfasına yalnızca Python gerektirmeyen programlar dönüştürülür."),
         ("kodi", "TYD ile yaptığın ilk pencereyi bana da göster olur mu? Tebrikler, artık iki dil biliyorsun!"),

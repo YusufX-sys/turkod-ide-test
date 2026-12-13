@@ -4380,12 +4380,11 @@ Future<void> kodiEylemUygula(BuildContext context, KodiEylemi e, {String? hedef}
           }
           ed.editorFocusNode?.requestFocus();
         case 'kitap':
-          final yol = belgeYolu(kKitapDosyasi);
-          if (yol == null) throw 'Kitabı bulamadım';
-          final sayfa = int.tryParse('${e.veri['sayfa']}') ?? 1;
-          PdfSekmesi.sayfaIstegi.value = (yol: yol, sayfa: sayfa);
-          await ed.openFile(yol);
-          e.sonuc = 'Kitap $sayfa. sayfada açıldı';
+          final yer = kitapSayfasiBul(int.tryParse('${e.veri['sayfa']}') ?? 1);
+          if (yer == null) throw 'Kitabı bulamadım';
+          PdfSekmesi.sayfaIstegi.value = yer;
+          await ed.openFile(yer.yol);
+          e.sonuc = '${p.basenameWithoutExtension(yer.yol)} kitabı ${yer.sayfa}. sayfada açıldı';
         case 'kod_yaz':
           // Kod, izin verilince editöre canlı (harf harf akarak) yazılır.
           final kod = e.kod;

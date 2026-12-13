@@ -982,6 +982,19 @@ class Denetci:
                 self.tesh("TYD0312", d, islev=ad, ad=eksik[0])
                 return donus
             verilen_sayi = n + len(zorunlu[n:]) - len(eksik)
+        elif len(imza) == 5:
+            # Türün komutu: k.ekle(sefer: 2, miktar: 10).
+            zorunlu = [g.ad for g in imza[4] if g.varsayilan is None]
+            adlilar = {ab.metin for ab, _a in adli}
+            for ab, _a in adli:
+                sira = next((i for i, g in enumerate(imza[4]) if g.ad == ab.metin), None)
+                if sira is not None and sira < n:
+                    self.tesh("TYD0309", ab, ad=ab.metin)
+            eksik = [a for a in zorunlu[n:] if a not in adlilar]
+            if eksik and adli:
+                self.tesh("TYD0312", d, islev=ad, ad=eksik[0])
+                return donus
+            verilen_sayi = n + len(zorunlu[n:]) - len(eksik)
         if verilen_sayi < enaz or (encok is not None and n > encok):
             if enaz == encok:
                 beklenen = str(enaz)
@@ -1076,7 +1089,9 @@ class Denetci:
                           tur=tip, uye=d.ad)
                 return H, None
             enaz = sum(1 for g in komut.girdiler if g.varsayilan is None)
-            return "yöntem", (enaz, len(komut.girdiler), H, {g.ad for g in komut.girdiler})
+            # 5. öğe: türün komutunun girdileri (zorunlular adıyla da verilebilir).
+            return "yöntem", (enaz, len(komut.girdiler), H, {g.ad for g in komut.girdiler},
+                              komut.girdiler)
         if isinstance(tip, str) and tip.startswith("alan:"):
             uyeler = ALAN.ALANLAR[tip[5:]]["uyeler"]
             if d.ad not in uyeler:
