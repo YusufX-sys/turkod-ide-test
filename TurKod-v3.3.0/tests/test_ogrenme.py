@@ -59,6 +59,35 @@ class Gorevler(unittest.TestCase):
         r = ogrenme.denetle("pencere", 'puan = 0\npencere "Sayaç":\n    yazı puan\n')
         self.assertIn('`düğme "Artır"`', " ".join(r["ayrinti"]))
 
+    def test_python_gorevleri(self):
+        py = [g for g in ogrenme.GOREVLER if g.get("dil") == "python"]
+        self.assertGreaterEqual(len(py), 6)
+        for g in py:
+            self.assertEqual(g["unite"], "Python'a geçiş")
+            # Başlangıç kodunun üstünde TYD karşılığı not olarak durur.
+            self.assertTrue(g["baslangic"].startswith("# TYD'de:"), g["kimlik"])
+        d = ogrenme.gorev("py_if")
+        self.assertTrue(d["dosya"].endswith(".py"), d["dosya"])
+        self.assertEqual(d["dil"], "python")
+        with open(d["dosya"], encoding="utf-8") as f:
+            self.assertIn("# TYD'de:", f.read())
+        self.assertTrue(ogrenme.gorev("merhaba")["dosya"].endswith(".tyd"))
+
+    def test_python_yanlislari_anlatilir(self):
+        r = ogrenme.denetle("py_if", "puan = 70\nif puan >= 50\n    print(\"Geçtin!\")\n")
+        self.assertIn("2. satır", r["ayrinti"][0])
+        r = ogrenme.denetle("py_if", 'puan = 70\nprint("Geçtin!")\n')
+        self.assertIn("`if`", " ".join(r["ayrinti"]))
+        self.assertIn("puan 30 olunca", " ".join(r["ayrinti"]))
+        r = ogrenme.denetle("py_merhaba", 'print("Merhaba Python!")\n' * 5)
+        self.assertTrue(any("En çok 1 `print`" in a for a in r["ayrinti"]), r)
+        r = ogrenme.denetle("py_print", 'import os\nprint("Ece 9 yaşında")\n')
+        self.assertIn("import", r["ileti"])
+        r = ogrenme.denetle("py_def", "print(kare(4))\n")
+        self.assertIn("kare", r["ayrinti"][0])
+        r = ogrenme.denetle("py_print", 'ad = "Ece"\nyas = 9\nprint("Ece 9 yaşında")\n')
+        self.assertIn("`ad`", " ".join(r["ayrinti"]))
+
     def test_ilerleme_ve_ipucu(self):
         self.assertEqual(ogrenme.liste()["sonraki"], "merhaba")
         g = ogrenme.gorev("merhaba")

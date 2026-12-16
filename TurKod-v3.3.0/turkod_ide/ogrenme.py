@@ -6,11 +6,15 @@ ayrı bir süreçte, süre sınırıyla çalıştırılır; çıktı ve kodun ya
 kurallarıyla karşılaştırılır. Pencereli ve oyun görevleri çalıştırılmaz, yalnızca
 yapıları denetlenir (pencere açılmasın).
 
-İlerleme ve görev dosyaları: <veri klasörü>/ogrenme/ (ilerleme.json, <kimlik>.tyd).
+"Python'a geçiş" görevleri ("dil": "python") Python dosyasıdır (<kimlik>.py): aynı
+çalıştırma yoluyla Python olarak çalıştırılır, yapıları Python'un ast ağacıyla denetlenir.
+
+İlerleme ve görev dosyaları: <veri klasörü>/ogrenme/ (ilerleme.json, <kimlik>.tyd / .py).
 Görevler kitabın Bölüm 22'sini izler ("kitap" alanı sayfa başlığıdır; sayfa
 numarası kodi_kilavuz'dan bulunur). tests/test_ogrenme.py her çözümün kendi
 denetiminden geçtiğini sınar.
 """
+import ast
 import json
 import os
 import re
@@ -358,9 +362,129 @@ GOREVLER = [
                  "top = oyun.daire(200, 0, yarıçap: 15, renk: \"sarı\")\n"
                  "komut her_kare(süre):\n    top.y = top.y + 150 * süre\n",
     },
+    # ------------------------------------------------------------- Python'a geçiş
+    # "dil": "python" görevlerinin dosyası .py'dir ve Python olarak çalıştırılır;
+    # "kullanir" Python ağacının düğüm adlarıyla ("If", "For", "FunctionDef", "Return")
+    # ya da "cagri:print", "uye:append", "ad:yas" biçiminde yazılır.
+    {
+        "kimlik": "py_merhaba", "unite": "Python'a geçiş", "baslik": "Merhaba Python",
+        "kitap": "TYD'den Python'a", "dil": "python",
+        "anlatim": "Artık TYD'yi biliyorsun; sıra gerçek programcıların da kullandığı **Python**'da! "
+                   "Bu dosya bir Python dosyası (`.py`). Üstteki `#` ile başlayan satırlar not "
+                   "satırıdır, programın TYD hâlini gösterir.\n\n**Görev:** Önce \"Denetle\"ye bas "
+                   "ve ne olduğuna bak. Sonra programı değiştir: `Merhaba Python!` 3 kez değil, "
+                   "**5 kez** yazılsın.",
+        "baslangic": "# TYD'de:\n#   3 kez tekrarla:\n#       yazdır \"Merhaba Python!\"\n#\n"
+                     "# Python'da:\nfor i in range(3):\n    print(\"Merhaba Python!\")\n",
+        "kurallar": {"cikti": ["Merhaba Python!"] * 5, "kullanir": ["For"],
+                     "en_cok": {"print": 1}},
+        "ipuclari": ["`range(3)` TYD'deki `3 kez`in Python'daki karşılığıdır.",
+                     "Yalnızca sayıyı değiştir: `for i in range(5):`"],
+        "cozum": "# TYD'de:\n#   5 kez tekrarla:\n#       yazdır \"Merhaba Python!\"\n#\n"
+                 "# Python'da:\nfor i in range(5):\n    print(\"Merhaba Python!\")\n",
+    },
+    {
+        "kimlik": "py_print", "unite": "Python'a geçiş", "baslik": "print ve değerler",
+        "kitap": "TYD'den Python'a", "dil": "python",
+        "anlatim": "TYD'deki `yazdır`, Python'da `print(...)` olur. Python'da yazdırılacak şeyler "
+                   "**parantez içine** yazılır; virgülle ayrılanlar yine aralarında boşlukla yan "
+                   "yana çıkar.\n\n**Görev:** `ad` ve `yas` değerlerini kullanarak ekrana "
+                   "`Ece 9 yaşında` yazdır.",
+        "baslangic": "# TYD'de:\n#   ad = \"Ece\"\n#   yaş = 9\n#   yazdır ad, yaş, \"yaşında\"\n#\n"
+                     "# Python'da değerlere ad verirken Türkçe harf kullanmamak alışkanlıktır:\n"
+                     "ad = \"Ece\"\nyas = 9\n",
+        "kurallar": {"cikti": ["Ece 9 yaşında"],
+                     "kullanir": ["cagri:print", "ad:ad", "ad:yas"]},
+        "ipuclari": ["TYD'de `yazdır ad` → Python'da `print(ad)`.",
+                     "`print(ad, yas, \"yaşında\")`"],
+        "cozum": "ad = \"Ece\"\nyas = 9\nprint(ad, yas, \"yaşında\")\n",
+    },
+    {
+        "kimlik": "py_if", "unite": "Python'a geçiş", "baslik": "if ve else",
+        "kitap": "TYD'den Python'a", "dil": "python",
+        "anlatim": "TYD'deki `eğer` Python'da `if`, `değilse` de `else` olur. Satırın sonundaki "
+                   "iki nokta ve alt satırın 4 boşluk içeriden yazılması aynıdır.\n\n**Görev:** "
+                   "`puan` 50 ya da üstüyse `Geçtin!`, değilse `Biraz daha çalış` yazdır. "
+                   "TürKod programını farklı puanlarla da deneyecek!",
+        "baslangic": "# TYD'de:\n#   eğer puan >= 50:\n#       yazdır \"Geçtin!\"\n#   değilse:\n"
+                     "#       yazdır \"Biraz daha çalış\"\n#\n# Python'da:\npuan = 70\n",
+        "kurallar": {"kullanir": ["If"],
+                     "degistir": [({"puan": "70"}, ["Geçtin!"]), ({"puan": "50"}, ["Geçtin!"]),
+                                  ({"puan": "30"}, ["Biraz daha çalış"])]},
+        "ipuclari": ["`eğer` → `if`, `değilse` → `else`, `yazdır` → `print(...)`.",
+                     "`if puan >= 50:` ve altına 4 boşluk içeriden `print(\"Geçtin!\")`; sonra en "
+                     "başa `else:`."],
+        "cozum": "puan = 70\nif puan >= 50:\n    print(\"Geçtin!\")\nelse:\n"
+                 "    print(\"Biraz daha çalış\")\n",
+    },
+    {
+        "kimlik": "py_for", "unite": "Python'a geçiş", "baslik": "for döngüsü ve liste",
+        "kitap": "TYD'den Python'a", "dil": "python",
+        "anlatim": "Python'da liste köşeli parantezle yazılır: `[\"elma\", \"armut\"]`. TYD'deki "
+                   "`içindeki her ... için` döngüsü Python'da `for ... in` olur; listenin `ekle` "
+                   "komutu da `append`.\n\n**Görev:** Listeye `muz`u ekle, sonra her meyveyi "
+                   "`Meyve: elma` biçiminde alt alta yazdır. Yalnızca **bir** `print` kullan!",
+        "baslangic": "# TYD'de:\n#   meyveler = liste(\"elma\", \"armut\", \"kiraz\")\n"
+                     "#   meyveler.ekle(\"muz\")\n#   meyveler içindeki her meyve için:\n"
+                     "#       yazdır \"Meyve:\", meyve\n#\n# Python'da:\n"
+                     "meyveler = [\"elma\", \"armut\", \"kiraz\"]\n",
+        "kurallar": {"cikti": ["Meyve: elma", "Meyve: armut", "Meyve: kiraz", "Meyve: muz"],
+                     "kullanir": ["For", "uye:append"], "en_cok": {"print": 1}},
+        "ipuclari": ["`ekle` → `append`: `meyveler.append(\"muz\")`",
+                     "`for meyve in meyveler:` ve altına 4 boşluk içeriden "
+                     "`print(\"Meyve:\", meyve)`."],
+        "cozum": "meyveler = [\"elma\", \"armut\", \"kiraz\"]\nmeyveler.append(\"muz\")\n"
+                 "for meyve in meyveler:\n    print(\"Meyve:\", meyve)\n",
+    },
+    {
+        "kimlik": "py_def", "unite": "Python'a geçiş", "baslik": "def ile kendi komutun",
+        "kitap": "TYD'den Python'a", "dil": "python",
+        "anlatim": "TYD'deki `komut` Python'da `def` olur, `ver` de `return`.\n\n**Görev:** "
+                   "`kare(sayi)` komutunu Python'da yaz; sayının kendisiyle çarpımını versin. "
+                   "Aşağıdaki iki satır `16` ve `49` yazmalı.",
+        "baslangic": "# TYD'de:\n#   komut kare(sayı):\n#       ver sayı * sayı\n#\n"
+                     "# Python'da komutunu buraya yaz:\n\n\nprint(kare(4))\nprint(kare(7))\n",
+        "kurallar": {"cikti": ["16", "49"], "kullanir": ["FunctionDef", "Return"]},
+        "ipuclari": ["`komut` → `def`, `ver` → `return`. `def kare(sayi):` ile başla.",
+                     "İçine 4 boşluk içeriden `return sayi * sayi` yaz. Komut, kullanıldığı "
+                     "satırlardan yukarıda olmalı."],
+        "cozum": "def kare(sayi):\n    return sayi * sayi\n\n\nprint(kare(4))\nprint(kare(7))\n",
+    },
+    {
+        "kimlik": "py_tamamla", "unite": "Python'a geçiş", "baslik": "Yarım programı tamamla",
+        "kitap": "TYD'den Python'a", "dil": "python",
+        "anlatim": "Son görev! Not ortalaması programının yarısı Python'a çevrildi. `sum` "
+                   "TYD'deki `toplam`, `len` de `uzunluk` demektir.\n\n**Görev:** Programı "
+                   "tamamla: ortalama 70 ya da üstüyse `Aferin!`, değilse `Biraz daha çalış` "
+                   "yazsın. TürKod programı başka notlarla da deneyecek!",
+        "baslangic": "# TYD'de:\n#   notlar = liste(70, 95, 82, 60)\n"
+                     "#   ortalama = toplam(notlar) / uzunluk(notlar)\n"
+                     "#   yazdır \"Ortalama:\", ortalama\n#   eğer ortalama >= 70:\n"
+                     "#       yazdır \"Aferin!\"\n#   değilse:\n#       yazdır \"Biraz daha çalış\"\n"
+                     "#\n# Python'da:\nnotlar = [70, 95, 82, 60]\n"
+                     "ortalama = sum(notlar) / len(notlar)\nprint(\"Ortalama:\", ortalama)\n"
+                     "# Şimdi eğer / değilse kısmını sen yaz:\n",
+        "kurallar": {"kullanir": ["If"],
+                     "degistir": [({"notlar": "[70, 95, 82, 60]"}, ["Ortalama: 76.75", "Aferin!"]),
+                                  ({"notlar": "[40, 50, 60]"},
+                                   ["Ortalama: 50.0", "Biraz daha çalış"])]},
+        "ipuclari": ["`eğer ortalama >= 70:` → `if ortalama >= 70:`",
+                     "`if` ve `else` en başta; içlerindeki `print` 4 boşluk içeride olmalı."],
+        "cozum": "notlar = [70, 95, 82, 60]\nortalama = sum(notlar) / len(notlar)\n"
+                 "print(\"Ortalama:\", ortalama)\nif ortalama >= 70:\n    print(\"Aferin!\")\n"
+                 "else:\n    print(\"Biraz daha çalış\")\n",
+    },
 ]
 
 _SURE = 8  # bir çalıştırmanın en çok süresi (saniye)
+
+
+def _python_mu(g):
+    return g.get("dil") == "python"
+
+
+def _uzanti(g):
+    return ".py" if _python_mu(g) else ".tyd"
 
 
 def _gorev(kimlik):
@@ -428,7 +552,7 @@ def liste():
 def gorev(kimlik):
     """Görevin anlatımı ve dosyası (yoksa başlangıç koduyla açılır)."""
     g = _gorev(kimlik)
-    dosya = os.path.join(klasor(), kimlik + ".tyd")
+    dosya = os.path.join(klasor(), kimlik + _uzanti(g))
     if not os.path.isfile(dosya):
         with open(dosya, "w", encoding="utf-8", newline="\n") as f:
             f.write(g["baslangic"])
@@ -437,6 +561,7 @@ def gorev(kimlik):
     sira = [x["kimlik"] for x in GOREVLER].index(kimlik)
     return {"kimlik": kimlik, "baslik": g["baslik"], "unite": g["unite"],
             "anlatim": g["anlatim"], "dosya": dosya, "tamam": kimlik in il["tamam"],
+            "dil": g.get("dil", "tyd"),
             "ipuclari": g["ipuclari"][:acilan], "ipucu_kaldi": len(g["ipuclari"]) - acilan,
             "cozum": g["cozum"] if acilan > len(g["ipuclari"]) else None,
             "kitap": g.get("kitap"), "kitap_sayfa": _kitap_sayfasi(g.get("kitap")),
@@ -539,15 +664,16 @@ def _cozumle(kod):
     return agac, bilgi, [x for x in t + t2 if x.onem == "hata"]
 
 
-def _calistir(kod, girdi=""):
-    """Kodu TürKod'un çalıştırma yoluyla ayrı süreçte çalıştırır: (çıktı satırları, hata)."""
+def _calistir(kod, girdi="", uzanti=".tyd"):
+    """Kodu TürKod'un çalıştırma yoluyla ayrı süreçte çalıştırır: (çıktı satırları, hata).
+    Dil uzantıdan seçilir (.tyd TYD, .py Python; calistirici.Hazirlik)."""
     try:
         from . import calistirici
     except ImportError:  # pragma: no cover
         import calistirici  # type: ignore
     dizin = tempfile.mkdtemp(prefix="turkod_ogrenme_")
     try:
-        yol = os.path.join(dizin, "gorev.tyd")
+        yol = os.path.join(dizin, "gorev" + uzanti)
         with open(yol, "w", encoding="utf-8", newline="\n") as f:
             f.write(kod)
         h = calistirici.Hazirlik(yol)
@@ -559,8 +685,9 @@ def _calistir(kod, girdi=""):
                                env=calistirici._ortam(),
                                **platform_katmani.gizli_surec_ayarlari())
         except subprocess.TimeoutExpired:
+            dongu = "while" if uzanti == ".py" else "iken"
             return [], ("Program çok uzun sürdü; bitmeyen bir döngü olabilir mi? "
-                        "(`iken` koşulu hiç yanlış olmuyor olabilir.)")
+                        f"(`{dongu}` koşulu hiç yanlış olmuyor olabilir.)")
         finally:
             h.temizle()
         satirlar = r.stdout.replace("\r\n", "\n").split("\n")
@@ -604,6 +731,8 @@ def denetle(kimlik, kod, kaydet=True):
     if not kod.strip():
         return {"basarili": False, "ileti": "Daha bir şey yazmadın. Haydi başla!",
                 "ayrinti": [], "cikti": []}
+    if _python_mu(g):
+        return _denetle_python(kimlik, kod, k, kaydet)
     agac, bilgi, hatalar = _cozumle(kod)
     if hatalar:
         h = hatalar[0]
@@ -618,26 +747,39 @@ def denetle(kimlik, kod, kaydet=True):
         return {"basarili": False, "ileti": "Bu görevde pencere, oyun ya da `kullan` gerekmiyor.",
                 "ayrinti": ["Yalnızca `yazdır` ile ekrana yazan bir program yeter."], "cikti": []}
     if k.get("calistirma", True):
-        cikti, hata = _calistir(kod)
-        if hata:
-            return {"basarili": False, "ileti": "Program çalışırken bir sorun çıktı.",
-                    "ayrinti": [hata], "cikti": cikti}
-        if "cikti" in k and cikti != k["cikti"]:
-            eksik.insert(0, _cikti_farki(k["cikti"], cikti))
-        for parca in k.get("icerir", ()):
-            if not any(parca in s for s in cikti):
-                eksik.insert(0, f"Çıktıda \"{parca}\" görünmeli.")
-        for degerler, beklenen in k.get("degistir", ()):
-            deneme = _degistir(kod, degerler)
-            ad, deger = next(iter(degerler.items()))
-            if deneme is None:
-                eksik.insert(0, f"Kodda `{ad} = ...` satırı kalmalı; TürKod onu değiştirip deniyor.")
-                break
-            c2, h2 = _calistir(deneme)
-            if h2 or c2 != beklenen:
-                eksik.insert(0, f"{ad} {deger} olunca çıktı {_satirlar(beklenen)} olmalıydı, "
-                                f"{_satirlar(c2) if not h2 else 'hata'} oldu.")
-                break
+        cikti, hatali = _calistir_ve_karsilastir(kod, k, eksik, ".tyd")
+        if hatali:
+            return hatali
+    return _sonuclandir(kimlik, eksik, cikti, kaydet)
+
+
+def _calistir_ve_karsilastir(kod, k, eksik, uzanti):
+    """Kodu çalıştırıp çıktıyı kurallarla karşılaştırır; farkları `eksik`e ekler.
+    (çıktı, program hatayla biterse denetim sonucu ya da None)"""
+    cikti, hata = _calistir(kod, uzanti=uzanti)
+    if hata:
+        return cikti, {"basarili": False, "ileti": "Program çalışırken bir sorun çıktı.",
+                       "ayrinti": [hata], "cikti": cikti}
+    if "cikti" in k and cikti != k["cikti"]:
+        eksik.insert(0, _cikti_farki(k["cikti"], cikti))
+    for parca in k.get("icerir", ()):
+        if not any(parca in s for s in cikti):
+            eksik.insert(0, f"Çıktıda \"{parca}\" görünmeli.")
+    for degerler, beklenen in k.get("degistir", ()):
+        deneme = _degistir(kod, degerler)
+        ad, deger = next(iter(degerler.items()))
+        if deneme is None:
+            eksik.insert(0, f"Kodda `{ad} = ...` satırı kalmalı; TürKod onu değiştirip deniyor.")
+            break
+        c2, h2 = _calistir(deneme, uzanti=uzanti)
+        if h2 or c2 != beklenen:
+            eksik.insert(0, f"{ad} {deger} olunca çıktı {_satirlar(beklenen)} olmalıydı, "
+                            f"{_satirlar(c2) if not h2 else 'hata'} oldu.")
+            break
+    return cikti, None
+
+
+def _sonuclandir(kimlik, eksik, cikti, kaydet):
     if eksik:
         return {"basarili": False, "ileti": "Az kaldı! Şunlara bir bak:", "ayrinti": eksik,
                 "cikti": cikti}
@@ -647,6 +789,72 @@ def denetle(kimlik, kod, kaydet=True):
             il["tamam"].append(kimlik)
             _ilerleme_yaz(il)
     return {"basarili": True, "ileti": "Harika, görev tamam!", "ayrinti": [], "cikti": cikti}
+
+
+# Python görevlerinde aranan yapılar ve TYD karşılıkları (eksikse anlatılır).
+_PY_YAPILAR = {
+    "If": "`if` (TYD'de `eğer`)",
+    "For": "`for ... in` döngüsü (TYD'de `içindeki her ... için`)",
+    "While": "`while` döngüsü (TYD'de `iken`)",
+    "FunctionDef": "kendi komutun: `def` (TYD'de `komut`)",
+    "Return": "`return` (TYD'de `ver`)",
+    "ClassDef": "kendi türün: `class` (TYD'de `tür`)",
+    "Try": "`try:` ve `except:` (TYD'de `dene:` ve `olmazsa:`)",
+}
+
+
+def _py_yapi_eksikleri(agac, kurallar):
+    hepsi = list(ast.walk(agac))
+    turler = {}
+    cagrilar = {}
+    for d in hepsi:
+        turler[type(d).__name__] = turler.get(type(d).__name__, 0) + 1
+        if isinstance(d, ast.Call) and isinstance(d.func, ast.Name):
+            cagrilar[d.func.id] = cagrilar.get(d.func.id, 0) + 1
+    eksik = []
+    for kural in kurallar.get("kullanir", ()):
+        tur, _, deger = kural.partition(":")
+        if tur in _PY_YAPILAR:
+            if not turler.get(tur):
+                eksik.append(f"Kodda {_PY_YAPILAR[tur]} kullanılmalı.")
+        elif tur == "cagri":
+            if not cagrilar.get(deger):
+                eksik.append(f"Kodda `{deger}(...)` kullanılmalı.")
+        elif tur == "uye":
+            if not any(isinstance(d, ast.Attribute) and d.attr == deger for d in hepsi):
+                eksik.append(f"Kodda `.{deger}(...)` kullanılmalı.")
+        elif tur == "ad":
+            if not any(isinstance(d, ast.Name) and d.id == deger
+                       and isinstance(d.ctx, ast.Load) for d in hepsi):
+                eksik.append(f"`{deger}` değerini kullanmalısın.")
+    for ad, en_cok in kurallar.get("en_cok", {}).items():
+        if cagrilar.get(ad, 0) > en_cok:
+            eksik.append(f"En çok {en_cok} `{ad}` satırı kullanabilirsin; döngüyle dene.")
+    return eksik
+
+
+def _denetle_python(kimlik, kod, k, kaydet):
+    """Python görevi: Python olarak denetlenir ve çalıştırılır (TürKod'un .py yolu)."""
+    try:
+        agac = ast.parse(kod)
+    except SyntaxError:
+        try:
+            from .diller.python_dili import dogrula
+        except ImportError:  # pragma: no cover
+            from diller.python_dili import dogrula  # type: ignore
+        h = dogrula(kod).hatalar[0]
+        return {"basarili": False, "ileti": "Kodda bir yanlış var; önce onu düzeltelim.",
+                "ayrinti": [f"{h.satir}. satır: {h.mesaj}" if h.satir else h.mesaj],
+                "cikti": []}
+    if any(isinstance(d, (ast.Import, ast.ImportFrom)) for d in ast.walk(agac)):
+        # Pencere açılmasın, internete çıkılmasın: bu görevler yalnızca yazdırır.
+        return {"basarili": False, "ileti": "Bu görevde `import` gerekmiyor.",
+                "ayrinti": ["Yalnızca `print` ile ekrana yazan bir program yeter."], "cikti": []}
+    eksik = _py_yapi_eksikleri(agac, k)
+    cikti, hatali = _calistir_ve_karsilastir(kod, k, eksik, ".py")
+    if hatali:
+        return hatali
+    return _sonuclandir(kimlik, eksik, cikti, kaydet)
 
 
 def _satirlar(lst):

@@ -26,6 +26,7 @@ import 'acilis_ekrani.dart';
 import 'arayuz_turu.dart';
 import 'diller.dart';
 import 'tyd_onizleme.dart';
+import 'python_karsiligi.dart';
 import 'markdown_gorunum.dart';
 import 'platform_ayarlari.dart';
 import 'yardim.dart';
@@ -7109,6 +7110,14 @@ List<AppAction> _tanimliEylemler() {
       icon: Icons.school_outlined,
       run: (c) => c.read<UiProvider>().solPanelSec('ogrenme'),
     ),
+    // TYD'den Python'a geçiş: açık .tyd dosyasının Python karşılığı yan yana.
+    AppAction(
+      id: 'learn.tyd_python',
+      label: "TYD: Python'da nasıl yazılır?",
+      menu: 'Öğren',
+      icon: Icons.translate,
+      run: (c) => pythonKarsiliginiGoster(c),
+    ),
     AppAction(
       id: 'learn.docs',
       label: 'Dokümantasyon Sitesi',
@@ -8998,7 +9007,7 @@ class TopToolbar extends StatelessWidget {
     final calisiyor = context.select<TerminalProvider, bool>((t) => t.isRunning);
     final (hataAyikliyor, durakli) = context
         .select<BreakpointProvider, (bool, bool)>((b) => (b.debugging, b.paused));
-    // TYD dosyasında canlı önizlemeyi açıp kapatan düğme.
+    // TYD dosyasında canlı önizlemeyi açıp kapatan ve Python karşılığını gösteren düğmeler.
     final tydSekmesi = tydOnizlenebilir(
         context.select<EditorProvider, String?>((e) => e.activeTab?.path));
     final onizlemeAcik = context.select<UiProvider, bool>((u) => u.tydOnizleme);
@@ -9061,6 +9070,9 @@ class TopToolbar extends StatelessWidget {
                 yazi: calistirmaYazili ? 'Önizleme' : null,
                 dolu: onizlemeAcik,
                 key: const ValueKey('arac.tyd_onizleme')),
+            dugme('learn.tyd_python', _mavi,
+                yazi: araclarYazili ? 'Python' : null,
+                key: const ValueKey('arac.tyd_python')),
           ]),
         if (hataAyikliyor)
           grup([

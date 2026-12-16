@@ -763,8 +763,12 @@ def _isim_onerisi(e, tb):
     if not isinstance(e, NameError) or not ad:
         return None
     python_adi = ad
-    ad = _tr_ad(ad)
-    kelimeler = set(_TK_ONERI_KELIMELERI)
+    # Python dosyasında (.py) TürKod sözcükleri önerilmez: Python öğrenen çocuğa
+    # 'kare_hızı' gibi TürKod adları yerine Python'un kendi adları (print, len ...).
+    python_dosyasi = bool(globals().get("_TK_PY_KAYNAK"))
+    ad = python_adi if python_dosyasi else _tr_ad(ad)
+    kelimeler = ({k for k in dir(builtins) if not k.startswith("_")} if python_dosyasi
+                 else set(_TK_ONERI_KELIMELERI))
     programdakiler = set()
     cagri = False
     son = tb
@@ -1851,6 +1855,8 @@ def runner_kodu_uret(kod_yolu, program_yolu=None, calisma_dizini=None,
     on = "import sys as _ts\n"
     if program_yolu:
         on += f"_ts.argv = [{program_yolu!r}] + _ts.argv[1:]\n"
+    if program_yolu and str(program_yolu).lower().endswith(".py"):
+        on += "_TK_PY_KAYNAK = True\n"   # Python dosyası: ad önerileri Python adlarıyla
     if yollar:
         on += f"_ts.path[0:1] = {yollar!r}\n"
     on += "del _ts\n"

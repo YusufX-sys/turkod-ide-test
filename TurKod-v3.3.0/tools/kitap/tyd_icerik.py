@@ -372,8 +372,8 @@ SAYFALAR = [
         ("resim", "tyd_ogrenme.png", "Öğrenme paneli: ilk görev bitti, sıradaki görev bekliyor", 205),
         ("paragraf", "Sol şeritteki **kep** düğmesine (ya da **Öğren → Öğrenme Kipi**) bas: **Öğrenme** "
                      "paneli açılır. İçinde küçük görevler var: önce merhaba demek, sonra kararlar, döngüler, "
-                     "listeler, kendi komutların, pencereler ve ilk oyunun. Her görev bu bölümdeki bir sayfaya "
-                     "bağlıdır."),
+                     "listeler, kendi komutların, pencereler ve ilk oyunun; en sonda da Python'a ilk adımların. "
+                     "Her görev bu bölümdeki bir sayfaya bağlıdır."),
         ("maddeler", [
             "**Başla** ya da bir göreve bas: görevin dosyası editörde açılır, panel ne yapacağını anlatır.",
             "Kodunu yaz ve **Denetle**'ye bas. TürKod programını çalıştırır ve çıktısına bakar; doğruysa "
@@ -787,6 +787,66 @@ SAYFALAR = [
                           "da TürKod dosyası kullanan programlar Python'la paketlenir; pencereliyse yanına oynatıcı "
                           "konur. Web sayfasına yalnızca Python gerektirmeyen programlar dönüştürülür."),
         ("kodi", "TYD ile yaptığın ilk pencereyi bana da göster olur mu? Tebrikler, artık iki dil biliyorsun!"),
+    ]),
+    # ------------------------------------------------------------------ Python'a geçiş
+    ("TYD'den Python'a", "Sıradaki dil: Python", [
+        ("paragraf", "TYD'de artık bir ustasın! Sana bir sır vereyim: öğrendiğin her şeyin **Python**'da bir "
+                     "karşılığı var. Python dünyanın en sevilen dillerinden biri; oyun yapanlar, bilim "
+                     "insanları, yapay zekâ geliştirenler onu kullanır. Python'un sözcükleri İngilizcedir ama "
+                     "düşünme biçimi TYD'yle aynıdır: yalnızca kelimeler değişir. TürKod Python dosyalarını "
+                     "(`.py`) da açar ve çalıştırır."),
+        ("tablo", ["TYD", "Python", "Ne yapar?"], [
+            ["yazdır \"Selam\"", "print(\"Selam\")", "Ekrana yazar"],
+            ["eğer / değilse eğer / değilse", "if / elif / else", "Karar verir"],
+            ["notlar içindeki her n için:", "for n in notlar:", "Listeyi gezer"],
+            ["3 kez tekrarla:", "for i in range(3):", "3 kez tekrarlar"],
+            ["sayı < 10 iken:", "while sayi < 10:", "Doğru oldukça döner"],
+            ["komut kare(x):  ver x * x", "def kare(x):  return x * x", "Kendi komutun"],
+            ["doğru, yanlış, yok", "True, False, None", "Büyük harfle başlar!"],
+            ["tür Kedi:  bu.ad", "class Kedi:  self.ad", "Kendi türün"],
+            ["dene: / olmazsa:", "try: / except:", "Yanlışı yakalar"],
+            ["-- not", "# not", "Not satırı"],
+        ], [2.3, 2.1, 1.4]),
+        ("baslik", "Python'da nasıl yazılır?"),
+        ("paragraf", "Bu tabloyu TürKod senin kodunla da yapar! Bir TYD dosyası açıkken **Öğren** menüsünden, "
+                     "araç çubuğundaki **Python** düğmesinden ya da Komut Paleti'nden (`Ctrl+Shift+P`) "
+                     "**TYD: Python'da nasıl yazılır?**'ı seç. Solda senin kodun, sağda Python'u durur; bir "
+                     "satırın üstüne gelince karşılığı iki tarafta da parlar."),
+        ("kutu", "gorev", "Daha önce yazdığın bir TYD programını aç ve Python hâline bak. Tablodaki "
+                          "sözcüklerden üçünü Python tarafında bul. Sonra **Python dosyası olarak aç** de ve "
+                          "Python'u da çalıştır: aynı çıktıyı mı verdi?"),
+    ]),
+    ("Aynı program, iki dil", "Not ortalaması önce TYD'de, sonra Python'da", [
+        ("kod", "ortalama.tyd", [
+            "notlar = liste(70, 95, 82, 60)",
+            "toplam_puan = 0",
+            "notlar içindeki her puan için:",
+            "    toplam_puan = toplam_puan + puan",
+            "ortalama = toplam_puan / uzunluk(notlar)",
+            "yazdır \"Ortalama:\", ortalama",
+            "eğer ortalama >= 70:",
+            "    yazdır \"Aferin!\"",
+        ]),
+        ("terminal", ["Ortalama: 76.75", "Aferin!"]),
+        ("kod", "ortalama.py", [
+            "notlar = [70, 95, 82, 60]",
+            "toplam_puan = 0",
+            "for puan in notlar:",
+            "    toplam_puan = toplam_puan + puan",
+            "ortalama = toplam_puan / len(notlar)",
+            "print(\"Ortalama:\", ortalama)",
+            "if ortalama >= 70:",
+            "    print(\"Aferin!\")",
+        ]),
+        ("paragraf", "İkisi de aynı şeyi yazar! `liste(...)` yerine `[...]`, `uzunluk` yerine `len` geldi."),
+        ("kutu", "dikkat", "Python'da eşitlik **iki** eşittir ister: `if puan == 100:` (tek `=` yalnızca "
+                           "değer koyar; eşit değil `!=` olur). Girintiye de çok dikkat eder: bloğun bütün "
+                           "satırları aynı sayıda boşlukla başlamalı. `print` de hep parantez ister."),
+        ("kutu", "gorev", "Öğrenme panelinde en sondaki **Python'a geçiş** birimini aç: altı görevde `print`, "
+                          "`if`, `for`, `def` yazacak, sonunda yarım bir programı kendin tamamlayacaksın."),
+        ("kutu", "bilgi", "**Büyükler için:** JavaScript'e de aynı yolla geçilir: `yazdır` → `console.log(...)`, "
+                          "`eğer` → `if (...) { }`, `komut` → `function`; bloklar girintiyle değil süslü "
+                          "parantezle yazılır."),
     ]),
 ]
 

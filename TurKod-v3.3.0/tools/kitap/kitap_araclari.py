@@ -6,6 +6,7 @@ PDF'e gömülü fontlar Unicode eşlemesi olmayan alt kümeler olduğundan yeni 
 bu klasördeki tam DejaVu fontlarıyla yazılır. Renk ve ölçüler kitabın kendi
 sayfalarından ölçülmüştür (bkz. KITAP_BAKIM.md).
 """
+import keyword
 import re
 import time
 from pathlib import Path
@@ -254,8 +255,13 @@ class Sayfa:
             yaz(p, 81 - FONTLAR["DejaVuSansMono"].text_length(n, fontsize=8.6), taban, n,
                 "DejaVuSansMono", 8.6, 0x5C6690)
             x = 89.0
-            renklendir = tyd_renklendir if dosya.endswith(".tyd") else kod_renklendir
-            for parca, c in renklendir(satir):
+            if dosya.endswith(".tyd"):
+                parcalar = tyd_renklendir(satir)
+            elif dosya.endswith(".py"):
+                parcalar = kod_renklendir(satir, PYTHON_ANAHTAR_KELIMELERI)
+            else:
+                parcalar = kod_renklendir(satir)
+            for parca, c in parcalar:
                 x = yaz(p, x, taban, parca, "DejaVuSansMono", 8.6, c)
             taban += 13.2
         self.y += h + 6
@@ -334,10 +340,12 @@ ANAHTAR_KELIMELER = {
     "fonksiyon", "döndür", "kır", "devam_et", "ve", "veya", "değil", "Doğru", "Yanlış", "Hiçlik",
     "sınıf", "dene", "hata_yakala", "sonunda", "kendisi", "küresel",
 }
+# Python (.py) kod kutularında Python'un anahtar kelimeleri (keyword.kwlist).
+PYTHON_ANAHTAR_KELIMELERI = set(keyword.kwlist)
 _KOD_PARCA = re.compile(r'(#.*$|"[^"]*"|\'[^\']*\'|\d+(?:\.\d+)?|[A-Za-z_ÇŞĞÜÖİçşğüöı][\wçşğüöıÇŞĞÜÖİ]*|\s+|.)')
 
 
-def kod_renklendir(satir):
+def kod_renklendir(satir, anahtarlar=ANAHTAR_KELIMELER):
     """Kitabın kod renkleri: anahtar kelime pembe, fonksiyon/modül camgöbeği,
     nokta sonrası üye sarı, sayı turuncu, metin yeşil, yorum soluk."""
     parcalar = [m.group(0) for m in _KOD_PARCA.finditer(satir)]
@@ -351,7 +359,7 @@ def kod_renklendir(satir):
             c = 0x86EFAC
         elif t[:1].isdigit():
             c = 0xFDBA74
-        elif t in ANAHTAR_KELIMELER:
+        elif t in anahtarlar:
             c = 0xF472B6
         elif t[:1].isalpha() or t[:1] == "_":
             if onceki == ".":

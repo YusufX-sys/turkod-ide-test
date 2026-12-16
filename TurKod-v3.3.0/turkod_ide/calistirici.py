@@ -257,6 +257,13 @@ def _eski_gecicileri_temizle(saat=6):
 
 
 def _dosya_oku(yol):
+    # Satır sonları \n olur: \r\n kalırsa metin kipinde yazılırken \r\r\n olur ve
+    # hata iletilerindeki satır numaraları kayar (Windows'ta CRLF'li .py dosyaları).
+    metin = _dosya_coz(yol)
+    return metin.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _dosya_coz(yol):
     with open(yol, "rb") as f:
         ham = f.read()
     # UTF-16 (ör. PowerShell 5.1 '>' ile oluşturulan dosyalar): IDE açıyordu,

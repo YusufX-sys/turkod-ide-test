@@ -239,6 +239,18 @@ def _cmd_tyd_onizleme_hazirla(params):
     return onizleme_hazirla(kod if isinstance(kod, str) else "", params.get("dosya"))
 
 
+def _cmd_tyd_python_karsiligi(params):
+    """TYD programının okunaklı, öğretici Python karşılığı (Python'a geçiş paneli)."""
+    try:
+        from .tyd.ogretici_python import python_karsiligi
+    except ImportError:
+        from tyd.ogretici_python import python_karsiligi
+    kod = params.get("kod")
+    dosya = params.get("dosya")
+    klasor = os.path.dirname(dosya) if isinstance(dosya, str) and dosya else ""
+    return python_karsiligi(kod if isinstance(kod, str) else "", klasor)
+
+
 def _cmd_dil_listesi(params):
     try:
         from .diller import kayitli_diller
@@ -519,6 +531,7 @@ SYNC_COMMANDS = {
     "dil_listesi": _cmd_dil_listesi,
     "tyd_onizleme": _cmd_tyd_onizleme,
     "tyd_onizleme_hazirla": _cmd_tyd_onizleme_hazirla,
+    "tyd_python_karsiligi": _cmd_tyd_python_karsiligi,
     "ogrenme_listesi": _cmd_ogrenme_listesi,
     "ogrenme_gorev": _cmd_ogrenme_gorev,
     "ogrenme_ipucu": _cmd_ogrenme_ipucu,

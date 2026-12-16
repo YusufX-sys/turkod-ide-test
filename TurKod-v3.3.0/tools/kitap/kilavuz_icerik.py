@@ -497,9 +497,10 @@ SAYFALAR = [
             "sorar: tam kitap ya da üç kitaptan biri (TürKod'a Giriş ve IDE, TürKod Dili, TYD).",
             "**Öğrenme Kipi (TYD görevleri)**: sol tarafta görev panelini açar; görevleri yapıp "
             "\"Denetle\"ye basarsın (bkz. Bölüm 22, Öğrenme kipi).",
+            "**TYD: Python'da nasıl yazılır?**: TYD programının Python hâlini yanına koyar; bir satıra "
+            "gel, karşılığı iki tarafta da parlasın.",
             "**Dokümantasyon Sitesi**: yusufx-sys.github.io/turkod-site adresini programın tarayıcısında açar.",
-            "**Kütüphane Rehberi**: TürKod'un tanıdığı bütün kütüphaneleri tek tek anlatır (bkz. Kütüphane "
-            "Rehberi sayfası).",
+            "**Kütüphane Rehberi**: TürKod'un tanıdığı kütüphaneleri tek tek anlatır.",
         ]),
         ("baslik", "Yardım ve Güncelleştirmeler"),
         ("maddeler", [
@@ -527,7 +528,8 @@ SAYFALAR = [
         ("tablo", ["Grup", "Düğmeler"], [
             ["Dosya", "Dosya Aç, Klasör Aç, Kaydet, Farklı Kaydet"],
             ["Çalıştırma", "Çalıştır (yeşil), Durdur (kırmızı kare; program çalışırken yanar), Hata Ayıkla (turuncu uğur böceği)"],
-            ["Önizleme", "Yalnızca TYD dosyasında: canlı önizlemeyi açar / kapatır (açıkken dolu görünür)"],
+            ["Önizleme", "Yalnızca TYD dosyasında: canlı önizlemeyi açar / kapatır; Python düğmesi "
+                         "kodunun Python hâlini gösterir"],
             ["Araçlar", "Çevir (TürKod ⇄ Python, mor oklar), Düzelt (sarı sihirli değnek), Bul / Değiştir (pembe)"],
             ["Hata ayıklarken", "Adım At, İçine Gir, Dışına Çık, Durdur: yalnızca hata ayıklarken belirir"],
         ], [1, 3]),
