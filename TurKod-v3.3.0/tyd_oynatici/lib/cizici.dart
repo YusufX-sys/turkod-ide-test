@@ -111,13 +111,26 @@ class _TydPencereState extends State<TydPencere> {
 
   void _olay(void Function() f) {
     try {
-      f();
+      final r = f() as Object?;
+      if (r is Future) {
+        // Eşzamansız olay (köprü komutunu bekliyor): bitince ekran yeniden çizilir.
+        r.then((_) {
+          if (mounted) setState(() {});
+        }, onError: (Object e) {
+          _olayHatasi(e);
+          if (mounted) setState(() {});
+        });
+      }
     } catch (e) {
-      final h = e is TydHata ? e : TydHata('Beklenmedik bir sorun: $e');
-      if (h.satir == 0) h.satir = tydSatir;
-      widget.hataBildir(h);
+      _olayHatasi(e);
     }
     setState(() {});
+  }
+
+  void _olayHatasi(Object e) {
+    final h = e is TydHata ? e : TydHata('Beklenmedik bir sorun: $e');
+    if (h.satir == 0) h.satir = tydSatir;
+    widget.hataBildir(h);
   }
 
   @override

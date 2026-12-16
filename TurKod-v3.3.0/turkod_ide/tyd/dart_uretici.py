@@ -14,6 +14,7 @@ from typing import List, Optional, Set
 from . import arayuz_sozluk as AS
 from .agac import Dugum
 from .denetci import YERLESIKLER, Bilgi
+from .eszamansiz import coz as eszamansiz_coz
 from .uretici import _yerel_atamalar
 
 
@@ -51,6 +52,14 @@ class DartUretici:
                     self.kopruler[d.takma or k.ad] = k
                 elif "c" in k.hedefler:
                     self.c_kopruler[d.takma or k.ad] = k
+        # eşzamansız köprü komutları: bekleyen komutlar async, çağrıları await olur
+        self.es = eszamansiz_coz(agac, bilgi)
+
+    _TANIMLAR = ("Islev", "Hesapla", "TurTanim", "Stil", "Tema", "Pencere", "OgeTanim", "Test")
+
+    def ust_bekler(self) -> bool:
+        """Programın en üstündeki kod bir sonucu bekliyor mu (_program async olur)?"""
+        return any(self.es.icerir(d) for d in self.agac.deyimler if d.tur not in self._TANIMLAR)
 
     @staticmethod
     def alan_var(d: Dugum) -> bool:
@@ -95,6 +104,12 @@ class DartUretici:
 
     # ----------------------------------------------------------- ifadeler
     def ifade(self, d: Dugum) -> str:
+        s = self._ifade(d)
+        if d.tur == "Cagri" and self.es.bekler(d):
+            return f"(await {s})"                 # sonucu hemen gelmeyen köprü komutu
+        return s
+
+    def _ifade(self, d: Dugum) -> str:
         t = d.tur
         if t == "Sayi":
             return _sayi(d.deger)
@@ -279,7 +294,10 @@ class DartUretici:
             parametreler = f"{parametreler}, [{ek}]" if parametreler else f"[{ek}]"
         girdi_adlari = {g.ad for g in d.girdiler} | ({"bu"} if ad is not None else set())
         yereller = (_yerel_atamalar(d.govde, globaller) - girdi_adlari)
-        satirlar = [f"Object? {ad or 'k_' + _kodla(d.ad)}({parametreler}) {{"]
+        if ad is None and d.ad in self.es.komutlar:    # bekleyen komut: Future döndürür
+            satirlar = [f"Future<Object?> k_{_kodla(d.ad)}({parametreler}) async {{"]
+        else:
+            satirlar = [f"Object? {ad or 'k_' + _kodla(d.ad)}({parametreler}) {{"]
         for g in secimli:
             satirlar.append(f"  if (identical(v_{_kodla(g.ad)}, tydYok)) "
                             f"v_{_kodla(g.ad)} = {self.ifade(g.varsayilan)};")
@@ -387,7 +405,8 @@ class DartUretici:
                 self.yereller.append(yereller)
                 govde += self.govde(o.govde.deyimler, g + 2, olayda=True)
                 self.yereller.pop()
-                parcalar.append(f"{dart_yazi(o.ad)}: () {{\n" + "\n".join(govde) + f"\n{i}  }}")
+                bas = "() async {" if self.es.icerir(o.govde) else "() {"
+                parcalar.append(f"{dart_yazi(o.ad)}: {bas}\n" + "\n".join(govde) + f"\n{i}  }}")
             argumanlar.append("olaylar: {\n" + f"{i}  " + f",\n{i}  ".join(parcalar) + "\n" + i + "}")
         if d.deger is not None and d.deger.tur == "Ad" and d.deger.ad in self.b.baglar:
             argumanlar.append(f"bag: (v) {{ {self.ad(d.deger.ad)} = v; }}")
@@ -417,6 +436,7 @@ class DartUretici:
     # ----------------------------------------------------------- dosya
     def uret(self, pencereli: bool, sonda_bekle: bool = False) -> str:
         deyimler = self.agac.deyimler
+        self.es.hata_ver()
         out = ["// TürKod tarafından TYD programından üretildi; elle değiştirmeyin.",
                "// ignore_for_file: non_constant_identifier_names, unused_local_variable, "
                "dead_code, unnecessary_this, unused_element, prefer_final_locals",
@@ -456,18 +476,28 @@ class DartUretici:
             elif d.tur == "OgeTanim":
                 out += self.oge_tanimi(d)
         kur = ["  tydHazirKitapliklariKur();"] if self.alanlar() else []
-        out += ["", "void _program() {"] + kur + self.govde(deyimler, 1) + ["}", ""]
+        bekler = self.ust_bekler()
+        out += ["", "Future<void> _program() async {" if bekler else "void _program() {"] + kur \
+            + self.govde(deyimler, 1) + ["}", ""]
+        ana = _PENCERELI_MAIN if pencereli else _KONSOL_MAIN.replace(
+            "SONDA_BEKLE", "true" if sonda_bekle else "false")
+        if bekler:                                # en üstteki kod bir sonucu bekliyor
+            ana = ana.replace("void main() {", "Future<void> main() async {").replace(
+                "    _program();", "    await _program();")
         if pencereli:
-            out += self._ekran_sinifi() + _PENCERELI_MAIN.splitlines()
+            out += self._ekran_sinifi() + ana.splitlines()
         else:
-            out += _KONSOL_MAIN.replace("SONDA_BEKLE", "true" if sonda_bekle else "false") \
-                .splitlines()
+            out += ana.splitlines()
         return "\n".join(out) + "\n"
 
     def kitaplik_uret(self) -> str:
         """Kitaplık kipi (turkod dışa_aktar --dil dart): main yok; en üstteki değer atamaları
         hazirla() içinde, kitaplığın genel yüzü (lib/<ad>.dart) ilk kullanımda bunu çağırır."""
         deyimler = self.agac.deyimler
+        self.es.hata_ver()
+        if self.ust_bekler():
+            raise ValueError("Kitaplığın en üstünde sonucu beklenen bir köprü komutu çağrılamaz; "
+                             "onu bir komutun içine al.")
         out = ["// TürKod tarafından TYD kitaplığından üretildi; elle değiştirmeyin.",
                "// ignore_for_file: non_constant_identifier_names, unused_local_variable, "
                "dead_code, unused_element, prefer_final_locals, unused_import",
@@ -508,9 +538,13 @@ class DartUretici:
                     enaz = sum(1 for g in u.girdiler if not g.secimli and not g.coklu and not g.yalniz_adli)
                     encok = "null" if any(g.coklu for g in u.girdiler) else str(
                         sum(1 for g in u.girdiler if not g.yalniz_adli))
+                    cagri = f'Function.apply({nesne}{yol}, tydKopruCoz(a))'
+                    if u.eszamansiz:                 # Future: sonuç gelince çevrilir
+                        cagri = f"(a) async => {donus(u.tur, f'await {cagri}')}"
+                    else:
+                        cagri = f"(a) => {donus(u.tur, cagri)}"
                     al.append(f"    {dart_yazi(u.ad)}: (dynamic n) => TydYerlesik({dart_yazi(u.ad)}, "
-                              f"{enaz}, {encok}, (a) => "
-                              f"{donus(u.tur, f'Function.apply({nesne}{yol}, tydKopruCoz(a))')}),")
+                              f"{enaz}, {encok}, {cagri}),")
                 else:
                     al.append(f"    {dart_yazi(u.ad)}: (dynamic n) => {donus(u.tur, nesne + yol)},")
                     if u.cesit == "özellik":

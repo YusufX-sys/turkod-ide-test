@@ -18,10 +18,11 @@ ONIZLEMESIZ = ("Yapay zekâ, hazır kitaplık (dosya, tarih, internet, veritaban
 
 
 class _Cevirici:
-    def __init__(self, bilgi, kopruler=None, hedef="ara"):
+    def __init__(self, bilgi, kopruler=None, hedef="ara", es=None):
         self.b = bilgi
         self.hedef = hedef
         self.kopruler = kopruler or {}      # web: javascript karşılığı olan köprüler (takma → Kopru)
+        self.es = es                        # eşzamansız köprü komutları (eszamansiz.py) ya da None
 
     def kopru_uyesi(self, d):
         if d.tur == "Uye" and d.nesne.tur == "Ad" and d.nesne.ad in self.kopruler:
@@ -52,6 +53,8 @@ class _Cevirici:
         if t == "Cagri":
             x = {"t": "çağrı", "hedef": self.ifade(d.hedef),
                  "arg": [self.ifade(a) for a in d.argumanlar], "s": d.ilk().satir}
+            if self.es is not None and self.es.bekler(d):
+                x["b"] = True                # sonucu beklenir (yorumlayıcının eşzamansız yolu)
             u = self.kopru_uyesi(d.hedef)
             if d.adli and u is not None:
                 # Paket komutlarına girdiler sırayla verilir: adlı girdiler köprüdeki sıraya dizilir.
@@ -117,10 +120,13 @@ class _Cevirici:
             return {"t": "dene", "s": s, "govde": self.govde(d.govde.deyimler),
                     "olmazsa": self.govde(d.hata_govde.deyimler)}
         if t == "Islev":
-            return {"t": "komut", "s": s, "ad": d.ad, "girdiler": [
+            x = {"t": "komut", "s": s, "ad": d.ad, "girdiler": [
                 {"ad": g.ad, "varsayilan": self.ifade(g.varsayilan)
                  if g.varsayilan is not None else None} for g in d.girdiler],
                 "govde": self.govde(d.govde.deyimler)}
+            if self.es is not None and d.ad in self.es.komutlar:
+                x["eş"] = True               # bekleyen komut: gövdesi eşzamansız çalışır
+            return x
         if t == "Tema":
             return {"t": "tema", "s": s, "ad": d.ad, "ayarlar": self.ayarlar(d.ayarlar)}
         if t == "Stil":
@@ -227,14 +233,58 @@ def ara_temsil(agac: Dugum, bilgi, dosya: str = "", hedef: str = "ara") -> dict:
     from .birlestir import birlestir
     agac, bilgi = birlestir(agac, bilgi, hedef)       # kullan "x.tyd": kitaplık programa eklenir
     kopruler = web_kopruleri(agac, bilgi) if hedef == "web" else {}
-    c = _Cevirici(bilgi, kopruler, hedef)
-    return {
+    es = None
+    if kopruler:
+        from .eszamansiz import coz
+        es = coz(agac, bilgi)
+        es.hata_ver()
+        es = None if es.bos else es
+    c = _Cevirici(bilgi, kopruler, hedef, es)
+    ir = {
         "tyd": SURUM,
         "dosya": dosya,
         "program": sorted(bilgi.program_degerleri | set(bilgi.baglar) | set(kopruler)
                           | {a for a, _d in bilgi.alanlar}),
         "govde": c.govde(agac.deyimler),
     }
+    if es is not None and _bekleyen_yay(ir["govde"]):
+        ir["b"] = True                       # en üstteki kod bir sonucu bekliyor
+    return ir
+
+
+# Bekleme yalnızca bu düğümlerin içinde kalır (tanımlar; olay blokları kendi başına çalışır).
+_SINIRLAR = ("komut", "tür", "öğe_tanım", "pencere", "hesapla", "tema", "stil")
+
+
+def _bekleyen_yay(x) -> bool:
+    """Beklenen çağrıyı (b) içeren her ifadeyi / deyimi de b ile işaretler; yorumlayıcı
+    yalnızca b'li düğümleri eşzamansız yoldan çalıştırır. Döndürür: x'in içinde bekleme var mı."""
+    if isinstance(x, list):
+        var = False
+        for e in x:
+            var = _bekleyen_yay(e) or var
+        return var
+    if not isinstance(x, dict) or x.get("t") == "köprü":
+        return False
+    if "t" not in x:                         # adlı girdiler, ayarlar ...: yalnızca değerleri
+        var = False
+        for v in x.values():
+            var = _bekleyen_yay(v) or var
+        return var
+    var = False
+    for k, v in x.items():
+        if k == "olaylar":
+            for govde in v.values():
+                _bekleyen_yay(govde)         # olay: kendi başına (yorumlayıcı govdeye bakar)
+        elif isinstance(v, (list, dict)):
+            var = _bekleyen_yay(v) or var
+    if x.get("b"):
+        var = True
+    if x.get("t") in _SINIRLAR:
+        return False
+    if var:
+        x["b"] = True
+    return var
 
 
 def json_metni(agac: Dugum, bilgi, dosya: str = "") -> str:

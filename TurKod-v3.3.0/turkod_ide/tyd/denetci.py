@@ -268,6 +268,9 @@ class Denetci:
         self.ascii_ipucu()
         self.govde(self.agac.deyimler, self.program, ust_duzey=True)
         self.hesapla_cember()
+        if self.b.kopruler:                # eşzamansız köprü komutları: beklenemeyen yerler
+            from .eszamansiz import coz as _eszamansiz
+            self.t += _eszamansiz(self.agac, self.b).teshisler()
         # Pencere + kullan / yapay zekâ / Python kapısı: program sunucu kipinde çalışır
         # (mantık Python'da, oynatıcı yalnızca çizer); burada bir kısıt yoktur.
         oyun = [d for _a, d in self.b.alanlar if d.alan_adi in ALAN.OYUN_ALANLARI]
@@ -288,23 +291,8 @@ class Denetci:
                 self.tesh("TYD0518", d.cocuklar[0])
             for d in self.b.pencereler:
                 self.tesh("TYD0518", d.cocuklar[0])
-            for d in self._deneler(self.agac.deyimler):
-                self.tesh("TYD0123", d.cocuklar[0])
+            # dene / olmazsa oyunda da çalışır (gdscript_uretici: bekleyen hata durumu).
         return self.b, self.t
-
-    def _deneler(self, deyimler):
-        for d in deyimler:
-            if d.tur == "Dene":
-                yield d
-            for c in (getattr(d, "govde", None), getattr(d, "hata_govde", None)):
-                if isinstance(c, Dugum) and c.tur == "Govde":
-                    yield from self._deneler(c.deyimler)
-            if d.tur == "Eger":
-                for _k, g in d.kollar:
-                    yield from self._deneler(g.deyimler)
-            if d.tur == "TurTanim":
-                for k in d.komutlar:
-                    yield from self._deneler(k.govde.deyimler)
 
     def ascii_ipucu(self):
         for b in self.agac.belirtecler():
@@ -1072,6 +1060,8 @@ class Denetci:
             if u is None:
                 return H, None
             if u.cesit == "komut":
+                if getattr(u, "eszamansiz", False):
+                    d.alan["bekle"] = True        # eşzamansız köprü komutu (eszamansiz.py)
                 enaz, encok, donus, adlar, girdiler = u.imza()
                 return "yöntem", (enaz, encok, self.kopru_turu(i, donus), adlar, girdiler, i)
             return self.kopru_turu(i, u.tur), None

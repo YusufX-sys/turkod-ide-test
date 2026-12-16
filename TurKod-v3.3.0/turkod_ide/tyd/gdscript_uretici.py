@@ -7,6 +7,13 @@ Program değerleri betik değişkenidir, komutlar işlevdir, `hesapla` işlevdir
 çağrılır. Her deyimden önce `T.satir` yazılır: hata iletisi kaynak satırını söyler.
 
 Adlar ASCII'ye kodlanır (GDScript adlarında Türkçe harf kullanılmaz): ş → _u15f_.
+
+dene / olmazsa: GDScript'te istisna yoktur. Program `dene` kullanıyorsa (yalnızca o zaman)
+`tyd.gd`'nin "bekleyen hata" durumuyla çevrilir: dene içinde T.hata oyunu durdurmaz, iletiyi
+T.bekleyen'e yazar. Her deyimden sonra bekleyen'e bakılır: dene gövdesinde kalan deyimler
+atlanır (döngü içindeyse break), komutlarda `return null` ile çağırana dönülür; dene bitince
+olmazsa gövdesi `hata` = ileti ile çalışır. Godot'un kendi hataları (TYD yardımcılarının
+denetlemediği yanlışlar) yakalanamaz.
 """
 from typing import List, Set
 
@@ -15,6 +22,25 @@ from .denetci import YERLESIKLER, Bilgi
 from .uretici import _yerel_atamalar
 
 YOK = '"\\u0001tyd_yok"'
+_KODSUZ = ("Hesapla", "Islev", "TurTanim", "Test", "Dogrula")   # yerinde kod üretilmez
+
+
+def _dene_var_mi(deyimler) -> bool:
+    """Programın (komutlar ve türlerin komutları dahil) bir yerinde dene var mı?"""
+    for d in deyimler:
+        if d.tur == "Dene":
+            return True
+        if d.tur in ("Test", "Dogrula"):
+            continue                        # oyunda üretilmez
+        govdeler = [getattr(d, "govde", None)]
+        if d.tur == "Eger":
+            govdeler += [g for _k, g in d.kollar]
+        if d.tur == "TurTanim":
+            govdeler += [k.govde for k in d.komutlar]
+        for g in govdeler:
+            if isinstance(g, Dugum) and g.tur == "Govde" and _dene_var_mi(g.deyimler):
+                return True
+    return False
 
 
 def gd_kodla(ad: str) -> str:
@@ -48,6 +74,37 @@ class GdUretici:
                 k = bilgi.kopruler[bilgi.kopru_dugumleri[id(d)]]
                 if "godot" in k.hedefler:
                     self.kopruler[d.takma or k.ad] = k
+        # dene kipi: program dene kullanıyorsa her deyimden sonra bekleyen hataya bakılır.
+        self.dene_kipi = _dene_var_mi(agac.deyimler)
+        self.baglam = []            # ("komut"|"dongu"|"dene", dene'nin derinlik değişkeni)
+        self.hata_yigini: List[str] = []     # olmazsa bloklarındaki "hata" değişkenleri
+
+    # ----------------------------------------------------------- dene kipi
+    def _cikis(self):
+        """Bekleyen hata varsa yapılacak şey: "return null", "break", "ic" (kalan deyimler
+        bir if'in içine alınır) ya da None (dene dışında: hata oyunu zaten durdurur)."""
+        if not self.dene_kipi:
+            return None
+        dongude = False
+        for tur, _ad in reversed(self.baglam):
+            if tur == "dongu":
+                dongude = True
+            elif tur == "komut":
+                return "return null"
+            else:
+                return "break" if dongude else "ic"
+        return None
+
+    def _derinlik_geri(self, sinir):
+        """ver / dur / sonraki dene'den çıkarken: sınıra (komut ya da döngü) kadar olan en dıştaki
+        dene'nin derinlik değişkeni (T.dene_derinligi buna geri alınır) ya da None."""
+        ad = None
+        for tur, isim in reversed(self.baglam):
+            if tur == sinir or tur == "komut":
+                break
+            if tur == "dene":
+                ad = isim
+        return ad
 
     def _yeni(self, onek):
         self.sayac += 1
@@ -72,6 +129,8 @@ class GdUretici:
         return None
 
     def ad(self, ad: str) -> str:
+        if ad == "hata" and self.hata_yigini:
+            return self.hata_yigini[-1]
         if self.yerel_mi(ad):
             return "v_" + gd_kodla(ad)
         if ad in self.kopruler:
@@ -168,10 +227,53 @@ class GdUretici:
 
     # ----------------------------------------------------------- deyimler
     def govde(self, deyimler, g: int) -> List[str]:
+        cikis = self._cikis()
+        if cikis is None:
+            satirlar = []
+            for d in deyimler:
+                satirlar += self.deyim(d, g)
+            return satirlar or ["\t" * g + "pass"]
+        # dene kipi: her deyimden sonra bekleyen hataya bakılır
         satirlar = []
-        for d in deyimler:
-            satirlar += self.deyim(d, g)
-        return satirlar or ["\t" * g + "pass"]
+        parcalar = [d for d in deyimler if d.tur not in _KODSUZ]
+        g0 = g
+        for n, d in enumerate(parcalar):
+            parca = self.deyim(d, g)
+            satirlar += parca
+            son = parca[-1].strip()
+            if son.startswith(("return", "break", "continue")) and \
+                    len(parca[-1]) - len(parca[-1].lstrip("\t")) == g:
+                break                    # sonrası zaten çalışmaz
+            if cikis == "ic":
+                if n < len(parcalar) - 1:
+                    satirlar.append("\t" * g + "if T.bekleyen == null:")
+                    g += 1
+            else:
+                satirlar.append("\t" * g + f"if T.bekleyen != null: {cikis}")
+        return satirlar or ["\t" * g0 + "pass"]
+
+    def atama(self, h: Dugum, deger: str) -> str:
+        ku = self.kopru(h) if h.tur == "Uye" else None
+        if ku is not None:
+            return f"T.godot_ata({self.ifade(h.nesne)}, {gd_yazi(ku[1].yabanci)}, {deger})"
+        if h.tur == "Uye":
+            return f"T.ata({self.ifade(h.nesne)}, {gd_yazi(h.ad)}, {deger})"
+        return f"{self.ad(h.ad)} = {deger}"
+
+    def dene(self, d: Dugum, g: int, on: str) -> List[str]:
+        """dene: gövde T.dene_derinligi artmışken çalışır; hata bekliyorsa olmazsa çalışır."""
+        i = "\t" * g
+        dd, h = self._yeni("_dd"), self._yeni("_h")
+        sonuc = [on, f"{i}var {dd} = T.dene_derinligi", f"{i}T.dene_derinligi = {dd} + 1"]
+        self.baglam.append(("dene", dd))
+        sonuc += self.govde(d.govde.deyimler, g)
+        self.baglam.pop()
+        sonuc += [f"{i}T.dene_derinligi = {dd}", f"{i}if T.bekleyen != null:",
+                  f"{i}\tvar {h} = T.hata_al()"]
+        self.hata_yigini.append(h)
+        sonuc += self.govde(d.hata_govde.deyimler, g + 1)
+        self.hata_yigini.pop()
+        return sonuc
 
     def deyim(self, d: Dugum, g: int) -> List[str]:
         t = d.tur
@@ -179,18 +281,16 @@ class GdUretici:
         satir = d.ilk().satir if d.ilk() else 0
         on = f"{i}T.satir = {satir}"
         if t == "Atama":
-            h = d.hedef
-            ku = self.kopru(h) if h.tur == "Uye" else None
-            if ku is not None:
-                return [on, f"{i}T.godot_ata({self.ifade(h.nesne)}, {gd_yazi(ku[1].yabanci)}, "
-                            f"{self.ifade(d.deger)})"]
-            if h.tur == "Uye":
-                return [on, f"{i}T.ata({self.ifade(h.nesne)}, {gd_yazi(h.ad)}, {self.ifade(d.deger)})"]
-            return [on, f"{i}{self.ad(h.ad)} = {self.ifade(d.deger)}"]
-        if t in ("Hesapla", "Islev", "TurTanim", "Test", "Dogrula"):
+            if self._cikis() is not None:
+                # dene kipinde: değer hatasızsa atanır (Python'da x = 1 / 0 x'i değiştirmez)
+                a = self._yeni("_a")
+                return [on, f"{i}var {a} = {self.ifade(d.deger)}", f"{i}if T.bekleyen == null:",
+                        f"{i}\t{self.atama(d.hedef, a)}"]
+            return [on, f"{i}{self.atama(d.hedef, self.ifade(d.deger))}"]
+        if t in _KODSUZ:
             return []                       # test blokları yalnızca turkod test ile (Python'da)
         if t == "Dene":
-            raise ValueError("Oyunda dene/olmazsa kullanılamaz; değeri önce eğer ile denetleyin.")
+            return self.dene(d, g, on)
         if t == "Kullan" and id(d) in self.b.kopru_dugumleri:
             k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
             ad = d.takma or k.ad
@@ -206,17 +306,25 @@ class GdUretici:
         if t == "Yazdir":
             return [on, f"{i}T.yazdir([{', '.join(self.ifade(x) for x in d.degerler)}])"]
         if t == "Dondur":
-            return [on, f"{i}return {self.ifade(d.deger) if d.deger is not None else 'null'}"]
-        if t == "Dur":
-            return [f"{i}break"]
-        if t == "Sonraki":
-            return [f"{i}continue"]
+            deger = self.ifade(d.deger) if d.deger is not None else "null"
+            dd = self._derinlik_geri("komut") if self.dene_kipi else None
+            if dd is not None:            # dene içinden ver: değer hatasızsa dönülür
+                r = self._yeni("_r")
+                return [on, f"{i}var {r} = {deger}", f"{i}if T.bekleyen == null:",
+                        f"{i}\tT.dene_derinligi = {dd}", f"{i}\treturn {r}"]
+            return [on, f"{i}return {deger}"]
+        if t in ("Dur", "Sonraki"):
+            dd = self._derinlik_geri("dongu") if self.dene_kipi else None
+            geri = [f"{i}T.dene_derinligi = {dd}"] if dd is not None else []
+            return geri + [f"{i}{'break' if t == 'Dur' else 'continue'}"]
         if t == "IfadeDeyim":
             return [on, f"{i}{self.ifade(d.ifade)}"]
         if t == "Eger":
             sonuc = [on]
             for n, (kosul, govde) in enumerate(d.kollar):
-                if kosul is None:
+                if kosul is None and self._cikis() is not None:
+                    sonuc.append(f"{i}elif T.bekleyen == null:")   # koşulda hata: hiçbir kol
+                elif kosul is None:
                     sonuc.append(f"{i}else:")
                 else:
                     sonuc.append(f"{i}{'if' if n == 0 else 'elif'} T.kosul({self.ifade(kosul)}):")
@@ -225,16 +333,23 @@ class GdUretici:
         if t == "Tekrar":
             s = self._yeni("_i")
             return ([on, f"{i}for {s} in range(T.kez({self.ifade(d.sayi)})):"]
-                    + self.govde(d.govde.deyimler, g + 1))
+                    + self.dongu_govdesi(d, g + 1))
         if t == "Her":
             e = self._yeni("_e")
             return ([on, f"{i}for {e} in T.gez({self.ifade(d.liste)}):",
                      f"{i}\t{self.ad(d.degisken)} = {e}"]
-                    + self.govde(d.govde.deyimler, g + 1))
+                    + self.dongu_govdesi(d, g + 1))
         if t == "Iken":
             return ([on, f"{i}while T.kosul({self.ifade(d.kosul)}):"]
-                    + self.govde(d.govde.deyimler, g + 1))
+                    + self.dongu_govdesi(d, g + 1))
         raise ValueError(f"Oyunda kullanılamayan deyim: {t}")
+
+    def dongu_govdesi(self, d: Dugum, g: int) -> List[str]:
+        self.baglam.append(("dongu", None))
+        try:
+            return self.govde(d.govde.deyimler, g)
+        finally:
+            self.baglam.pop()
 
     def tur_tanimi(self, d: Dugum):
         """tür Ad: → alan varsayılanı işlevleri, bu'lu komut işlevleri ve _ready'de kurulan tanım."""
@@ -267,6 +382,8 @@ class GdUretici:
         girdi_adlari = {g.ad for g in d.girdiler} | ({"bu"} if bu else set())
         yereller = _yerel_atamalar(d.govde, globaller) - girdi_adlari
         satirlar = [f"func {ad or 'k_' + gd_kodla(d.ad)}({', '.join(parametreler)}):"]
+        if self.dene_kipi:                  # hata bekliyorken komut hiç çalışmaz
+            satirlar.append("\tif T.bekleyen != null: return null")
         for g in d.girdiler:
             if g.varsayilan is not None:
                 p = f"v_{gd_kodla(g.ad)}"
@@ -275,7 +392,9 @@ class GdUretici:
         for y in sorted(yereller):
             satirlar.append(f"\tvar v_{gd_kodla(y)} = null")
         self.yereller.append(girdi_adlari | yereller)
+        eski, self.baglam = self.baglam, [("komut", None)]
         satirlar += self.govde(d.govde.deyimler, 1)
+        self.baglam = eski
         self.yereller.pop()
         satirlar += ["\treturn null", ""]
         return satirlar

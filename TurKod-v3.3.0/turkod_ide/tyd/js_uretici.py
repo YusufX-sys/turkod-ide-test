@@ -14,6 +14,7 @@ from typing import List, Set
 from .agac import Dugum
 from .denetci import YERLESIKLER, Bilgi
 from .dart_uretici import _kodla
+from .eszamansiz import coz as eszamansiz_coz
 from .uretici import _yerel_atamalar
 
 
@@ -47,6 +48,8 @@ class JsUretici:
                 k = bilgi.kopruler[bilgi.kopru_dugumleri[id(d)]]
                 if "javascript" in k.hedefler:
                     self.kopruler[d.takma or k.ad] = k
+        # eşzamansız köprü komutları: bekleyen komutlar async, çağrıları await olur
+        self.es = eszamansiz_coz(agac, bilgi)
 
     def kopru(self, d: Dugum):
         if d.tur == "Uye" and d.nesne.tur == "Ad" and d.nesne.ad in self.kopruler                 and not self.yerel_mi(d.nesne.ad):
@@ -80,6 +83,12 @@ class JsUretici:
 
     # ----------------------------------------------------------- ifadeler
     def ifade(self, d: Dugum) -> str:
+        s = self._ifade(d)
+        if d.tur == "Cagri" and self.es.bekler(d):
+            return f"(await {s})"                 # sonucu hemen gelmeyen köprü komutu
+        return s
+
+    def _ifade(self, d: Dugum) -> str:
         t = d.tur
         if t == "Sayi":
             return _sayi(d.deger)
@@ -236,7 +245,8 @@ class JsUretici:
             ad = f"m_{_kodla(tur)}__{_kodla(d.ad)}"
             sayi = "arguments.length - 1"
         yereller = _yerel_atamalar(d.govde, globaller) - girdi_adlari
-        satirlar = [f"function {ad}({parametreler}) {{",
+        bekler = tur is None and d.ad in self.es.komutlar
+        satirlar = [f"{'async ' if bekler else ''}function {ad}({parametreler}) {{",
                     f"  T.girdiSayisi({js_yazi(d.ad)}, {len(zorunlu)}, {len(d.girdiler)}, "
                     f"{sayi});"]
         for g in d.girdiler:
@@ -277,6 +287,7 @@ class JsUretici:
     def uret(self, disariya) -> str:
         """disariya: [(tydAdı, [dışarıdaki adlar])] — komutlar ve değerler."""
         deyimler = self.agac.deyimler
+        self.es.hata_ver()
         out = ["// TürKod tarafından TYD kitaplığından üretildi; elle değiştirmeyin.",
                'import * as T from "./tyd_calisma.js";']
         for n, (ad, k) in enumerate(self.kopruler.items()):
@@ -305,7 +316,9 @@ class JsUretici:
                 f = self.b.islevler[ad]
                 adlar = [[g.ad] + ([_katla(g.ad)] if _katla(g.ad) != g.ad else []) for g in f.girdiler]
                 zorunlu = sum(1 for g in f.girdiler if g.varsayilan is None)
-                out.append(f"function d_{_kodla(ad)}(...a) {{ return T.disari(k_{_kodla(ad)}(...T.adliGirdiler("
+                bekler = ad in self.es.komutlar          # Promise döndürür
+                out.append(f"{'async ' if bekler else ''}function d_{_kodla(ad)}(...a) {{ return T.disari("
+                           f"{'await ' if bekler else ''}k_{_kodla(ad)}(...T.adliGirdiler("
                            f"{js_yazi(ad)}, a, {json.dumps(adlar, ensure_ascii=False)}, {zorunlu}))); }}")
         aktar, varsayilan = [], []
         for ad, _adlar in disariya:

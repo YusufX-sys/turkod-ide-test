@@ -286,7 +286,8 @@ SAYFALAR = [
                      "durur ve iletin ekranda görünür."),
         ("kutu", "ipucu", "Önceden denetleyebildiğin şeyler için `eğer` daha açıktır. `dene` ise "
                           "**önceden bilemediğin** yanlışlar içindir: bir dosya, internet ya da kullanıcının "
-                          "yazdığı bir şey. Oyunlarda `dene` yoktur."),
+                          "yazdığı bir şey. `dene` oyunlarda da çalışır: oyununda bir yanlış olursa oyun "
+                          "durmaz, `olmazsa:` çalışır."),
     ]),
     # ------------------------------------------------------------------ 8e
     ("Komutu komuta ver", "Listeyi tek satırda süz, dönüştür, sırala", [
@@ -758,8 +759,8 @@ SAYFALAR = [
                           "bir Java konur), `dotnet` (C#, pythonnet ile) ve `tyd \"yedek.tyd\"`. C köprüsünde "
                           "`tür` bir yapı (struct) olur; `tamsayı_dizisi` gibi diziler ve `geri_çağrı` ile TYD "
                           "komutları da geçer. Java ve .NET'e TYD komutu doğrudan verilir; `List[String]` gibi "
-                          "generic türler ve `Olay+=` ile olaylar yazılır. Program Python'la çalışırken eşzamansız "
-                          "(async) sonuçlar kendiliğinden beklenir. Bir yerde karşılık yoksa TYD ile yazılmış "
+                          "generic türler ve `Olay+=` ile olaylar yazılır. Köprüde `eşzamansız komut` diye yazılan "
+                          "komutun sonucu her yerde kendiliğinden beklenir. Bir yerde karşılık yoksa TYD ile yazılmış "
                           "yedek çalışır; oyunda bu yedek gerekir."),
         ("kutu", "gorev", "Kendi `hesap.tyd` kitaplığını yaz, içine iki komut koy. Sonra başka bir dosyada "
                           "`kullan \"hesap.tyd\"` ile kullan ve canlı önizlemede dene."),

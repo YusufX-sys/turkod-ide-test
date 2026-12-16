@@ -4,7 +4,8 @@
 //
 // Köprü özeti (turkod_ide/tyd/kopru.py ozet()): uyeler = {türkçe: [yabancı, çeşit,
 // yabancı girdiler, türkçe girdiler, tür]}, turler = {TürAdı: uyeler}. Yabancı ad "a.b"
-// yolu olabilir; ".new" ile biten ad yeni nesne kurar (new Sınıf(...)).
+// yolu olabilir; ".new" ile biten ad yeni nesne kurar (new Sınıf(...)). bekleyen = ["ad",
+// "Tür.ad"]: eşzamansız komutlar (Promise); sonuçları Future olur, yorumlayıcı bekler.
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
@@ -22,7 +23,7 @@ void webKopruleriniKur() {
       throw TydHata('"$hedef" JavaScript paketi yüklenemedi (internet bağlantısını ya da paketin '
           'adını denetleyin).');
     }
-    return _sar(paket as JSObject, ozet['uyeler'] as Map, ozet);
+    return _sar(paket as JSObject, ozet['uyeler'] as Map, ozet, '');
   };
 }
 
@@ -70,12 +71,13 @@ Object? _donus(JSAny? v, String tur, Map ozet) {
   final turler = ozet['turler'] as Map;
   if (v != null && turler.containsKey(tur) && !v.typeofEquals('string') &&
       !v.typeofEquals('number') && !v.typeofEquals('boolean')) {
-    return _sar(v as JSObject, turler[tur] as Map, ozet);
+    return _sar(v as JSObject, turler[tur] as Map, ozet, tur);
   }
   return _dart(v);
 }
 
-TydKopruNesne _sar(JSObject n, Map uyeler, Map ozet) {
+TydKopruNesne _sar(JSObject n, Map uyeler, Map ozet, String turAdi) {
+  final bekleyen = (ozet['bekleyen'] as List?) ?? const [];
   final al = <String, Object? Function(dynamic)>{};
   final ata = <String, void Function(dynamic, Object?)>{};
   uyeler.forEach((tr, u) {
@@ -96,6 +98,11 @@ TydKopruNesne _sar(JSObject n, Map uyeler, Map ozet) {
             final sonuc = kur
                 ? (f as JSFunction).callAsConstructorVarArgs<JSObject>(girdiler)
                 : ust.callMethodVarArgs<JSAny?>(son.toJS, girdiler);
+            if (bekleyen.contains(turAdi.isEmpty ? ad : '$turAdi.$ad') &&
+                sonuc != null && sonuc.instanceOfString('Promise')) {
+              // eşzamansız komut: sonuç gelince çevrilir (yorumlayıcı Future'ı bekler)
+              return (sonuc as JSPromise<JSAny?>).toDart.then((v) => _donus(v, tur, ozet));
+            }
             return _donus(sonuc, tur, ozet);
           });
     } else {

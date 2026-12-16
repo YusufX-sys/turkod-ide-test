@@ -427,6 +427,21 @@ def _ts_turu(metin: str, turler: Dict[str, str], generik: Optional[Dict[str, str
     return _TS_TURLER.get(kok) or turler.get(kok) or "herhangi"
 
 
+def _ts_donus(metin: str, turler: Dict[str, str], generik: Optional[Dict[str, str]] = None) -> str:
+    """Komutun dönüş türü. Promise<X> (PromiseLike<X>) dönen komutun sonucu hemen gelmez:
+    "eşzamansız:<X'in türü>" döner; köprüye yazılırken komutun başına eşzamansız gelir."""
+    m = re.fullmatch(r"(?:Promise|PromiseLike)\s*<(.*)>", (metin or "").strip(), re.S)
+    if m:
+        return "eşzamansız:" + _ts_turu(m.group(1), turler, generik)
+    return _ts_turu(metin, turler, generik)
+
+
+def _eszamansiz_satir(satir: str) -> str:
+    """"komut ad(...) -> eşzamansız:yazı" → "eşzamansız komut ad(...) -> yazı"."""
+    m = re.match(r"^(\s*)komut (.*?)-> eşzamansız:(.*)$", satir)
+    return f"{m.group(1)}eşzamansız komut {m.group(2)}-> {m.group(3)}" if m else satir
+
+
 def _ts_generik(metin: str, turler, ust: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """<T extends string, U = number> → {"T": "yazı", "U": "herhangi"}: tür değişkeni sınırının
     türünü alır (sınırsızsa herhangi)."""
@@ -525,7 +540,7 @@ def _ts_cagri_imzalari(tur_metni: str, turler) -> List[Tuple[List[dict], str]]:
                 imza = _ts_imza(p, 0, turler, {})
                 if imza is not None:
                     g, girdi, donus, _son = imza
-                    imzalar.append((_ts_girdi_listesi(girdi, turler, g), _ts_turu(donus, turler, g)))
+                    imzalar.append((_ts_girdi_listesi(girdi, turler, g), _ts_donus(donus, turler, g)))
     return imzalar
 
 
@@ -597,7 +612,7 @@ def _ts_uyeler(govde: str, turler, generik) -> List[dict]:
                 u = uyeler.setdefault((ad, statik), {"ad": ad, "cesit": "komut", "statik": statik,
                                                      "imzalar": []})
                 if u["cesit"] == "komut":
-                    u["imzalar"].append((_ts_girdi_listesi(girdi, turler, g), _ts_turu(donus, turler, g)))
+                    u["imzalar"].append((_ts_girdi_listesi(girdi, turler, g), _ts_donus(donus, turler, g)))
             i = son
             continue
         if govde[k:k + 1] == ":":
@@ -610,7 +625,7 @@ def _ts_uyeler(govde: str, turler, generik) -> List[dict]:
                 u = uyeler.setdefault((ad, statik), {"ad": ad, "cesit": "komut", "statik": statik,
                                                      "imzalar": []})
                 if u["cesit"] == "komut":
-                    u["imzalar"].append((gl, _ts_turu(fi[2], turler, fi[0])))
+                    u["imzalar"].append((gl, _ts_donus(fi[2], turler, fi[0])))
             else:
                 uyeler.setdefault((ad, statik), {"ad": ad, "cesit": "özellik", "statik": statik,
                                                  "tur": _ts_turu(tur_metni, turler, generik)})
@@ -670,7 +685,7 @@ def dts_koprusu(metin: str, paket: str) -> str:
             g, girdi, donus, _son = imza
             if ad not in islevler:
                 sira.append(("komut", ad))
-            islevler.setdefault(ad, []).append((_ts_girdi_listesi(girdi, turler, g), _ts_turu(donus, turler, g)))
+            islevler.setdefault(ad, []).append((_ts_girdi_listesi(girdi, turler, g), _ts_donus(donus, turler, g)))
         elif tur in ("const", "let", "var"):
             dm = re.match(r"\s*:\s*", metin[m.end():])
             tur_metni = ""
@@ -684,7 +699,7 @@ def dts_koprusu(metin: str, paket: str) -> str:
                 if ad not in islevler:
                     sira.append(("komut", ad))
                 islevler.setdefault(ad, []).append((_ts_girdi_listesi(fi[1], turler, fi[0]),
-                                                    _ts_turu(fi[2], turler, fi[0])))
+                                                    _ts_donus(fi[2], turler, fi[0])))
             elif cagrilar:                         # const f: { (x: string): string; ... }
                 if ad not in islevler:
                     sira.append(("komut", ad))
@@ -802,6 +817,8 @@ def dts_koprusu(metin: str, paket: str) -> str:
                 tr, cevrildi = adlandirici.ad(ad, fiil_olabilir=False)
                 esle = f" = {ad}" if tr != ad else ""
                 ust_satir(tr, cevrildi, f"değer {tr}: {parca[1]}{esle}")
+    satirlar = [_eszamansiz_satir(s) for s in satirlar]           # Promise dönen komutlar
+    tur_satirlari = [_eszamansiz_satir(s) for s in tur_satirlari]
     cevrilmeyen = sum(1 for s in satirlar + tur_satirlari if s.endswith("-- Türkçesi yok"))
     if cevrilmeyen:
         satirlar.insert(1, f"-- {cevrilmeyen} adın Türkçesi bulunamadı; o adlar İngilizce kaldı.")

@@ -43,7 +43,10 @@ class TydKomut {
   final String ad;
   final List girdiler;
   final List govde;
-  TydKomut(this.ad, this.girdiler, this.govde);
+
+  /// Bekleyen komut (eşzamansız köprü komutunu çağırıyor): yalnızca bekleyerek çağrılır.
+  final bool bekler;
+  TydKomut(this.ad, this.girdiler, this.govde, {this.bekler = false});
 }
 
 typedef Yerlesik = Object? Function(List<Object?> arg);
@@ -795,8 +798,9 @@ class Yorumlayici {
           if (_dongu(d['govde'] as List, o)) break;
         }
       case 'komut':
-        program[d['ad'] as String] =
-            TydKomut(d['ad'] as String, d['girdiler'] as List, d['govde'] as List);
+        program[d['ad'] as String] = TydKomut(
+            d['ad'] as String, d['girdiler'] as List, d['govde'] as List,
+            bekler: d['eş'] == true);
       case 'tür':
         program[d['ad'] as String] = turKur(d);
       case 'dene':
@@ -926,6 +930,19 @@ class Yorumlayici {
 
   Object? komutCagir(TydKomut k, List<Object?> arg,
       [Map<String, Object?> adli = const {}, TydKayit? bu]) {
+    if (k.bekler) {
+      throw TydHata('"${k.ad}" sonucunu beklemesi gereken bir komut; burada beklenemiyor.');
+    }
+    final o = _komutOrtami(k, arg, adli, bu);
+    try {
+      blok(k.govde, o);
+    } on _Ver catch (v) {
+      return v.deger;
+    }
+    return null;
+  }
+
+  Ortam _komutOrtami(TydKomut k, List<Object?> arg, Map<String, Object?> adli, TydKayit? bu) {
     final girdiler = k.girdiler;
     final enAz = girdiler.where((g) => g['varsayilan'] == null).length;
     if (adli.isEmpty) tydGirdiSayisi(k.ad, enAz, girdiler.length, arg.length);
@@ -944,8 +961,174 @@ class Yorumlayici {
         throw TydHata('"${k.ad}" için "$ad" girdisi verilmedi.');
       }
     }
+    return o;
+  }
+
+  // ---------------------------------------------------------------- eşzamansız yol
+  // Web sayfasında köprünün eşzamansız komutu (Promise) beklenir. Ara temsilde beklenen
+  // çağrıyı içeren deyim ve ifadeler "b" ile işaretlidir (turkod_ide/tyd/ara_temsil.py);
+  // yalnızca onlar buradan çalışır, işaretsiz olanlar eşzamanlı yoldan (yukarıdaki işlevler).
+
+  Future<void> calistirB(List govde) => blokB(govde, null);
+
+  Future<void> blokB(List govde, Ortam? o) async {
+    for (final d in govde) {
+      final m = d as Map;
+      if (m['b'] == true) {
+        await deyimB(m, o);
+      } else {
+        deyim(m, o);
+      }
+    }
+  }
+
+  Future<void> deyimB(Map d, Ortam? o) async {
+    tydSatir = (d['s'] as int?) ?? tydSatir;
+    final sinir = tydAdimSiniri;
+    if (sinir != null && ++tydAdim > sinir) {
+      throw TydHata('Önizleme durduruldu: program çok uzun sürüyor; '
+          'bitmeyen bir döngü olabilir.', tydSatir);
+    }
     try {
-      blok(k.govde, o);
+      await _deyimB(d, o);
+    } on TydHata catch (h) {
+      if (h.satir == 0) h.satir = (d['s'] as int?) ?? 0;
+      rethrow;
+    } on _Dur {
+      rethrow;
+    } on _Sonraki {
+      rethrow;
+    } on _Ver {
+      rethrow;
+    } on StackOverflowError {
+      throw TydHata('Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.',
+          (d['s'] as int?) ?? 0);
+    } catch (e) {
+      throw TydHata('Beklenmedik bir sorun: $e', (d['s'] as int?) ?? 0);
+    }
+  }
+
+  Future<void> _deyimB(Map d, Ortam? o) async {
+    switch (d['t']) {
+      case 'atama':
+        final deger = await ifadeB(d['deger'] as Map, o);
+        final h = d['hedef'] as Map;
+        if (h['t'] == 'üye') {
+          tydKopruAta(await ifadeB(h['nesne'] as Map, o), h['ad'] as String, deger);
+          return;
+        }
+        if (h['t'] != 'ad') throw TydHata('Bu değer değiştirilemiyor.');
+        ata(h['ad'] as String, deger, o);
+      case 'yazdır':
+        final degerler = <Object?>[];
+        for (final x in d['degerler'] as List) {
+          degerler.add(await ifadeB(x as Map, o));
+        }
+        tydYazdir(degerler);
+      case 'ver':
+        throw _Ver(d['deger'] == null ? null : await ifadeB(d['deger'] as Map, o));
+      case 'ifade':
+        await ifadeB(d['ifade'] as Map, o);
+      case 'eğer':
+        for (final kol in d['kollar'] as List) {
+          final k = kol[0];
+          if (k == null || tydKosul(await ifadeB(k as Map, o))) {
+            await blokB(kol[1] as List, o);
+            break;
+          }
+        }
+      case 'tekrar':
+        final n = tydKez(await ifadeB(d['sayi'] as Map, o));
+        for (var i = 0; i < n; i++) {
+          if (await _donguB(d['govde'] as List, o)) break;
+        }
+      case 'her':
+        for (final x in tydGez(await ifadeB(d['liste'] as Map, o))) {
+          ata(d['ad'] as String, x, o);
+          if (await _donguB(d['govde'] as List, o)) break;
+        }
+      case 'iken':
+        while (tydKosul(await ifadeB(d['kosul'] as Map, o))) {
+          if (await _donguB(d['govde'] as List, o)) break;
+        }
+      case 'dene':
+        try {
+          await blokB(d['govde'] as List, o);
+        } on TydHata catch (h) {
+          ata('hata', h.mesaj, o);
+          await blokB(d['olmazsa'] as List, o);
+        }
+      default:
+        _deyim(d, o);
+    }
+  }
+
+  Future<bool> _donguB(List govde, Ortam? o) async {
+    try {
+      await blokB(govde, o);
+    } on _Sonraki {
+      return false;
+    } on _Dur {
+      return true;
+    }
+    return false;
+  }
+
+  Future<Object?> ifadeB(Map d, Ortam? o) async {
+    if (d['b'] != true) return ifade(d, o);
+    switch (d['t']) {
+      case 'tekli':
+        final v = await ifadeB(d['ic'] as Map, o);
+        return d['op'] == '-' ? tydEksi(v) : tydDegil(v);
+      case 'ikili':
+        final op = d['op'] as String;
+        if (op == 've' || op == 'veya') {
+          final a = tydKosul(await ifadeB(d['sol'] as Map, o));
+          if (op == 've' && !a) return false;
+          if (op == 'veya' && a) return true;
+          return tydKosul(await ifadeB(d['sag'] as Map, o));
+        }
+        final sol = await ifadeB(d['sol'] as Map, o);
+        return tydIslem(op, sol, await ifadeB(d['sag'] as Map, o));
+      case 'çağrı':
+        final hedef = await ifadeB(d['hedef'] as Map, o);
+        final arg = <Object?>[];
+        for (final a in d['arg'] as List) {
+          arg.add(await ifadeB(a as Map, o));
+        }
+        final adli = <String, Object?>{};
+        for (final e in ((d['adli'] as Map?) ?? const {}).entries) {
+          adli[e.key as String] = await ifadeB(e.value as Map, o);
+        }
+        if (hedef is TydKomut) {
+          return hedef.bekler ? await komutCagirB(hedef, arg, adli) : komutCagir(hedef, arg, adli);
+        }
+        final r = tydCagirAdli(hedef, arg, adli);
+        return r is Future ? await r : r;      // köprünün eşzamansız komutu
+      case 'üye':
+        return tydUye(await ifadeB(d['nesne'] as Map, o), d['ad'] as String);
+      case 'biçimli':
+        final parcalar = <Object?>[];
+        for (final p in d['parcalar'] as List) {
+          parcalar.add(await ifadeB(p as Map, o));
+        }
+        return tydBicim(parcalar);
+      case 'sözlük':
+        final ogeler = <Object?>[];
+        for (final c in d['ciftler'] as List) {
+          ogeler.add(await ifadeB((c as List)[0] as Map, o));
+          ogeler.add(await ifadeB(c[1] as Map, o));
+        }
+        return tydSozluk(ogeler);
+    }
+    return ifade(d, o);
+  }
+
+  Future<Object?> komutCagirB(TydKomut k, List<Object?> arg,
+      [Map<String, Object?> adli = const {}]) async {
+    final o = _komutOrtami(k, arg, adli, null);
+    try {
+      await blokB(k.govde, o);
     } on _Ver catch (v) {
       return v.deger;
     }

@@ -397,8 +397,8 @@ export function cagir(hedef, arg) {
 // Köprüdeki (`javascript paket` satırı) Türkçe adlar paketin kendi adlarına çevrilir; dönen
 // nesne köprüde tanımlı bir türse o da sarılır. Köprüde olmayan adlar pakete olduğu gibi gider.
 export class KopruNesne {
-  constructor(n, uyeler, kopru) {
-    Object.assign(this, { n, uyeler, kopru });
+  constructor(n, uyeler, kopru, turAdi = "") {
+    Object.assign(this, { n, uyeler, kopru, turAdi });
   }
 
   toString() {
@@ -428,7 +428,7 @@ function kopruYol(nesne, yol) {
 
 function kopruDonus(d, tur, k) {
   if (d === undefined) return null;
-  if (d !== null && k.turler[tur]) return new KopruNesne(d, k.turler[tur], k);
+  if (d !== null && k.turler[tur]) return new KopruNesne(d, k.turler[tur], k, tur);
   if (tur === "liste" && d !== null && typeof d[Symbol.iterator] === "function" && typeof d !== "string") {
     return [...d];
   }
@@ -450,6 +450,11 @@ function kopruUye(nesne, ad) {
   }
   if (cesit === "komut" || (!u && typeof d === "function")) {
     if (typeof d !== "function") throw new TydHata(`"${ad}" pakette bir komut değil.`);
+    const bekleyen = nesne.kopru.bekleyen;
+    if (u && bekleyen && bekleyen.includes(nesne.turAdi ? `${nesne.turAdi}.${ad}` : ad)) {
+      // eşzamansız komut (Promise): sonuç gelince çevrilir; çağıran await ile bekler
+      return (...a) => Promise.resolve(d.apply(ust, a.map(kopruCoz))).then((v) => kopruDonus(v, tur, nesne.kopru));
+    }
     return (...a) => kopruDonus(d.apply(ust, a.map(kopruCoz)), tur, nesne.kopru);
   }
   return kopruDonus(d, tur, nesne.kopru);

@@ -39,7 +39,6 @@ ILETILER = {
     "TYD0120": "Tür tanımı programın en üstünde yazılır; komutun ya da bloğun içinde olmaz.",
     "TYD0121": "\"{tur}\" türünde \"{ad}\" adında hem alan hem komut var; birinin adını değiştirin.",
     "TYD0122": "\"{ad}\" alanı iki kez yazıldı.",
-    "TYD0123": "Oyunda dene/olmazsa kullanılamaz; değeri önce eğer ile denetleyin.",
     "TYD0124": "Sözlüğün anahtarı yazı ya da sayı olmalı; burada {tur} var.",
     "TYD0125": "\"{ad}\" bir sabit; değeri değiştirilemez. Değişmesi gerekiyorsa başındaki \"sabit\"i silin.",
     "TYD0126": "sabit programın en üstünde yazılır; komutun ya da bloğun içinde olmaz.",
@@ -111,6 +110,13 @@ ILETILER = {
     "TYD0602": "\"{ad}\" girdisi {beklenen} ister; burada {verilen} var.",
     "TYD0603": "\"{ad}\" bir komut; değer verilemez, çağrılır: {ad}(...).",
     "TYD0604": "\"{kopru}\" köprüsünde \"{uye}\" diye bir şey yok.",
+    # 0605-0607: eşzamansız köprü komutları (Python'da uyarı; web sayfası ve EXE'de hata)
+    "TYD0605": "\"{ad}\" sonucunu beklemesi gereken bir komut; {yontem} onu web sayfasında ve EXE'de "
+               "bekleyemez. Onun yerine her döngüsüyle öğeleri tek tek işle.",
+    "TYD0606": "\"{ad}\" sonucunu beklemesi gereken bir komut; web sayfasında ve EXE'de yalnızca "
+               "doğrudan çağrılabilir: {ad}(...).",
+    "TYD0607": "\"{ad}\" sonucunu beklemesi gereken bir komut; {yer} içinde web sayfasında ve EXE'de "
+               "beklenemez. Onu bir komutun içinde ya da programın en üstünde çağır.",
     # 09xx — bilgi
     "TYD0901": "\"{yazilan}\" yerine \"{dogru}\" yazılır; ikisi de çalışır.",
     "TYD0902": "\"{ad}\" TYD dışı bir modül; içindekileri denetleyemiyorum.",

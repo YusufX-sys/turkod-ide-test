@@ -142,10 +142,15 @@ class YorumlayiciEkrani implements EkranKaynagi {
       cocuklar: _liste((d['cocuklar'] as List?) ?? const [], o),
       olaylar: {
         for (final e in ((d['olaylar'] as Map?) ?? const {}).entries)
-          e.key as String: () {
-            tydAdim = 0;
-            y.blok(e.value as List, Ortam(o));
-          },
+          e.key as String: (e.value as List).any((x) => (x as Map)['b'] == true)
+              ? () async {
+                  tydAdim = 0;                       // eşzamansız köprü komutunu bekliyor
+                  await y.blokB(e.value as List, Ortam(o));
+                }
+              : () {
+                  tydAdim = 0;
+                  y.blok(e.value as List, Ortam(o));
+                },
       },
       bag: bag == null ? null : (v) => y.program[bag] = v,
       satir: (d['s'] as int?) ?? 0,

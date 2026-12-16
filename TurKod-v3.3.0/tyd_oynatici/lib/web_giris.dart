@@ -12,14 +12,18 @@ import 'web_kopru.dart';
 import 'web_programi.dart';
 import 'yorumlayici.dart';
 
-void main() {
+Future<void> main() async {
   webKopruleriniKur();
   final ir = jsonDecode(webProgrami) as Map;
   final cikti = <String>[];
   final y = Yorumlayici(ir['program'] as List, cikti: cikti.add);
   String? hata;
   try {
-    y.calistir(ir['govde'] as List);
+    if (ir['b'] == true) {
+      await y.calistirB(ir['govde'] as List);   // eşzamansız köprü komutunu bekliyor
+    } else {
+      y.calistir(ir['govde'] as List);
+    }
   } on TydHata catch (h) {
     hata = h.toString();
   }

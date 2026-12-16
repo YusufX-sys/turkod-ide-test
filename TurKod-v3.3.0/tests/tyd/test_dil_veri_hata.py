@@ -172,9 +172,10 @@ olmazsa:
     def test_dene_olmazsasiz(self):
         self.assertIn("olmazsa", " ".join(teshisler("dene:\n    yazdır 1\n")))
 
-    def test_oyunda_dene_yok(self):
+    def test_oyunda_dene_var(self):
+        # Oyunda da dene / olmazsa kullanılır (Godot'ta deneme: test_oyun_dene.py).
         t = teshisler("kullan oyun\ndene:\n    yazdır 1\nolmazsa:\n    yazdır hata\n")
-        self.assertIn("Oyunda dene/olmazsa kullanılamaz", " ".join(t))
+        self.assertEqual(t, [])
 
     def test_tur_girdisi(self):
         kod = ('tür Nokta:\n    x: sayı\n    y: sayı = 0\n'

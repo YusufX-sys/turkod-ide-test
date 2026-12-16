@@ -4,22 +4,39 @@
 # aynıdır: tek sayı türü (7 / 2 = 3.5), tam değerler .0 olmadan yazılır, listeler 1'den
 # sayılır, Türkçe ı/İ kuralı. GDScript'te istisna olmadığı için ilk hatada oyun durur ve
 # satırıyla Türkçe bir ileti yazılır.
+#
+# dene / olmazsa: dene bloğunun içindeyken (dene_derinligi > 0) hata oyunu durdurmaz; ileti
+# "bekleyen" olarak saklanır. main.gd her deyimden sonra bekleyen'e bakar: dene gövdesinden
+# çıkar, komuttan null ile döner; dene bitince olmazsa gövdesi hata_al() ile çalışır.
 extends RefCounted
 
 static var satir := 0
 static var durdu := false
 static var kok: Node = null
 static var dizin := ""
+static var dene_derinligi := 0
+static var bekleyen = null
 const YOK = "\u0001tyd_yok"
 
 
 static func hata(mesaj: String) -> void:
 	if durdu:
 		return
+	if dene_derinligi > 0:
+		if bekleyen == null:
+			bekleyen = mesaj
+		return
 	durdu = true
 	printerr("Hata (%d. satır): %s" % [satir, mesaj])
 	if kok != null and kok.is_inside_tree():
 		kok.get_tree().quit(1)
+
+
+# olmazsa: yakalanan hatanın iletisi; bekleyen hata temizlenir.
+static func hata_al() -> String:
+	var m: String = bekleyen
+	bekleyen = null
+	return m
 
 
 # ------------------------------------------------------------------ değerler
@@ -100,7 +117,7 @@ static func bicim(parcalar: Array) -> String:
 
 
 static func yazdir(degerler: Array) -> void:
-	if durdu:
+	if durdu or bekleyen != null:
 		return          # hatadan sonra hiçbir şey yazılmaz (GDScript'te istisna yok)
 	var p := PackedStringArray()
 	for d in degerler:
@@ -134,7 +151,7 @@ static func esit(a, b) -> bool:
 
 # ------------------------------------------------------------------ işlemler
 static func kosul(v) -> bool:
-	if durdu:
+	if durdu or bekleyen != null:
 		return false    # hatadan sonra döngüler ve koşullar hemen biter
 	if not v is bool:
 		hata("Koşul doğru ya da yanlış olmalı; burada %s var." % tur_adi(v))
@@ -378,7 +395,7 @@ static func godot_nesnesi(ad: String):
 
 
 static func godot_cagir(nesne, yontem: String, a: Array):
-	if durdu or nesne == null or silinmis_mi(nesne):
+	if durdu or bekleyen != null or nesne == null or silinmis_mi(nesne):
 		return null
 	if not nesne.has_method(yontem):
 		hata("Godot'taki nesnede \"%s\" diye bir yöntem yok." % yontem)
@@ -387,13 +404,13 @@ static func godot_cagir(nesne, yontem: String, a: Array):
 
 
 static func godot_al(nesne, ad: String):
-	if durdu or nesne == null or silinmis_mi(nesne):
+	if durdu or bekleyen != null or nesne == null or silinmis_mi(nesne):
 		return null
 	return nesne.get(ad)
 
 
 static func godot_ata(nesne, ad: String, deger) -> void:
-	if durdu or nesne == null or silinmis_mi(nesne):
+	if durdu or bekleyen != null or nesne == null or silinmis_mi(nesne):
 		return
 	nesne.set(ad, deger)
 
@@ -419,7 +436,7 @@ static func uye(nesne, ad: String):
 
 
 static func ata(nesne, ad: String, deger) -> void:
-	if durdu or silinmis_mi(nesne):
+	if durdu or bekleyen != null or silinmis_mi(nesne):
 		return
 	if nesne is Object and nesne.has_method("tyd_ata"):
 		nesne.tyd_ata(ad, deger)
@@ -428,7 +445,7 @@ static func ata(nesne, ad: String, deger) -> void:
 
 
 static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
-	if durdu or silinmis_mi(nesne):
+	if durdu or bekleyen != null or silinmis_mi(nesne):
 		return null
 	if nesne is Object and nesne.has_method("tyd_cagir"):
 		return nesne.tyd_cagir(ad, a, n)
@@ -619,7 +636,7 @@ static func tur_tanim(ad: String, alanlar: Array, varsayilanlar: Array, komutlar
 
 
 static func kayit_yap(tur: Dictionary, a: Array, n: Dictionary):
-	if durdu:
+	if durdu or bekleyen != null:
 		return null
 	var alanlar: Array = tur["alanlar"]
 	if a.size() > alanlar.size():

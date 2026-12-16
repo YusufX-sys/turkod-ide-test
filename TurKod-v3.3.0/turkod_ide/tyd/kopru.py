@@ -16,6 +16,10 @@ program çalışmadan önce denetler; üreticiler Türkçe adları hedef dildeki
 Girdi: `ad[?|...][: tür][= yabancı_ad]` (`?` seçimli, `...` sınırsız). Satır sonundaki
 `= ad` yabancı dildeki adı verir; verilmezse Türkçe adın kendisi kullanılır.
 
+Sonucu hemen gelmeyen (JavaScript'te Promise, Dart'ta Future döndüren) komutun başına
+`eşzamansız` yazılır: `eşzamansız komut veri_al(adres: yazı) -> yazı = getData`. Web
+sayfasında ve EXE'de bu komutu çağıran komutlar sonucu bekler (Python'da zaten beklenir).
+
 C kapısı (`c "kitaplık"`): C, C++, Rust, Go, Zig ... kitaplıklarının dışarıya açtığı C işlevleri.
 C'de sayının tam türü gerekir: tamsayı, uzun_tamsayı, işaretsiz, uzun_işaretsiz, ondalık,
 tek_ondalık, mantık, yazı (UTF-8 char*), adres (gösterici), yok (void); C adları da olur
@@ -146,6 +150,7 @@ class Uye:
     satir: int = 0
     serbest_adli: bool = False       # `**`: her adlı girdi olur
     c_tur: str = ""                  # C köprüsünde dönüş / değer türü
+    eszamansiz: bool = False         # `eşzamansız komut`: sonucu beklenir (Promise / Future)
 
     def imza(self):
         """Denetçinin beklediği imza: (en az, en çok, dönüş, izinli adlı girdiler, girdiler)."""
@@ -186,6 +191,11 @@ class Kopru:
                     for u in t.values()}
         o = {"ad": self.ad, "hedefler": dict(self.hedefler), "uyeler": uyeler(self.uyeler),
              "turler": {t.ad: uyeler(t.uyeler) for t in self.turler.values()}}
+        bekleyen = [u.ad for u in self.uyeler.values() if u.eszamansiz] + [
+            f"{t.ad}.{u.ad}" for t in self.turler.values() for u in t.uyeler.values() if u.eszamansiz]
+        if bekleyen:
+            # sonucu beklenen komutlar ("ad" ya da "Tür.ad"): web sayfası ve npm paketi bekler
+            o["bekleyen"] = bekleyen
         if "c" in self.hedefler:
             # C işlevlerinin tam türleri, yapıların alanları ve geri çağrı imzaları
             o["c"] = {u.ad: [[g.c_tur for g in u.girdiler], u.c_tur] for u in self.uyeler.values()}
@@ -256,6 +266,14 @@ def coz(metin: str, dosya: str = "") -> Tuple[Kopru, List[Tuple[int, str]]]:
             tur = None
         kelime, _, kalan = satir.strip().partition(" ")
         kalan = kalan.strip()
+        eszamansiz = kelime in ("eşzamansız", "eszamansiz")
+        if eszamansiz:
+            kelime, _, kalan = kalan.partition(" ")
+            kalan = kalan.strip()
+            if _ANAHTAR.get(kelime) != "komut":
+                hatalar.append((no, "eşzamansız yalnızca komut satırının başına yazılır: "
+                                    "eşzamansız komut ad(x: sayı) -> sayı = name"))
+                continue
         anahtar = _ANAHTAR.get(kelime)
         if girintili and tur is None:
             hatalar.append((no, "Girintili satırlar yalnızca bir tür bloğunun içinde olur."))
@@ -279,8 +297,9 @@ def coz(metin: str, dosya: str = "") -> Tuple[Kopru, List[Tuple[int, str]]]:
                 continue
             serbest = any(g.ad == "**" for g in girdiler)
             girdiler = [g for g in girdiler if g.ad != "**"]
-            _ekle(tur.uyeler if tur else k.uyeler,
-                  Uye(ad, "komut", yabanci or ad, donus or "herhangi", girdiler, no, serbest), hatalar)
+            u = Uye(ad, "komut", yabanci or ad, donus or "herhangi", girdiler, no, serbest)
+            u.eszamansiz = eszamansiz
+            _ekle(tur.uyeler if tur else k.uyeler, u, hatalar)
         elif anahtar == "geri_çağrı" and not girintili:
             m = _KOMUT.match(kalan)
             if not m or m.group(4):
@@ -326,6 +345,9 @@ def coz(metin: str, dosya: str = "") -> Tuple[Kopru, List[Tuple[int, str]]]:
                         "geri_çağrı yalnızca C köprüsünde olur; başka dillerde TYD komutu doğrudan verilir."))
     if "c" in k.hedefler:
         _c_turlerini_coz(k, hatalar)
+        for u in list(k.uyeler.values()) + [u for t in k.turler.values() for u in t.uyeler.values()]:
+            if u.eszamansiz:
+                hatalar.append((u.satir, "C işlevlerinin sonucu hemen gelir; eşzamansız yazmayın."))
     gecerli = set(TEMEL_TURLER) | set(k.turler)
     for uyeler in [k.uyeler] + [t.uyeler for t in k.turler.values()]:
         for u in uyeler.values():
