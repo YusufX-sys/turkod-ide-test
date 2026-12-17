@@ -27,7 +27,6 @@ ILETILER = {
     "TYD0107": "Bu satırın sonunda : eksik; bloktan önce : gelir.",
     "TYD0108": "Bu satırdan sonra girintili bir blok bekliyordum.",
     "TYD0109": "Burada beklenmedik bir girinti var.",
-    "TYD0110": "Koşulun içinde değer verilemez; karşılaştırma için = zaten yeter.",
     "TYD0111": "Değer yalnızca bir ada verilebilir: ad = ifade.",
     "TYD0112": "Burası çok derin iç içe; kodu daha küçük parçalara (komutlara) bölün.",
     "TYD0114": "Yazının içindeki {{ kapanmamış; değeri {{ad}} gibi yazın, süslü parantezin kendisi için {{{{ yazın.",
@@ -62,6 +61,12 @@ ILETILER = {
     "TYD0208": "\"{ad}\" yalnızca bir döngünün içinde kullanılabilir.",
     "TYD0209": "\"{ad}\" diye bir tür yok; sayı, yazı, mantık, liste, sözlük, herhangi ya da kendi türlerinden biri olabilir.",
     "TYD0210": "\"{ad}\" diye bir alan yok; şunlar var: {liste}. Bir dosya kullanmak için adını tırnakla yazın.",
+    # 0211-0214: kullan "x.tyd" ile gelen kitaplık (yazarken denetlenir)
+    "TYD0211": "\"{dosya}\" kitaplığında bir yanlış var; önce onu düzelt. {satir}. satırında: {ileti}",
+    "TYD0212": "\"{dosya}\" kitaplığında pencere var ({satir}. satırında); kullan ile gelen kitaplıkta "
+               "pencere olamaz. Pencereyi programın kendisine yaz; kitaplıkta öğe, stil ve tema olabilir.",
+    "TYD0213": "\"{kitaplik}\" kitaplığında \"{ad}\" diye bir şey yok.",
+    "TYD0214": "\"{ad}\" bir kitaplık; tek başına kullanılamaz. İçindekileri adıyla kullan: {ad}.komutun_adı(...)",
     # 03xx — türler
     "TYD0301": "{sol} ile {sag} arasında {islem} yapamam.",
     "TYD0302": "Koşul doğru ya da yanlış olmalı; burada {tur} var.",
@@ -74,6 +79,7 @@ ILETILER = {
     "TYD0309": "\"{ad}\" girdisi iki kez verildi.",
     "TYD0315": "Bir tarihin \"{ad}\" değeri değiştirilemez; yenisi için ekle(...) ya da "
                "tarih.oluştur(...) kullan.",
+    "TYD0316": "\"{alan}.{ad}\" değiştirilemez; hazır kitaplığın değerleri yalnızca okunur.",
     "TYD0314": "\"{ad}\" özelliği {beklenen} ister; burada {verilen} var.",
     "TYD0313": "\"{ad}\" bir yöntem; değer verilemez, çağrılır: {ad}(...).",
     "TYD0312": "\"{islev}\" için \"{ad}\" girdisi verilmedi.",
@@ -99,12 +105,35 @@ ILETILER = {
     "TYD0513": "{oge} içine başka öğe konamaz; öğeleri dizmek için satır, sütun ya da kutu kullanın.",
     "TYD0514": "\"{ad}\" ayarı {beklenen} ister; burada {verilen} var.",
     "TYD0515": "{oge} için bir değer adı yazın; örneğin: {oge} ad.",
-    "TYD0516": "Pencereli programlarda kullan şimdilik yok; kodu aynı dosyaya yazın.",
     "TYD0519": "içerik yalnızca bir öğe tanımının (öğe Ad(...):) içinde kullanılır.",
     "TYD0520": "\"{ad}\" bir komut; ekranda yalnızca öğeler kullanılır. Öğe yapmak için: öğe {ad}(...):",
     "TYD0521": "\"{ad}\" sahnesi için girdisiz bir komut gerekir: komut {ad}():",
+    # 0522-0524: oyunda hazır kitaplıklar (dosya ve tarih oyunda da çalışır)
+    "TYD0522": "Oyunda {ad} kitaplığı kullanılamaz; oyun kendi başına çalışır. Rekoru ya da "
+               "oyunun kaydını saklamak için kullan dosya yaz: dosya.kaydet(\"rekor\", puan) ile "
+               "sakla, dosya.yükle(\"rekor\") ile geri al.",
+    "TYD0523": "Oyunda {ad} kullanılamaz: beklerken oyun donar. Geçen zamanı her_kare komutunda "
+               "say, ör. komut her_kare(süre): içinde geçen = geçen + süre.",
+    "TYD0524": "Oyunda klasör yapılamaz: oyunun dosyaları kendi kayıt klasöründe durur. Dosyaya "
+               "yalnızca adını ver, ör. dosya.kaydet(\"rekor\", puan).",
     "TYD0518": "Oyun programında pencere, yapay zekâ, Python kapısı ve yalnızca Python'la çalışan köprüler kullanılamaz; oyun kendi başına çalışır.",
-    "TYD0517": "Pencereli programlarda yapay zekâ ve Python kapısı şimdilik yok; bunları penceresiz bir programda kullanın.",
+    # 0530-0534: pencerede zamanlayıcı (her 1 saniyede: / 3 saniye sonra:)
+    "TYD0530": "Zamanlayıcı en az 0.05 saniyede bir çalışabilir; daha kısa süre bilgisayarı çok "
+               "yorar. Örneğin: her 0.1 saniyede:",
+    "TYD0531": "Zamanlayıcı yalnızca bir pencerenin içinde çalışır; onu pencere bloğunun içine yaz.",
+    "TYD0532": "Zamanlayıcıyı doğrudan pencerenin içine (ya da pencerenin eğer bloğuna) yaz; "
+               "{nerede} içine yazılamaz.",
+    "TYD0533": "Zamanlayıcının süresi saniye olarak bir sayı olmalı; burada {tur} var.",
+    "TYD0534": "Zamanlayıcı şöyle yazılır: her 1 saniyede: (hep tekrarlar) ya da 3 saniye sonra: "
+               "(bir kez çalışır).",
+    # 0540-0541: girdi() pencerede ve oyunda çalışmaz (önceden söylenir)
+    "TYD0540": "Pencereli programda girdi() çalışmaz; pencerede soru sormak için yazı kutusu kullan. "
+               "Programın başına {ornek} = \"\" yaz, pencereye giriş {ornek} koy; yazılanı bir "
+               "düğmenin tıklanınca: bloğunda {ornek} ile kullan.",
+    "TYD0541": "Oyunda girdi() çalışmaz; oyun klavyeyi tuş tuş okur. Bir tuşa basılıyor mu diye "
+               "her_kare komutunda bak, ör. eğer oyun.tuş(\"boşluk\"):",
+    "TYD0542": "Oyunda {ne} kullanılamaz; tema, stil ve öğe pencereli programlar içindir. Oyunda "
+               "görünenleri oyun.yazı(...), oyun.kare(...) gibi oyun komutlarıyla yap.",
     # 06xx — köprü (başka dillerin kitaplıkları)
     "TYD0601": "\"{dosya}\" köprü dosyasında {satir}. satırda: {mesaj}",
     "TYD0602": "\"{ad}\" girdisi {beklenen} ister; burada {verilen} var.",

@@ -95,6 +95,27 @@ class YorumlayiciEkrani implements EkranKaynagi {
             for (var i = 0; i < n; i++) {
               sonuc.addAll(_liste(d['govde'] as List, o));
             }
+          case 'zamanlayıcı':
+            // Görünmez öğe: çizici zamanlayıcıyı kurar, süre dolunca blok olay gibi çalışır.
+            final govde = d['govde'] as List;
+            sonuc.add(SanalOge(
+              zamanlayiciOgesi,
+              null,
+              {'her': d['her'] == true, 'süre': y.ifade(d['sure'] as Map, o)},
+              olaylar: {
+                zamanlayiciOlayi: govde.any((x) => (x as Map)['b'] == true)
+                    ? () async {
+                        tydAdim = 0;                 // eşzamansız köprü komutunu bekliyor
+                        await y.blokB(govde, Ortam(o));
+                      }
+                    : () {
+                        tydAdim = 0;
+                        y.blok(govde, Ortam(o));
+                      },
+              },
+              satir: (d['s'] as int?) ?? 0,
+              sira: sonuc.length,
+            ));
         }
       } on TydHata catch (h) {
         if (h.satir == 0) h.satir = (d['s'] as int?) ?? 0;

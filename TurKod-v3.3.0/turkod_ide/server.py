@@ -271,17 +271,23 @@ def _cmd_tamamlama_onerileri(params):
         params.get("kelime", ""),
         params.get("kod", ""),
         params.get("once", ""),
+        dil=params.get("dil"),
+        dosya=params.get("dosya"),
+        satir=params.get("satir"),
     )
 
 
 def _cmd_kelime_aciklamasi(params):
-    return core.kelime_aciklamasi(params.get("kelime", ""), params.get("kod", ""))
+    return core.kelime_aciklamasi(params.get("kelime", ""), params.get("kod", ""),
+                                  dil=params.get("dil"), dosya=params.get("dosya"),
+                                  satir=params.get("satir"), sutun=params.get("sutun"))
 
 
 def _cmd_ad_degistir(params):
     return core.ad_degistir(params.get("kod", ""), params.get("eski", ""),
                             params.get("yeni", ""), params.get("satir"),
-                            params.get("sutun"))
+                            params.get("sutun"), dil=params.get("dil"),
+                            dosya=params.get("dosya"))
 
 
 def _cmd_kodu_bicimlendir(params):
@@ -290,7 +296,8 @@ def _cmd_kodu_bicimlendir(params):
 
 def _cmd_tanim_bul(params):
     return core.tanim_bul(params.get("kod", ""), params.get("ad", ""),
-                          params.get("dosya"))
+                          params.get("dosya"), dil=params.get("dil"),
+                          satir=params.get("satir"), sutun=params.get("sutun"))
 
 
 def _cmd_dosyalarda_ara(params):

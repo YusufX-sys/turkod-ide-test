@@ -154,8 +154,9 @@ class DartUretici:
                         break
                     parcalar.append(self.ifade(adli.pop(g.ad)))
                 if adli:
-                    raise ValueError(f"Dart'ta \"{h.ad}\" komutuna \"{next(iter(adli))}\" girdisi "
-                                     f"adıyla verilemiyor; girdileri sırayla yazın.")
+                    raise ValueError(f"{d.ilk().satir}. satırda: Dart'ta \"{h.ad}\" komutuna "
+                                     f"\"{next(iter(adli))}\" girdisi adıyla verilemiyor; "
+                                     f"girdileri sırayla yazın.")
                 return f"tydCagir({self.ifade(h)}, [{', '.join(parcalar)}])"
             if d.adli and not komut:
                 # Hazır kitaplık komutları (tarih.oluştur(..., saat: 14)): çalışırken adlar sıraya dizilir.
@@ -254,13 +255,14 @@ class DartUretici:
             if (d.takma or k.ad) in self.kopruler or (d.takma or k.ad) in self.c_kopruler:
                 return []                          # dosyanın başında tanımlandı
         if t == "Kullan":
-            raise ValueError("Bu köprü EXE'de çalışmıyor; köprüye TYD ile yazılmış bir yedek "
-                             "ekleyin: tyd \"yedek.tyd\"")
+            raise ValueError(f"{d.ilk().satir}. satırda: Bu köprü EXE'de çalışmıyor; köprüye TYD "
+                             "ile yazılmış bir yedek ekleyin: tyd \"yedek.tyd\"")
         if t == "KullanAlan" and self.alan_var(d):
             return [f"{i}v_{_kodla(d.takma or d.alan_adi)} = tydAlanAc({dart_yazi(d.alan_adi)});"]
         if t == "KullanAlan":
-            raise ValueError("Yapay zekâ, hazır kitaplık ve Python kapısı kullanan programlar EXE'ye henüz "
-                             "dönüştürülemiyor.")
+            raise ValueError(f"{d.ilk().satir}. satırda: Yapay zekâ, hazır kitaplık ve Python "
+                             "kapısı kullanan kod Dart'a henüz çevrilemiyor; bunlar yalnızca "
+                             "Python'la çalışır.")
         raise ValueError(f"Çevrilemeyen deyim: {t}")
 
     # ----------------------------------------------------------- tanımlar
@@ -377,7 +379,26 @@ class DartUretici:
                              f"{s} < {s}n; {s}++) {{")
                 sonuc += self.ekran(d.govde.deyimler, liste, g + 1)
                 sonuc.append(f"{i}}}")
+            elif t == "Zamanlayici":
+                sonuc += self.zamanlayici(d, liste, g)
         return sonuc
+
+    def zamanlayici(self, d: Dugum, liste: str, g: int) -> List[str]:
+        """her 1 saniyede: / 3 saniye sonra: → görünmez SanalOge (cizici.dart kurar ve çalıştırır)."""
+        i = "  " * g
+        satir = d.ilk().satir
+        globaller = set(self.b.islev_globalleri.get(id(d), []))
+        yereller = _yerel_atamalar(d.govde, globaller) - {a for k in self.yereller for a in k}
+        govde = [f"{i}    Object? v_{_kodla(y)};" for y in sorted(yereller)]
+        self.yereller.append(yereller)
+        govde += self.govde(d.govde.deyimler, g + 2, olayda=True)
+        self.yereller.pop()
+        bas = "() async {" if self.es.icerir(d.govde) else "() {"
+        sure = self.ifade(d.sure) if d.sure is not None else "1"
+        ayar = f"<String, Object?>{{'her': {'true' if d.tekrar else 'false'}, 'süre': {sure}}}"
+        olay = f"{dart_yazi('çalışınca')}: {bas}\n" + "\n".join(govde) + f"\n{i}  }}"
+        return [f"{i}{liste}.add(SanalOge({dart_yazi('zamanlayıcı')}, null, {ayar}, "
+                f"olaylar: {{\n{i}  {olay}\n{i}}}, satir: {satir}, sira: {liste}.length));"]
 
     def oge(self, d: Dugum, liste: str, g: int) -> List[str]:
         i = "  " * g
@@ -496,8 +517,9 @@ class DartUretici:
         deyimler = self.agac.deyimler
         self.es.hata_ver()
         if self.ust_bekler():
-            raise ValueError("Kitaplığın en üstünde sonucu beklenen bir köprü komutu çağrılamaz; "
-                             "onu bir komutun içine al.")
+            ilk = next(d for d in deyimler if d.tur not in self._TANIMLAR and self.es.icerir(d))
+            raise ValueError(f"{ilk.ilk().satir}. satırda: Kitaplığın en üstünde sonucu beklenen "
+                             "bir köprü komutu çağrılamaz; onu bir komutun içine al.")
         out = ["// TürKod tarafından TYD kitaplığından üretildi; elle değiştirmeyin.",
                "// ignore_for_file: non_constant_identifier_names, unused_local_variable, "
                "dead_code, unused_element, prefer_final_locals, unused_import",
@@ -507,7 +529,7 @@ class DartUretici:
         out.append("")
         for n, (ad, k) in enumerate(self.kopruler.items()):
             out += self._kopru_tanimi(n, ad, k)
-        for ad in sorted(self.b.program_degerleri):
+        for ad in sorted(self.b.program_degerleri | set(self.alanlar())):   # kullan matematik
             out.append(f"Object? v_{_kodla(ad)};")
         out.append("")
         for d in deyimler:

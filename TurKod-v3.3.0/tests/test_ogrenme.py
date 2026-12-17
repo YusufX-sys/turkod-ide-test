@@ -59,6 +59,46 @@ class Gorevler(unittest.TestCase):
         r = ogrenme.denetle("pencere", 'puan = 0\npencere "Sayaç":\n    yazı puan\n')
         self.assertIn('`düğme "Artır"`', " ".join(r["ayrinti"]))
 
+    def test_yeni_gorevler_ve_oyunlar_birimi(self):
+        kimlikler = [g["kimlik"] for g in ogrenme.GOREVLER]
+        for k in ("sabit", "koy", "matematik", "kaydet", "geri_sayim", "oyun_rekor"):
+            self.assertIn(k, kimlikler)
+        oyunlar = [g for g in ogrenme.GOREVLER if g["unite"] == "Oyunlar"]
+        self.assertTrue(4 <= len(oyunlar) <= 6, len(oyunlar))
+        # Birimler bölünmeden art arda gelir; Python'a geçiş en sondadır.
+        uniteler = [g["unite"] for g in ogrenme.GOREVLER]
+        sira = [u for i, u in enumerate(uniteler) if i == 0 or uniteler[i - 1] != u]
+        self.assertEqual(len(sira), len(set(sira)), sira)
+        self.assertEqual(sira[-2:], ["Oyunlar", "Python'a geçiş"])
+        # Oyun görevleri çalıştırılmadan (Godot olmadan) yalnızca yapılarıyla denetlenir.
+        with mock.patch.object(ogrenme, "_calistir", side_effect=AssertionError("çalıştırıldı")):
+            for g in oyunlar + [ogrenme._gorev("geri_sayim")]:
+                with self.subTest(g["kimlik"]):
+                    self.assertIs(g["kurallar"].get("calistirma"), False)
+                    self.assertTrue(ogrenme.denetle(g["kimlik"], g["cozum"], kaydet=False)["basarili"])
+
+    def test_yeni_kurallar_anlatilir(self):
+        r = ogrenme.denetle("sabit", "GEÇME_NOTU = 50\npuan = 65\neğer puan >= GEÇME_NOTU:\n"
+                                     "    yazdır \"Geçti\"\ndeğilse:\n    yazdır \"Kaldı\"\n")
+        self.assertIn("`sabit`", " ".join(r["ayrinti"]))
+        g = ogrenme._gorev("geri_sayim")
+        r = ogrenme.denetle("geri_sayim", g["baslangic"] + "    her 1 saniyede:\n"
+                                                           "        kalan = kalan - 1\n")
+        self.assertIn("`eğer`", " ".join(r["ayrinti"]))
+        r = ogrenme.denetle("oyun_ekran", 'kullan oyun\noyun.ekran("Oyunum")\noyun.yazı("Merhaba!", 1, 1)\n')
+        self.assertIn('"Benim Oyunum"', " ".join(r["ayrinti"]))
+        # matematik görevinde yalnızca kullan matematik olur
+        r = ogrenme.denetle("matematik", "kullan dosya\nyazdır 5\nyazdır 10\n")
+        self.assertIn("kullan matematik", " ".join(r["ayrinti"]))
+        # dosya görevinde klasör dışına çıkılmaz, dosya silinmez
+        r = ogrenme.denetle("kaydet", 'kullan dosya\ndosya.kaydet("../x", 1)\nyazdır 75\n')
+        self.assertFalse(r["basarili"])
+        self.assertIn("klasörsüz", r["ayrinti"][0])
+        r = ogrenme.denetle("kaydet", 'kullan dosya\ndosya.sil("puanlar")\n')
+        self.assertIn("dosya.sil", r["ayrinti"][0])
+        r = ogrenme.denetle("oyun_puan", ogrenme._gorev("oyun_puan")["baslangic"])
+        self.assertIn("`.metin`", " ".join(r["ayrinti"]))
+
     def test_python_gorevleri(self):
         py = [g for g in ogrenme.GOREVLER if g.get("dil") == "python"]
         self.assertGreaterEqual(len(py), 6)

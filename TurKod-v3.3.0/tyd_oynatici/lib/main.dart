@@ -37,7 +37,7 @@ void _hataPenceresi(String ileti, bool goster) {
   ));
 }
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   if (args.contains('--sunucu')) {
     sunucuKipi(args);    // mantık Python'da, oynatıcı yalnızca çizer
     return;
@@ -65,7 +65,11 @@ void main(List<String> args) {
   if (klasor.isNotEmpty && Directory(klasor).existsSync()) Directory.current = klasor;
   final y = Yorumlayici(ir['program'] as List, cikti: (s) => stdout.writeln(s));
   try {
-    y.calistir(ir['govde'] as List);
+    if (ir['b'] == true) {
+      await y.calistirB(ir['govde'] as List);   // en üstteki kod bir sonucu bekliyor (internet)
+    } else {
+      y.calistir(ir['govde'] as List);
+    }
   } on TydHata catch (h) {
     _hataYaz(h);
     _hataPenceresi(h.toString(), paket);

@@ -31,10 +31,13 @@ except ImportError:  # pragma: no cover
 # kurallar:
 #   cikti: beklenen çıktı satırları (tam)          icerir: çıktıda geçmesi gereken yazılar
 #   kullanir: koddaki düğüm türleri ("Tekrar", "Her", "Iken", "Eger", "Islev", "Dondur",
-#             "Hesapla", "EkranEger", "Pencere", "Olay") ya da "op:*", "uye:ekle", "alan:oyun",
-#             "komut:her_kare", "oge:düğme:Artır", "baslik:Sayaç"
+#             "Hesapla", "EkranEger", "Pencere", "Olay", "Zamanlayici", "Sabit") ya da "op:*",
+#             "uye:ekle", "alan:oyun", "komut:her_kare", "oge:düğme:Artır", "baslik:Sayaç",
+#             "yazi:sol" (kodda bu yazı geçmeli)
 #   en_cok: {"Yazdir": 1} gibi en çok sayılar      degistir: [({ad: değer}, [çıktı]), ...]
-#   calistirma: False → yalnızca yapı denetlenir (pencere, oyun)
+#   calistirma: False → yalnızca yapı denetlenir (pencere, oyun; Godot gerekmez)
+#   izin: çalıştırılan görevde kullanılabilecek hazır kitaplıklar ("matematik", "dosya");
+#         dosya görevlerinde dosya adları tırnak içinde, klasörsüz yazılmalıdır.
 GOREVLER = [
     # ------------------------------------------------------------- İlk adımlar
     {
@@ -135,6 +138,22 @@ GOREVLER = [
         "cozum": "yaş = 9\neğer yaş >= 7 ve yaş <= 12:\n    yazdır \"Kulübe hoş geldin!\"\n"
                  "değilse:\n    yazdır \"Üzgünüm\"\n",
     },
+    {
+        "kimlik": "sabit", "unite": "Kararlar", "baslik": "Hiç değişmeyen değer",
+        "kitap": "Komutu komuta ver",
+        "anlatim": "`sabit` ile yazılan değer program boyunca hiç değişmez: `sabit GEÇME_NOTU = 50`. "
+                   "Sabitlerin adı genellikle BÜYÜK harfle yazılır.\n\n**Görev:** `GEÇME_NOTU` "
+                   "adında 50 değerli bir sabit yap. `puan` geçme notu ya da üstündeyse `Geçti`, "
+                   "değilse `Kaldı` yazdır. 50 sayısını `eğer` satırına yazma, sabiti kullan!",
+        "baslangic": "puan = 65\n",
+        "kurallar": {"kullanir": ["Sabit", "ad:GEÇME_NOTU", "Eger"],
+                     "degistir": [({"puan": "65"}, ["Geçti"]), ({"puan": "50"}, ["Geçti"]),
+                                  ({"puan": "30"}, ["Kaldı"])]},
+        "ipuclari": ["En üste `sabit GEÇME_NOTU = 50` yaz.",
+                     "`eğer puan >= GEÇME_NOTU:` ve altına `yazdır \"Geçti\"`; sonra `değilse:`."],
+        "cozum": "sabit GEÇME_NOTU = 50\npuan = 65\neğer puan >= GEÇME_NOTU:\n    yazdır \"Geçti\"\n"
+                 "değilse:\n    yazdır \"Kaldı\"\n",
+    },
     # ------------------------------------------------------------- Döngüler
     {
         "kimlik": "hurra", "unite": "Döngüler", "baslik": "Hip hip hurra!",
@@ -190,6 +209,19 @@ GOREVLER = [
                  "yazdır \"En küçük:\", en_küçük(notlar), \"En büyük:\", en_büyük(notlar)\n",
     },
     {
+        "kimlik": "koy", "unite": "Listeler", "baslik": "Yanlış notu düzelt",
+        "kitap": "Listeler ve yazılar",
+        "anlatim": "`koy(sıra, değer)` listedeki bir öğenin yerine yenisini koyar. Listeler 1'den "
+                   "sayılır: `notlar.koy(1, 80)` ilk notu 80 yapar.\n\n**Görev:** Öğretmen ikinci "
+                   "notu yanlış yazmış: 45 değil 55 olmalı. Notu `koy` ile düzelt ve listeyi yazdır: "
+                   "`liste(70, 55, 82)` çıkmalı.",
+        "baslangic": "notlar = liste(70, 45, 82)\n",
+        "kurallar": {"cikti": ["liste(70, 55, 82)"], "kullanir": ["uye:koy"]},
+        "ipuclari": ["İkinci not 2. sıradadır: `notlar.koy(2, ...)`.",
+                     "`notlar.koy(2, 55)` yaz, sonra `yazdır notlar`."],
+        "cozum": "notlar = liste(70, 45, 82)\nnotlar.koy(2, 55)\nyazdır notlar\n",
+    },
+    {
         "kimlik": "ortalama", "unite": "Listeler", "baslik": "Ortalama",
         "kitap": "TYD'nin hazır komutları",
         "anlatim": "Ortalama = toplam / kaç tane. `toplam(liste)` ve `uzunluk(liste)` hazır "
@@ -227,6 +259,22 @@ GOREVLER = [
         "cozum": "komut selamla(ad, selam = \"Merhaba\"):\n    ver selam + \", \" + ad + \"!\"\n\n"
                  "yazdır selamla(\"Ali\")\nyazdır selamla(\"Ayşe\", \"Günaydın\")\n",
     },
+    {
+        "kimlik": "matematik", "unite": "Komutlar", "baslik": "Matematik kitaplığı",
+        "kitap": "Matematik kitaplığı",
+        "anlatim": "`kullan matematik` ile hazır hesap komutları gelir: `matematik.karekök(16)` 4 "
+                   "verir, `matematik.üs(2, 3)` 8.\n\n**Görev:** `hipotenüs(a, b)` komutunu yaz: dik "
+                   "üçgenin uzun kenarı, `a * a + b * b`'nin kareköküdür. Aşağıdaki iki satır `5` ve "
+                   "`10` yazmalı.",
+        "baslangic": "kullan matematik\n\n-- komutunu buraya yaz\n\nyazdır hipotenüs(3, 4)\n"
+                     "yazdır hipotenüs(6, 8)\n",
+        "kurallar": {"cikti": ["5", "10"], "kullanir": ["Islev", "alan:matematik", "uye:karekök"],
+                     "izin": ["matematik"]},
+        "ipuclari": ["`komut hipotenüs(a, b):` ile başla.",
+                     "İçine 4 boşluk içeriden `ver matematik.karekök(a * a + b * b)` yaz."],
+        "cozum": "kullan matematik\n\nkomut hipotenüs(a, b):\n    ver matematik.karekök(a * a + b * b)\n\n"
+                 "yazdır hipotenüs(3, 4)\nyazdır hipotenüs(6, 8)\n",
+    },
     # ------------------------------------------------------------- Veriler ve testler
     {
         "kimlik": "bicimli", "unite": "Veriler ve testler", "baslik": "Yazının içinde değer",
@@ -254,6 +302,22 @@ GOREVLER = [
                      "`puanlar içindeki her ad için:` ve içinde `yazdır \"{ad}: {puanlar.al(ad)}\"`"],
         "cozum": "puanlar = sözlük(\"Ece\": 90, \"Ali\": 75)\npuanlar.koy(\"Can\", 60)\n"
                  "puanlar içindeki her ad için:\n    yazdır \"{ad}: {puanlar.al(ad)}\"\n",
+    },
+    {
+        "kimlik": "kaydet", "unite": "Veriler ve testler", "baslik": "Sözlüğü dosyaya sakla",
+        "kitap": "Hazır kitaplıklar",
+        "anlatim": "`kullan dosya` ile programın bir şeyi dosyaya saklayıp sonra geri alabilir: "
+                   "`dosya.kaydet(\"ad\", değer)` saklar, `dosya.yükle(\"ad\")` geri getirir. Sözlük "
+                   "yine sözlük olarak döner!\n\n**Görev:** `puanlar` sözlüğünü `\"puanlar\"` adıyla "
+                   "kaydet. Sonra onu `geri` adıyla yükle ve Ali'nin puanını yazdır: `75` çıkmalı.",
+        "baslangic": "kullan dosya\npuanlar = sözlük(\"Ece\": 90, \"Ali\": 75)\n",
+        "kurallar": {"cikti": ["75"], "kullanir": ["alan:dosya", "uye:kaydet", "uye:yükle", "ad:geri"],
+                     "izin": ["dosya"]},
+        "ipuclari": ["`dosya.kaydet(\"puanlar\", puanlar)`",
+                     "`geri = dosya.yükle(\"puanlar\")`, sonra `yazdır geri.al(\"Ali\")`."],
+        "cozum": "kullan dosya\npuanlar = sözlük(\"Ece\": 90, \"Ali\": 75)\n"
+                 "dosya.kaydet(\"puanlar\", puanlar)\ngeri = dosya.yükle(\"puanlar\")\n"
+                 "yazdır geri.al(\"Ali\")\n",
     },
     {
         "kimlik": "tur", "unite": "Veriler ve testler", "baslik": "Kendi türün",
@@ -348,11 +412,50 @@ GOREVLER = [
                  "        yazı \"Harika!\"\n",
     },
     {
-        "kimlik": "oyun", "unite": "Pencereler", "baslik": "İlk oyun",
+        "kimlik": "geri_sayim", "unite": "Pencereler", "baslik": "Geri sayım",
+        "kitap": "Pencerede zamanlayıcı",
+        "anlatim": "Pencerenin içine `her 1 saniyede:` yazarsan altındaki satırlar her saniye kendiliğinden "
+                   "çalışır. Bir `eğer`in içine koyarsan yalnızca koşul doğruyken çalışır; böylece "
+                   "durdurabilirsin.\n\n**Görev:** `Başlat`a basınca sayı her saniye 1 azalsın, 0 olunca "
+                   "dursun. Önizlemede dene!",
+        "baslangic": "kalan = 10\nçalışıyor = yanlış\npencere \"Geri Sayım\":\n"
+                     "    yazı kalan ile boyut 48, kalın\n    düğme \"Başlat\":\n        tıklanınca:\n"
+                     "            kalan = 10\n            çalışıyor = doğru\n",
+        "kurallar": {"calistirma": False,
+                     "kullanir": ["Pencere", "oge:düğme:Başlat", "Zamanlayici", "zaman_eger", "op:-"]},
+        "ipuclari": ["Pencerenin içine (4 boşluk içeriden) `eğer çalışıyor:` yaz; içine `her 1 saniyede:`.",
+                     "Zamanlayıcının içinde `kalan = kalan - 1`; altına `eğer kalan = 0:` ve onun içine "
+                     "`çalışıyor = yanlış`."],
+        "cozum": "kalan = 10\nçalışıyor = yanlış\npencere \"Geri Sayım\":\n"
+                 "    yazı kalan ile boyut 48, kalın\n    düğme \"Başlat\":\n        tıklanınca:\n"
+                 "            kalan = 10\n            çalışıyor = doğru\n    eğer çalışıyor:\n"
+                 "        her 1 saniyede:\n            kalan = kalan - 1\n            eğer kalan = 0:\n"
+                 "                çalışıyor = yanlış\n",
+    },
+    # ------------------------------------------------------------- Oyunlar
+    # Oyun görevleri çalıştırılmaz (Godot gerekmez): yalnızca yapıları denetlenir.
+    {
+        "kimlik": "oyun_ekran", "unite": "Oyunlar", "baslik": "Oyun ekranı",
         "kitap": "Oyun yap",
-        "anlatim": "`kullan oyun` ile oyun yaparsın. `her_kare` komutu saniyede 60 kez kendiliğinden "
-                   "çalışır.\n\n**Görev:** Bir oyun ekranı aç, bir `daire` (top) koy ve `her_kare` "
-                   "içinde topu aşağı düşür. Oynamak için Çalıştır'a bas (Godot kurulu olmalı).",
+        "anlatim": "`kullan oyun` ile oyun yaparsın. `oyun.ekran(...)` oyunun penceresini açar, "
+                   "`oyun.yazı(\"Merhaba\", 20, 20)` ekrana yazı koyar. İlk sayı soldan, ikincisi "
+                   "yukarıdan uzaklıktır.\n\n**Görev:** Başlığı `Benim Oyunum`, arka planı `lacivert` olan "
+                   "bir oyun ekranı aç. Sol üst köşeye `Merhaba!` yazısı koy.",
+        "baslangic": "kullan oyun\n",
+        "kurallar": {"calistirma": False,
+                     "kullanir": ["alan:oyun", "uye:ekran", "yazi:Benim Oyunum", "yazi:lacivert",
+                                  "uye:yazı", "yazi:Merhaba!"]},
+        "ipuclari": ["`oyun.ekran(\"Benim Oyunum\", arka: \"lacivert\")`",
+                     "`oyun.yazı(\"Merhaba!\", 20, 20, boyut: 32)`"],
+        "cozum": "kullan oyun\noyun.ekran(\"Benim Oyunum\", arka: \"lacivert\")\n"
+                 "oyun.yazı(\"Merhaba!\", 20, 20, boyut: 32)\n",
+    },
+    {
+        "kimlik": "oyun", "unite": "Oyunlar", "baslik": "Düşen top",
+        "kitap": "Oyun yap",
+        "anlatim": "`her_kare` komutu saniyede 60 kez kendiliğinden çalışır; `süre` iki kare arasında "
+                   "geçen zamandır.\n\n**Görev:** Bir `daire` (top) koy ve `her_kare` içinde topu aşağı "
+                   "düşür. Oynamak için Çalıştır'a bas (Godot kurulu olmalı; denetlemek için gerekmez).",
         "baslangic": "kullan oyun\noyun.ekran(\"Düşen top\", genişlik: 400, yükseklik: 400)\n",
         "kurallar": {"calistirma": False,
                      "kullanir": ["alan:oyun", "uye:daire", "komut:her_kare"]},
@@ -361,6 +464,135 @@ GOREVLER = [
         "cozum": "kullan oyun\noyun.ekran(\"Düşen top\", genişlik: 400, yükseklik: 400)\n"
                  "top = oyun.daire(200, 0, yarıçap: 15, renk: \"sarı\")\n"
                  "komut her_kare(süre):\n    top.y = top.y + 150 * süre\n",
+    },
+    {
+        "kimlik": "oyun_tus", "unite": "Oyunlar", "baslik": "Tuşlarla yürüt",
+        "kitap": "Oyun yap",
+        "anlatim": "`oyun.tuş(\"sol\")` sol ok tuşuna basılıyken doğrudur. Nesnenin `x`'i soldan, `y`'si "
+                   "yukarıdan uzaklığıdır.\n\n**Görev:** `her_kare` komutunu yaz: sol ok tuşuna "
+                   "basılıyken sepet sola, sağ ok tuşuna basılıyken sağa gitsin (saniyede 400 adım).",
+        "baslangic": "kullan oyun\noyun.ekran(\"Sepet\", genişlik: 600, yükseklik: 400)\n"
+                     "sepet = oyun.kare(300, 370, genişlik: 100, yükseklik: 20, renk: \"turuncu\")\n",
+        "kurallar": {"calistirma": False,
+                     "kullanir": ["komut:her_kare", "Eger", "uye:tuş", "yazi:sol", "yazi:sağ"]},
+        "ipuclari": ["`komut her_kare(süre):` ve içinde `eğer oyun.tuş(\"sol\"):`.",
+                     "Sola gitmek için `sepet.x = sepet.x - 400 * süre`; sağ için `+`."],
+        "cozum": "kullan oyun\noyun.ekran(\"Sepet\", genişlik: 600, yükseklik: 400)\n"
+                 "sepet = oyun.kare(300, 370, genişlik: 100, yükseklik: 20, renk: \"turuncu\")\n"
+                 "komut her_kare(süre):\n    eğer oyun.tuş(\"sol\"):\n"
+                 "        sepet.x = sepet.x - 400 * süre\n    eğer oyun.tuş(\"sağ\"):\n"
+                 "        sepet.x = sepet.x + 400 * süre\n",
+    },
+    {
+        "kimlik": "oyun_puan", "unite": "Oyunlar", "baslik": "Puan topla",
+        "kitap": "Oyun yap",
+        "anlatim": "`top.çarpıştı_mı(sepet)` top sepete değiyorsa doğrudur. Bir yazının `metin`'ini "
+                   "değiştirirsen ekrandaki yazı da değişir.\n\n**Görev:** Top sepete değince puan 1 "
+                   "artsın, yazı `Puan: 1` gibi güncellensin ve top yukarıda rastgele bir yere dönsün.",
+        "baslangic": "kullan oyun\noyun.ekran(\"Topu Yakala\", genişlik: 600, yükseklik: 400)\n"
+                     "sepet = oyun.kare(300, 370, genişlik: 100, yükseklik: 20, renk: \"turuncu\")\n"
+                     "top = oyun.daire(300, 0, yarıçap: 15, renk: \"sarı\")\npuan = 0\n"
+                     "tablo = oyun.yazı(\"Puan: 0\", 16, 12, boyut: 26)\n"
+                     "komut her_kare(süre):\n    top.y = top.y + 200 * süre\n"
+                     "    eğer oyun.tuş(\"sol\"):\n        sepet.x = sepet.x - 400 * süre\n"
+                     "    eğer oyun.tuş(\"sağ\"):\n        sepet.x = sepet.x + 400 * süre\n",
+        "kurallar": {"calistirma": False,
+                     "kullanir": ["uye:çarpıştı_mı", "ad:puan", "uye:metin", "uye:git"]},
+        "ipuclari": ["`her_kare`ın içine `eğer top.çarpıştı_mı(sepet):` ekle.",
+                     "İçine `puan = puan + 1`, `tablo.metin = \"Puan: {puan}\"` ve "
+                     "`top.git(rastgele(20, 580), 0)`."],
+        "cozum": "kullan oyun\noyun.ekran(\"Topu Yakala\", genişlik: 600, yükseklik: 400)\n"
+                 "sepet = oyun.kare(300, 370, genişlik: 100, yükseklik: 20, renk: \"turuncu\")\n"
+                 "top = oyun.daire(300, 0, yarıçap: 15, renk: \"sarı\")\npuan = 0\n"
+                 "tablo = oyun.yazı(\"Puan: 0\", 16, 12, boyut: 26)\n"
+                 "komut her_kare(süre):\n    top.y = top.y + 200 * süre\n"
+                 "    eğer oyun.tuş(\"sol\"):\n        sepet.x = sepet.x - 400 * süre\n"
+                 "    eğer oyun.tuş(\"sağ\"):\n        sepet.x = sepet.x + 400 * süre\n"
+                 "    eğer top.çarpıştı_mı(sepet):\n        puan = puan + 1\n"
+                 "        tablo.metin = \"Puan: {puan}\"\n        top.git(rastgele(20, 580), 0)\n",
+    },
+    {
+        "kimlik": "oyun_uzaklik", "unite": "Oyunlar", "baslik": "Kedi fareyi kovalıyor",
+        "kitap": "Matematik kitaplığı",
+        "anlatim": "Kedi, `matematik.açı` ile fareye dönüp ona doğru yürüyor. "
+                   "`matematik.uzaklık(x1, y1, x2, y2)` iki nokta arasındaki uzaklığı verir.\n\n"
+                   "**Görev:** Kedi fareye 40'tan daha çok yaklaşırsa yazı `Yakalandın!` olsun ve fare "
+                   "`fare.git(500, 100)` ile kaçsın.",
+        "baslangic": "kullan oyun\nkullan matematik\n"
+                     "oyun.ekran(\"Kedi ile Fare\", genişlik: 600, yükseklik: 400)\n"
+                     "kedi = oyun.daire(100, 200, yarıçap: 25, renk: \"turuncu\")\n"
+                     "fare = oyun.daire(400, 200, yarıçap: 12, renk: \"gri\")\n"
+                     "durum = oyun.yazı(\"Kaç fare!\", 16, 12, boyut: 24)\n"
+                     "komut her_kare(süre):\n"
+                     "    yön = matematik.açı(kedi.x, kedi.y, fare.x, fare.y)\n"
+                     "    kedi.x = kedi.x + matematik.cos(yön) * 120 * süre\n"
+                     "    kedi.y = kedi.y + matematik.sin(yön) * 120 * süre\n"
+                     "    eğer oyun.tuş(\"sol\"):\n        fare.x = fare.x - 300 * süre\n"
+                     "    eğer oyun.tuş(\"sağ\"):\n        fare.x = fare.x + 300 * süre\n"
+                     "    eğer oyun.tuş(\"yukarı\"):\n        fare.y = fare.y - 300 * süre\n"
+                     "    eğer oyun.tuş(\"aşağı\"):\n        fare.y = fare.y + 300 * süre\n",
+        "kurallar": {"calistirma": False,
+                     "kullanir": ["alan:matematik", "uye:uzaklık", "uye:metin", "yazi:Yakalandın!",
+                                  "uye:git"]},
+        "ipuclari": ["`her_kare`ın sonuna `eğer matematik.uzaklık(kedi.x, kedi.y, fare.x, fare.y) < 40:`",
+                     "İçine `durum.metin = \"Yakalandın!\"` ve `fare.git(500, 100)`."],
+        "cozum": "kullan oyun\nkullan matematik\n"
+                 "oyun.ekran(\"Kedi ile Fare\", genişlik: 600, yükseklik: 400)\n"
+                 "kedi = oyun.daire(100, 200, yarıçap: 25, renk: \"turuncu\")\n"
+                 "fare = oyun.daire(400, 200, yarıçap: 12, renk: \"gri\")\n"
+                 "durum = oyun.yazı(\"Kaç fare!\", 16, 12, boyut: 24)\n"
+                 "komut her_kare(süre):\n"
+                 "    yön = matematik.açı(kedi.x, kedi.y, fare.x, fare.y)\n"
+                 "    kedi.x = kedi.x + matematik.cos(yön) * 120 * süre\n"
+                 "    kedi.y = kedi.y + matematik.sin(yön) * 120 * süre\n"
+                 "    eğer oyun.tuş(\"sol\"):\n        fare.x = fare.x - 300 * süre\n"
+                 "    eğer oyun.tuş(\"sağ\"):\n        fare.x = fare.x + 300 * süre\n"
+                 "    eğer oyun.tuş(\"yukarı\"):\n        fare.y = fare.y - 300 * süre\n"
+                 "    eğer oyun.tuş(\"aşağı\"):\n        fare.y = fare.y + 300 * süre\n"
+                 "    eğer matematik.uzaklık(kedi.x, kedi.y, fare.x, fare.y) < 40:\n"
+                 "        durum.metin = \"Yakalandın!\"\n        fare.git(500, 100)\n",
+    },
+    {
+        "kimlik": "oyun_rekor", "unite": "Oyunlar", "baslik": "Rekoru sakla",
+        "kitap": "Oyunda rekor",
+        "anlatim": "Oyun kapanınca puan unutulur. Ama `kullan dosya` ile rekoru bir dosyaya saklarsan "
+                   "oyunu yeniden açtığında rekor seni bekler!\n\n**Görev:** İki yere kod ekle: 1) Oyun "
+                   "başlarken `rekor` dosyası varsa rekoru `dosya.yükle` ile al. 2) `oyun_bitti` komutunda "
+                   "puan rekordan büyükse rekoru güncelle ve `dosya.kaydet` ile sakla.",
+        "baslangic": "kullan oyun\nkullan dosya\n"
+                     "oyun.ekran(\"Topu Yakala\", genişlik: 600, yükseklik: 400)\n"
+                     "sepet = oyun.kare(300, 370, genişlik: 100, yükseklik: 20, renk: \"turuncu\")\n"
+                     "top = oyun.daire(300, 0, yarıçap: 15, renk: \"sarı\")\npuan = 0\nrekor = 0\n"
+                     "-- 1) Burada rekoru dosyadan yükle\n\n"
+                     "tablo = oyun.yazı(\"Puan: 0\", 16, 12, boyut: 26)\n"
+                     "komut oyun_bitti():\n    -- 2) Burada rekoru kaydet\n"
+                     "    puan = 0\n    tablo.metin = \"Puan: 0  Rekor: {rekor}\"\n"
+                     "komut her_kare(süre):\n    top.y = top.y + 200 * süre\n"
+                     "    eğer oyun.tuş(\"sol\"):\n        sepet.x = sepet.x - 400 * süre\n"
+                     "    eğer oyun.tuş(\"sağ\"):\n        sepet.x = sepet.x + 400 * süre\n"
+                     "    eğer top.çarpıştı_mı(sepet):\n        puan = puan + 1\n"
+                     "        tablo.metin = \"Puan: {puan}\"\n        top.git(rastgele(20, 580), 0)\n"
+                     "    eğer top.y > 400:\n        top.git(rastgele(20, 580), 0)\n        oyun_bitti()\n",
+        "kurallar": {"calistirma": False,
+                     "kullanir": ["alan:dosya", "uye:var_mı", "uye:yükle", "uye:kaydet", "ad:rekor"]},
+        "ipuclari": ["1) `eğer dosya.var_mı(\"rekor\"):` ve içine `rekor = dosya.yükle(\"rekor\")`.",
+                     "2) `oyun_bitti`in başına `eğer puan > rekor:`; içine `rekor = puan` ve "
+                     "`dosya.kaydet(\"rekor\", rekor)`."],
+        "cozum": "kullan oyun\nkullan dosya\n"
+                 "oyun.ekran(\"Topu Yakala\", genişlik: 600, yükseklik: 400)\n"
+                 "sepet = oyun.kare(300, 370, genişlik: 100, yükseklik: 20, renk: \"turuncu\")\n"
+                 "top = oyun.daire(300, 0, yarıçap: 15, renk: \"sarı\")\npuan = 0\nrekor = 0\n"
+                 "eğer dosya.var_mı(\"rekor\"):\n    rekor = dosya.yükle(\"rekor\")\n\n"
+                 "tablo = oyun.yazı(\"Puan: 0\", 16, 12, boyut: 26)\n"
+                 "komut oyun_bitti():\n    eğer puan > rekor:\n        rekor = puan\n"
+                 "        dosya.kaydet(\"rekor\", rekor)\n"
+                 "    puan = 0\n    tablo.metin = \"Puan: 0  Rekor: {rekor}\"\n"
+                 "komut her_kare(süre):\n    top.y = top.y + 200 * süre\n"
+                 "    eğer oyun.tuş(\"sol\"):\n        sepet.x = sepet.x - 400 * süre\n"
+                 "    eğer oyun.tuş(\"sağ\"):\n        sepet.x = sepet.x + 400 * süre\n"
+                 "    eğer top.çarpıştı_mı(sepet):\n        puan = puan + 1\n"
+                 "        tablo.metin = \"Puan: {puan}\"\n        top.git(rastgele(20, 580), 0)\n"
+                 "    eğer top.y > 400:\n        top.git(rastgele(20, 580), 0)\n        oyun_bitti()\n",
     },
     # ------------------------------------------------------------- Python'a geçiş
     # "dil": "python" görevlerinin dosyası .py'dir ve Python olarak çalıştırılır;
@@ -610,10 +842,22 @@ def _yapi_eksikleri(agac, bilgi, kurallar):
         "Bicimli": "yazının içinde süslü parantezle değer (`\"{ad}\"`)", "Sozluk": "`sözlük(...)`",
         "TurTanim": "kendi türün (`tür`)", "Dene": "`dene:` ve `olmazsa:`",
         "Test": "bir `test` bloğu", "Dogrula": "`doğrula`",
+        "Zamanlayici": "pencerede zamanlayıcı (`her 1 saniyede:`)",
     }
     for k in kurallar.get("kullanir", ()):
         tur, _, deger = k.partition(":")
-        if tur in anlat:
+        if tur == "Sabit":
+            if not any(d.tur == "Atama" and d.alan.get("sabit") for d in hepsi):
+                eksik.append("Kodda bir `sabit` kullanılmalı: `sabit AD = değer`.")
+        elif tur == "zaman_eger":
+            if not any(d.tur == "EkranEger" and any(x.tur == "Zamanlayici" for x in _dugumler(d))
+                       for d in hepsi):
+                eksik.append("Zamanlayıcı durdurulabilmeli: onu pencerenin içinde bir `eğer` "
+                             "bloğuna koy (`eğer çalışıyor:`).")
+        elif tur == "yazi":
+            if not any(d.tur == "Yazi" and d.deger == deger for d in hepsi):
+                eksik.append(f"Kodda \"{deger}\" yazısı geçmeli.")
+        elif tur in anlat:
             if not turler.get(tur):
                 eksik.append(f"Kodda {anlat[tur]} kullanılmalı.")
         elif tur == "op":
@@ -625,7 +869,8 @@ def _yapi_eksikleri(agac, bilgi, kurallar):
                 eksik.append(f"`{deger}` değerini kullanmalısın.")
         elif tur == "uye":
             if not any(d.tur == "Uye" and d.ad == deger for d in hepsi):
-                eksik.append(f"Kodda `.{deger}(...)` kullanılmalı.")
+                ozellik = deger in ("metin", "x", "y", "renk", "görünür")  # çağrılmayan özellikler
+                eksik.append(f"Kodda `.{deger}{'' if ozellik else '(...)'}` kullanılmalı.")
         elif tur == "alan":
             if not any(a[1].alan_adi == deger for a in bilgi.alanlar):
                 eksik.append(f"Kodun başında `kullan {deger}` olmalı.")
@@ -741,16 +986,52 @@ def denetle(kimlik, kod, kaydet=True):
                 "cikti": []}
     eksik = _yapi_eksikleri(agac, bilgi, k)
     cikti = []
-    if k.get("calistirma", True) and (bilgi.pencereler or bilgi.oyun or bilgi.alanlar
-                                       or bilgi.moduller):
+    izin = set(k.get("izin", ()))
+    if k.get("calistirma", True) and (bilgi.pencereler or bilgi.oyun or bilgi.moduller
+                                       or any(d.alan_adi not in izin for _a, d in bilgi.alanlar)):
         # Pencere / oyun açılmasın, internete çıkılmasın: bu görev yalnızca yazdırır.
-        return {"basarili": False, "ileti": "Bu görevde pencere, oyun ya da `kullan` gerekmiyor.",
-                "ayrinti": ["Yalnızca `yazdır` ile ekrana yazan bir program yeter."], "cikti": []}
+        izinli = ", ".join(f"`kullan {a}`" for a in sorted(izin))
+        return {"basarili": False,
+                "ileti": "Bu görevde pencere, oyun ya da başka bir `kullan` gerekmiyor." if izin
+                else "Bu görevde pencere, oyun ya da `kullan` gerekmiyor.",
+                "ayrinti": [f"Yalnızca {izinli} ve `yazdır` yeter." if izin
+                            else "Yalnızca `yazdır` ile ekrana yazan bir program yeter."], "cikti": []}
+    if k.get("calistirma", True) and "dosya" in izin:
+        sorun = _dosya_sorunu(agac, bilgi)
+        if sorun:
+            return {"basarili": False, "ileti": "Bu görevde dosyayla yalnızca küçük bir iş yapıyoruz.",
+                    "ayrinti": [sorun], "cikti": []}
     if k.get("calistirma", True):
         cikti, hatali = _calistir_ve_karsilastir(kod, k, eksik, ".tyd")
         if hatali:
             return hatali
     return _sonuclandir(kimlik, eksik, cikti, kaydet)
+
+
+_DOSYA_IZINLI = ("kaydet", "yükle", "var_mı", "oku", "yaz", "ekle", "satırlar")
+
+
+def _dosya_sorunu(agac, bilgi):
+    """Dosya görevinde program yalnızca geçici görev klasöründeki dosyalara dokunabilir:
+    dosya adı tırnak içinde ve klasörsüz yazılır, silme / klasör işleri yoktur."""
+    adlar = {a for a, d in bilgi.alanlar if d.alan_adi == "dosya"}
+    hepsi = [d for d in _dugumler(agac) if hasattr(d, "alan")]
+    cagrilan = set()
+    for d in hepsi:
+        if d.tur != "Cagri" or d.hedef.tur != "Uye" or d.hedef.nesne.tur != "Ad" \
+                or d.hedef.nesne.ad not in adlar:
+            continue
+        uye = d.hedef.ad
+        if uye not in _DOSYA_IZINLI:
+            return f"Bu görevde `dosya.{uye}` kullanılmaz; `dosya.kaydet` ve `dosya.yükle` yeter."
+        ilk = d.argumanlar[0] if d.argumanlar else None
+        if ilk is None or ilk.tur != "Yazi" or not ilk.deger or ilk.deger.startswith(".") \
+                or any(c in ilk.deger for c in "/\\:"):
+            return "Dosyanın adını tırnak içinde ve klasörsüz yaz: `\"puanlar\"` gibi."
+        cagrilan.add(id(d.hedef.nesne))
+    if any(d.tur == "Ad" and d.ad in adlar and id(d) not in cagrilan for d in hepsi):
+        return "`dosya`yı yalnızca `dosya.kaydet(...)` ya da `dosya.yükle(...)` diye kullan."
+    return None
 
 
 def _calistir_ve_karsilastir(kod, k, eksik, uzanti):

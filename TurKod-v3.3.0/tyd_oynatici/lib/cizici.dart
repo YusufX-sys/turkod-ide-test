@@ -2,6 +2,7 @@
 // sanal öğeleri her çizimde Flutter öğelerine çevirir. Program değerleri durumdur;
 // olaydan sonra setState ile ekran güncellenir, aynı yerdeki öğeleri Flutter korur
 // (yazı kutusu odağını kaybetmez).
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -74,6 +75,32 @@ class SanalOge {
       this.sira = 0});
 }
 
+/// Zamanlayıcı (`her 1 saniyede:` / `3 saniye sonra:`) ekranda görünmez bir sanal öğedir:
+/// ayarları {her: doğru/yanlış, süre: saniye}, tek olayı süre dolunca çalışır. Yalnızca
+/// pencerenin en üst düzeyinde (eğer blokları dahil) bulunur; çizilmez, çizici kurar.
+const zamanlayiciOgesi = 'zamanlayıcı';
+const zamanlayiciOlayi = 'çalışınca';
+
+/// En kısa zamanlayıcı süresi (saniye); denetçi de aynı sınırı söyler (TYD0530).
+const enKisaZamanlayici = 0.05;
+
+/// Çalışan bir zamanlayıcı: kaynak satırıyla tanınır. Ekranda durduğu sürece çalışır;
+/// ekrandan çıkınca (ör. eğer koşulu yanlış olunca) durur, geri gelince baştan başlar.
+class _Zamanlayici {
+  SanalOge oge;
+  Timer? saat;
+  int ms = 0;
+  bool her = true;
+  bool bitti = false;     // bir kez çalışan zamanlayıcı çalıştı
+  bool hatali = false;    // bloğunda hata çıktı: hata gösterildi, zamanlayıcı durdu
+  bool calisiyor = false; // eşzamansız blok henüz bitmedi: bu sırada gelen tık atlanır
+  _Zamanlayici(this.oge);
+  void durdur() {
+    saat?.cancel();
+    saat = null;
+  }
+}
+
 /// Pencerenin içeriğini veren kaynak.
 abstract class EkranKaynagi {
   String get temaAdi;
@@ -133,13 +160,100 @@ class _TydPencereState extends State<TydPencere> {
     widget.hataBildir(h);
   }
 
+  // ------------------------------------------------------------ zamanlayıcılar
+  final Map<int, _Zamanlayici> _zamanlayicilar = {};
+
+  /// Her çizimde: ekrandaki zamanlayıcılar çalışır, ekrandan çıkanlar durur. Çalışanın
+  /// bloğu en son çizimdeki hâliyle çalışır (önizlemede kod değişse de).
+  void _zamanlayicilariKur(List<SanalOge> ogeler) {
+    final gorulen = <int>{};
+    for (final s in ogeler) {
+      if (s.ad != zamanlayiciOgesi) continue;
+      gorulen.add(s.satir);
+      final z = _zamanlayicilar.putIfAbsent(s.satir, () => _Zamanlayici(s));
+      z.oge = s;
+      final sure = s.ayarlar['süre'];
+      if (sure is! num || sure.isNaN) {
+        throw TydHata('Zamanlayıcının süresi saniye olarak bir sayı olmalı.', s.satir);
+      }
+      if (sure < enKisaZamanlayici) {
+        throw TydHata('Zamanlayıcı en az 0.05 saniyede bir çalışabilir; daha kısa süre '
+            'bilgisayarı çok yorar.', s.satir);
+      }
+      final ms = (sure * 1000).round();
+      final her = s.ayarlar['her'] == true;
+      if (z.bitti || z.hatali || (z.saat != null && z.ms == ms && z.her == her)) continue;
+      z.durdur();
+      z.ms = ms;
+      z.her = her;
+      final sureD = Duration(milliseconds: ms);
+      z.saat = her
+          ? Timer.periodic(sureD, (_) => _zamanlayiciCalistir(z))
+          : Timer(sureD, () {
+              z.bitti = true;
+              z.saat = null;
+              _zamanlayiciCalistir(z);
+            });
+    }
+    for (final satir in _zamanlayicilar.keys.where((k) => !gorulen.contains(k)).toList()) {
+      _zamanlayicilar.remove(satir)!.durdur();
+    }
+  }
+
+  void _zamanlayiciCalistir(_Zamanlayici z) {
+    final f = z.oge.olaylar[zamanlayiciOlayi];
+    if (!mounted || f == null || z.calisiyor || z.hatali) return;
+    try {
+      final r = f() as Object?;
+      if (r is Future) {
+        // Eşzamansız blok (köprü komutunu bekliyor): bitince ekran yeniden çizilir.
+        z.calisiyor = true;
+        r.then((_) {
+          z.calisiyor = false;
+          if (mounted) setState(() {});
+        }, onError: (Object e) {
+          z.calisiyor = false;
+          _zamanlayiciHatasi(z, e);
+        });
+      }
+    } catch (e) {
+      _zamanlayiciHatasi(z, e);
+      return;
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// Bloktaki hata olaylardaki gibi gösterilir; aynı hata durmadan yağmasın diye
+  /// zamanlayıcı durur (kod değişince ya da ekrandan çıkıp geri gelince yeniden başlar).
+  void _zamanlayiciHatasi(_Zamanlayici z, Object e) {
+    z.hatali = true;
+    z.durdur();
+    _olayHatasi(e);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didUpdateWidget(TydPencere eski) {
+    super.didUpdateWidget(eski);
+    if (!identical(eski.kaynak, widget.kaynak)) {
+      for (final z in _zamanlayicilar.values) {
+        z.hatali = false;       // yeni kod (önizleme): hatalı zamanlayıcı yeniden denenir
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = _belirtecler();
     Widget govde;
     try {
       final ayar = widget.kaynak.pencereAyarlari();
-      final cocuklar = [for (final s in widget.kaynak.ogeler()) _oge(s, b, false)];
+      final ogeler = widget.kaynak.ogeler();
+      _zamanlayicilariKur(ogeler);
+      final cocuklar = [
+        for (final s in ogeler)
+          if (s.ad != zamanlayiciOgesi) _oge(s, b, false)
+      ];
       final bosluk = ((ayar['iç_boşluk'] as num?) ?? 24).toDouble();
       govde = Column(
         crossAxisAlignment: _capraz(ayar['hizala'] ?? 'orta'),
@@ -497,6 +611,10 @@ class _TydPencereState extends State<TydPencere> {
     for (final o in _odaklar.values) {
       o.dispose();
     }
+    for (final z in _zamanlayicilar.values) {
+      z.durdur();
+    }
+    _zamanlayicilar.clear();
     super.dispose();
   }
 }

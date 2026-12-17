@@ -148,7 +148,7 @@ class Denetim(unittest.TestCase):
         self.assertIn("TYD0303", kodlar(on + "k = oyun3b.küp(0, 0)\n"))
         self.assertIn("TYD0311", kodlar(on + 'k = oyun3b.küre(0, 0, 0, renk: "mavii")\n'))
         self.assertIn("TYD0306", kodlar(on + "oyun3b.kare(1, 2)\n"))   # 2D nesnesi 3D'de yok
-        self.assertIn("TYD0518", kodlar(on + "kullan tarih\n"))
+        self.assertIn("TYD0522", kodlar(on + "kullan internet\n"))   # tarih/dosya oyunda olur
         a, _ = cozumle(UC_BOYUT)
         b, _ = denetle(a)
         self.assertTrue(b.oyun)

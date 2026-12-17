@@ -1152,9 +1152,30 @@ class IDECore:
         "isimsiz": "Tek satırlık isimsiz fonksiyon: isimsiz x: x * 2",
     }
 
-    def kelime_aciklamasi(self, kelime, kod=""):
+    @staticmethod
+    def _tyd_araclari():
+        try:
+            from . import tyd_araclari
+        except ImportError:
+            import tyd_araclari  # type: ignore
+        return tyd_araclari
+
+    @staticmethod
+    def _tyd_mi(dosya=None, dil=None):
+        """Kod araçları TYD'ye göre mi çalışsın (.tyd sekmesi ya da dil="tyd")?"""
+        if dil:
+            return dil == "tyd"
+        return bool(dosya) and str(dosya).lower().endswith(".tyd")
+
+    def kelime_aciklamasi(self, kelime, kod="", dil=None, dosya=None, satir=None, sutun=None):
         """Üzerine gelinen kelimenin kısa açıklaması: kullanıcının tanımı
-        (fonksiyon / sınıf / değişken) ya da TürKod sözlüğündeki karşılığı."""
+        (fonksiyon / sınıf / değişken) ya da TürKod sözlüğündeki karşılığı.
+        TYD dosyasında TYD'ye göre (satir/sutun: kelimenin konumu, 1 tabanlı)."""
+        if self._tyd_mi(dosya, dil):
+            try:
+                return self._tyd_araclari().kelime_aciklamasi(kelime, kod, satir, sutun, dosya)
+            except Exception:
+                return {"ok": True, "baslik": None}
         kelime = (kelime or "").strip()
         if not kelime or not re.fullmatch(ID_DESENI, kelime):
             return {"ok": True, "baslik": None}
@@ -1193,12 +1214,17 @@ class IDECore:
         baslik = f"{kelime}  →  Python: {python}" if isinstance(python, str) else kelime
         return {"ok": True, "baslik": baslik, "aciklama": aciklama or ""}
 
-    def ad_degistir(self, kod, eski, yeni, satir=None, sutun=None):
+    def ad_degistir(self, kod, eski, yeni, satir=None, sutun=None, dil=None, dosya=None):
         """F2 / Adı Değiştir: 'eski' adını kodun her yerinde 'yeni' yapar
         (metin, yorum, başka nesnelerin özellikleri ve çağrılardaki anahtar
         kelime argümanı adları hariç). satir/sutun (isteğe bağlı, 1 tabanlı)
         imlecin konumudur: yerel bir değişken yalnızca kendi fonksiyonunda
-        değiştirilir."""
+        değiştirilir. TYD dosyasında TYD'nin çözümleyicisiyle."""
+        if self._tyd_mi(dosya, dil):
+            try:
+                return self._tyd_araclari().ad_degistir(kod, eski, yeni, satir, sutun)
+            except Exception as e:
+                return {"ok": False, "hata": f"Kod çözümlenemedi: {e}"}
         try:
             from .kod_araclari import ad_degistir as _ad_degistir
         except ImportError:
@@ -1271,9 +1297,15 @@ class IDECore:
                 return satir, sutun
         return None
 
-    def tanim_bul(self, kod, ad, dosya=None):
+    def tanim_bul(self, kod, ad, dosya=None, dil=None, satir=None, sutun=None):
         """'Tanıma Git': adın tanımlandığı yer. Bu dosyada yoksa
-        'den modul içe_aktar ad' ile gelen yerel .trpy modülüne bakılır."""
+        'den modul içe_aktar ad' ile gelen yerel .trpy modülüne bakılır.
+        TYD dosyasında: komut, tür, öğe, değer, girdi ve kullan "x.tyd"."""
+        if self._tyd_mi(dosya, dil):
+            try:
+                return self._tyd_araclari().tanim_bul(kod, ad, dosya, satir, sutun)
+            except Exception as e:
+                return {"ok": False, "hata": f"Tanım bulunamadı: {e}"}
         ad = (ad or "").strip()
         if not ad or not re.fullmatch(ID_DESENI, ad):
             return {"ok": False, "hata": "Geçerli bir ad seçilmedi."}
@@ -1696,9 +1728,16 @@ class IDECore:
         return (self._tur_metotlari(str) + self._tur_metotlari(list)
                 + self._tur_metotlari(dict) + self._sinif_uyeleri(kod)), "🔧"
 
-    def tamamlama_onerileri(self, kelime, kod, once=""):
+    def tamamlama_onerileri(self, kelime, kod, once="", dil=None, dosya=None, satir=None):
         """once: imlecin bulunduğu satırda kelimeden önceki metin. 'liste_.'
-        ile bitiyorsa nesnenin metotları önerilir (kelime boş olabilir)."""
+        ile bitiyorsa nesnenin metotları önerilir (kelime boş olabilir).
+        TYD dosyasında (satir: imlecin satırı, 1 tabanlı) TYD'nin adları ve
+        noktadan sonra türüne göre üyeler önerilir."""
+        if self._tyd_mi(dosya, dil):
+            try:
+                return self._tyd_araclari().tamamlama_onerileri(kelime, kod, once, satir, dosya)
+            except Exception:
+                return {"ok": True, "oneriler": []}
         kelime = kelime or ""
         kod = kod or ""
         m = re.search(rf"({ID_DESENI})\.\s*$", once or "")

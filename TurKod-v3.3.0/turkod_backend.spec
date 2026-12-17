@@ -69,6 +69,9 @@ datas.append((os.path.join(PAKET, "tyd", "kitaplik", "oyun", "tyd_oyun.gd"),
               os.path.join("turkod_ide", "tyd", "kitaplik", "oyun")))
 datas.append((os.path.join(PAKET, "tyd", "kitaplik", "oyun", "tyd_oyun3b.gd"),
               os.path.join("turkod_ide", "tyd", "kitaplik", "oyun")))
+# Oyunda kullan dosya / tarih (yalnızca bunları kullanan oyunun main.gd'si yükler).
+datas.append((os.path.join(PAKET, "tyd", "kitaplik", "oyun", "tyd_hazir.gd"),
+              os.path.join("turkod_ide", "tyd", "kitaplik", "oyun")))
 hiddenimports.append("turkod_ide.tyd.gdscript_uretici")
 hiddenimports.append("turkod_ide.godot_yoneticisi")
 # Alan kitaplıkları (kullan yapay_zekâ) da aynı yolla programın klasörüne kopyalanır.

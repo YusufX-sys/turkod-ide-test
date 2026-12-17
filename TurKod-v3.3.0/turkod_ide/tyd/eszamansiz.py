@@ -194,6 +194,11 @@ class Eszamansiz:
         if t == "Olay":
             self._gez(d.govde, yereller, None)       # düğmeye basınca: olay beklenebilir
             return
+        if t == "Zamanlayici":                       # zamanlayıcının bloğu da olay gibi
+            if d.sure is not None:
+                self._gez(d.sure, yereller, yer)
+            self._gez(d.govde, yereller, None)
+            return
         if self._deger_kullanimi(d, yereller, yontem):
             if t == "Uye":
                 self._gez(d.nesne, yereller, yer)

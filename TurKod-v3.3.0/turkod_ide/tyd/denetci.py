@@ -32,7 +32,8 @@ YONTEMLER = {
               "sırala": (0, 0, "yok", {"göre"}), "ters": (0, 0, "yok"), "öğe": (1, 1, H),
               "süz": (1, 1, "liste"), "dönüştür": (1, 1, "liste"), "bul": (1, 1, H),
               "parça": (2, 2, "liste"), "ilk": (0, 0, H), "son": (0, 0, H), "sıra": (1, 1, "sayı"),
-              "birleştir": (0, 1, "yazı"), "ekle_başa": (1, 1, "yok"), "boş_mu": (0, 0, "mantık")},
+              "birleştir": (0, 1, "yazı"), "ekle_başa": (1, 1, "yok"), "boş_mu": (0, 0, "mantık"),
+              "koy": (2, 2, "yok")},
     "yazı": {"büyük": (0, 0, "yazı"), "küçük": (0, 0, "yazı"), "böl": (0, 1, "liste"),
              "içerir": (1, 1, "mantık"), "değiştir": (2, 2, "yazı"), "kırp": (0, 0, "yazı"),
              "başlıyor_mu": (1, 1, "mantık"), "bitiyor_mu": (1, 1, "mantık"),
@@ -73,6 +74,7 @@ class Bilgi:
     dizin: Optional[str] = None            # programın klasörü (kullan ile gelen dosyalar için)
     turler: Dict[str, Dugum] = field(default_factory=dict)       # kendi türlerin (tür Ad:)
     sabitler: Dict[str, Dugum] = field(default_factory=dict)     # sabit AD = ... (ad → atama)
+    girdiler: List[Dugum] = field(default_factory=list)          # girdi(...) çağrılarının adları
 
 
 def _konum(d):
@@ -105,9 +107,13 @@ class _Kapsam:
 
 
 class Denetci:
-    def __init__(self, agac: Dugum, dizin: Optional[str] = None):
+    def __init__(self, agac: Dugum, dizin: Optional[str] = None, zincir: Tuple[str, ...] = ()):
         self.agac = agac
         self.dizin = dizin
+        self.zincir = tuple(zincir)          # bu dosyayı kullan ile getiren kitaplıklar (çember için)
+        self.kitapliklar: Dict[str, "KitaplikBilgisi"] = {}   # kullan "x.tyd": takma ad → inceleme
+        self.uye_nesnesi = None              # şu an ad.üye olarak okunan ad (kitaplık tek başına mı?)
+        self.girdi_adlari: Dict[int, str] = {}   # ad = girdi(...): girdi düğümü → ad (öneri için)
         self.t: List[Teshis] = []
         self.b = Bilgi(dizin=dizin)
         self.program = _Kapsam(None)
@@ -268,6 +274,8 @@ class Denetci:
         self.ascii_ipucu()
         self.govde(self.agac.deyimler, self.program, ust_duzey=True)
         self.hesapla_cember()
+        self.girdi_ve_kitaplik_yerleri()
+        self.zamanlayici_yerleri()
         if self.b.kopruler:                # eşzamansız köprü komutları: beklenemeyen yerler
             from .eszamansiz import coz as _eszamansiz
             self.t += _eszamansiz(self.agac, self.b).teshisler()
@@ -277,8 +285,15 @@ class Denetci:
         if oyun:
             self.b.oyun = True
             for _a, d in self.b.alanlar:
-                if d is not oyun[0] and (d.alan_adi not in ALAN.OYUN_ALANLARI):
-                    self.tesh("TYD0518", d.cocuklar[0])
+                if d.python is None and d.alan_adi in ALAN.OYUN_HAZIR_ALANLARI:
+                    continue                    # dosya / tarih oyunda da çalışır (tyd_hazir.gd)
+                if d.python is None and d.alan_adi in ("veritabanı", "internet"):
+                    self.tesh("TYD0522", d.cocuklar[0], ad=d.alan_adi)   # dosya ile sakla
+                    continue
+                if d is not oyun[0] and (d.alan_adi not in ALAN.OYUN_ALANLARI) \
+                        and not (d.python is None and d.alan_adi in ALAN.HER_YERDE_ALANLARI):
+                    self.tesh("TYD0518", d.cocuklar[0])   # matematik oyunda da çalışır
+            self.oyunda_olmayanlar()
             for _ad, dosya, d in self.b.moduller:
                 # TYD kitaplıkları ve oyunda karşılığı olan köprüler oyunla birleştirilir
                 # (birlestir.py); yalnızca Python'la çalışanlar oyunda kullanılamaz.
@@ -293,6 +308,27 @@ class Denetci:
                 self.tesh("TYD0518", d.cocuklar[0])
             # dene / olmazsa oyunda da çalışır (gdscript_uretici: bekleyen hata durumu).
         return self.b, self.t
+
+    def oyunda_olmayanlar(self):
+        """Oyunda tarih.bekle (oyunu dondurur) ve dosya.klasör_yap (dosyalar oyunun kayıt
+        klasöründe durur) yoktur."""
+        yasak = {}
+        for ad, d in self.b.alanlar:
+            if d.python is None and d.alan_adi == "tarih":
+                yasak[(ad, "bekle")] = "TYD0523"
+            elif d.python is None and d.alan_adi == "dosya":
+                yasak[(ad, "klasör_yap")] = "TYD0524"
+        if not yasak:
+            return
+
+        def gez(d):
+            if not isinstance(d, Dugum):
+                return
+            if d.tur == "Uye" and d.nesne.tur == "Ad" and (d.nesne.ad, d.ad) in yasak:
+                self.tesh(yasak[(d.nesne.ad, d.ad)], d.ad_b, ad=f"{d.nesne.ad}.{d.ad}")
+            for c in d.cocuklar:
+                gez(c)
+        gez(self.agac)
 
     def ascii_ipucu(self):
         for b in self.agac.belirtecler():
@@ -383,6 +419,8 @@ class Denetci:
             self.govde(d.govde.deyimler, k)
         elif tur == "Dogrula":
             self.kosul(d.kosul, kapsam)
+        elif tur == "Zamanlayici":              # pencerenin dışında: yeri zamanlayici_yerleri söyler
+            self.zamanlayici(d, kapsam)
         elif tur == "Dene":
             self.govde(d.govde.deyimler, kapsam)
             k = _Kapsam(kapsam, kapsam.islev, gecici=True)
@@ -485,6 +523,56 @@ class Denetci:
                 if tip not in ("sayı", H):
                     self.tesh("TYD0307", d.sayi, tur=tip)
                 self.ekran(d.govde.deyimler, kapsam, ust)
+            elif t == "Zamanlayici":
+                self.zamanlayici(d, kapsam)
+
+    def zamanlayici(self, d, kapsam):
+        """her 1 saniyede: / 3 saniye sonra: süre bir sayı (en az 0.05 sn); blok bir olay gibi
+        denetlenir. Yeri (yalnızca pencerede) zamanlayici_yerleri denetler."""
+        if d.sure is not None:
+            tip = self.ifade(d.sure, kapsam)
+            if tip not in ("sayı", H):
+                self.tesh("TYD0533", d.sure, tur=tip)
+            s, isaret = d.sure, 1
+            while s.tur in ("Paren", "Tekli"):
+                if s.tur == "Tekli":
+                    if s.op != "-":
+                        break
+                    isaret = -isaret
+                s = s.ic
+            if s.tur == "Sayi" and isinstance(s.deger, (int, float)) and isaret * s.deger < 0.05:
+                self.tesh("TYD0530", d.sure)
+        k = _Kapsam(kapsam, d)
+        eski, self.dongu = self.dongu, 0
+        self.govde(d.govde.deyimler, k)
+        self.dongu = eski
+
+    def zamanlayici_yerleri(self):
+        """Zamanlayıcı yalnızca pencerenin bloğunda (ya da oradaki eğer bloklarında) olur."""
+        yerler = {"Oge": "bir öğenin", "OgeCagri": "bir öğenin", "EkranHer": "bir döngünün",
+                  "EkranTekrar": "bir döngünün", "OgeTanim": "bir öğe tanımının",
+                  "Olay": "bir olay bloğunun", "Zamanlayici": "başka bir zamanlayıcının"}
+
+        def gez(d, yer):
+            if not isinstance(d, Dugum):
+                return
+            if d.tur == "Zamanlayici":
+                if yer is None:
+                    self.tesh("TYD0531", d.cocuklar[0])
+                elif yer != "":
+                    self.tesh("TYD0532", d.cocuklar[0], nerede=yer)
+            if d.tur == "Pencere":
+                alt = ""
+            elif d.tur == "EkranEger" or d.tur == "Govde":
+                alt = yer
+            elif yer is None and d.tur != "OgeTanim":
+                alt = None
+            else:
+                alt = yerler.get(d.tur, yer if yer != "" else "bu blok")
+            for c in d.cocuklar:
+                gez(c, alt)
+
+        gez(self.agac, None)
 
     def oge(self, d, kapsam):
         tanim = AS.OGELER.get(d.ad)
@@ -512,7 +600,7 @@ class Denetci:
         if d.govde is not None:
             if not kap:
                 for c in d.govde.deyimler:
-                    if c.tur != "Olay" and c.tur != "Hata":
+                    if c.tur not in ("Olay", "Hata", "Zamanlayici"):
                         self.tesh("TYD0513", c, oge=d.ad)
                         break
             self.ekran(d.govde.deyimler, kapsam, d)
@@ -584,6 +672,9 @@ class Denetci:
         return not (f is not None and any(g.ad == ad for g in f.girdiler))
 
     def atama(self, d, kapsam):
+        if d.hedef.tur == "Ad" and d.deger.tur == "Cagri" and d.deger.hedef.tur == "Ad" \
+                and d.deger.hedef.ad == "girdi":
+            self.girdi_adlari[id(d.deger.hedef)] = d.hedef.ad     # cevap = girdi(...): öneride
         tip = self.ifade(d.deger, kapsam)
         h = d.hedef
         if h.tur == "Ad" and self.sabit_mi(h.ad, kapsam) and self.b.sabitler[h.ad] is not d:
@@ -599,7 +690,11 @@ class Denetci:
                 return
             self.tanimla(h.ad, tip, kapsam)
         elif h.tur == "Uye":
+            self.uye_nesnesi = h.nesne
             nesne_turu = self.ifade(h.nesne, kapsam)
+            if nesne_turu == "modül":
+                self.kitaplik_uyesi_yok(h)           # kit.puan = 0: kitaplıkta böyle bir ad var mı?
+                return
             if isinstance(nesne_turu, str) and nesne_turu.startswith("köprü#"):
                 i, u = self.kopru_uyesi(nesne_turu, h.ad, h.ad_b)
                 if u is not None and u.cesit == "komut":
@@ -618,6 +713,13 @@ class Denetci:
                         self.uye(h, kapsam)            # "... diye bir şey yok" + öneri
                 elif alan in TURLER and alan != H and tip not in (H, alan):
                     self.tesh("TYD0314", d.deger, ad=h.ad, beklenen=alan, verilen=tip)
+                return
+            if isinstance(nesne_turu, str) and nesne_turu[5:] in ALAN.HER_YERDE_ALANLARI \
+                    and nesne_turu.startswith("alan:"):
+                # matematik.pi = 3: yanlış adda "... diye bir şey yok", doğru adda salt okunur
+                if self.uye(h, kapsam)[0] != H:
+                    self.tesh("TYD0316", h.ad_b, ad=h.ad,
+                              alan=h.nesne.ad if h.nesne.tur == "Ad" else nesne_turu[5:])
                 return
             uyeler = ALAN.TURLER.get(nesne_turu)
             if uyeler is not None:
@@ -658,6 +760,8 @@ class Denetci:
                 return
         elif uzanti != ".tyd":
             self.tesh("TYD0902", d.cocuklar[1], ad=dosya)
+        elif self.dizin is not None:
+            self.kitaplik_denetle(d, ad, dosya)      # kullan "x.tyd": kitaplık yazarken denetlenir
         self.b.moduller.append((ad, dosya, d))
         self.program.turler[ad] = tip
         self.b.tanim_satiri.setdefault(ad, d.cocuklar[0].satir)
@@ -668,6 +772,71 @@ class Denetci:
             return False
         on = ad.split(".")[0]
         return any(m[0] == on and m[1].lower().endswith(".tyd") for m in self.b.moduller)
+
+    # --------------------------------------------------------------- kitaplık (kullan "x.tyd")
+    # Bu yanlışlar eskiden ancak EXE / web / oyun üretilirken (birlestir.py) ya da çalıştırırken
+    # çıkıyordu; hedeften bağımsız olarak hep yanlış oldukları için burada söylenir.
+    def kitaplik_denetle(self, d, ad, dosya):
+        yol = os.path.abspath(os.path.join(self.dizin, dosya))
+        if not os.path.isfile(yol):
+            return                                   # TYD0207 zaten söyledi
+        yer = d.cocuklar[1]
+        anahtarlar = [os.path.normcase(z) for z in self.zincir]
+        if os.path.normcase(yol) in anahtarlar:
+            cember = self.zincir[anahtarlar.index(os.path.normcase(yol)):] + (yol,)
+            self.tesh("TYD0206", yer, cember=" → ".join(os.path.basename(z) for z in cember))
+            return
+        k = kitaplik_incele(yol, self.zincir)
+        if k is None:
+            return
+        self.kitapliklar[ad] = k
+        if k.hata is not None and k.hata.kod == "TYD0206":
+            s, c, bs, bc = _konum(yer)               # çember kitaplığın içinde: aynı ileti burada
+            self.t.append(Teshis("TYD0206", s, c, bs, bc, k.hata.ileti))
+        elif k.hata is not None:
+            self.tesh("TYD0211", yer, dosya=dosya, satir=k.hata.satir,
+                      ileti=" ".join([k.hata.ileti] + k.hata.notlar))
+        elif k.pencere is not None:
+            self.tesh("TYD0212", yer, dosya=dosya, satir=k.pencere)
+
+    def tyd_kitapligi_mi(self, ad: str) -> bool:
+        return any(m[0] == ad and m[1].lower().endswith(".tyd") for m in self.b.moduller)
+
+    def kitaplik_uyesi_yok(self, d) -> bool:
+        """kit.ad: kit bir TYD kitaplığıysa ve içinde ad yoksa söyler (True döner)."""
+        if d.nesne.tur != "Ad":
+            return False
+        k = self.kitapliklar.get(d.nesne.ad)
+        if k is None or k.hata is not None or d.ad.startswith("_") or d.ad in k.adlar:
+            return False
+        o = oner(d.ad, sorted(a for a in k.adlar if not a.startswith("_")))
+        self.tesh("TYD0213", d.ad_b, notlar=[f"\"{o}\" mu demek istediniz?"] if o else (),
+                  oneriler=[(_konum(d.ad_b), o, f"\"{o}\" yaz")] if o else (),
+                  kitaplik=d.nesne.ad, ad=d.ad)
+        return True
+
+    _ARAYUZ_DEYIMLERI = {"Tema": "tema", "Stil": "stil", "OgeTanim": "öğe tanımı"}
+
+    def girdi_ve_kitaplik_yerleri(self):
+        """Eskiden ancak çalışırken ya da oyun üretilirken çıkan yanlışlar, program çalışmadan:
+        girdi() pencereli programda ve oyunda çalışmaz (oynatıcı / Godot klavyeden satır okumaz);
+        oyunda tema, stil, öğe tanımı ve Python'la çalışan bir kitaplık olmaz."""
+        oyun = any(d.alan_adi in ALAN.OYUN_ALANLARI for _a, d in self.b.alanlar)
+        kod = "TYD0541" if oyun else "TYD0540" if self.b.pencereler else None
+        if kod is not None:
+            for h in self.b.girdiler:
+                self.tesh(kod, h, ornek=self.girdi_adlari.get(id(h), "cevap"))
+        if not oyun:
+            return
+        for d in self.agac.deyimler:
+            if d.tur in self._ARAYUZ_DEYIMLERI:
+                self.tesh("TYD0542", d.cocuklar[0], ne=self._ARAYUZ_DEYIMLERI[d.tur])
+        for ad, dosya, d in self.b.moduller:
+            k = self.kitapliklar.get(ad)
+            if k is not None and k.python_alanlari:
+                self.tesh("TYD0518", d.cocuklar[0])
+            elif k is not None and k.arayuz is not None:
+                self.tesh("TYD0542", d.cocuklar[1], ne=f"\"{dosya}\" kitaplığındaki {k.arayuz}")
 
     def kullan_alan(self, d):
         """kullan yapay_zekâ [olarak yz] | kullan python "modül" [olarak ad]"""
@@ -753,6 +922,9 @@ class Denetci:
             if ad in ("ekle", "ekle_başa") and argtur:
                 if ogeler[0] != H and argtur[0] not in (H, ogeler[0]):
                     self.tesh("TYD0132", d.argumanlar[0], beklenen=ogeler[0], verilen=argtur[0])
+            if ad == "koy" and len(argtur) == 2:          # liste(sayı).koy(1, "a")
+                if ogeler[0] != H and argtur[1] not in (H, ogeler[0]):
+                    self.tesh("TYD0132", d.argumanlar[1], beklenen=ogeler[0], verilen=argtur[1])
             if ad in ("öğe", "ilk", "son", "bul"):
                 return ogeler[0]
         else:
@@ -838,6 +1010,8 @@ class Denetci:
             self.hesapla_bagimlilik[self.hesapla_ici].add(ad)
         tip = kapsam.bul(ad)
         if tip is not None:
+            if tip == "modül" and d is not self.uye_nesnesi and self.tyd_kitapligi_mi(ad):
+                self.tesh("TYD0214", d, ad=ad)      # kitaplık yalnızca kit.ad biçiminde kullanılır
             return tip
         tanim = self.b.islevler.get(ad) or self.b.turler.get(ad)
         if tanim is not None and self.ust_satir is not None and kapsam.islev is None \
@@ -918,6 +1092,8 @@ class Denetci:
                 imza = (enaz, len(f.girdiler), f.donus if f.donus in TURLER else H)
             elif ad in YERLESIKLER and kapsam.bul(ad) is None:
                 imza = YERLESIKLER[ad]
+                if ad == "girdi":
+                    self.b.girdiler.append(h)       # pencerede / oyunda: girdi_ve_kitaplik_yerleri
                 if self.hesapla_ici is not None and ad in YAN_ETKILI:
                     self.tesh("TYD0402", h, ad=ad)
             elif tip not in (H, "işlev", "yerleşik", "modül", "python", "yöntem"):
@@ -1050,10 +1226,13 @@ class Denetci:
         return donus
 
     def uye(self, d, kapsam):
+        self.uye_nesnesi = d.nesne
         tip = self.ifade(d.nesne, kapsam)
         if tip == "modül" and d.ad.startswith("_") and d.nesne.tur == "Ad" and any(
                 m[0] == d.nesne.ad and m[1].lower().endswith(".tyd") for m in self.b.moduller):
             self.tesh("TYD0131", d.ad_b, ad=d.ad)
+            return H, None
+        if tip == "modül" and self.kitaplik_uyesi_yok(d):
             return H, None
         if isinstance(tip, str) and tip.startswith("köprü#"):
             i, u = self.kopru_uyesi(tip, d.ad, d.ad_b)
@@ -1090,6 +1269,10 @@ class Denetci:
                           oneriler=[(_konum(d.ad_b), o, f"\"{o}\" yaz")] if o else (),
                           tur=tip[5:], uye=d.ad)
                 return H, None
+            if isinstance(uyeler[d.ad], str):
+                return uyeler[d.ad], None             # değer: matematik.pi
+            if d.ad in ALAN.ESZAMANSIZ_UYELER.get(tip[5:], ()):
+                d.alan["bekle"] = True        # internet.al ...: EXE / web / npm'de beklenir
             return "yöntem", uyeler[d.ad]
         if tip in ALAN.TURLER:
             yontemler = ALAN.TURLER[tip]
@@ -1135,5 +1318,73 @@ class Denetci:
                 return
 
 
-def denetle(agac: Dugum, dizin: Optional[str] = None):
-    return Denetci(agac, dizin).calistir()
+@dataclass
+class KitaplikBilgisi:
+    """kullan "x.tyd" ile gelen kitaplığın incelemesi (Denetci.kitaplik_denetle)."""
+    adlar: Set[str]                                   # dışarıdan kit.ad ile ulaşılan adlar
+    hata: Optional[Teshis] = None                     # kitaplığın ilk yanlışı
+    pencere: Optional[int] = None                     # kitaplıktaki pencerenin satırı
+    python_alanlari: List[str] = field(default_factory=list)   # oyunda çalışmayan kitaplıklar
+    dosyalar: Dict[str, object] = field(default_factory=dict)  # okunan dosyalar → imza
+    arayuz: Optional[str] = None                      # tema / stil / öğe tanımı (oyunda olmaz)
+
+
+_KITAPLIK_ONBELLEK: Dict[tuple, KitaplikBilgisi] = {}
+
+
+def _dosya_imzasi(yol):
+    try:
+        s = os.stat(yol)
+    except OSError:
+        return None
+    return (s.st_mtime_ns, s.st_size)
+
+
+def kitaplik_incele(yol: str, zincir: Tuple[str, ...] = ()) -> Optional[KitaplikBilgisi]:
+    """Kitaplığı çözümleyip denetler (kendi kullan'larıyla birlikte). Dosyalar değişmedikçe
+    önbellekten verir: editör her tuşta denetlerken kitaplık yeniden okunmaz."""
+    anahtar = (os.path.normcase(yol), tuple(os.path.normcase(z) for z in zincir))
+    eski = _KITAPLIK_ONBELLEK.get(anahtar)
+    if eski is not None and all(_dosya_imzasi(y) == i for y, i in eski.dosyalar.items()):
+        return eski
+    if len(zincir) > 30:
+        return None
+    imza = _dosya_imzasi(yol)
+    try:
+        with open(yol, encoding="utf-8-sig") as f:
+            kod = f.read()
+    except (OSError, UnicodeDecodeError):
+        return None
+    from .birlestir import dartta_alan
+    from .cozumleyici import cozumle
+    try:
+        agac, t = cozumle(kod)
+        den = Denetci(agac, os.path.dirname(yol), tuple(zincir) + (yol,))
+        bilgi, t2 = den.calistir()
+    except RecursionError:
+        return None
+    hatalar = sorted((x for x in t + t2 if x.onem == "hata"), key=lambda x: (x.satir, x.sutun))
+    k = KitaplikBilgisi(
+        adlar=(set(bilgi.islevler) | set(bilgi.program_degerleri) | set(bilgi.hesaplananlar)
+               | set(bilgi.turler) | {m[0] for m in bilgi.moduller} | set(bilgi.ogeler)
+               | set(bilgi.stiller) | {a for a, _d in bilgi.alanlar}),
+        hata=hatalar[0] if hatalar else None,
+        pencere=next((d.ilk().satir for d in agac.deyimler if d.tur == "Pencere"), None),
+        python_alanlari=[d.alan_adi or d.python for _a, d in bilgi.alanlar
+                         if not dartta_alan(d, "oyun")],
+        dosyalar={yol: imza},
+        arayuz=next((Denetci._ARAYUZ_DEYIMLERI[d.tur] for d in agac.deyimler
+                     if d.tur in Denetci._ARAYUZ_DEYIMLERI), None))
+    for _ad, dosya, _d in bilgi.moduller:
+        p = os.path.abspath(os.path.join(os.path.dirname(yol), dosya))
+        k.dosyalar.setdefault(p, _dosya_imzasi(p))
+    for alt in den.kitapliklar.values():
+        k.dosyalar.update(alt.dosyalar)
+        k.python_alanlari += alt.python_alanlari
+        k.arayuz = k.arayuz or alt.arayuz
+    _KITAPLIK_ONBELLEK[anahtar] = k
+    return k
+
+
+def denetle(agac: Dugum, dizin: Optional[str] = None, zincir: Tuple[str, ...] = ()):
+    return Denetci(agac, dizin, zincir).calistir()

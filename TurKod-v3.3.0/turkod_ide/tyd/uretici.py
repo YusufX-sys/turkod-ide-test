@@ -331,6 +331,22 @@ class Uretici:
             elif t == "EkranTekrar":
                 self.yaz(satir, g, f"for _tyd_e{g} in _tyd_kez({self.ifade(d.sayi)}):")
                 self.ekran(d.govde.deyimler, g + 1)
+            elif t == "Zamanlayici":
+                self.zamanlayici(d, g)
+
+    def zamanlayici(self, d: Dugum, g: int):
+        """her 1 saniyede: / 3 saniye sonra: → bloğu bir iç işlev; kaydı aynı satırda, işlevin
+        varsayılan değerinde yapılır (adı çağrılınca çözülür). Oynatıcı süreyi sayar, olay gönderir."""
+        satir = d.ilk().satir
+        ad = f"_tyd_olay_{satir}"
+        sure = self.ifade(d.sure) if d.sure is not None else "1"
+        self.yaz(satir, g, f"def {ad}(_tyd_kayit=_e.zamanlayici({d.tekrar!r}, {sure}, {satir}, "
+                           f"lambda: {ad}())):")
+        globaller = self.b.islev_globalleri.get(id(d), [])
+        eski = self.yereller
+        self.yereller = _yerel_atamalar(d.govde, set(globaller))
+        self.govde(d.govde.deyimler, g + 1)
+        self.yereller = eski
 
     def oge(self, d: Dugum, g: int):
         satir = d.ilk().satir

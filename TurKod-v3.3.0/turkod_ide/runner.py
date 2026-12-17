@@ -1412,6 +1412,15 @@ def _hata_detayi(e):
     modul = getattr(tur, "__module__", "") or ""
     if modul == "__main__" or modul.endswith("turkce_kod_calisma") or modul.startswith("_tyd_"):
         return str(e)  # kullanıcının kendi hata sınıfı / TYD kitaplığı: mesajı olduğu gibi
+    _tyd = sys.modules.get("_tyd_calisma")
+    if _tyd is not None and hasattr(_tyd, "_tyd_hata_cevir"):
+        # TYD programı: olmazsa'daki "hata" ile aynı Türkçe ileti (Dart, JS hedefleriyle de aynı).
+        try:
+            tyd_detay = _tyd._tyd_hata_cevir(e)
+        except Exception:
+            tyd_detay = None
+        if tyd_detay is not None:
+            return tyd_detay
     try:
         detay = _ozel_aciklama(e)
     except Exception:

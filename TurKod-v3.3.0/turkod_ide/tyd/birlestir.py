@@ -94,8 +94,24 @@ class _Birlestirici:
         for _a, d in bilgi.alanlar:
             if not dartta_alan(d, self.hedef):
                 raise BirlestirmeHatasi(f"{ad}: yapay zekâ, Python kapısı ya da \"{d.alan_adi or d.python}\" "
-                                        f"kitaplığını kullanan kitaplık burada yalnızca Python'la çalışır.")
+                                        f"kitaplığını kullanan kitaplık {self._hedef_adi()} çalışmaz; "
+                                        f"yalnızca Python'la çalışır.")
         return agac, bilgi
+
+    _HEDEF_ADLARI = {"exe": "EXE'de", "web": "web sayfasında", "oyun": "oyunda",
+                     "javascript": "npm paketinde", "dart": "Dart paketinde",
+                     "ara": "önizlemede", "oynatıcı": "TYD oynatıcıda"}
+
+    def _hedef_adi(self) -> str:
+        return self._HEDEF_ADLARI.get(self.hedef, "burada")
+
+    def _yer(self, d: Dugum) -> str:
+        """Hata iletisinin başı: programda "3. satırda: ", iç içe kitaplıkta dosyasıyla."""
+        b = d.ilk()
+        satir = b.satir if b else 0
+        if self.zincir:
+            return f"{os.path.basename(self.zincir[-1])} {satir}. satırında: "
+        return f"{satir}. satırda: "
 
     # ----------------------------------------------------------- birleştirme
     def birlestir(self, agac: Dugum, bilgi, dizin: Optional[str]):
@@ -135,7 +151,7 @@ class _Birlestirici:
             if uzanti == ".tydk":
                 k = yeni.kopruler[yeni.kopru_dugumleri[id(d)]] if id(d) in yeni.kopru_dugumleri else None
                 if k is None:
-                    raise BirlestirmeHatasi(f"\"{d.dosya}\" köprüsü okunamadı.")
+                    raise BirlestirmeHatasi(f"{self._yer(d)}\"{d.dosya}\" köprüsü okunamadı.")
                 takma = d.takma or k.ad
                 if self.yerli and (self.yerli in k.hedefler or (self.hedef == "exe" and "c" in k.hedefler)
                                    or (self.hedef == "web" and KOPRU.c_wasm_bul(k))):
@@ -144,14 +160,21 @@ class _Birlestirici:
                     continue
                 if "tyd" not in k.hedefler:
                     raise BirlestirmeHatasi(
-                        f"\"{k.ad}\" köprüsü yalnızca {', '.join(k.hedefler)} için yazılmış; burada "
-                        f"çalışması için köprüye TYD ile yazılmış bir yedek ekleyin: tyd \"yedek.tyd\"")
+                        f"{self._yer(d)}\"{k.ad}\" köprüsü yalnızca {', '.join(k.hedefler)} için "
+                        f"yazılmış; {self._hedef_adi()} çalışması için köprüye TYD ile yazılmış bir "
+                        f"yedek ekleyin: tyd \"yedek.tyd\"")
                 yol = os.path.normpath(os.path.join(os.path.dirname(yol), k.hedefler["tyd"]))
             elif uzanti == ".tyd":
                 takma = d.takma or os.path.splitext(os.path.basename(d.dosya))[0]
             else:
-                raise BirlestirmeHatasi(f"\"{d.dosya}\" yalnızca Python'la kullanılabilir.")
-            k_agac, k_bilgi = self._yukle(yol)
+                raise BirlestirmeHatasi(f"{self._yer(d)}\"{d.dosya}\" yalnızca Python'la "
+                                        f"kullanılabilir; {self._hedef_adi()} çalışmaz.")
+            try:
+                k_agac, k_bilgi = self._yukle(yol)
+            except BirlestirmeHatasi as e:
+                if self.zincir:
+                    raise                            # iç içe kitaplık: en dıştaki kullan söyler
+                raise BirlestirmeHatasi(f"{self._yer(d)}{e}") from None
             adlar = self._ekle(k_agac, k_bilgi, takma, yeni)
             kitapliklar[takma] = adlar
             deyimler += k_agac.deyimler
@@ -257,12 +280,13 @@ class _Birlestirici:
                     and d.nesne.ad not in yereller:
                 takma = d.nesne.ad
                 if d.ad not in kitapliklar[takma]:
-                    raise BirlestirmeHatasi(f"\"{takma}\" kitaplığında \"{d.ad}\" diye bir şey yok.")
+                    raise BirlestirmeHatasi(f"{self._yer(d)}\"{takma}\" kitaplığında \"{d.ad}\" "
+                                            f"diye bir şey yok.")
                 _ad_dugumu(d, f"{takma}.{d.ad}")
                 return
             if d.tur == "Ad" and d.ad in kitapliklar and d.ad not in yereller:
-                raise BirlestirmeHatasi(f"\"{d.ad}\" kitaplığı tek başına kullanılamaz; "
-                                        f"{d.ad}.ad biçiminde kullanın.")
+                raise BirlestirmeHatasi(f"{self._yer(d)}\"{d.ad}\" kitaplığı tek başına "
+                                        f"kullanılamaz; {d.ad}.ad biçiminde kullanın.")
             if d.tur == "Atama" and islev is not None and d.hedef.tur == "Uye" \
                     and d.hedef.nesne.tur == "Ad" and d.hedef.nesne.ad in kitapliklar:
                 g = yeni.islev_globalleri.setdefault(id(islev), [])
@@ -305,6 +329,10 @@ def birlestir(agac: Dugum, bilgi, hedef: str):
 # çalıştırmaz (her tuşta dosya silmek, beklemek olmasın); web sayfasında dosya kitaplığı olamaz.
 DART_ALANLARI = ("dosya", "tarih", "veritabanı")
 DART_ALAN_HEDEFLERI = ("exe", "oynatıcı")
+# kullan internet: EXE ve oynatıcıda dart:io, web sayfasında tarayıcının fetch'i (yorumlayici.dart
+# TydInternet), npm paketinde fetch (tyd_calisma.js). Sonucu beklenir (alanlar.ESZAMANSIZ_UYELER);
+# önizlemede yine Python'la çalışır.
+INTERNET_HEDEFLERI = ("exe", "oynatıcı", "web", "javascript")
 
 
 def dartta_alan(d: Dugum, hedef: str) -> bool:
@@ -313,6 +341,13 @@ def dartta_alan(d: Dugum, hedef: str) -> bool:
         return False
     if d.alan_adi in _oyun_alanlari():
         return True
+    from . import alanlar as ALAN
+    if d.alan_adi in ALAN.HER_YERDE_ALANLARI:
+        return True                 # matematik: saf hesap, her hedefte (önizleme, web, oyun ...)
+    if hedef == "oyun" and d.alan_adi in ALAN.OYUN_HAZIR_ALANLARI:
+        return True                 # dosya / tarih oyunda: kitaplik/oyun/tyd_hazir.gd
+    if d.alan_adi == "internet":
+        return hedef in INTERNET_HEDEFLERI
     return d.alan_adi in DART_ALANLARI and hedef in DART_ALAN_HEDEFLERI
 
 
@@ -322,9 +357,16 @@ def python_gerekir(agac: Dugum, bilgi, hedef: str = "ara") -> bool:
     if any(not dartta_alan(d, hedef) for _a, d in bilgi.alanlar):
         return True
     try:
-        birlestir(agac, bilgi, hedef)
+        b_agac, b_bilgi = birlestir(agac, bilgi, hedef)
     except BirlestirmeHatasi:
         return True
+    if hedef in ("exe", "oynatıcı") and any(d.python is None and d.alan_adi == "internet"
+                                           for _a, d in b_bilgi.alanlar):
+        # internet beklenemeyen bir yerde (hesapla, ekran, süz'e verilen komut ...): EXE ve
+        # pencereli program bugünkü gibi Python'la çalışır.
+        from .eszamansiz import coz
+        if coz(b_agac, b_bilgi).sorunlar:
+            return True
     return False
 
 

@@ -137,16 +137,18 @@ SAYFALAR = [
         ("kod", "liste.tyd", [
             "notlar = liste(70, 95, 82)",
             "notlar.ekle(60)",
+            "notlar.koy(2, 90)",
             "notlar.sırala()",
             "yazdır notlar",
             "yazdır \"İlk not:\", notlar.öğe(1), \"Kaç not:\", uzunluk(notlar)",
             "yazdır \"En yüksek:\", en_büyük(notlar), \"Toplam:\", toplam(notlar)",
             "yazdır \"ırmak\".büyük(), \"İZMİR\".küçük()",
         ]),
-        ("terminal", ["liste(60, 70, 82, 95)", "İlk not: 60 Kaç not: 4", "En yüksek: 95 Toplam: 307",
+        ("terminal", ["liste(60, 70, 82, 90)", "İlk not: 60 Kaç not: 4", "En yüksek: 90 Toplam: 302",
                       "IRMAK izmir"]),
         ("paragraf", "Liste, sıra sıra dizilmiş kutular gibidir. TYD'de liste `liste(...)` ile yapılır; köşeli "
-                     "parantez yoktur. Bir listenin komutları nokta ile çağrılır: `notlar.ekle(60)`."),
+                     "parantez yoktur. Bir listenin komutları nokta ile çağrılır: `notlar.ekle(60)` sona "
+                     "ekler, `notlar.koy(2, 90)` ikinci kutudakini çıkarıp yerine 90 koyar."),
         ("kutu", "bilgi", "TYD'de listeler **1'den** sayılır, tıpkı senin gibi! İlk öğe `notlar.öğe(1)`'dir. "
                           "Olmayan bir öğe istersen TYD söyler: \"Listede 5. öğe yok, listede 2 öğe var.\""),
         ("kutu", "bilgi", "TYD Türkçe harfleri bilir: `\"ırmak\".büyük()` doğru biçimde `IRMAK` olur, "
@@ -171,8 +173,9 @@ SAYFALAR = [
         ], [1.4, 2.0, 2.2]),
         ("baslik", "Noktayla çağrılanlar"),
         ("tablo", ["Kimin?", "Komutlar"], [
-            ["Liste", "ekle(x), ekle_başa(x), çıkar(x), içerir(x), sırala(), ters(), öğe(sıra)"],
-            ["", "ilk(), son(), sıra(x), parça(baş, son), birleştir(ayraç), boş_mu()"],
+            ["Liste", "ekle(x), ekle_başa(x), koy(sıra, x), çıkar(x), içerir(x), öğe(sıra)"],
+            ["", "sırala(), ters(), ilk(), son(), sıra(x), boş_mu()"],
+            ["", "parça(baş, son), birleştir(ayraç)"],
             ["", "süz(komut), dönüştür(komut), bul(komut), sırala(göre: komut)"],
             ["Yazı", "büyük(), küçük(), kırp(), böl(ayraç), içerir(x), değiştir(eski, yeni)"],
             ["", "başlıyor_mu(x), bitiyor_mu(x), parça(baş, son), tekrar(n), harfler(), boş_mu()"],
@@ -362,7 +365,11 @@ SAYFALAR = [
                                 "istediniz?"],
             ["liste(1, 2).öğe(5)", "Listede 5. öğe yok, listede 2 öğe var."],
             ["yazdır 10 / x  (x = 0)", "Sıfıra bölünemez."],
+            ["liste(3, \"a\").sırala()", "Liste sıralanamıyor: sayı ile yazı karşılaştırılamaz."],
+            ["oyunda: ad = girdi(\"Adın?\")", "Oyunda girdi() çalışmaz; oyun klavyeyi tuş tuş okur."],
         ], [1.6, 3.8]),
+        ("paragraf", "Pencerede `girdi()` yazarsan yerine yazı kutusu kullanmanı söyler. `kullan \"hesap.tyd\"` "
+                     "ile aldığın kitaplıktaki yanlışları ve kitaplıkta olmayan adları da hemen gösterir."),
         ("kutu", "ipucu", "Klavyende Türkçe harf yoksa `eger`, `yazdir` yazabilirsin; TYD anlar ve yalnızca "
                           "\"eger yerine eğer yazılır; ikisi de çalışır\" diye küçük bir bilgi verir."),
         ("kodi", "Hata yapmak öğrenmenin parçası. TYD kızmaz, ben de kızmam. Söylediğini oku, düzelt, devam!"),
@@ -372,7 +379,8 @@ SAYFALAR = [
         ("resim", "tyd_ogrenme.png", "Öğrenme paneli: ilk görev bitti, sıradaki görev bekliyor", 205),
         ("paragraf", "Sol şeritteki **kep** düğmesine (ya da **Öğren → Öğrenme Kipi**) bas: **Öğrenme** "
                      "paneli açılır. İçinde küçük görevler var: önce merhaba demek, sonra kararlar, döngüler, "
-                     "listeler, kendi komutların, pencereler ve ilk oyunun; en sonda da Python'a ilk adımların. "
+                     "listeler, kendi komutların, pencereler, **Oyunlar** birimi (topu yakala, kedi ile fare, rekor!); en "
+                     "sonda da Python'a ilk adımların. "
                      "Her görev bu bölümdeki bir sayfaya bağlıdır."),
         ("maddeler", [
             "**Başla** ya da bir göreve bas: görevin dosyası editörde açılır, panel ne yapacağını anlatır.",
@@ -517,7 +525,8 @@ SAYFALAR = [
             "devam eder.",
             "`yazdır` ile yazılanlar önizlemenin altında görünür.",
             "Yapay zekâ ya da hazır kitaplık kullanan programlar (dosya silebilir, internete çıkabilir) "
-            "yazarken kendiliğinden çalışmaz: önizlemedeki **Önizlemede çalıştır** düğmesine basarsın.",
+            "yazarken kendiliğinden çalışmaz: **Önizlemede çalıştır** düğmesine basarsın. `matematik` "
+            "ise hemen çalışır.",
             "Araç çubuğundaki **Önizleme** düğmesi (ya da **Görünüm → TYD Canlı Önizleme**) önizlemeyi açar "
             "ya da kapatır; kenarından çekip genişletebilirsin.",
         ]),
@@ -556,6 +565,36 @@ SAYFALAR = [
                      "süreceğini söyler. `saydamlık 0.5` öğeyi soluklaştırır, `ölçek 1.3` büyütür."),
         ("kutu", "gorev", "Üçüncü bir Kart ekle: başlığı \"Puanım\" olsun, rengi yeşil olsun."),
     ]),
+    # ------------------------------------------------------------------ 16b
+    ("Pencerede zamanlayıcı", "Saat gibi tık tık: her saniye bir şey olsun", [
+        ("kod", "geri_sayim.tyd", [
+            "kalan = 10",
+            "çalışıyor = yanlış",
+            "pencere \"Geri Sayım\" ile genişlik 320, yükseklik 260:",
+            "    yazı kalan ile boyut 48, kalın",
+            "    düğme \"Başlat\":",
+            "        tıklanınca:",
+            "            kalan = 10",
+            "            çalışıyor = doğru",
+            "    eğer çalışıyor:",
+            "        her 1 saniyede:",
+            "            kalan = kalan - 1",
+            "            eğer kalan = 0:",
+            "                çalışıyor = yanlış",
+            "    3 saniye sonra:",
+            "        yazdır \"Hazır mısın?\"",
+        ]),
+        ("paragraf", "Pencerenin içine `her 1 saniyede:` yazarsan altındaki satırlar her saniye kendiliğinden "
+                     "çalışır, tıpkı saatin tik takları gibi. Süre kesirli de olabilir: `her 0.5 saniyede:` "
+                     "(en az 0.05). `3 saniye sonra:` ise altındakileri yalnızca **bir kez**, pencere açıldıktan "
+                     "3 saniye sonra çalıştırır."),
+        ("paragraf", "Zamanlayıcıyı durdurmak istersen onu bir `eğer` bloğunun içine koy. Yukarıda **Başlat**'a "
+                     "basınca `çalışıyor` doğru olur ve sayı her saniye bir azalır; 0 olunca `çalışıyor` yanlış "
+                     "olur ve zamanlayıcı durur. Ekran da her seferinde kendiliğinden güncellenir."),
+        ("kutu", "ipucu", "Zamanlayıcı canlı önizlemede de çalışır: Başlat'a bas ve sayının azalışını izle!"),
+        ("kutu", "gorev", "Bir saat yap: `kullan tarih` yaz, `saat = tarih.şimdi().saat_yazısı()` ile başla, "
+                          "pencerede `yazı saat` göster ve `her 1 saniyede:` içinde saati yenile."),
+    ]),
     # ------------------------------------------------------------------ 17
     ("Hazır kitaplıklar", "Dosya, tarih, internet ve veritabanı", [
         ("kod", "anilar.tyd", [
@@ -578,19 +617,50 @@ SAYFALAR = [
                      "kurman gerekmez:"),
         ("maddeler", [
             "**dosya**: `oku`, `yaz`, `ekle` (sona satır ekler), `satırlar`, `var_mı`, `sil`, "
-            "`içindekiler`, `klasör_yap`; `kaydet` ve `yükle` bir listeyi olduğu gibi saklayıp geri getirir.",
+            "`içindekiler`, `klasör_yap`; `kaydet` ve `yükle` bir listeyi, sözlüğü ya da kendi türünden bir "
+            "nesneyi olduğu gibi saklayıp geri getirir (nesne, alanları noktayla okunan bir kayıt olur).",
             "**tarih**: `bugün()`, `şimdi()`, `oluştur(yıl, ay, gün)`, `oku(\"03.12.2026\")`, `bekle(saniye)`. "
             "Bir tarihin `yıl`, `ay`, `gün`, `gün_adı`'na bakabilir; `ekle(gün: 7)` ve `gün_farkı(...)` "
             "ile gün sayabilirsin.",
-            "**internet**: `al(adres)` sayfanın yazısını, `veri_al(adres)` hazır veriyi getirir "
-            "(`hava.sıcaklık` gibi noktayla okunur); `indir` ve `gönder` de var.",
+            "**internet**: `al(adres)` sayfanın yazısını, `veri_al(adres)` hazır veriyi getirir; gelen "
+            "veri bir kayıttır, noktayla okunur: `hava.sıcaklık`. `indir` ve `gönder` de var.",
             "**veritabanı**: `aç(\"oyun.db\")` ile açılır. SQL bilmeden `kaydet(\"rekor\", 120)` ve "
             "`al(\"rekor\", 0)`; SQL bilenler için `çalıştır` ve `sorgula`.",
         ]),
-        ("kutu", "gorev", "Bir oyun puanını veritabanına kaydet; program her açılışta rekoru yazsın, "
-                          "yeni puan daha büyükse rekoru güncellesin."),
-        ("kutu", "bilgi", "**Büyükler için:** `dosya`, `tarih` ve `veritabanı` pencereli programlarda ve EXE'de "
-                          "Python olmadan da çalışır; `internet` ve yapay zekâ Python'la çalışır."),
+        ("kutu", "gorev", "Bir puanı `dosya.kaydet(\"rekor\", puan)` ile sakla; program her açılışta "
+                          "rekoru `dosya.yükle` ile okuyup yazsın, yeni puan daha büyükse rekoru güncellesin."),
+        ("kutu", "bilgi", "**Büyükler için:** `dosya`, `tarih`, `veritabanı` ve `internet` pencereli "
+                          "programlarda ve EXE'de Python olmadan da çalışır; `internet` web sayfasında da "
+                          "(site izin veriyorsa). Yapay zekâ Python'la çalışır."),
+    ]),
+    # ------------------------------------------------------------------ 17b
+    ("Matematik kitaplığı", "Karekök, açı, uzaklık: hesap ustası ol", [
+        ("kod", "matematik.tyd", [
+            "kullan matematik",
+            "yazdır matematik.karekök(16), matematik.üs(2, 10)",
+            "yazdır yuvarla(matematik.pi, 2), matematik.sin(30), matematik.cos(0)",
+            "yazdır matematik.aşağı_yuvarla(3.7), matematik.yukarı_yuvarla(3.2)",
+            "yazdır matematik.uzaklık(0, 0, 3, 4)",
+            "yazdır matematik.açı(0, 0, 10, 0), matematik.açı(0, 0, 0, 10)",
+        ]),
+        ("terminal", ["4 1024", "3.14 0.5 1", "3 4", "5", "0 90"]),
+        ("tablo", ["Komut", "Ne yapar?"], [
+            ["karekök(x), üs(x, n)", "Karekök; x'in n'inci kuvveti"],
+            ["pi", "Pi sayısı (3.14159...): çağrılmaz, değerdir"],
+            ["sin(a), cos(a), tan(a)", "Açı DERECE ile: sin(90) → 1"],
+            ["aşağı_yuvarla(x), yukarı_yuvarla(x)", "3.7 → 3; 3.2 → 4"],
+            ["rastgele_ondalık()", "0 ile 1 arasında rastgele bir sayı"],
+            ["uzaklık(x1, y1, x2, y2)", "İki nokta arasındaki uzaklık"],
+            ["açı(x1, y1, x2, y2)", "Birinciden ikinciye bakışın açısı"],
+        ], [2.3, 3.1]),
+        ("paragraf", "Açılar ekranın yönüyle ölçülür: **sağ 0**, **aşağı 90** derecedir, çünkü ekranda y "
+                     "aşağı doğru büyür. Oyunda bir nesneyi ötekine doğru yürütmek için açıyı bul, sonra "
+                     "`x`'e `cos`, `y`'ye `sin` ekle. `uzaklık` da \"Kedi fareye yetişti mi?\" sorusunu "
+                     "cevaplar."),
+        ("kutu", "bilgi", "`matematik` her yerde çalışır: penceresiz programda, pencerede, canlı önizlemede, "
+                          "EXE'de, web sayfasında ve oyunda."),
+        ("kutu", "gorev", "`komut hipotenüs(a, b):` yaz; `matematik.karekök(a * a + b * b)` versin. "
+                          "`yazdır hipotenüs(3, 4)` 5 yazmalı."),
     ]),
     # ------------------------------------------------------------------ 18
     ("Yapay zekâ", "Öğrenen ve konuşan programlar", [
@@ -648,6 +718,42 @@ SAYFALAR = [
         ("kutu", "bilgi", "Oyunlar Godot oyun motorunda çalışır. Bir kez kurman yeter: TürKod Kabuğu'na "
                           "`godot kur` yaz. Oyunu EXE'ye dönüştürmek için `godot şablon` da kurulabilir; "
                           "`oyun.ekran(..., simge: \"kedi.png\")` yazarsan oyunun da EXE'nin de simgesi olur."),
+    ]),
+    # ------------------------------------------------------------------ 18b
+    ("Oyunda rekor", "Oyun kapansa da rekorun unutulmasın", [
+        ("kod", "rekor.tyd", [
+            "kullan oyun",
+            "kullan dosya",
+            "oyun.ekran(\"Topu Yakala\", genişlik: 600, yükseklik: 400)",
+            "puan = 0",
+            "rekor = 0",
+            "eğer dosya.var_mı(\"rekor\"):",
+            "    rekor = dosya.yükle(\"rekor\")",
+            "tablo = oyun.yazı(\"Rekor: {rekor}\", 10, 10, boyut: 24)",
+            "top = oyun.daire(300, 0, yarıçap: 15, renk: \"sarı\")",
+            "komut oyun_bitti():",
+            "    eğer puan > rekor:",
+            "        dosya.kaydet(\"rekor\", puan)",
+            "        tablo.metin = \"Yeni rekor: {puan}!\"",
+            "komut her_kare(süre):",
+            "    top.y = top.y + 200 * süre",
+            "    eğer top.y > 400:",
+            "        top.git(rastgele(20, 580), 0)",
+            "        oyun_bitti()",
+        ]),
+        ("paragraf", "Oyun kapanınca değerler unutulur. Ama `kullan dosya` ile rekoru bir dosyaya yazarsan "
+                     "oyunu yarın açtığında bile rekor seni bekler! Oyun başlarken `dosya.var_mı` ile bakarız: "
+                     "rekor dosyası varsa `dosya.yükle` ile okuruz. Top kaçınca `oyun_bitti` çalışır; puan "
+                     "rekordan büyükse `dosya.kaydet` yeni rekoru yazar. Sepeti ve puan saymayı Topu Yakala'dan "
+                     "ekleyince oyun tamam!"),
+        ("maddeler", [
+            "Oyunda `dosya` (`kaydet`, `yükle`, `var_mı`, `sil`, `oku`, `yaz`, `ekle`, `satırlar`, "
+            "`içindekiler`), `tarih` ve `matematik` çalışır.",
+            "Oyunun dosyaları oyunun kendi kayıt klasöründe durur; adı tırnak içinde, klasörsüz yazılır.",
+            "`veritabanı`, `internet` ve `tarih.bekle` oyunda yoktur; TYD bunu yazarken söyler.",
+        ]),
+        ("kutu", "gorev", "Öğrenme panelindeki **Oyunlar** birimini bitir: son görevde bu rekoru kendin "
+                          "kaydedeceksin!"),
     ]),
     # ------------------------------------------------------------------ 19
     ("Kamera, harita ve sahneler", "Ekrana sığmayan büyük oyunlar", [
@@ -783,7 +889,7 @@ SAYFALAR = [
                           "oynatıcısında çalışır (Flutter). EXE'ye dönüştürmek için bilgisayarda Flutter SDK "
                           "kurulu olmalıdır; yoksa program oynatıcıyla birlikte paylaşılabilir bir klasöre "
                           "konur. Penceresiz programlar tek dosyalık bir uygulama olur. `kullan` ile gelen TYD "
-                          "dosyaları programın içine katılır. Yapay zekâ, internet, Python kapısı ya "
+                          "dosyaları programın içine katılır. Yapay zekâ, Python kapısı ya "
                           "da TürKod dosyası kullanan programlar Python'la paketlenir; pencereliyse yanına oynatıcı "
                           "konur. Web sayfasına yalnızca Python gerektirmeyen programlar dönüştürülür."),
         ("kodi", "TYD ile yaptığın ilk pencereyi bana da göster olur mu? Tebrikler, artık iki dil biliyorsun!"),

@@ -14,6 +14,7 @@ import 'yorumlayici.dart';
 
 Future<void> main() async {
   webKopruleriniKur();
+  webInternetiKur();          // kullan internet: tarayıcının fetch'i
   final ir = jsonDecode(webProgrami) as Map;
   final cikti = <String>[];
   final y = Yorumlayici(ir['program'] as List, cikti: cikti.add);

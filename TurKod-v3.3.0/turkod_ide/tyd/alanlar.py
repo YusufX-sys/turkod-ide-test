@@ -56,9 +56,32 @@ ALANLAR["internet"] = {"modul": _STD, "uyeler": {
     "indir": (2, 2, "yok", set()),
     "gönder": (2, 2, "yazı", set()),
 }}
+# Sonucu hemen gelmeyen (EXE'de Future, web'de ve npm paketinde Promise) hazır kitaplık
+# komutları: denetçi bunları eşzamansız köprü komutu gibi işaretler (eszamansiz.py), üreticiler
+# yalnızca bunları bekler. Python'da ve kullanmayan programlarda hiçbir şey değişmez.
+ESZAMANSIZ_UYELER = {"internet": {"al", "veri_al", "indir", "gönder"}}
 ALANLAR["veritabanı"] = {"modul": _STD, "uyeler": {
     "aç": (1, 1, "veritabanı", set()),
 }}
+# Matematik: saf hesap, her hedefte çalışır (Python, EXE, oynatıcı, web, npm paketi, oyun,
+# canlı önizleme). Açılar DERECE cinsindendir (oyundaki nesne.açı gibi). Yazı olarak
+# verilen üye ("pi": "sayı") bir değerdir, çağrılmaz. Karşılıkları: standart.py (Python),
+# yorumlayici.dart (TydMatematik), tyd_calisma.js (Matematik), tyd_oyun.gd (Matematik).
+ALANLAR["matematik"] = {"modul": _STD, "uyeler": {
+    "karekök": (1, 1, "sayı", set()),
+    "üs": (2, 2, "sayı", set()),
+    "pi": "sayı",
+    "sin": (1, 1, "sayı", set()),
+    "cos": (1, 1, "sayı", set()),
+    "tan": (1, 1, "sayı", set()),
+    "aşağı_yuvarla": (1, 1, "sayı", set()),
+    "yukarı_yuvarla": (1, 1, "sayı", set()),
+    "rastgele_ondalık": (0, 0, "sayı", set()),
+    "uzaklık": (4, 4, "sayı", set()),
+    "açı": (4, 4, "sayı", set()),
+}}
+# Python'suz, her hedefte (oyunda da) çalışan hazır kitaplıklar.
+HER_YERDE_ALANLARI = ("matematik",)
 
 _NESNE = (2, 2, "nesne")
 _FIZIK = {"fizik", "kütle", "sekme", "sürtünme"}
@@ -110,6 +133,9 @@ ALANLAR["oyun3b"] = {
     },
 }
 OYUN_ALANLARI = ("oyun", "oyun3b")
+# Oyunda da çalışan hazır kitaplıklar (kitaplik/oyun/tyd_hazir.gd): dosyalar oyunun kendi kayıt
+# klasöründe (user://) durur; tarih.bekle ve dosya.klasör_yap oyunda yoktur (TYD0523, TYD0524).
+OYUN_HAZIR_ALANLARI = ("dosya", "tarih")
 
 # Olay komutları (oyun): adıyla tanınır, oyun kendisi çağırır.
 OYUN_OLAYLARI = {"her_kare": 1, "tuşa_basılınca": 1, "çarpışınca": 2}

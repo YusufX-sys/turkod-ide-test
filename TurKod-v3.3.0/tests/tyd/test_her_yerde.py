@@ -147,14 +147,19 @@ class Birlestirme(Ortak):
         self.assertIn('tyd "yedek.tyd"', str(h.exception))
 
     def test_kitaplikta_olmayan_ad(self):
-        agac, bilgi = self.cozumle('kullan "hesap.tyd"\nyazdır hesap.yok_böyle(1)\n')
+        # Denetçi artık yazarken söyler (TYD0213); birleştirici yine de korur.
+        agac, bilgi, t = _cozumle_denetle('kullan "hesap.tyd"\nyazdır hesap.yok_böyle(1)\n',
+                                          self.dizin)
+        self.assertEqual([x.kod for x in t if x.onem == "hata"], ["TYD0213"])
         with self.assertRaises(BirlestirmeHatasi):
             birlestir(agac, bilgi, "ara")
 
     def test_cember(self):
         self.yaz("a.tyd", 'kullan "b.tyd"\nkomut f():\n    ver 1\n')
         self.yaz("b.tyd", 'kullan "a.tyd"\nkomut g():\n    ver 2\n')
-        agac, bilgi = self.cozumle('kullan "a.tyd"\nyazdır a.f()\n')
+        # Denetçi artık yazarken söyler (TYD0206); birleştirici yine de korur.
+        agac, bilgi, t = _cozumle_denetle('kullan "a.tyd"\nyazdır a.f()\n', self.dizin)
+        self.assertEqual([x.kod for x in t if x.onem == "hata"], ["TYD0206"])
         with self.assertRaises(BirlestirmeHatasi) as h:
             birlestir(agac, bilgi, "ara")
         self.assertIn("çember", str(h.exception))
@@ -357,7 +362,8 @@ class HazirKitapliklar(Ortak):
         self.assertTrue(python_gerekir(agac, bilgi, "ara"))        # önizleme kendiliğinden çalıştırmaz
         self.assertTrue(python_gerekir(agac, bilgi, "web"))
         agac, bilgi = self.cozumle("kullan internet\nyazdır 1\n")
-        self.assertTrue(python_gerekir(agac, bilgi, "exe"))         # internet Python'da kalır
+        self.assertFalse(python_gerekir(agac, bilgi, "exe"))        # internet de Dart'ta (dart:io)
+        self.assertTrue(python_gerekir(agac, bilgi, "ara"))         # önizlemede Python'la
 
     @unittest.skipUnless(sdk_bul("dart"), "Dart SDK yok")
     def test_exe(self):

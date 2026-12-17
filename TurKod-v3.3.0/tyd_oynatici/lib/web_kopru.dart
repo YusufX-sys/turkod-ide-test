@@ -6,10 +6,56 @@
 // yabancı girdiler, türkçe girdiler, tür]}, turler = {TürAdı: uyeler}. Yabancı ad "a.b"
 // yolu olabilir; ".new" ile biten ad yeni nesne kurar (new Sınıf(...)). bekleyen = ["ad",
 // "Tür.ad"]: eşzamansız komutlar (Promise); sonuçları Future olur, yorumlayıcı bekler.
+//
+// kullan internet de burada tarayıcıya bağlanır (webInternetiKur): istekleri fetch gönderir;
+// anlamı ve iletileri yorumlayici.dart TydInternet'te (masaüstüyle aynı kod).
+import 'dart:async';
+import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'yorumlayici.dart';
+
+/// web_giris.dart main() başında çağırır: kullan internet tarayıcının fetch'iyle çalışır.
+/// Web sayfası dosya yazamaz: internet.indir Türkçe bir iletiyle durur.
+void webInternetiKur() {
+  tydAlanlar['internet'] = () => TydInternet();
+  tydInternetIstegi = _fetchIstegi;
+}
+
+Future<TydInternetYaniti> _fetchIstegi(String adres, List<int>? veri, Duration sure) async {
+  final secenekler = JSObject();
+  if (veri != null) {
+    final basliklar = JSObject();
+    basliklar['Content-Type'] = 'application/json; charset=utf-8'.toJS;
+    secenekler['method'] = 'POST'.toJS;
+    secenekler['headers'] = basliklar;
+    secenekler['body'] = utf8.decode(veri).toJS;
+  }
+  try {
+    final yanit = await globalContext
+        .callMethod<JSPromise<JSObject>>('fetch'.toJS, adres.toJS, secenekler)
+        .toDart
+        .timeout(sure);
+    final durum = (yanit['status'] as JSNumber).toDartInt;
+    final tur = (yanit['headers'] as JSObject)
+        .callMethod<JSString?>('get'.toJS, 'content-type'.toJS)
+        ?.toDart;
+    final tampon = await yanit.callMethod<JSPromise<JSArrayBuffer>>('arrayBuffer'.toJS).toDart
+        .timeout(sure);
+    return TydInternetYaniti(durum, tampon.toDart.asUint8List(), tur);
+  } on TimeoutException {
+    throw TydInternetSorunu('zaman');
+  } catch (_) {
+    // fetch yalnızca "olmadı" der. Tarayıcı çevrimdışıysa bağlantı yoktur; değilse çoğunlukla
+    // site tarayıcıdan okunmaya izin vermiyordur (CORS) ya da adres yanlıştır.
+    final navigator = globalContext['navigator'];
+    final cevrimici = navigator == null ? null : (navigator as JSObject)['onLine'];
+    final cevrimdisi = cevrimici != null && cevrimici.typeofEquals('boolean') &&
+        !(cevrimici as JSBoolean).toDart;
+    throw TydInternetSorunu(cevrimdisi ? 'bağlantı' : 'tarayıcı');
+  }
+}
 
 /// web_giris.dart main() başında çağırır.
 void webKopruleriniKur() {

@@ -61,6 +61,7 @@ export function yaziya(x) {
   if (x instanceof TydKayit) {
     return x.tur.ad + "(" + x.tur.alanlar.map(([a]) => `${a}: ${icYazi(x.d.get(a))}`).join(", ") + ")";
   }
+  if (x instanceof Kayit) return x.toString();
   if (x instanceof Yerlesik) return `komut ${x.ad}`;
   if (typeof x === "function") return "komut";
   return String(x);
@@ -86,6 +87,13 @@ export function esit(a, b) {
   }
   if (a instanceof TydKayit && b instanceof TydKayit) {
     return a.tur === b.tur && a.tur.alanlar.every(([k]) => esit(a.d.get(k), b.d.get(k)));
+  }
+  if (a instanceof Kayit && b instanceof Kayit) {
+    if (a.a.size !== b.a.size) return false;
+    for (const [k, v] of a.a) {
+      if (!b.a.has(k) || !esit(v, b.a.get(k))) return false;
+    }
+    return true;
   }
   return a === b;
 }
@@ -186,7 +194,12 @@ export function hataMetni(h) {
   if (h instanceof RangeError && /call stack/i.test(h.message)) {
     return "Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.";
   }
-  if (h instanceof Error) return h.message || h.name;
+  if (h instanceof TydHata) return h.message;
+  if (h instanceof Error) {
+    // JavaScript'in kendi (İngilizce) iletisi: Python ve Dart'taki gibi genel Türkçe ileti.
+    const m = h.message || h.name;
+    return /[çğıöşüÇĞİÖŞÜ]/.test(m) || /[.!?]\s*$/.test(m) ? m : `Beklenmedik bir sorun: ${m}`;
+  }
   return yaziya(h);
 }
 
@@ -197,6 +210,7 @@ export function turAdi(x) {
   if (Array.isArray(x)) return "liste";
   if (x instanceof Map) return "sözlük";
   if (x instanceof TydKayit) return x.tur.ad;
+  if (x instanceof Kayit) return "kayıt";
   if (x === null || x === undefined) return "yok";
   return "komut";
 }
@@ -383,6 +397,13 @@ function siraKarsilastir(p, q) {
     ? karsilastir(p, q) : karsilastir(yaziya(p), yaziya(q));
 }
 
+/** sırala: sayılar ve yazılar karışıksa sıralanamaz (Python, Dart ve Godot'ta da aynı ileti). */
+function siraDenetle(degerler) {
+  const sayi = degerler.some((d) => typeof d === "number");
+  const yazi = degerler.some((d) => typeof d === "string");
+  if (sayi && yazi) throw new TydHata("Liste sıralanamıyor: sayı ile yazı karşılaştırılamaz.");
+}
+
 export function cagir(hedef, arg) {
   if (hedef instanceof Yerlesik) {
     girdiSayisi(hedef.ad, hedef.enAz, hedef.enCok, arg.length);
@@ -462,6 +483,10 @@ function kopruUye(nesne, ad) {
 
 /** nesne.ad = deger (köprü özelliği). */
 export function ata(nesne, ad, deger) {
+  if (nesne instanceof Kayit) {
+    nesne.a.set(ad, deger);
+    return;
+  }
   if (nesne instanceof TydKayit) {
     if (!nesne.d.has(ad)) throw new TydHata(`${nesne.tur.ad} türünde "${ad}" diye bir alan yok.`);
     nesne.d.set(ad, deger);
@@ -476,6 +501,7 @@ export function ata(nesne, ad, deger) {
 
 export function uye(nesne, ad) {
   if (nesne instanceof KopruNesne) return kopruUye(nesne, ad);
+  if (nesne instanceof Matematik || nesne instanceof Kayit || nesne instanceof Internet) return nesne.uye(ad);
   if (nesne instanceof TydKayit) {
     if (nesne.d.has(ad)) return nesne.d.get(ad);
     const k = nesne.tur.komutlar[ad];
@@ -528,9 +554,11 @@ export function uye(nesne, ad) {
         return y(ad, 0, 0, (a) => {
           const gore = a.adli && a.adli["göre"];
           if (gore === undefined) {
+            siraDenetle(nesne);
             nesne.sort(siraKarsilastir);
           } else {
             const ciftler = nesne.map((x, i) => [birle(gore, x), i, x]);
+            siraDenetle(ciftler.map((c) => c[0]));
             ciftler.sort((p, q) => siraKarsilastir(p[0], q[0]) || p[1] - q[1]);
             ciftler.forEach((c, i) => { nesne[i] = c[2]; });
           }
@@ -573,6 +601,15 @@ export function uye(nesne, ad) {
             throw new TydHata(`Listede ${yaziya(s)}. öğe yok, listede ${nesne.length} öğe var.`);
           }
           return nesne[s - 1];
+        });
+      case "koy":
+        return y(ad, 2, 2, (a) => {
+          const s = a[0];
+          if (!Number.isInteger(s) || s < 1 || s > nesne.length) {
+            throw new TydHata(`Listede ${yaziya(s)}. öğe yok, listede ${nesne.length} öğe var.`);
+          }
+          nesne[s - 1] = a[1];
+          return null;
         });
     }
     throw new TydHata(`liste türünde "${ad}" diye bir şey yok.`);
@@ -640,6 +677,280 @@ function uc(a, daha) {
     if (daha(karsilastir(x, en))) en = x;
   }
   return en;
+}
+
+// ------------------------------------------------------------------ matematik
+// kullan matematik. Açılar DERECE cinsindendir. Python (kitaplik/standart.py), Dart
+// (yorumlayici.dart TydMatematik) ve oyun (tyd_oyun.gd) karşılıklarıyla aynıdır: tam değerler
+// tam sayı olur; açı hesapları 12 basamağa yuvarlanır (sin(30) = 0.5, cos(90) = 0).
+function mSade(x) {
+  if (!Number.isFinite(x)) throw new TydHata("Sonuç çok büyük; hesaplanamıyor.");
+  return x === 0 ? 0 : x;                         // -0 → 0
+}
+
+function mYuv12(x) {
+  const k = Math.floor(Math.abs(x) * 1e12 + 0.5) / 1e12;
+  return x < 0 ? -k : k;
+}
+
+const mRadyan = (a) => a * Math.PI / 180;
+
+export class Matematik {
+  toString() { return "matematik kitaplığı"; }
+
+  uye(ad) {
+    const k = (n, f) => y(ad, n, n, (a) => f(a.map((e) => sayi(e, ad))));
+    switch (ad) {
+      case "pi":
+        return Math.PI;
+      case "karekök":
+        return k(1, ([x]) => {
+          if (x < 0) throw new TydHata("Eksi bir sayının karekökü alınamaz.");
+          return mSade(Math.sqrt(x));
+        });
+      case "üs":
+        return k(2, ([x, u]) => {
+          if (x === 0 && u < 0) throw new TydHata("Sıfıra bölünemez.");
+          if (x < 0 && u !== Math.floor(u)) throw new TydHata("Eksi bir sayının kesirli üssü alınamaz.");
+          return mSade(Math.pow(x, u));
+        });
+      case "sin":
+        return k(1, ([a]) => mSade(mYuv12(Math.sin(mRadyan(a)))));
+      case "cos":
+        return k(1, ([a]) => mSade(mYuv12(Math.cos(mRadyan(a)))));
+      case "tan":
+        return k(1, ([a]) => {
+          const r = mRadyan(a);
+          if (mYuv12(Math.cos(r)) === 0) throw new TydHata(`${yaziya(a)} derecenin tanjantı yok (tanımsız).`);
+          return mSade(mYuv12(Math.tan(r)));
+        });
+      case "aşağı_yuvarla":
+        return k(1, ([x]) => mSade(Math.floor(x)));
+      case "yukarı_yuvarla":
+        return k(1, ([x]) => mSade(Math.ceil(x)));
+      case "rastgele_ondalık":
+        return k(0, () => Math.random());
+      case "uzaklık":
+        return k(4, ([x1, y1, x2, y2]) => {
+          const dx = x2 - x1, dy = y2 - y1;
+          return mSade(Math.sqrt(dx * dx + dy * dy));
+        });
+      case "açı":
+        return k(4, ([x1, y1, x2, y2]) => {
+          if (x1 === x2 && y1 === y2) throw new TydHata("İki nokta aynı yerde; aradaki açı bulunamaz.");
+          return mSade(mYuv12(Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI));
+        });
+    }
+    throw new TydHata(`matematik kitaplığında "${ad}" diye bir şey yok.`);
+  }
+}
+
+// ------------------------------------------------------------------ kayıt ve internet
+// kullan internet: al, veri_al, indir, gönder (Node.js 18+ ve tarayıcıda fetch). Anlamı ve
+// iletileri Python (kitaplik/standart.py _Internet) ve Dart (yorumlayici.dart TydInternet)
+// karşılıklarıyla aynıdır. Komutlar Promise döndürür; üretilen kod bunları bekler (await).
+// İnternetten gelen JSON nesnesi kayıttır (hava.sıcaklık); {"(sözlük)": ...} işaretli olan sözlük.
+
+/** JSON nesnesi: alanlarına noktayla ulaşılır (kişi.ad). Alanlar sıralı bir Map'te. */
+export class Kayit {
+  constructor(alanlar) {
+    this.a = new Map(alanlar);
+  }
+
+  uye(ad) {
+    if (ad === "öğe") {
+      return y(ad, 1, 1, (g) => {
+        const k = g[0];
+        if (typeof k === "number" && Number.isInteger(k)) {
+          const degerler = [...this.a.values()];
+          if (k < 1 || k > degerler.length) {
+            throw new TydHata(`Kayıtta ${k}. değer yok, ${degerler.length} değer var.`);
+          }
+          return degerler[k - 1];
+        }
+        return this.alan(yaziya(k));
+      });
+    }
+    if (ad === "anahtarlar") return y(ad, 0, 0, () => [...this.a.keys()]);
+    return this.alan(ad);
+  }
+
+  alan(ad) {
+    if (this.a.has(ad)) return this.a.get(ad);
+    throw new TydHata(`Bu kayıtta "${ad}" yok; olanlar: ${this.a.size ? [...this.a.keys()].join(", ") : "(boş)"}.`);
+  }
+
+  toString() {
+    return "kayıt(" + [...this.a].map(([k, v]) => `${k}: ${icYazi(v)}`).join(", ") + ")";
+  }
+
+  toJSON() {
+    return Object.fromEntries(this.a);
+  }
+}
+
+const SOZLUK_ISARETI = "(sözlük)";
+const isaretAnahtari = (k) => typeof k === "string" || typeof k === "number";
+
+/** JSON → TYD değeri: diziler liste, işaretli nesneler sözlük, öteki nesneler kayıt olur. */
+export function tydDen(x) {
+  if (Array.isArray(x)) return x.map(tydDen);
+  if (x !== null && typeof x === "object") {
+    const anahtarlar = Object.keys(x);
+    if (anahtarlar.length === 1 && anahtarlar[0] === SOZLUK_ISARETI) {
+      const ic = x[SOZLUK_ISARETI];
+      if (Array.isArray(ic) && ic.every((c) => Array.isArray(c) && c.length === 2 && isaretAnahtari(c[0]))) {
+        return new Map(ic.map(([k, v]) => [k, tydDen(v)]));
+      }
+      if (ic !== null && typeof ic === "object" && !Array.isArray(ic)) {
+        return new Map(Object.entries(ic).map(([k, v]) => [k, tydDen(v)]));
+      }
+    }
+    return new Kayit(Object.entries(x).map(([k, v]) => [k, tydDen(v)]));
+  }
+  return x;
+}
+
+/** TYD değeri → JSON (nesneler sıralı Map). isaretli değilse (internet) sözlük düz nesne olur. */
+function jsonE(x, isaretli = true) {
+  if (x instanceof Kayit) return new Map([...x.a].map(([k, v]) => [k, jsonE(v, isaretli)]));
+  if (x instanceof Map) {
+    if (!isaretli) {
+      return new Map([...x].map(([k, v]) => [typeof k === "string" ? k : yaziya(k), jsonE(v, false)]));
+    }
+    if ([...x.keys()].every((k) => typeof k === "string")) {
+      return new Map([[SOZLUK_ISARETI, new Map([...x].map(([k, v]) => [k, jsonE(v)]))]]);
+    }
+    return new Map([[SOZLUK_ISARETI, [...x].map(([k, v]) => [k, jsonE(v)])]]);
+  }
+  if (x instanceof TydKayit) return new Map(x.tur.alanlar.map(([a]) => [a, jsonE(x.d.get(a), isaretli)]));
+  if (Array.isArray(x)) return x.map((e) => jsonE(e, isaretli));
+  if (x === null || x === undefined) return null;
+  if (typeof x === "string" || typeof x === "number" || typeof x === "boolean") return x;
+  return yaziya(x);
+}
+
+/** JSON yazısı Python'un json.dumps'ı gibi (", " ve ": " ayraçlarıyla): her hedef aynı yazıyı gönderir. */
+function jsonMetni(x) {
+  if (x instanceof Map) return "{" + [...x].map(([k, v]) => `${JSON.stringify(k)}: ${jsonMetni(v)}`).join(", ") + "}";
+  if (Array.isArray(x)) return "[" + x.map(jsonMetni).join(", ") + "]";
+  return JSON.stringify(x);
+}
+
+const NEDENLER = {
+  401: "giriş gerekiyor", 403: "bu sayfaya izin yok", 404: "sayfa bulunamadı",
+  429: "çok sık istek yapıldı, biraz bekle", 500: "sitede bir sorun var", 503: "site şu an meşgul",
+};
+
+const tarayicida = () => typeof window !== "undefined" && typeof document !== "undefined";
+
+/** İstek (veri verilirse POST, JSON). Döndürür: { durum, govde (Uint8Array), tur (Content-Type) }. */
+async function internetIstek(adres, veri, sure = 20) {
+  const a = yaziya(adres).trim();
+  const k = a.toLowerCase();
+  if (!k.startsWith("http://") && !k.startsWith("https://")) {
+    throw new TydHata(`"${a}" bir internet adresine benzemiyor; https:// ile başlamalı.`);
+  }
+  if (typeof fetch !== "function") {
+    throw new TydHata("internet için Node.js 18 ya da daha yeni bir sürüm gerekiyor.");
+  }
+  const secenek = { headers: {}, signal: AbortSignal.timeout(sure * 1000) };
+  if (!tarayicida()) secenek.headers["User-Agent"] = "TurKod-TYD/1.0";
+  if (veri !== undefined) {
+    secenek.method = "POST";
+    secenek.headers["Content-Type"] = "application/json; charset=utf-8";
+    secenek.body = veri;
+  }
+  let sonuc;
+  try {
+    const yanit = await fetch(a, secenek);
+    sonuc = { durum: yanit.status, tur: yanit.headers.get("content-type"),
+      govde: new Uint8Array(await yanit.arrayBuffer()) };
+  } catch (h) {
+    throw new TydHata(internetSorunu(a, h));
+  }
+  if (sonuc.durum >= 400) {
+    throw new TydHata(`${a} açılamadı: ${NEDENLER[sonuc.durum] ?? "site hata verdi"} (${sonuc.durum}).`);
+  }
+  return sonuc;
+}
+
+function internetSorunu(a, h) {
+  const zaman = `${a} çok geç cevap verdi; internetini kontrol edip yeniden dene.`;
+  const baglanti = `${a} adresine bağlanamadım. İnternete bağlı mısın? Adres doğru mu?`;
+  if (h && (h.name === "TimeoutError" || h.name === "AbortError")) return zaman;
+  if (tarayicida()) {
+    // fetch yalnızca "olmadı" der. Tarayıcı çevrimdışıysa bağlantı yoktur; değilse çoğunlukla
+    // site tarayıcıdan okunmaya izin vermiyordur (CORS) ya da adres yanlıştır.
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return baglanti;
+    return `${a} okunamadı: Bu site tarayıcıdan okunmaya izin vermiyor (ya da adres yanlış). ` +
+      "Aynı program bilgisayarda çalışınca okuyabilir.";
+  }
+  const kod = h && h.cause ? h.cause.code || h.cause.name : "";
+  if (["UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT", "ETIMEDOUT",
+    "ConnectTimeoutError", "HeadersTimeoutError", "BodyTimeoutError"].includes(kod)) return zaman;
+  return baglanti;
+}
+
+/** Gövde yazıya: Content-Type'taki karakter kümesiyle (yoksa UTF-8); bozuk baytlar � olur. */
+function internetYazisi(y) {
+  const m = /charset\s*=\s*"?([^";\s]+)/i.exec(y.tur || "");
+  const k = (m ? m[1] : "utf-8").toLowerCase();
+  if (["iso-8859-1", "latin1", "latin-1", "l1"].includes(k)) {
+    let s = "";
+    for (const b of y.govde) s += String.fromCharCode(b);
+    return s;
+  }
+  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(y.govde);
+}
+
+export class Internet {
+  toString() { return "internet kitaplığı"; }
+
+  uye(ad) {
+    switch (ad) {
+      case "al":
+        return y(ad, 1, 1, async (a) => internetYazisi(await internetIstek(a[0])));
+      case "veri_al":
+        return y(ad, 1, 1, async (a) => {
+          const metin = internetYazisi(await internetIstek(a[0]));
+          let veri;
+          try {
+            veri = JSON.parse(metin);
+          } catch {
+            throw new TydHata(`${yaziya(a[0])} veri (JSON) vermedi; yazı için internet.al kullan.`);
+          }
+          return tydDen(veri);
+        });
+      case "indir":
+        return y(ad, 2, 2, async (a) => {
+          if (tarayicida()) {
+            throw new TydHata("Web sayfası bilgisayara dosya kaydedemez; internet.indir yerine " +
+              "internet.al ya da internet.veri_al kullan.");
+          }
+          const yanit = await internetIstek(a[0], undefined, 60);
+          const dosya = yaziya(a[1]);
+          const fs = await import("node:fs/promises");
+          try {
+            await fs.writeFile(dosya, yanit.govde);
+          } catch {
+            throw new TydHata(`"${dosya}" dosyasına yazılamadı. Klasörü var mı, adı doğru mu?`);
+          }
+          return null;
+        });
+      case "gönder":
+        return y(ad, 2, 2, async (a) =>
+          internetYazisi(await internetIstek(a[0], jsonMetni(jsonE(a[1], false)))));
+    }
+    throw new TydHata(`internet kitaplığında "${ad}" diye bir şey yok.`);
+  }
+}
+
+/** kullan <alan>: JavaScript'te matematik (saf hesap) ve internet (fetch) var. */
+export function alanAc(ad) {
+  if (ad === "matematik") return new Matematik();
+  if (ad === "internet") return new Internet();
+  throw new TydHata(`"${ad}" hazır kitaplığı burada çalışmıyor.`);
 }
 
 export const yerlesikler = {

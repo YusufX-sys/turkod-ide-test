@@ -239,6 +239,8 @@ config/windows_native_icon="res://simge.ico"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.043, 0.082, 0.188, 1)
 boot_splash/minimum_display_time=0
+config/use_custom_user_dir=true
+config/custom_user_dir_name="KAYIT_KLASORU"
 
 [display]
 window/size/viewport_width=GENISLIK
@@ -295,12 +297,13 @@ def oyun_projesi_yaz(agac, bilgi, proje, dizin):
     # Pencere baştan oyunun adı ve boyutuyla, küçültülmüş açılır; tyd_oyun.gd hazır
     # olunca (simge ve başlık yerindeyken) ortaya getirir.
     baslik, genislik, yukseklik = _oyun_ekrani(agac)
-    proje_dosyasi = (_PROJE.replace("BASLIK", baslik.replace("\\", "").replace('"', "'"))
+    proje_dosyasi = (_PROJE.replace("KAYIT_KLASORU", oyun_kayit_klasoru(baslik))
+                     .replace("BASLIK", baslik.replace("\\", "").replace('"', "'"))
                      .replace("GENISLIK", str(genislik)).replace("YUKSEKLIK", str(yukseklik)))
     for ad, icerik in (("project.godot", proje_dosyasi), ("main.tscn", _SAHNE), ("main.gd", main)):
         with open(os.path.join(proje, ad), "w", encoding="utf-8", newline="\n") as f:
             f.write(icerik)
-    for ad in ("tyd.gd", "tyd_oyun.gd", "tyd_oyun3b.gd"):
+    for ad in ("tyd.gd", "tyd_oyun.gd", "tyd_oyun3b.gd", "tyd_hazir.gd"):
         shutil.copyfile(os.path.join(_OYUN_KITAPLIGI, ad), os.path.join(proje, ad))
     # Pencere simgesi TürKod'un program simgesi: Windows'ta .ico (project.godot), diğer
     # sistemlerde PNG baytları (simge.dat; .png olsaydı Godot onu dokuya çevirirdi).
@@ -335,6 +338,18 @@ def _oyun_ekrani(agac):
                 elif ab.metin == "yükseklik":
                     yukseklik = int(a.deger)
     return baslik, genislik, yukseklik
+
+
+def oyun_kayit_klasoru(baslik):
+    """Oyunun kayıt klasörü (Godot'un user:// klasörü), sistemin veri klasörüne göre:
+    Windows'ta %APPDATA%, Linux'ta ~/.local/share (XDG_DATA_HOME), macOS'ta
+    ~/Library/Application Support altında TurKod/oyun_kayitlari/<oyunun adı>.
+
+    kullan dosya ile oyunda kaydedilen dosyalar (rekor, oyun kaydı ...) burada durur. Klasör
+    yalnızca oyunun adına (oyun.ekran("Ad", ...)) bağlıdır: TürKod'da oyun her çalıştırıldığında
+    ve oyunun EXE'sinde aynı klasör kullanılır; aynı adlı iki oyun kayıtlarını paylaşır."""
+    ad = "".join(c if (c.isalnum() or c in " -_.") else "_" for c in baslik).strip(" .")
+    return "TurKod/oyun_kayitlari/" + (ad[:60].strip(" .") or "TYD oyunu")
 
 
 def program_simgesi(ad="program-logo.ico"):
@@ -488,7 +503,7 @@ except BaseException as e:
     for c in traceback.extract_tb(e.__traceback__):
         if c.filename == program:
             satir = c.lineno
-    print(f"Hata ({satir}. satır): {e}", file=sys.stderr, flush=True)
+    print(f"Hata ({satir}. satır): {_tyd_hata_metni(e)}", file=sys.stderr, flush=True)
 """
 
 

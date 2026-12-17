@@ -1087,6 +1087,11 @@ class _Cevirmen:
                 return _I(f"{ayrac_m}.join(str({v}) for {v} in {n})")
             if ad == "ekle_başa":
                 return _I(f"{n}.insert(0, {a[0].m})")
+            if ad == "koy" and len(args) == 2:          # liste.koy(2, x) → l[1] = x
+                self.notla("sira")
+                if deyim:
+                    return [f"{n}[{self._sira(args[0])}] = {a[1].m}"]
+                return _I(f"{n}.__setitem__({self._sira(args[0])}, {a[1].m})")
         if tur == "yazı":
             if ad in ("büyük", "küçük"):
                 self.notla("buyuk")

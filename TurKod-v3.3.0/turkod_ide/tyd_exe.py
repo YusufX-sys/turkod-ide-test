@@ -395,7 +395,7 @@ def _python_programi(dosya, kod, agac, bilgi, ayar, yaz):
         kullanilan = {d.alan_adi for _a, d in bilgi.alanlar if d.python is None}
         if "yapay_zekâ" not in kullanilan:
             os.remove(os.path.join(gecici, "_tyd_yapay_zeka.py"))
-        if not kullanilan & {"dosya", "tarih", "internet", "veritabanı"}:
+        if not kullanilan & {"dosya", "tarih", "internet", "veritabanı", "matematik"}:
             os.remove(os.path.join(gecici, "_tyd_standart.py"))
         gizli, topla = [], []
         for _ad, d in bilgi.alanlar:

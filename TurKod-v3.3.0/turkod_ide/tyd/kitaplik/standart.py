@@ -96,25 +96,68 @@ class Kayit:
     __repr__ = __str__
 
 
+# kaydet sözlüğü bu işaretle saklar: {"(sözlük)": {"Ece": 90}} (anahtarlarda sayı varsa
+# [[anahtar, değer], ...]). yükle onu yine sözlük olarak verir; işaretsiz JSON nesneleri
+# (internetten gelen veri, veritabanı satırı, kendi türünden nesne) kayıt olur. Dart'taki
+# karşılığı (hazir_kitapliklar.dart) aynı içeriği yazar ve aynı değeri okur.
+_SOZLUK_ISARETI = "(sözlük)"
+
+
+def _sozluk_anahtari_mi(k):
+    return isinstance(k, (str, int, float)) and not isinstance(k, bool)
+
+
 def _tyd_den(x):
-    """JSON → TYD değeri: nesneler Kayit, diziler liste olur."""
+    """JSON → TYD değeri: diziler liste, işaretli nesneler sözlük, öteki nesneler Kayit olur."""
     if isinstance(x, dict):
+        if len(x) == 1 and _SOZLUK_ISARETI in x:
+            ic = x[_SOZLUK_ISARETI]
+            if isinstance(ic, dict):
+                return {k: _tyd_den(v) for k, v in ic.items()}
+            if isinstance(ic, list) and all(isinstance(c, list) and len(c) == 2
+                                            and _sozluk_anahtari_mi(c[0]) for c in ic):
+                return {c[0]: _tyd_den(c[1]) for c in ic}
         return Kayit({k: _tyd_den(v) for k, v in x.items()})
     if isinstance(x, list):
         return [_tyd_den(e) for e in x]
     return x
 
 
-def _json_e(x):
+def _kendi_turu_mu(x):
+    """TYD'de `tür Ad:` ile yazılmış türden bir nesne mi (çalışma kitaplığının _TydTur'u)?"""
+    return any(t.__name__ == "_TydTur" for t in type(x).__mro__[1:])
+
+
+def _json_e(x, isaretli=True):
+    """TYD değeri → JSON. isaretli (kaydet): sözlük işaretiyle saklanır; işaretsiz (internet,
+    SQL değeri): sözlük düz JSON nesnesi olur. Kendi türünden nesne alanlarıyla saklanır."""
     if isinstance(x, Kayit):
-        return {k: _json_e(v) for k, v in x._a.items()}
+        return {k: _json_e(v, isaretli) for k, v in x._a.items()}
+    if isinstance(x, dict):
+        if not isaretli:
+            return {(k if isinstance(k, str) else _yazi(k)): _json_e(v, False) for k, v in x.items()}
+        if all(isinstance(k, str) for k in x):
+            return {_SOZLUK_ISARETI: {k: _json_e(v) for k, v in x.items()}}
+        return {_SOZLUK_ISARETI: [[k, _json_e(v)] for k, v in x.items()]}
+    if _kendi_turu_mu(x):
+        return {a: _json_e(getattr(x, a), isaretli) for a, _v in type(x)._tyd_alanlar}
     if isinstance(x, (list, tuple)):
-        return [_json_e(e) for e in x]
+        return [_json_e(e, isaretli) for e in x]
     if isinstance(x, Zaman):
         return str(x)
     if x is None or isinstance(x, (str, int, float, bool)):
         return x
-    return str(x)
+    return _yazi(x)
+
+
+def _sql_degeri(d):
+    """SQL'e verilen değer: yazı, sayı ve yok olduğu gibi; tarih yazısıyla; liste, sözlük,
+    kayıt ... düz JSON yazısı olarak (Dart'taki gibi)."""
+    if d is None or isinstance(d, (str, int, float, bool)):
+        return d
+    if isinstance(d, Zaman):
+        return str(d)
+    return _json.dumps(_json_e(d, False), ensure_ascii=False, separators=(",", ":"))
 
 
 # ------------------------------------------------------------------ dosya
@@ -167,7 +210,8 @@ class _Dosya:
         return sorted(_os.listdir(klasör), key=str.lower)
 
     def kaydet(self, yol, değer):
-        """Listeyi, kaydı, sayıyı ... olduğu gibi saklar; yükle ile geri alınır."""
+        """Listeyi, sözlüğü, kaydı, sayıyı ... olduğu gibi saklar; yükle ile geri alınır
+        (kendi türünden nesne alanlarıyla saklanır, kayıt olarak geri gelir)."""
         with open(yol, "w", encoding="utf-8") as f:
             _json.dump(_json_e(değer), f, ensure_ascii=False, indent=2)
 
@@ -352,7 +396,7 @@ class _Internet:
 
     def gönder(self, adres, değer):
         """Değeri JSON olarak gönderir; sitenin cevabını yazı olarak verir."""
-        veri = _json.dumps(_json_e(değer), ensure_ascii=False).encode("utf-8")
+        veri = _json.dumps(_json_e(değer, False), ensure_ascii=False).encode("utf-8")
         return _oku(_istek(adres, veri=veri))
 
 
@@ -371,8 +415,7 @@ class Veritabani:
         if self._b is None:
             raise VeritabaniHatasi("Veritabanı kapatıldı; yeniden açmak için veritabanı.aç(...).")
         try:
-            return self._b.execute(_yazi(sql), [_json_e(d) if isinstance(d, (Kayit, Zaman)) else d
-                                                for d in degerler])
+            return self._b.execute(_yazi(sql), [_sql_degeri(d) for d in degerler])
         except _sqlite3.Error as e:
             raise VeritabaniHatasi(_sql_hatasi(str(e))) from None
 
@@ -399,7 +442,8 @@ class Veritabani:
     def kaydet(self, ad, değer):
         self._calistir("CREATE TABLE IF NOT EXISTS _tyd_degerler (ad TEXT PRIMARY KEY, deger TEXT)", ())
         self._calistir("INSERT OR REPLACE INTO _tyd_degerler VALUES (?, ?)",
-                       (_yazi(ad), _json.dumps(_json_e(değer), ensure_ascii=False)))
+                       (_yazi(ad), _json.dumps(_json_e(değer), ensure_ascii=False,
+                                               separators=(",", ":"))))
         self._b.commit()
 
     def al(self, ad, varsayılan=None):
@@ -447,7 +491,120 @@ class _VeritabaniAlani:
         return Veritabani(_yazi(yol))
 
 
+# ------------------------------------------------------------------ matematik
+# kullan matematik: saf hesap. Açılar DERECE cinsindendir (oyundaki nesne.açı gibi). Dart
+# (yorumlayici.dart TydMatematik), JavaScript (tyd_calisma.js) ve oyun (tyd_oyun.gd)
+# karşılıkları aynı adları, aynı sonuçları ve aynı iletileri verir: tam değerler tam sayı
+# olur; açı hesapları 12 basamağa yuvarlanır (sin(30) = 0.5, cos(90) = 0).
+import math as _math  # noqa: E402
+import random as _random  # noqa: E402
+
+
+class MatematikHatasi(TydHatasi):
+    pass
+
+
+def _m_tur(x):
+    if isinstance(x, bool):
+        return "doğru/yanlış"
+    if x is None:
+        return "yok"
+    if isinstance(x, str):
+        return "yazı"
+    if isinstance(x, list):
+        return "liste"
+    if isinstance(x, dict):
+        return "sözlük"
+    return type(x).__name__
+
+
+def _m_sayi(x, ad):
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        raise MatematikHatasi(f"\"{ad}\" bir sayı bekliyor; burada {_m_tur(x)} var.")
+    return x
+
+
+def _m_sade(x):
+    """Tam değer tam sayı olur (2.0 → 2); sonsuz / tanımsız sonuç hatadır."""
+    if isinstance(x, int):
+        return x
+    if x != x or x in (float("inf"), float("-inf")):
+        raise MatematikHatasi("Sonuç çok büyük; hesaplanamıyor.")
+    return int(x) if x == int(x) and abs(x) < 1e15 else x
+
+
+def _m_yuv12(x):
+    k = _math.floor(abs(x) * 1e12 + 0.5) / 1e12
+    return -k if x < 0 else k
+
+
+def _m_radyan(a):
+    return a * _math.pi / 180
+
+
+class _Matematik:
+    """kullan matematik"""
+    pi = _math.pi
+
+    def __setattr__(self, ad, deger):
+        raise MatematikHatasi(f"Bu değere \"{ad}\" verilemez.")
+
+    def karekök(self, x):
+        x = _m_sayi(x, "karekök")
+        if x < 0:
+            raise MatematikHatasi("Eksi bir sayının karekökü alınamaz.")
+        return _m_sade(_math.sqrt(x))
+
+    def üs(self, x, y):
+        x, y = _m_sayi(x, "üs"), _m_sayi(y, "üs")
+        if x == 0 and y < 0:
+            raise MatematikHatasi("Sıfıra bölünemez.")
+        if x < 0 and y != _math.floor(y):
+            raise MatematikHatasi("Eksi bir sayının kesirli üssü alınamaz.")
+        try:
+            return _m_sade(_math.pow(x, y))
+        except OverflowError:
+            raise MatematikHatasi("Sonuç çok büyük; hesaplanamıyor.") from None
+
+    def sin(self, açı):
+        return _m_sade(_m_yuv12(_math.sin(_m_radyan(_m_sayi(açı, "sin")))))
+
+    def cos(self, açı):
+        return _m_sade(_m_yuv12(_math.cos(_m_radyan(_m_sayi(açı, "cos")))))
+
+    def tan(self, açı):
+        r = _m_radyan(_m_sayi(açı, "tan"))
+        if _m_yuv12(_math.cos(r)) == 0:
+            raise MatematikHatasi(f"{_yazi(açı)} derecenin tanjantı yok (tanımsız).")
+        return _m_sade(_m_yuv12(_math.tan(r)))
+
+    def aşağı_yuvarla(self, x):
+        return _m_sade(float(_math.floor(_m_sayi(x, "aşağı_yuvarla"))))
+
+    def yukarı_yuvarla(self, x):
+        return _m_sade(float(_math.ceil(_m_sayi(x, "yukarı_yuvarla"))))
+
+    def rastgele_ondalık(self):
+        return _random.random()
+
+    def uzaklık(self, x1, y1, x2, y2):
+        x1, y1, x2, y2 = (_m_sayi(v, "uzaklık") for v in (x1, y1, x2, y2))
+        dx, dy = float(x2 - x1), float(y2 - y1)
+        return _m_sade(_math.sqrt(dx * dx + dy * dy))
+
+    def açı(self, x1, y1, x2, y2):
+        x1, y1, x2, y2 = (_m_sayi(v, "açı") for v in (x1, y1, x2, y2))
+        if x1 == x2 and y1 == y2:
+            raise MatematikHatasi("İki nokta aynı yerde; aradaki açı bulunamaz.")
+        dx, dy = float(x2 - x1), float(y2 - y1)
+        return _m_sade(_m_yuv12(_math.atan2(dy, dx) * 180 / _math.pi))
+
+    def __str__(self):
+        return "matematik kitaplığı"
+
+
 dosya = _Dosya()
 tarih = _Tarih()
 internet = _Internet()
 veritabanı = _VeritabaniAlani()
+matematik = _Matematik()

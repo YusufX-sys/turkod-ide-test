@@ -130,6 +130,12 @@ def kitapligi_hazirla(yol: str, dil: str):
     hatalar = [t for t in teshisler if t.onem == "hata"]
     if hatalar:
         raise DisaAktarHatasi("Kitaplıkta hata var, önce onu düzeltin: " + hatalar[0].metin())
+    if dil != "python" and getattr(bilgi, "girdiler", None):
+        # npm / Dart paketinde klavyeden satır okunamaz (paket çalışırken hata vermesin).
+        b = bilgi.girdiler[0].ilk()
+        paket = "npm" if dil == "javascript" else "Dart"
+        raise DisaAktarHatasi(f"{b.satir if b else 0}. satır: girdi() {paket} paketinde çalışmaz; "
+                              "bilgiyi komutun girdisi olarak ver, ör. komut selamla(ad):")
 
     satirlar = kod.splitlines()
     uyeler: Dict[str, Uye] = {}
@@ -152,8 +158,10 @@ def kitapligi_hazirla(yol: str, dil: str):
         elif t == "KullanAlan":
             if d.alan_adi in ALAN.OYUN_ALANLARI:
                 raise DisaAktarHatasi(f"{satir}. satır: oyunlar kitaplık olarak dışa aktarılamaz.")
-            if dil != "python":
-                raise DisaAktarHatasi(
+            if dil == "javascript" and d.python is None and d.alan_adi == "internet":
+                pass                    # internet npm paketinde de çalışır (fetch, tyd_calisma.js)
+            elif dil != "python" and not (d.python is None and d.alan_adi in ALAN.HER_YERDE_ALANLARI):
+                raise DisaAktarHatasi(   # matematik her pakette çalışır
                     f"{satir}. satır: yapay zekâ, hazır kitaplık ve Python kapısı kullanan "
                     f"kitaplıklar yalnızca Python paketine dönüştürülebilir.")
         else:

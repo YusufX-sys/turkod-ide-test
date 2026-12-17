@@ -22,6 +22,9 @@ from .denetci import YERLESIKLER, Bilgi
 from .uretici import _yerel_atamalar
 
 YOK = '"\\u0001tyd_yok"'
+# Oyunda da çalışan hazır kitaplıklar (kitaplik/oyun/tyd_hazir.gd): alan adı → GDScript sınıfı.
+# Dosyalar oyunun kendi kayıt klasöründe (Godot'un user:// klasörü) durur; ayrıntı tyd_hazir.gd.
+OYUN_HAZIR = {"dosya": "Dosya", "tarih": "Tarih"}
 _KODSUZ = ("Hesapla", "Islev", "TurTanim", "Test", "Dogrula")   # yerinde kod üretilmez
 
 
@@ -199,8 +202,9 @@ class GdUretici:
                     break
                 parcalar.append(self.ifade(adli.pop(g.ad)))
             if adli:
-                raise ValueError(f"Godot'ta \"{h.ad}\" komutuna \"{next(iter(adli))}\" girdisi "
-                                 f"adıyla verilemiyor; girdileri sırayla yazın.")
+                raise ValueError(f"{d.ilk().satir}. satırda: Godot'ta \"{h.ad}\" komutuna "
+                                 f"\"{next(iter(adli))}\" girdisi adıyla verilemiyor; "
+                                 f"girdileri sırayla yazın.")
             return (f"T.godot_cagir({self.ifade(h.nesne)}, {gd_yazi(ku[1].yabanci)}, "
                     f"[{', '.join(parcalar)}])")
         if h.tur == "Ad" and self.tur_mu(h.ad):
@@ -297,10 +301,15 @@ class GdUretici:
             if ad in self.kopruler:
                 return [on, f"{i}v_{gd_kodla(ad)} = T.godot_nesnesi({gd_yazi(k.hedefler['godot'])})"]
         if t == "Kullan":
-            raise ValueError("Bu köprü oyunda çalışmıyor; köprüye godot karşılığı ya da TYD ile "
-                             "yazılmış bir yedek ekleyin: tyd \"yedek.tyd\"")
+            raise ValueError(f"{d.ilk().satir}. satırda: Bu köprü oyunda çalışmıyor; köprüye "
+                             "godot karşılığı ya da TYD ile yazılmış bir yedek ekleyin: "
+                             "tyd \"yedek.tyd\"")
+        if t == "KullanAlan" and d.python is None and d.alan_adi == "matematik":
+            return [on, f"{i}v_{gd_kodla(d.takma or d.alan_adi)} = O.Matematik.new()"]  # tyd_oyun.gd
         if t == "KullanAlan":
             ad = d.takma or d.alan_adi
+            if d.alan_adi in OYUN_HAZIR:        # kullan dosya / tarih: tyd_hazir.gd (HK)
+                return [on, f"{i}v_{gd_kodla(ad)} = HK.{OYUN_HAZIR[d.alan_adi]}.new()"]
             sinif = "O3.Oyun3B" if d.alan_adi == "oyun3b" else "O.Oyun"
             return [on, f"{i}v_{gd_kodla(ad)} = {sinif}.new(self)"]
         if t == "Yazdir":
@@ -405,6 +414,9 @@ class GdUretici:
                'const T = preload("res://tyd.gd")',
                'const O = preload("res://tyd_oyun.gd")',
                'const O3 = preload("res://tyd_oyun3b.gd")', ""]
+        if any(d.alan_adi in OYUN_HAZIR for _a, d in self.b.alanlar):
+            # Yalnızca dosya / tarih kullanan oyunlarda: öbür oyunların main.gd'si değişmez.
+            out.insert(-1, 'const HK = preload("res://tyd_hazir.gd")')
         adlar = sorted(set(self.b.program_degerleri) | {a[0] for a in self.b.alanlar}
                        | set(self.kopruler))
         for ad in adlar:

@@ -7,6 +7,7 @@
 //
 // Anlamı Python hedefiyle (turkod_ide/tyd/calisma.py) aynıdır: tek sayı türü,
 // 7 / 2 = 3.5, tam değerler .0 olmadan, listeler 1'den sayılır, ı/İ kuralı.
+import 'dart:convert';
 import 'dart:math' as math;
 
 class TydHata implements Exception {
@@ -385,13 +386,97 @@ Object? tydCagirAdli(Object? hedef, List<Object?> arg, Map<String, Object?> adli
 }
 
 /// Hazır kitaplıklar (kullan dosya, kullan tarih ...): ad → kitaplığı kuran işlev. Masaüstünde
-/// hazir_kitapliklar.dart doldurur (web sayfasında dosya kitaplığı olamaz).
-final Map<String, Object Function()> tydAlanlar = {};
+/// hazir_kitapliklar.dart doldurur (web sayfasında dosya kitaplığı olamaz). matematik saf
+/// hesaptır: her yerde hazırdır (web, önizleme, EXE, oynatıcı, Dart paketi).
+final Map<String, Object Function()> tydAlanlar = {'matematik': () => TydMatematik()};
 
 Object tydAlanAc(String ad) {
   final kur = tydAlanlar[ad];
   if (kur == null) throw TydHata('"$ad" hazır kitaplığı burada çalışmıyor.');
   return kur();
+}
+
+/// kullan matematik. Açılar DERECE cinsindendir (oyundaki nesne.açı gibi). Anlamı Python
+/// (kitaplik/standart.py _Matematik), JavaScript (tyd_calisma.js) ve oyun (tyd_oyun.gd)
+/// karşılıklarıyla aynıdır: tam değerler tam sayı olur; açı hesapları 12 basamağa yuvarlanır
+/// (sin(30) = 0.5, cos(90) = 0), böylece her hedefte aynı sonuç çıkar.
+class TydMatematik extends TydNesne {
+  @override
+  String get turAdi => 'matematik kitaplığı';
+
+  @override
+  String toString() => 'matematik kitaplığı';
+
+  // Girdiler üst düzeydeki _sayi ile denetlenir: '"karekök" bir sayı bekliyor; burada yazı var.'
+
+  static num _sade(num x) {
+    if (x is int) return x;
+    if (x.isNaN || x.isInfinite) throw TydHata('Sonuç çok büyük; hesaplanamıyor.');
+    return x == x.truncateToDouble() && x.abs() < 1e15 ? x.toInt() : x;
+  }
+
+  static double _yuv12(double x) {
+    final k = (x.abs() * 1e12 + 0.5).floorToDouble() / 1e12;
+    return x < 0 ? -k : k;
+  }
+
+  static double _radyan(num a) => a * math.pi / 180;
+
+  TydYerlesik _k(String ad, int n, Object? Function(List<num> x) f) =>
+      _y(ad, n, n, (a) => f([for (final e in a) _sayi(e, ad)]));
+
+  @override
+  Object? uye(String ad) {
+    switch (ad) {
+      case 'pi':
+        return math.pi;
+      case 'karekök':
+        return _k(ad, 1, (x) {
+          if (x[0] < 0) throw TydHata('Eksi bir sayının karekökü alınamaz.');
+          return _sade(math.sqrt(x[0]));
+        });
+      case 'üs':
+        return _k(ad, 2, (x) {
+          if (x[0] == 0 && x[1] < 0) throw TydHata('Sıfıra bölünemez.');
+          if (x[0] < 0 && x[1] != x[1].floorToDouble()) {
+            throw TydHata('Eksi bir sayının kesirli üssü alınamaz.');
+          }
+          return _sade(math.pow(x[0].toDouble(), x[1].toDouble()));
+        });
+      case 'sin':
+        return _k(ad, 1, (x) => _sade(_yuv12(math.sin(_radyan(x[0])))));
+      case 'cos':
+        return _k(ad, 1, (x) => _sade(_yuv12(math.cos(_radyan(x[0])))));
+      case 'tan':
+        return _k(ad, 1, (x) {
+          final r = _radyan(x[0]);
+          if (_yuv12(math.cos(r)) == 0) {
+            throw TydHata('${yaziya(x[0])} derecenin tanjantı yok (tanımsız).');
+          }
+          return _sade(_yuv12(math.tan(r)));
+        });
+      case 'aşağı_yuvarla':
+        return _k(ad, 1, (x) => _sade(x[0].toDouble().floorToDouble()));
+      case 'yukarı_yuvarla':
+        return _k(ad, 1, (x) => _sade(x[0].toDouble().ceilToDouble()));
+      case 'rastgele_ondalık':
+        return _k(ad, 0, (x) => _rastgele.nextDouble());
+      case 'uzaklık':
+        return _k(ad, 4, (x) {
+          final dx = (x[2] - x[0]).toDouble(), dy = (x[3] - x[1]).toDouble();
+          return _sade(math.sqrt(dx * dx + dy * dy));
+        });
+      case 'açı':
+        return _k(ad, 4, (x) {
+          if (x[2] == x[0] && x[3] == x[1]) {
+            throw TydHata('İki nokta aynı yerde; aradaki açı bulunamaz.');
+          }
+          final dx = (x[2] - x[0]).toDouble(), dy = (x[3] - x[1]).toDouble();
+          return _sade(_yuv12(math.atan2(dy, dx) * 180 / math.pi));
+        });
+    }
+    throw TydHata('matematik kitaplığında "$ad" diye bir şey yok.');
+  }
 }
 
 TydYerlesik _y(String ad, int enAz, int? enCok, Yerlesik f, {List<String> adlar = const []}) =>
@@ -456,6 +541,7 @@ Object? tydUye(Object? nesne, String ad) {
           int kars(Object? x, Object? y) =>
               x is num && y is num ? x.compareTo(y) : yaziya(x).compareTo(yaziya(y));
           if (gore == null) {
+            _siraDenetle(nesne);
             nesne.sort(kars);
             return null;
           }
@@ -463,6 +549,7 @@ Object? tydUye(Object? nesne, String ad) {
           final ciftler = [
             for (var i = 0; i < nesne.length; i++) (i, tydCagir(gore, [nesne[i]]), nesne[i])
           ];
+          _siraDenetle(ciftler.map((c) => c.$2));
           ciftler.sort((p, q) {
             final c = kars(p.$2, q.$2);
             return c != 0 ? c : p.$1.compareTo(q.$1);
@@ -526,6 +613,15 @@ Object? tydUye(Object? nesne, String ad) {
           }
           return nesne[s - 1];
         });
+      case 'koy':
+        return _y(ad, 2, 2, (a) {
+          final s = a[0];
+          if (s is! int || s < 1 || s > nesne.length) {
+            throw TydHata('Listede ${yaziya(s)}. öğe yok, listede ${nesne.length} öğe var.');
+          }
+          nesne[s - 1] = a[1];
+          return null;
+        });
     }
     throw TydHata('liste türünde "$ad" diye bir şey yok.');
   }
@@ -567,6 +663,19 @@ Object? tydUye(Object? nesne, String ad) {
     throw TydHata('yazı türünde "$ad" diye bir şey yok.');
   }
   throw TydHata('"$ad" diye bir şey bulamadım.');
+}
+
+/// sırala: sayılar ve yazılar karışıksa sıralanamaz (Python, JS ve Godot'ta da aynı ileti).
+void _siraDenetle(Iterable<Object?> degerler) {
+  var sayi = false, yazi = false;
+  for (final d in degerler) {
+    if (d is String) {
+      yazi = true;
+    } else if (d is num) {
+      sayi = true;
+    }
+  }
+  if (sayi && yazi) throw TydHata('Liste sıralanamıyor: sayı ile yazı karşılaştırılamaz.');
 }
 
 /// parça(baş, son): 1'den sayılır, iki uç dahil; taşan uçlar kırpılır. Boşsa null.
@@ -1165,4 +1274,247 @@ void tydKopruAta(Object? nesne, String ad, Object? deger) {
     return;
   }
   throw TydHata('Bu değere "$ad" verilemez.');
+}
+
+// ------------------------------------------------------------------ kayıt ve JSON
+// Masaüstündeki hazır kitaplıklar (hazir_kitapliklar.dart: dosya, veritabanı) ve her yerdeki
+// internet kitaplığı (aşağıda) aynı kaydı ve aynı JSON dönüşümünü kullanır. Python karşılığı:
+// kitaplik/standart.py Kayit, _tyd_den, _json_e.
+
+/// JSON nesnesi (internetten gelen veri, veritabanı satırı): alanlarına noktayla ulaşılır
+/// (kişi.ad).
+class Kayit extends TydNesne {
+  final Map<String, Object?> a;
+  Kayit(Map<String, Object?> alanlar) : a = Map.of(alanlar);
+
+  @override
+  String get turAdi => 'kayıt';
+
+  @override
+  Object? uye(String ad) {
+    switch (ad) {
+      case 'öğe':
+        return _y(ad, 1, 1, (g) {
+          final k = g[0];
+          if (k is int) {
+            final degerler = a.values.toList();
+            if (k < 1 || k > degerler.length) {
+              throw TydHata('Kayıtta $k. değer yok, ${degerler.length} değer var.');
+            }
+            return degerler[k - 1];
+          }
+          return _alan(yaziya(k));
+        });
+      case 'anahtarlar':
+        return _y(ad, 0, 0, (g) => a.keys.toList());
+    }
+    return _alan(ad);
+  }
+
+  Object? _alan(String ad) {
+    if (a.containsKey(ad)) return a[ad];
+    throw TydHata('Bu kayıtta "$ad" yok; olanlar: ${a.isEmpty ? '(boş)' : a.keys.join(', ')}.');
+  }
+
+  @override
+  void ata(String ad, Object? deger) => a[ad] = deger;
+
+  @override
+  bool operator ==(Object other) {
+    if (other is! Kayit || other.a.length != a.length) return false;
+    for (final e in a.entries) {
+      if (!other.a.containsKey(e.key) || !esit(e.value, other.a[e.key])) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hashAll(a.keys);
+
+  @override
+  String toString() => 'kayıt(${a.entries.map((e) => '${e.key}: ${_icYazi(e.value)}').join(', ')})';
+}
+
+/// kaydet sözlüğü bu işaretle saklar: {"(sözlük)": {"Ece": 90}} (anahtarlarda sayı varsa
+/// [[anahtar, değer], ...]). yükle onu yine sözlük olarak verir; işaretsiz JSON nesneleri
+/// (internetten gelen veri, veritabanı satırı, kendi türünden nesne ...) kayıt olur.
+const _sozlukIsareti = '(sözlük)';
+
+/// JSON → TYD değeri: diziler liste, işaretli nesneler sözlük, öteki nesneler kayıt olur.
+Object? tydJsondan(Object? x) {
+  if (x is Map) {
+    if (x.length == 1 && x.containsKey(_sozlukIsareti)) {
+      final ic = x[_sozlukIsareti];
+      if (ic is Map) {
+        return <Object?, Object?>{for (final e in ic.entries) e.key: tydJsondan(e.value)};
+      }
+      if (ic is List &&
+          ic.every((c) => c is List && c.length == 2 && (c[0] is String || c[0] is num))) {
+        return <Object?, Object?>{for (final c in ic) (c as List)[0]: tydJsondan(c[1])};
+      }
+    }
+    return Kayit({for (final e in x.entries) e.key as String: tydJsondan(e.value)});
+  }
+  if (x is List) return [for (final e in x) tydJsondan(e)];
+  return x;
+}
+
+/// TYD değeri → JSON. isaretli (kaydet): sözlük işaretiyle saklanır; işaretsiz (internet, SQL
+/// değeri): sözlük düz JSON nesnesi olur. Kendi türünden nesne alanlarıyla saklanır; öteki
+/// değerler (tarih ...) yazısıyla.
+Object? tydJsona(Object? x, [bool isaretli = true]) {
+  if (x is Kayit) return {for (final e in x.a.entries) e.key: tydJsona(e.value, isaretli)};
+  if (x is Map) {
+    if (!isaretli) {
+      return {
+        for (final e in x.entries)
+          (e.key is String ? e.key as String : yaziya(e.key)): tydJsona(e.value, false)
+      };
+    }
+    if (x.keys.every((k) => k is String)) {
+      return {_sozlukIsareti: {for (final e in x.entries) e.key as String: tydJsona(e.value)}};
+    }
+    return {
+      _sozlukIsareti: [
+        for (final e in x.entries) [e.key, tydJsona(e.value)]
+      ]
+    };
+  }
+  if (x is TydKayit) {
+    return {for (final a in x.tur.alanlar) a: tydJsona(x.d[a], isaretli)};
+  }
+  if (x is List) return [for (final e in x) tydJsona(e, isaretli)];
+  if (x == null || x is String || x is num || x is bool) return x;
+  return yaziya(x);
+}
+
+// ------------------------------------------------------------------ internet
+// kullan internet: al, veri_al, indir, gönder. Anlamı ve iletileri Python karşılığıyla
+// (kitaplik/standart.py _Internet) aynıdır. Komutların sonucu hemen gelmez (Future): üretici
+// (dart_uretici.py) ve ara temsil (ara_temsil.py "b") bu çağrıları bekler. İsteği gönderen
+// işlev girişte kurulur: masaüstünde (EXE, oynatıcı) hazir_kitapliklar.dart dart:io ile, web
+// sayfasında web_kopru.dart tarayıcının fetch'i ile.
+
+/// Sitenin cevabı: durum kodu, gövdenin baytları ve Content-Type başlığı.
+class TydInternetYaniti {
+  final int durum;
+  final List<int> govde;
+  final String? icerikTuru;
+  TydInternetYaniti(this.durum, this.govde, [this.icerikTuru]);
+}
+
+/// İstek gönderilemedi. tur: 'bağlantı' (bağlanamadı), 'zaman' (geç cevap) ya da 'tarayıcı'
+/// (web sayfasında: site tarayıcıdan okunmaya izin vermiyor).
+class TydInternetSorunu implements Exception {
+  final String tur;
+  TydInternetSorunu(this.tur);
+}
+
+typedef TydInternetIstegi = Future<TydInternetYaniti> Function(
+    String adres, List<int>? veri, Duration sure);
+
+/// İsteği gönderen işlev (veri verilirse POST, JSON). Kurulmadıysa internet burada çalışmaz.
+TydInternetIstegi? tydInternetIstegi;
+
+/// internet.indir'in dosyaya yazması (yalnızca masaüstü; web sayfası dosya yazamaz).
+void Function(String dosya, List<int> veri)? tydInternetDosyaYazici;
+
+const _internetNedenleri = {
+  401: 'giriş gerekiyor',
+  403: 'bu sayfaya izin yok',
+  404: 'sayfa bulunamadı',
+  429: 'çok sık istek yapıldı, biraz bekle',
+  500: 'sitede bir sorun var',
+  503: 'site şu an meşgul',
+};
+
+Future<TydInternetYaniti> _internetIstek(Object? adres, {List<int>? veri, int sure = 20}) async {
+  final a = yaziya(adres).trim();
+  final k = a.toLowerCase();
+  if (!k.startsWith('http://') && !k.startsWith('https://')) {
+    throw TydHata('"$a" bir internet adresine benzemiyor; https:// ile başlamalı.');
+  }
+  final istek = tydInternetIstegi;
+  if (istek == null) throw TydHata('"internet" hazır kitaplığı burada çalışmıyor.');
+  final TydInternetYaniti y;
+  try {
+    y = await istek(a, veri, Duration(seconds: sure));
+  } on TydInternetSorunu catch (s) {
+    throw TydHata(switch (s.tur) {
+      'zaman' => '$a çok geç cevap verdi; internetini kontrol edip yeniden dene.',
+      'tarayıcı' => '$a okunamadı: Bu site tarayıcıdan okunmaya izin vermiyor (ya da adres '
+          'yanlış). Aynı program bilgisayarda çalışınca okuyabilir.',
+      _ => '$a adresine bağlanamadım. İnternete bağlı mısın? Adres doğru mu?',
+    });
+  }
+  if (y.durum >= 400) {
+    throw TydHata('$a açılamadı: ${_internetNedenleri[y.durum] ?? 'site hata verdi'} '
+        '(${y.durum}).');
+  }
+  return y;
+}
+
+/// Gövde yazıya: Content-Type'taki karakter kümesiyle (yoksa UTF-8); bozuk baytlar � olur.
+String _internetYazisi(TydInternetYaniti y) {
+  final m = RegExp(r'charset\s*=\s*"?([^";\s]+)', caseSensitive: false)
+      .firstMatch(y.icerikTuru ?? '');
+  final k = (m?.group(1) ?? 'utf-8').toLowerCase();
+  if (k == 'iso-8859-1' || k == 'latin1' || k == 'latin-1' || k == 'l1') {
+    return latin1.decode(y.govde, allowInvalid: true);
+  }
+  return utf8.decode(y.govde, allowMalformed: true);
+}
+
+/// JSON yazısı Python'un json.dumps'ı gibi (", " ve ": " ayraçlarıyla): her hedef aynı yazıyı
+/// gönderir.
+String _jsonMetni(Object? x) {
+  if (x is Map) {
+    return '{${x.entries.map((e) => '${jsonEncode(e.key)}: ${_jsonMetni(e.value)}').join(', ')}}';
+  }
+  if (x is List) return '[${x.map(_jsonMetni).join(', ')}]';
+  return jsonEncode(x);
+}
+
+class TydInternet extends TydNesne {
+  @override
+  String get turAdi => 'internet kitaplığı';
+
+  @override
+  String toString() => 'internet kitaplığı';
+
+  @override
+  Object? uye(String ad) {
+    switch (ad) {
+      case 'al':
+        return _y(ad, 1, 1, (a) async => _internetYazisi(await _internetIstek(a[0])));
+      case 'veri_al':
+        return _y(ad, 1, 1, (a) async {
+          final metin = _internetYazisi(await _internetIstek(a[0]));
+          final Object? veri;
+          try {
+            veri = jsonDecode(metin);
+          } on FormatException {
+            throw TydHata('${yaziya(a[0])} veri (JSON) vermedi; yazı için internet.al kullan.');
+          }
+          return tydJsondan(veri);
+        });
+      case 'indir':
+        return _y(ad, 2, 2, (a) async {
+          final yaz = tydInternetDosyaYazici;
+          if (yaz == null) {
+            throw TydHata('Web sayfası bilgisayara dosya kaydedemez; internet.indir yerine '
+                'internet.al ya da internet.veri_al kullan.');
+          }
+          final y = await _internetIstek(a[0], sure: 60);
+          yaz(yaziya(a[1]), y.govde);
+          return null;
+        });
+      case 'gönder':
+        return _y(ad, 2, 2, (a) async {
+          final govde = utf8.encode(_jsonMetni(tydJsona(a[1], false)));
+          return _internetYazisi(await _internetIstek(a[0], veri: govde));
+        });
+    }
+    throw TydHata('internet kitaplığında "$ad" diye bir şey yok.');
+  }
 }

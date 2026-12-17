@@ -144,6 +144,15 @@ def web_yap(dosya, ayar=None, yaz=print):
         yaz("[HATA] Python gerektiren programlar (yapay zekâ, hazır kitaplık, Python kapısı, "
             "yalnızca Python'la çalışan köprü) tarayıcıda çalışmaz; EXE'ye dönüştürebilirsin.")
         return None
+    girdiler = getattr(bilgi, "girdiler", None)
+    if girdiler and not bilgi.pencereler:
+        # Pencereli programda girdi() denetçide söylenir (TYD0540); penceresiz programın web
+        # sayfasında klavyeden satır okunamaz: sayfa çalışırken hata vermesin, burada söylenir.
+        b = girdiler[0].ilk()
+        yaz(f"[HATA] {b.satir if b else 0}. satırda: Web sayfasında girdi() çalışmaz; sayfa "
+            "klavyeden satır okuyamaz. Soru sormak için programa bir pencere ekle (giriş öğesi ve "
+            "bir düğmeyle) ya da programı EXE'ye dönüştür.")
+        return None
     flutter = sdk_bul("flutter")
     sablon = sablon_dizini()
     if not flutter or not sablon or not os.path.isdir(os.path.join(sablon, "web")):

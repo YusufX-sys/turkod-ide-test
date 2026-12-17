@@ -13,6 +13,91 @@ extends RefCounted
 const T = preload("res://tyd.gd")
 
 
+# ------------------------------------------------------------------ matematik
+# kullan matematik: oyunda uzaklık, açı, karekök ... Açılar DERECE cinsindendir (nesne.açı
+# gibi). Python (kitaplik/standart.py), Dart (yorumlayici.dart TydMatematik) ve JavaScript
+# (tyd_calisma.js) karşılıklarıyla aynıdır: tam değerler tam sayı olur; açı hesapları 12
+# basamağa yuvarlanır (sin(30) = 0.5, cos(90) = 0).
+class Matematik:
+	extends RefCounted
+
+	func tyd_tur_adi() -> String:
+		return "matematik kitaplığı"
+
+	func tyd_yazi() -> String:
+		return "matematik kitaplığı"
+
+	func tyd_uye(ad: String):
+		if ad == "pi":
+			return PI
+		T.hata("matematik kitaplığında \"%s\" diye bir şey yok." % ad)
+		return null
+
+	func tyd_ata(ad: String, _v) -> void:
+		T.hata("Bu değere \"%s\" verilemez." % ad)
+
+	static func _sade(x: float):
+		if is_nan(x) or is_inf(x):
+			T.hata("Sonuç çok büyük; hesaplanamıyor.")
+			return null
+		return int(x) if x == floor(x) and absf(x) < 1e15 else x
+
+	static func _yuv12(x: float) -> float:
+		var k: float = floor(absf(x) * 1e12 + 0.5) / 1e12
+		return -k if x < 0 else k
+
+	static func _radyan(a: float) -> float:
+		return a * PI / 180.0
+
+	func tyd_cagir(ad: String, a: Array, _n: Dictionary):
+		var x := []
+		for e in a:
+			x.append(T._sayi(e, ad))
+		if T.durdu or T.bekleyen != null:
+			return null
+		match ad:
+			"karekök":
+				if x[0] < 0:
+					T.hata("Eksi bir sayının karekökü alınamaz.")
+					return null
+				return _sade(sqrt(x[0]))
+			"üs":
+				if x[0] == 0 and x[1] < 0:
+					T.hata("Sıfıra bölünemez.")
+					return null
+				if x[0] < 0 and x[1] != floor(x[1]):
+					T.hata("Eksi bir sayının kesirli üssü alınamaz.")
+					return null
+				return _sade(pow(x[0], x[1]))
+			"sin":
+				return _sade(_yuv12(sin(_radyan(x[0]))))
+			"cos":
+				return _sade(_yuv12(cos(_radyan(x[0]))))
+			"tan":
+				var r := _radyan(x[0])
+				if _yuv12(cos(r)) == 0.0:
+					T.hata("%s derecenin tanjantı yok (tanımsız)." % T.yazi(a[0]))
+					return null
+				return _sade(_yuv12(tan(r)))
+			"aşağı_yuvarla":
+				return _sade(floor(x[0]))
+			"yukarı_yuvarla":
+				return _sade(ceil(x[0]))
+			"rastgele_ondalık":
+				return randf()
+			"uzaklık":
+				var dx: float = x[2] - x[0]
+				var dy: float = x[3] - x[1]
+				return _sade(sqrt(dx * dx + dy * dy))
+			"açı":
+				if x[2] == x[0] and x[3] == x[1]:
+					T.hata("İki nokta aynı yerde; aradaki açı bulunamaz.")
+					return null
+				return _sade(_yuv12(atan2(x[3] - x[1], x[2] - x[0]) * 180.0 / PI))
+		T.hata("matematik kitaplığında \"%s\" diye bir şey yok." % ad)
+		return null
+
+
 # ------------------------------------------------------------------ oyun
 class Oyun:
 	extends RefCounted

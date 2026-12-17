@@ -4978,6 +4978,10 @@ class AppAction {
   /// Bu eylemi sağlayan eklenti; kurulu değilse menüde ve komut paletinde
   /// gösterilmez (kısayolu yine çalışır ve kurulmasını önerir).
   final String? eklenti;
+
+  /// Verilirse eylem menüde yalnızca bu doğruysa görünür (ör. yalnızca .tyd
+  /// sekmesi açıkken); komut paletinde her zaman durur.
+  final bool Function(BuildContext)? menudeGoster;
   const AppAction({
     required this.id,
     required this.label,
@@ -4987,10 +4991,14 @@ class AppAction {
     this.icon,
     required this.run,
     this.eklenti,
+    this.menudeGoster,
   });
 
   bool gorunur(BuildContext context) =>
       eklenti == null || context.read<SettingsProvider>().eklentiYuklu(eklenti!);
+
+  bool menudeGorunur(BuildContext context) =>
+      gorunur(context) && (menudeGoster == null || menudeGoster!(context));
 }
 
 void _runSave(BuildContext context) {
@@ -6851,11 +6859,15 @@ List<AppAction> _tanimliEylemler() {
         showBreakpointConditionDialog(c, ed.activeTab?.id, line);
       },
     ),
-    // Yalnızca komut paletinde (menüde değil): TYD test blokları.
+    // TYD test blokları: Çalıştır menüsünde yalnızca .tyd sekmesi açıkken,
+    // komut paletinde her zaman.
     AppAction(
       id: 'run.tyd_test',
       label: 'TYD: Testleri Çalıştır',
+      menu: 'Çalıştır',
       icon: Icons.fact_check_outlined,
+      menudeGoster: (c) =>
+          tydTestMenudeGorunur(c.read<EditorProvider>().activeTab?.path),
       run: (c) => tydTestleriniCalistir(c),
     ),
     AppAction(
@@ -8821,9 +8833,9 @@ class _MenuBar extends StatelessWidget {
       for (final g in _groups) ...[
         // macOS'ta Pencere menüsü Yardım'dan önce gelir.
         if (g == 'Yardım') _macPencereMenusu(),
-        if (actions.any((a) => a.menu == g && a.gorunur(context)))
+        if (actions.any((a) => a.menu == g && a.menudeGorunur(context)))
           PlatformMenu(label: g, menus: [
-            for (final a in actions.where((a) => a.menu == g && a.gorunur(context)))
+            for (final a in actions.where((a) => a.menu == g && a.menudeGorunur(context)))
               PlatformMenuItem(
                 label: a.label,
                 shortcut: a.activator,
@@ -8857,6 +8869,9 @@ class _MenuBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final menuler = _menuSatiri(context);
     if (!sistemMenuCubuguVar()) return menuler;
+    // Sekmeye bağlı öğeler (TYD: Testleri Çalıştır) için etkin sekmenin dili izlenir.
+    context.select<EditorProvider, String>(
+        (e) => dilBul(e.activeTab?.path ?? '').kimlik);
     return PlatformMenuBar(menus: _macMenuleri(context), child: menuler);
   }
 
@@ -8881,7 +8896,7 @@ class _MenuBar extends StatelessWidget {
             if (a != null) a.run(context);
           },
           itemBuilder: (c) => actions
-              .where((a) => a.menu == g && a.gorunur(context))
+              .where((a) => a.menu == g && a.menudeGorunur(context))
               .map((a) => PopupMenuItem<String>(
                     value: a.id,
                     height: 30,
@@ -13393,8 +13408,6 @@ class _CodeEditorState extends State<CodeEditor> {
   /// Yatay kaydırma çubuğunun kapladığı yükseklik ve biraz pay.
   static const double _kKaydirmaCubuguPayi = 16;
 
-  String _contextWindow() => _contextWindowWithOffset().text;
-
   /// Büyük dosyada imlecin çevresindeki ±150 satır ve bu pencerenin dosyadaki
   /// başlangıç satırı (0 tabanlı kaydırma). Backend'den dönen satır
   /// numaraları pencereye göredir; gösterirken bu kaydırma eklenir.
@@ -13469,7 +13482,7 @@ class _CodeEditorState extends State<CodeEditor> {
     if (!settings.getBool('otomatik_tamamlama', fallback: true))
       return _hideSug();
     final backend = context.read<BackendService>();
-    if (!backend.isConnected || _dil.kimlik != 'turkod') return _hideSug();
+    if (!backend.isConnected || !kodAraclariDili(_dil.kimlik)) return _hideSug();
     final code = _ctrl.text;
     final sel = _ctrl.selection;
     final cur =
@@ -13481,14 +13494,23 @@ class _CodeEditorState extends State<CodeEditor> {
     // metotları istenir; bu durumda henüz harf yazılmamış olabilir.
     final once = before.substring(
         before.lastIndexOf('\n') + 1, before.length - word.length);
-    final uyeErisimi = RegExp(r'[A-Za-z0-9_ÇŞĞÜÖİçşğüöı)\]]\.$').hasMatch(once);
+    final tyd = _dil.kimlik == 'tyd';
+    final uyeErisimi = (tyd
+            ? RegExp(r'[A-Za-z0-9_ÇŞĞÜÖİçşğüöıâ)\]"]\.$')
+            : RegExp(r'[A-Za-z0-9_ÇŞĞÜÖİçşğüöı)\]]\.$'))
+        .hasMatch(once);
     if (!uyeErisimi && word.length < 2) return _hideSug();
     final reqId = ++_reqId;
     try {
+      final pencere = _contextWindowWithOffset();
       final r = await backend.call('tamamlama_onerileri', {
         'kelime': word,
-        'kod': _contextWindow(),
+        'kod': pencere.text,
         'once': once,
+        // TYD: imlecin satırı (pencereye göre) ve dosya; nokta sonrası türüne
+        // göre üyeler için arka uç o satırı yoklar.
+        ...tydAracBilgisi(widget.sekmeYolu,
+            satir: tyd ? _pencereSatiri(code, cur, pencere.lineOffset) : null),
       });
       if (!mounted || reqId != _reqId) return;
       final raw = r['oneriler'];
@@ -13901,9 +13923,17 @@ class _CodeEditorState extends State<CodeEditor> {
     }
   }
 
-  /// Fare konumundaki kelime (yoksa null). Konumlar re_editor'ın gerçekte
-  /// çizdiği satır paragraflarından alınır.
-  String? _konumdakiKelime(Offset yerel) {
+  /// İmlecin (görünüm metnindeki) satırının, arka uca giden kod penceresindeki
+  /// 1 tabanlı satır numarası (katlanmış bölgeler açılmış sayılır).
+  int _pencereSatiri(String gorunum, int ofs, int pencereKaydirma) {
+    final gorunumSatiri = _lineNumber(gorunum, ofs);
+    final model = _viewToModelLine(gorunumSatiri) ?? gorunumSatiri;
+    return model - pencereKaydirma;
+  }
+
+  /// Fare konumundaki kelime (yoksa null), görünüm satırı ve sütunu (1 tabanlı).
+  /// Konumlar re_editor'ın gerçekte çizdiği satır paragraflarından alınır.
+  ({String kelime, int satir, int sutun})? _konumdakiKelimeYeri(Offset yerel) {
     final paragraphs = _paragraphs.value?.paragraphs;
     if (paragraphs == null) return null;
     final box = _indicatorKey.currentContext?.findRenderObject();
@@ -13927,13 +13957,14 @@ class _CodeEditorState extends State<CodeEditor> {
       if (bit <= bas || RegExp(r'^\d').hasMatch(metin.substring(bas, bit))) {
         return null;
       }
-      return metin.substring(bas, bit);
+      return (kelime: metin.substring(bas, bit), satir: p.index + 1, sutun: bas + 1);
     }
     return null;
   }
 
   void _ipucuFareHareketi(Offset yerel) {
-    final kelime = _konumdakiKelime(yerel);
+    final yer = _konumdakiKelimeYeri(yerel);
+    final kelime = yer?.kelime;
     if (kelime == _ipucuKelimesi && _ipucuBaslik != null) return;
     _ipucuZamanlayici?.cancel();
     if (_ipucuBaslik != null) _ipucunuGizle();
@@ -13943,8 +13974,19 @@ class _CodeEditorState extends State<CodeEditor> {
       if (!mounted || backend == null || !backend.isConnected) return;
       final istek = ++_ipucuIstek;
       try {
-        final r = await backend.call('kelime_aciklamasi',
-            {'kelime': kelime, 'kod': _contextWindow()});
+        final pencere = _contextWindowWithOffset();
+        int? satir;
+        if (_dil.kimlik == 'tyd' && yer != null) {
+          final model = _viewToModelLine(yer.satir);
+          if (model != null) satir = model - pencere.lineOffset;
+        }
+        final r = await backend.call('kelime_aciklamasi', {
+          'kelime': kelime,
+          'kod': pencere.text,
+          // TYD: üzerine gelinen adın konumu (türüne göre açıklama için).
+          ...tydAracBilgisi(widget.sekmeYolu,
+              satir: satir, sutun: satir != null ? yer!.sutun : null),
+        });
         if (!mounted || istek != _ipucuIstek) return;
         final baslik = r['baslik']?.toString();
         if (baslik == null || baslik.isEmpty) return;
@@ -17998,6 +18040,7 @@ Future<void> adiDegistir(BuildContext context) async {
       'eski': eski,
       'yeni': yeni,
       if (satir != null && sutun != null) ...{'satir': satir, 'sutun': sutun},
+      ...tydAracBilgisi(ed.activeTab?.path),
     });
     final yeniKod = r['kod']?.toString();
     if (yeniKod == null || !context.mounted) return;
@@ -18275,8 +18318,27 @@ String? imlectekiKelime(TextEditingController? ctrl) {
   return t.substring(bas, son);
 }
 
+/// Otomatik tamamlamanın çalıştığı diller (TürKod, TYD).
+bool kodAraclariDili(String kimlik) => kimlik == 'turkod' || kimlik == 'tyd';
+
+/// TYD sekmesinde kod araçlarına (tamamlama, açıklama, Tanıma Git, Adı
+/// Değiştir) giden ek bilgiler: dil, dosya ve konum (1 tabanlı). Başka
+/// dillerde boştur; TürKod istekleri eskisi gibi kalır.
+Map<String, dynamic> tydAracBilgisi(String? yol, {int? satir, int? sutun}) {
+  if (yol == null || dilBul(yol).kimlik != 'tyd') return const {};
+  return {
+    'dil': 'tyd',
+    if (!ozelSekmeMi(yol)) 'dosya': yol,
+    if (satir != null) 'satir': satir,
+    if (sutun != null) 'sutun': sutun,
+  };
+}
+
+/// Çalıştır → TYD: Testleri Çalıştır yalnızca .tyd sekmesinde menüde görünür.
+bool tydTestMenudeGorunur(String? yol) => dilBul(yol ?? '').kimlik == 'tyd';
+
 /// F12 / Tanıma Git: imleçteki adın tanımlandığı satıra (gerekirse yerel
-/// .trpy modülüne) gider.
+/// .trpy modülüne ya da kullan "x.tyd" ile gelen dosyaya) gider.
 Future<void> tanimaGit(BuildContext context) async {
   final ed = context.read<EditorProvider>();
   final ad = imlectekiKelime(ed.uiController);
@@ -18286,12 +18348,22 @@ Future<void> tanimaGit(BuildContext context) async {
     return;
   }
   final yol = ed.activeTab?.path;
+  final kod = ed.activeContent.value;
+  // TYD: imlecin konumu da gider (aynı adlı yerel değerler, tür üyeleri).
+  int? imSatir, imSutun;
+  final ofs = ed.caretOffsetProvider?.call();
+  if (dilBul(yol ?? '').kimlik == 'tyd' && ofs != null && ofs >= 0 && ofs <= kod.length) {
+    final once = kod.substring(0, ofs);
+    imSatir = '\n'.allMatches(once).length + 1;
+    imSutun = ofs - (once.lastIndexOf('\n') + 1) + 1;
+  }
   try {
     final r = await context.read<BackendService>().call('tanim_bul', {
-      'kod': ed.activeContent.value,
+      'kod': kod,
       'ad': ad,
       if (yol != null && !yol.startsWith('untitled:') && !ozelSekmeMi(yol))
         'dosya': yol,
+      ...tydAracBilgisi(yol, satir: imSatir, sutun: imSutun),
     });
     final satir = (r['satir'] as num?)?.toInt();
     if (satir == null || !context.mounted) return;

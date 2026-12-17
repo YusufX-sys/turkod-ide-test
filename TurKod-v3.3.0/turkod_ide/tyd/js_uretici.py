@@ -35,6 +35,13 @@ def _sayi(deger) -> str:
 _TUR_DENETIMI = ("sayı", "yazı", "mantık", "liste")
 
 
+def _her_yerde(d: Dugum) -> bool:
+    """kullan matematik / internet: JavaScript'te de çalışan hazır kitaplık (tyd_calisma.js
+    alanAc; internet fetch ile, sonucu beklenir)."""
+    from .alanlar import HER_YERDE_ALANLARI
+    return d.python is None and (d.alan_adi in HER_YERDE_ALANLARI or d.alan_adi == "internet")
+
+
 class JsUretici:
     def __init__(self, agac: Dugum, bilgi: Bilgi):
         self.agac = agac
@@ -133,8 +140,9 @@ class JsUretici:
                         break
                     parcalar.append(self.ifade(adli.pop(g.ad)))
                 if adli:
-                    raise ValueError(f"JavaScript'te \"{h.ad}\" komutuna \"{next(iter(adli))}\" "
-                                     f"girdisi adıyla verilemiyor; girdileri sırayla yazın.")
+                    raise ValueError(f"{d.ilk().satir}. satırda: JavaScript'te \"{h.ad}\" komutuna "
+                                     f"\"{next(iter(adli))}\" girdisi adıyla verilemiyor; "
+                                     f"girdileri sırayla yazın.")
                 return f"T.cagir({self.ifade(h)}, [{', '.join(parcalar)}])"
             if d.adli and not komut and (h.tur == "Uye" or (h.tur == "Ad" and h.ad in YERLESIKLER
                                                             and not self.yerel_mi(h.ad))):
@@ -143,8 +151,9 @@ class JsUretici:
                 adli = ", ".join(f"{js_yazi(ab.metin)}: {self.ifade(a)}" for ab, a in d.adli)
                 return f"T.cagirAdli({self.ifade(h)}, [{arg}], {{{adli}}})"
             if d.adli and not komut:
-                raise ValueError("Adlı girdiler JavaScript'te yalnızca kendi komutlarında "
-                                 "kullanılabilir.")
+                raise ValueError(f"{d.ilk().satir}. satırda: Adlı girdiler JavaScript'te yalnızca "
+                                 "kendi komutlarında, türlerde ve hazır komutlarda kullanılabilir; "
+                                 "buradaki girdileri sırayla yazın.")
             if komut:
                 f = self.b.islevler[h.ad]
                 parcalar = [self.ifade(a) for a in d.argumanlar]
@@ -193,8 +202,15 @@ class JsUretici:
             if (d.takma or k.ad) in self.kopruler:
                 return []                         # dosyanın başında içe aktarıldı
         if t == "Kullan":
-            raise ValueError("Bu köprü JavaScript'te çalışmıyor; köprüye javascript karşılığı ya da "
-                             "TYD ile yazılmış bir yedek ekleyin: tyd \"yedek.tyd\"")
+            raise ValueError(f"{d.ilk().satir}. satırda: Bu köprü JavaScript'te çalışmıyor; köprüye "
+                             "javascript karşılığı ya da TYD ile yazılmış bir yedek ekleyin: "
+                             "tyd \"yedek.tyd\"")
+        if t == "KullanAlan" and _her_yerde(d):
+            return [f"{i}{self.ad(d.takma or d.alan_adi)} = T.alanAc({js_yazi(d.alan_adi)});"]
+        if t == "KullanAlan":
+            raise ValueError(f"{d.ilk().satir}. satırda: Yapay zekâ, hazır kitaplık (matematik "
+                             "dışında) ve Python kapısı JavaScript'te çalışmıyor; bunlar yalnızca "
+                             "Python'la çalışır.")
         if t == "Yazdir":
             return [f"{i}T.yazdir([{', '.join(self.ifade(x) for x in d.degerler)}]);"]
         if t == "Dondur":
@@ -296,7 +312,8 @@ class JsUretici:
         for n, (ad, k) in enumerate(self.kopruler.items()):
             out.append(f"const v_{_kodla(ad)} = T.kopru(_paket{n}, "
                        f"{json.dumps(k.ozet(), ensure_ascii=False)});")
-        for ad in sorted(self.b.program_degerleri):
+        alanlar = {a for a, d in self.b.alanlar if _her_yerde(d)}          # kullan matematik
+        for ad in sorted(set(self.b.program_degerleri) | alanlar):
             out.append(f"let v_{_kodla(ad)} = null;")
         out.append("")
         for d in deyimler:

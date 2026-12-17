@@ -423,7 +423,8 @@ SAYFALAR = [
             ["AI Önerisi İste (hayalet kod)", "`Ctrl+Shift+Space`", "Yapay zekâdan hemen öneri ister."],
         ], [1.45, 1.15, 2.4]),
         ("kutu", "bilgi", "**Adı Değiştir** çok akıllıdır: yazıların ve yorumların içine dokunmaz. Bir "
-                          "fonksiyonun içindeki kutunun adını değiştirirsen yalnızca o fonksiyonda değişir."),
+                          "fonksiyonun içindeki kutunun adını değiştirirsen yalnızca o fonksiyonda değişir. "
+                          "**Tanıma Git** ve **Adı Değiştir** TYD dosyalarında da çalışır."),
     ]),
     # ------------------------------------------------------------------ 5
     ("Görünüm menüsü", "Ekranda neyin görüneceğine sen karar ver.", [
@@ -462,6 +463,7 @@ SAYFALAR = [
             ["EXE'ye Dönüştür…", "", "Programını her bilgisayarda çalışan bir EXE dosyası yapar "
                                      "(Linux ve Mac'te adı Uygulamaya Dönüştür…)."],
             ["Web Sayfası Yap (TYD)", "", "TYD programından web sayfası yapar."],
+            ["TYD: Testleri Çalıştır", "", "Yalnızca .tyd açıkken: testleri çalıştırır."],
             ["EXE'nin Kaynak Kodunu Aç…", "", "Bir TürKod EXE'sinin kodunu yeni sekmede açar."],
             ["Tüm Kesme Noktalarını Kaldır", "", "Sekmedeki bütün durakları siler."],
             ["Hata Ayıklamayı Başlat / Devam", "`F5`", "Adım adım izlemeyi başlatır; duraktaysa devam eder."],
@@ -473,8 +475,7 @@ SAYFALAR = [
             ["Duraklat", "`F6`", "Programı olduğu yerde dondurur."],
             ["Hata Ayıklamayı Durdur", "`Shift+F5`", "Adım adım izlemeyi bitirir."],
         ], [1.5, 1.0, 2.5]),
-        ("paragraf", "Program bitmeden Çalıştır'a yine basarsan eskisi kapanır, yenisi başlar. Kaydedilmiş "
-                     "program kendi klasöründe çalışır, yanındaki dosyaları bulur."),
+        ("paragraf", "Program bitmeden Çalıştır'a yine basarsan eskisi kapanır, yenisi başlar."),
         ("kodi", "Hata ayıklayıcı karışık mı geldi? Kendi sayfasında oyun gibi anlatacağım!"),
     ]),
     # ------------------------------------------------------------------ 7
@@ -672,6 +673,10 @@ SAYFALAR = [
                      "listeler için `sona_ekle`, yazılar için `büyük_harf` gibi. `içe_aktar` ile eklediğin "
                      "kütüphanelerin komutları da gelir. Türkçe harfsiz yazsan da (`yazdir`) TürKod anlar, ama "
                      "listede hep Türkçe yazımı gösterir."),
+        ("kutu", "bilgi", "**TYD'de de öyle!** TYD dosyasında yazarken TürKod sana öneriler gösterir: komutların, "
+                          "değerlerin ve anahtar sözcükler. Bir adın sonuna nokta koyunca da o değerin türüne "
+                          "uygun komutlar gelir. Bir adın üzerine fareyi getirince ne olduğunu görürsün; `F12` "
+                          "seni tanımına götürür, `F2` ile adı her yerde birden değiştirirsin."),
     ]),
     # ------------------------------------------------------------------ 10b
     ("Hayalet kod", "Yapay zekânın gri fısıltıları.", [

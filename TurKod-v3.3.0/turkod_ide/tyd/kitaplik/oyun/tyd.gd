@@ -44,6 +44,21 @@ static func sayi_mi(x) -> bool:
 	return x is int or x is float
 
 
+# sırala: sayılar ve yazılar karışıksa sıralanamaz (Python, Dart ve JS'te de aynı ileti).
+static func _sira_karisik(degerler: Array) -> bool:
+	var sayi := false
+	var yazi_var := false
+	for d in degerler:
+		if d is String:
+			yazi_var = true
+		elif sayi_mi(d):
+			sayi = true
+	if sayi and yazi_var:
+		hata("Liste sıralanamıyor: sayı ile yazı karşılaştırılamaz.")
+		return true
+	return false
+
+
 static func tur_adi(x) -> String:
 	if x is bool:
 		return "doğru/yanlış"
@@ -475,6 +490,8 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 					var anahtar := []
 					for e in nesne:
 						anahtar.append(_f(n["göre"], e))
+					if _sira_karisik(anahtar):
+						return null
 					var sira := []
 					for k in nesne.size():
 						var yer := sira.size()
@@ -484,6 +501,8 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 					var eski: Array = nesne.duplicate()
 					for k in sira.size():
 						nesne[k] = eski[sira[k]]
+					return null
+				if _sira_karisik(nesne):
 					return null
 				nesne.sort_custom(once)
 				return null
@@ -538,6 +557,13 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 					hata("Listede %s. öğe yok, listede %d öğe var." % [yazi(s), nesne.size()])
 					return null
 				return nesne[s - 1]
+			"koy":
+				var s = a[0]
+				if not s is int or s < 1 or s > nesne.size():
+					hata("Listede %s. öğe yok, listede %d öğe var." % [yazi(s), nesne.size()])
+					return null
+				nesne[s - 1] = a[1]
+				return null
 		hata("liste türünde \"%s\" diye bir şey yok." % ad)
 		return null
 	if nesne is String:

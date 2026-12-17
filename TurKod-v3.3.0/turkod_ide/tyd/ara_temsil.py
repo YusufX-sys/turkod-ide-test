@@ -64,8 +64,9 @@ class _Cevirici:
                         break
                     x["arg"].append(self.ifade(adli.pop(g.ad)))
                 if adli:
-                    raise ValueError(f"Web'de \"{d.hedef.ad}\" komutuna \"{next(iter(adli))}\" "
-                                     f"girdisi adıyla verilemiyor; girdileri sırayla yazın.")
+                    raise ValueError(f"{x['s']}. satırda: Web'de \"{d.hedef.ad}\" komutuna "
+                                     f"\"{next(iter(adli))}\" girdisi adıyla verilemiyor; "
+                                     f"girdileri sırayla yazın.")
                 return x
             if d.adli:
                 x["adli"] = {ab.metin: self.ifade(a) for ab, a in d.adli}
@@ -146,8 +147,8 @@ class _Cevirici:
             if ad in self.kopruler:
                 return {"t": "köprü", "s": s, "ad": ad, "ozet": k.ozet()}
         if t == "Kullan":
-            raise ValueError("Bu köprü yalnızca Python'la çalışıyor; köprüye TYD ile yazılmış bir "
-                             "yedek ekleyin: tyd \"yedek.tyd\"")
+            raise ValueError(f"{s}. satırda: Bu köprü yalnızca Python'la çalışıyor; köprüye TYD "
+                             "ile yazılmış bir yedek ekleyin: tyd \"yedek.tyd\"")
         if t == "KullanAlan":
             from .birlestir import dartta_alan
             if dartta_alan(d, self.hedef):
@@ -204,6 +205,12 @@ class _Cevirici:
             elif t == "EkranTekrar":
                 sonuc.append({"t": "tekrar", "s": s, "sayi": self.ifade(d.sayi),
                               "govde": self.ekran(d.govde.deyimler)})
+            elif t == "Zamanlayici":
+                # her 1 saniyede: (her: doğru) / 3 saniye sonra: (her: yanlış); süre saniye.
+                sonuc.append({"t": "zamanlayıcı", "s": s, "her": d.tekrar,
+                              "sure": self.ifade(d.sure) if d.sure is not None
+                              else {"t": "sayı", "v": 1},
+                              "govde": self.govde(d.govde.deyimler)})
         return sonuc
 
 
@@ -234,7 +241,9 @@ def ara_temsil(agac: Dugum, bilgi, dosya: str = "", hedef: str = "ara") -> dict:
     agac, bilgi = birlestir(agac, bilgi, hedef)       # kullan "x.tyd": kitaplık programa eklenir
     kopruler = web_kopruleri(agac, bilgi) if hedef == "web" else {}
     es = None
-    if kopruler:
+    from .birlestir import dartta_alan
+    internet = any(d.alan_adi == "internet" and dartta_alan(d, hedef) for _a, d in bilgi.alanlar)
+    if kopruler or internet:                # internet.al ...: sonucu beklenir (oynatıcı, web)
         from .eszamansiz import coz
         es = coz(agac, bilgi)
         es.hata_ver()
@@ -253,7 +262,7 @@ def ara_temsil(agac: Dugum, bilgi, dosya: str = "", hedef: str = "ara") -> dict:
 
 
 # Bekleme yalnızca bu düğümlerin içinde kalır (tanımlar; olay blokları kendi başına çalışır).
-_SINIRLAR = ("komut", "tür", "öğe_tanım", "pencere", "hesapla", "tema", "stil")
+_SINIRLAR = ("komut", "tür", "öğe_tanım", "pencere", "hesapla", "tema", "stil", "zamanlayıcı")
 
 
 def _bekleyen_yay(x) -> bool:

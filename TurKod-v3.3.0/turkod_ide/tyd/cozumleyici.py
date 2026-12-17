@@ -284,6 +284,11 @@ class Cozumleyici:
                 self.satir_sonu(c)
                 return Dugum("Tema", c, ad=ad.metin, ad_b=ad, ayarlar=ayarlar)
 
+        # her 1 saniyede: / 3 saniye sonra: yalnızca pencerede olur; burada da çözülür ki denetçi
+        # "pencerenin içine yaz" desin.
+        if self.zamanlayici_mi():
+            return self.zamanlayici()
+
         # tür Ad:  /  dene:   (bağlama bağlı sözcükler: yalnızca satır başında, bu biçimde)
         if b.tur == AD and b.metin == "tür" and self.bak().tur == AD and self.isaret_mi(":", self.bak(2)):
             return self.tur_tanimi()
@@ -647,6 +652,54 @@ class Cozumleyici:
         govde = self.ozel_govde(c, self.ekran_deyim)
         return Dugum("Pencere", c, baslik=baslik, ayarlar=ayarlar, govde=govde)
 
+    def _ad_mi(self, b, metin) -> bool:
+        return b.tur == AD and b.metin == metin
+
+    def zamanlayici_mi(self) -> bool:
+        """Satır bir zamanlayıcı mı: "her ..." ile başlıyor ya da "... saniye sonra:" ile bitiyor
+        (yanlış yazılmış bir süre birimi de olsa: zamanlayıcı nasıl yazılır, söylenir)."""
+        if self.anahtar_mi("her"):
+            return True
+        j = self.i + 1
+        while self.b[j].tur not in (SATIR, SON) and j + 2 < len(self.b):
+            if self._ad_mi(self.b[j], "sonra") and self.isaret_mi(":", self.b[j + 1]) \
+                    and self.b[j + 2].tur in (SATIR, SON):
+                once = self.b[j - 1]
+                return once.tur == AD and (once.metin.startswith("saniye")
+                                           or once.metin in ("sn", "salise", "dakika", "saat"))
+            j += 1
+        return False
+
+    def zamanlayici(self) -> Dugum:
+        """Pencerede zamanlayıcı: `her 1 saniyede:` (hep tekrarlar; `her saniyede:` 1 saniye,
+        sonuna `bir` de yazılabilir) ya da `3 saniye sonra:` (bir kez çalışır). Süre saniyedir,
+        kesirli olabilir; altındaki blok bir olay bloğu gibi çalışır."""
+        c = []
+        if self.anahtar_mi("her"):
+            tekrar = True
+            c.append(self.al())
+            sure = None
+            if not self._ad_mi(self.simdi, "saniyede"):
+                sure = self.ifade()
+                c.append(sure)
+            if not self._ad_mi(self.simdi, "saniyede"):
+                self.tesh("TYD0534", self.b_aralik(self.simdi))
+                raise _Kurtar()
+            c.append(self.al())
+            if self._ad_mi(self.simdi, "bir") and self.isaret_mi(":", self.bak()):
+                c.append(self.al())                    # her 2 saniyede bir:
+        else:
+            tekrar = False
+            sure = self.ifade()
+            c.append(sure)
+            if not (self._ad_mi(self.simdi, "saniye") and self._ad_mi(self.bak(), "sonra")):
+                self.tesh("TYD0534", self.b_aralik(self.simdi))
+                raise _Kurtar()
+            c += [self.al(), self.al()]
+        c.append(self.bekle_isaret(":"))
+        govde = self.govde(c)
+        return Dugum("Zamanlayici", c, tekrar=tekrar, sure=sure, govde=govde, donus=None)
+
     def ozel_govde(self, c, deyim_fn) -> Dugum:
         """Girintili blok; her satırı `deyim_fn` çözer (hatada satır atlanır)."""
         self._dal()
@@ -705,6 +758,8 @@ class Cozumleyici:
                 kollar.append((None, self.ozel_govde(c, self.ekran_deyim)))
                 break
             return Dugum("EkranEger", c, kollar=kollar)
+        if self.zamanlayici_mi():
+            return self.zamanlayici()
         if b.tur == AD and b.metin in OLAYLAR and self.isaret_mi(":", self.bak()):
             c = [self.al(), self.al()]
             govde = self.govde(c)

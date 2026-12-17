@@ -1,16 +1,19 @@
-// TYD'nin hazır kitaplıklarının Dart karşılığı: kullan dosya, tarih ve veritabanı.
+// TYD'nin hazır kitaplıklarının Dart karşılığı: kullan dosya, tarih, veritabanı ve internet.
 //
 // Python karşılığıyla (turkod_ide/tyd/kitaplik/standart.py) aynı adları, aynı davranışı ve
 // aynı hata iletilerini taşır; böylece bu kitaplıkları kullanan programlar TYD oynatıcıda ve
 // EXE'de Python'suz çalışır. dart:io kullanır: yalnızca masaüstü (Windows, Linux, macOS).
-// internet Python'da kalır (birlestir.py DART_ALANLARI). veritabanı SQLite'a dart:ffi ile
+// internet'in anlamı yorumlayici.dart TydInternet'te (web'de de çalışır); burada yalnızca isteği
+// dart:io HttpClient ile gönderen yol kurulur. veritabanı SQLite'a dart:ffi ile
 // bağlanır (ek paket yok): Windows'ta programın yanındaki sqlite3.dll ya da Windows'un
 // winsqlite3.dll'i, Linux'ta libsqlite3.so.0, macOS'ta sistemin libsqlite3.dylib'i.
 //
 // Göreli dosya yolları programın çalıştığı klasöre göredir.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'yorumlayici.dart';
 
@@ -19,12 +22,59 @@ void tydHazirKitapliklariKur() {
   tydAlanlar['dosya'] = () => _Dosya();
   tydAlanlar['tarih'] = () => _Tarih();
   tydAlanlar['veritabanı'] = () => _VeritabaniAlani();
+  tydAlanlar['internet'] = () => TydInternet();
+  tydInternetIstegi = _internetIstegi;
+  tydInternetDosyaYazici = _internetDosyaYaz;
+}
+
+// ------------------------------------------------------------------ internet
+/// kullan internet'in masaüstü yolu: isteği dart:io HttpClient gönderir. Zaman sınırı Python'daki
+/// gibi her adım için (bağlanma, cevap, her parça) ayrı sayılır.
+Future<TydInternetYaniti> _internetIstegi(String adres, List<int>? veri, Duration sure) async {
+  final istemci = HttpClient()
+    ..connectionTimeout = sure
+    ..userAgent = 'TurKod-TYD/1.0';
+  try {
+    final uri = Uri.parse(adres);
+    final istek = await (veri == null ? istemci.getUrl(uri) : istemci.postUrl(uri)).timeout(sure);
+    if (veri != null) {
+      istek.headers.set(HttpHeaders.contentTypeHeader, 'application/json; charset=utf-8');
+      istek.contentLength = veri.length;
+      istek.add(veri);
+    }
+    final yanit = await istek.close().timeout(sure);
+    final govde = BytesBuilder(copy: false);
+    await for (final parca in yanit.timeout(sure)) {
+      govde.add(parca);
+    }
+    return TydInternetYaniti(
+        yanit.statusCode, govde.takeBytes(), yanit.headers.value(HttpHeaders.contentTypeHeader));
+  } on TimeoutException {
+    throw TydInternetSorunu('zaman');
+  } on SocketException catch (e) {
+    final ileti = '${e.message} ${e.osError?.message ?? ''}'.toLowerCase();
+    throw TydInternetSorunu(ileti.contains('timed out') ? 'zaman' : 'bağlantı');
+  } on IOException {
+    throw TydInternetSorunu('bağlantı');           // HttpException, TlsException ...
+  } on FormatException {
+    throw TydInternetSorunu('bağlantı');
+  } on ArgumentError {
+    throw TydInternetSorunu('bağlantı');           // adreste site adı yok (http://)
+  } finally {
+    istemci.close(force: true);
+  }
+}
+
+void _internetDosyaYaz(String dosya, List<int> veri) {
+  try {
+    File(dosya).writeAsBytesSync(veri);
+  } on FileSystemException {
+    throw TydHata('"$dosya" dosyasına yazılamadı. Klasörü var mı, adı doğru mu?');
+  }
 }
 
 TydYerlesik _y(String ad, int enAz, int? enCok, Yerlesik f, [List<String> adlar = const []]) =>
     TydYerlesik(ad, enAz, enCok, f, adlar: adlar);
-
-String _tirnakli(Object? x) => x is String ? '"$x"' : yaziya(x);
 
 num _sayi(Object? x, String ad) {
   if (x is bool || x is! num) throw TydHata('"$ad" bir sayı olmalı; burada "${yaziya(x)}" var.');
@@ -36,74 +86,11 @@ Object? _sec(List<Object?> a, int i, Object? varsayilan) =>
     i < a.length && !identical(a[i], tydYok) ? a[i] : varsayilan;
 
 // ------------------------------------------------------------------ kayıt
-/// JSON nesnesi: alanlarına noktayla ulaşılır (kişi.ad).
-class Kayit extends TydNesne {
-  final Map<String, Object?> a;
-  Kayit(Map<String, Object?> alanlar) : a = Map.of(alanlar);
+// Kayit (JSON nesnesi, veritabanı satırı) ve JSON ↔ TYD dönüşümü yorumlayici.dart'ta: internet
+// kitaplığı web sayfasında da aynısını kullanır.
+Object? _tydDen(Object? x) => tydJsondan(x);
 
-  @override
-  String get turAdi => 'kayıt';
-
-  @override
-  Object? uye(String ad) {
-    switch (ad) {
-      case 'öğe':
-        return _y(ad, 1, 1, (g) {
-          final k = g[0];
-          if (k is int) {
-            final degerler = a.values.toList();
-            if (k < 1 || k > degerler.length) {
-              throw TydHata('Kayıtta $k. değer yok, ${degerler.length} değer var.');
-            }
-            return degerler[k - 1];
-          }
-          return _alan(yaziya(k));
-        });
-      case 'anahtarlar':
-        return _y(ad, 0, 0, (g) => a.keys.toList());
-    }
-    return _alan(ad);
-  }
-
-  Object? _alan(String ad) {
-    if (a.containsKey(ad)) return a[ad];
-    throw TydHata('Bu kayıtta "$ad" yok; olanlar: ${a.isEmpty ? '(boş)' : a.keys.join(', ')}.');
-  }
-
-  @override
-  void ata(String ad, Object? deger) => a[ad] = deger;
-
-  @override
-  bool operator ==(Object other) {
-    if (other is! Kayit || other.a.length != a.length) return false;
-    for (final e in a.entries) {
-      if (!other.a.containsKey(e.key) || !esit(e.value, other.a[e.key])) return false;
-    }
-    return true;
-  }
-
-  @override
-  int get hashCode => Object.hashAll(a.keys);
-
-  @override
-  String toString() =>
-      'kayıt(${a.entries.map((e) => '${e.key}: ${_tirnakli(e.value)}').join(', ')})';
-}
-
-/// JSON → TYD değeri: nesneler kayıt, diziler liste olur.
-Object? _tydDen(Object? x) {
-  if (x is Map) return Kayit({for (final e in x.entries) e.key as String: _tydDen(e.value)});
-  if (x is List) return [for (final e in x) _tydDen(e)];
-  return x;
-}
-
-Object? _jsonE(Object? x) {
-  if (x is Kayit) return {for (final e in x.a.entries) e.key: _jsonE(e.value)};
-  if (x is List) return [for (final e in x) _jsonE(e)];
-  if (x is Zaman) return x.toString();
-  if (x == null || x is String || x is num || x is bool) return x;
-  return yaziya(x);
-}
+Object? _jsonE(Object? x, [bool isaretli = true]) => tydJsona(x, isaretli);
 
 // ------------------------------------------------------------------ dosya
 /// Python'un yazı kipi gibi: Windows'ta satır sonları \r\n yazılır, okurken \n olur.
@@ -585,7 +572,12 @@ class _Veritabani extends TydNesne {
         } else if (d is double) {
           s.bindDouble(komut, sira, d);
         } else {
-          final yazi = d is String ? d : jsonEncode(_jsonE(d));
+          // Tarih yazısıyla; liste, sözlük, kayıt ... düz JSON yazısı olarak (Python'daki gibi).
+          final yazi = d is String
+              ? d
+              : d is Zaman
+                  ? d.toString()
+                  : jsonEncode(_jsonE(d, false));
           final (p, n) = _cYazi(yazi);
           ayrilan.add(p);
           s.bindText(komut, sira, p, n, 0); // SQLITE_STATIC: yazı adım bitene dek yerinde

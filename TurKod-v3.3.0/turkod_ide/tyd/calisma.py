@@ -72,16 +72,151 @@ def _tyd_hata_ver(ileti):
     raise _TydHata(_tyd_yazi(ileti))
 
 
-def _tyd_hata_metni(h):
-    """olmazsa bloğundaki "hata": olan yanlışın Türkçe iletisi."""
+# Python'un İngilizce iletilerindeki tür adlarının TYD karşılıkları (Dart'taki turAdi gibi).
+_TUR_ADLARI = {
+    "int": "sayı", "float": "sayı", "complex": "sayı", "str": "yazı", "list": "liste",
+    "tuple": "liste", "range": "liste", "dict": "sözlük", "bool": "doğru/yanlış",
+    "NoneType": "yok", "function": "komut", "method": "komut", "builtin_function_or_method": "komut",
+    "Kayit": "kayıt", "Zaman": "zaman", "Veritabani": "veritabanı",
+}
+_ISLEM_ADLARI = {"+": "toplama", "-": "çıkarma", "*": "çarpma", "/": "bölme", "//": "bölme",
+                 "%": "kalan", "**": "üs alma", "** or pow()": "üs alma"}
+
+
+def _py_tur_adi(ad):
+    return _TUR_ADLARI.get(ad, ad[:-1] if ad.endswith("_") else ad)
+
+
+def _tyd_turu(x):
+    """Değerin TYD'deki tür adı (hata iletileri için; Dart'taki turAdi ile aynı)."""
+    if isinstance(x, bool):
+        return "doğru/yanlış"
+    if isinstance(x, (int, float)):
+        return "sayı"
+    if isinstance(x, str):
+        return "yazı"
+    if isinstance(x, (list, tuple)):
+        return "liste"
+    if isinstance(x, dict):
+        return "sözlük"
+    if x is None:
+        return "yok"
+    return _py_tur_adi(type(x).__name__)
+
+
+def _komut_adi(ad):
+    """"Öğrenci.puan_ekle" → "puan_ekle" (Python'un iletisindeki işlev adı)."""
+    ad = ad.rsplit(".", 1)[-1]
+    return ad[:-1] if ad.endswith("_") else ad
+
+
+def _turkce_mi(metin):
+    """TYD'nin kendi iletileri Türkçedir ve noktayla biter; Python'unkiler öyle değildir."""
+    return any(h in metin for h in "çğıöşüÇĞİÖŞÜ") or metin.rstrip().endswith((".", "!", "?"))
+
+
+def _girdi_sayisi(en_az, en_cok):
+    return str(en_az) if en_az == en_cok else f"{en_az} ile {en_cok} arası"
+
+
+def _tyd_hata_cevir(h):
+    """Yanlışın Türkçe iletisi (Dart, JS ve Godot hedefleriyle aynı metin); tanınmayan
+    İngilizce bir Python iletisinde None."""
+    import re
+    if isinstance(h, (_TydHata, _TydDogrulamaHatasi)):
+        return str(h)
     if isinstance(h, RecursionError):
         return "Komutlar birbirini durmadan çağırıyor; bir yerde durmalı."
     if isinstance(h, ZeroDivisionError):
         return "Sıfıra bölünemez."
+    if isinstance(h, MemoryError):
+        return "Bellek yetmedi: program çok büyük bir şey yapmaya çalıştı."
+    if isinstance(h, KeyError) and len(h.args) == 1:
+        k = h.args[0]
+        if isinstance(k, str) and k.startswith("Sözlükte "):
+            return k
+        return f"Sözlükte {_ic_yazi(k)} yok."
     metin = str(h)
-    if isinstance(h, KeyError) and h.args:
-        metin = str(h.args[0])
-    return metin or type(h).__name__
+    if isinstance(h, OSError) and getattr(h, "filename", None) and not _turkce_mi(metin):
+        for tur, neden in ((FileNotFoundError, "böyle bir dosya ya da klasör yok"),
+                           (PermissionError, "izin yok"), (IsADirectoryError, "bu bir klasör"),
+                           (NotADirectoryError, "yolda klasör olmayan bir ad var"),
+                           (FileExistsError, "zaten var")):
+            if isinstance(h, tur):
+                return f"\"{h.filename}\" ile çalışılamadı: {neden}."
+    if isinstance(h, OverflowError):
+        return "Sayı çok büyük; hesaplanamadı."
+    m = re.match(r"'(\S+)' not supported between instances of '(\w+)' and '(\w+)'", metin)
+    if m:
+        return f"{_py_tur_adi(m.group(2))} ile {_py_tur_adi(m.group(3))} karşılaştırılamaz."
+    m = re.match(r"unsupported operand type\(s\) for (.+?): '(\w+)' and '(\w+)'", metin)
+    if m:
+        islem = _ISLEM_ADLARI.get(m.group(1), "bu işlemi")
+        return f"{_py_tur_adi(m.group(2))} ile {_py_tur_adi(m.group(3))} arasında {islem} yapamam."
+    m = re.match(r'can only concatenate (\w+) \(not "(\w+)"\) to \w+', metin)
+    if m:
+        return f"{_py_tur_adi(m.group(1))} ile {_py_tur_adi(m.group(2))} arasında toplama yapamam."
+    m = re.match(r"can't multiply sequence by non-int of type '(\w+)'", metin)
+    if m:
+        return f"Yazı ya da liste yalnızca tam sayıyla çarpılabilir; burada {_py_tur_adi(m.group(1))} var."
+    m = re.match(r"bad operand type for unary (\S+): '(\w+)'", metin)
+    if m:
+        return f"{_py_tur_adi(m.group(2))} eksi yapılamaz." if m.group(1) == "-" else \
+            f"{_py_tur_adi(m.group(2))} ile bu işlem yapılamaz."
+    m = re.match(r"object of type '(\w+)' has no len\(\)", metin)
+    if m:
+        return f"{_py_tur_adi(m.group(1))} türünün uzunluğu olmaz."
+    m = re.match(r"(?:'(\w+)' object|argument of type '(\w+)') is not iterable", metin)
+    if m:
+        return f"Bir {_py_tur_adi(m.group(1) or m.group(2))} içinde gezilemez; liste ya da yazı olmalı."
+    if re.match(r"'(\w+)' object is not callable", metin):
+        return "Bu bir komut değil; çağrılamaz."
+    m = re.match(r"unhashable type: '(\w+)'", metin)
+    if m:
+        return f"Sözlüğün anahtarı yazı ya da sayı olmalı; burada {_py_tur_adi(m.group(1))} var."
+    m = re.match(r"([\w.<>]+)\(\) takes (?:from (\d+) to )?(\d+) positional arguments? but (\d+) "
+                 r"(?:was|were) given", metin)
+    if m:
+        parcalar = m.group(1).split(".")
+        bas = 1 if len(parcalar) > 1 and parcalar[-2] != "<locals>" else 0   # tür komutunda bu
+        en_cok = int(m.group(3)) - bas
+        en_az = int(m.group(2)) - bas if m.group(2) else en_cok
+        return (f"\"{_komut_adi(m.group(1))}\" {_girdi_sayisi(en_az, en_cok)} girdi alıyor, "
+                f"burada {int(m.group(4)) - bas} verildi.")
+    m = re.match(r"([\w.<>]+)\(\) missing \d+ required (?:positional |keyword-only )?arguments?: "
+                 r"'([^']+)'", metin)
+    if m:
+        return f"\"{_komut_adi(m.group(1))}\" için \"{_komut_adi(m.group(2))}\" girdisi verilmedi."
+    m = re.match(r"([\w.<>]+)\(\) got an unexpected keyword argument '([^']+)'", metin)
+    if m:
+        return (f"\"{_komut_adi(m.group(1))}\" komutunun \"{_komut_adi(m.group(2))}\" diye bir "
+                f"girdisi yok.")
+    m = re.match(r"([\w.<>]+)\(\) got multiple values for argument '([^']+)'", metin)
+    if m:
+        return f"\"{_komut_adi(m.group(2))}\" girdisi iki kez verildi."
+    m = re.match(r"(?:invalid literal for int\(\) with base \d+|could not convert string to "
+                 r"float): '(.*)'$", metin, re.DOTALL)
+    if m:
+        return f"\"{m.group(1)}\" bir sayıya çevrilemiyor."
+    m = re.match(r"(?:'\w+' object|module '[^']+') has no attribute '([^']+)'", metin)
+    if m:
+        return f"\"{m.group(1)}\" diye bir şey bulamadım."
+    if re.match(r"(?:list|tuple|string) index out of range", metin):
+        return "Listede o sırada bir öğe yok."
+    if metin == "math domain error":
+        return "Bu sayıyla bu hesap yapılamaz."
+    if metin and _turkce_mi(metin):
+        return metin                                 # TYD'nin ve kitaplıkların kendi iletisi
+    return None
+
+
+def _tyd_hata_metni(h):
+    """olmazsa bloğundaki "hata": olan yanlışın Türkçe iletisi (tanınmayan bir Python
+    yanlışında Dart'taki gibi "Beklenmedik bir sorun: ..." ve Python'un iletisi)."""
+    tr = _tyd_hata_cevir(h)
+    if tr is not None:
+        return tr
+    return f"Beklenmedik bir sorun: {str(h) or type(h).__name__}"
 
 
 def _tyd_sozluk(*ogeler):
@@ -89,7 +224,7 @@ def _tyd_sozluk(*ogeler):
     for i in range(0, len(ogeler), 2):
         k = ogeler[i]
         if not isinstance(k, (str, int, float)) or isinstance(k, bool):
-            raise TypeError(f"Sözlüğün anahtarı yazı ya da sayı olmalı; burada {_tyd_tur_adi(k)} var.")
+            raise TypeError(f"Sözlüğün anahtarı yazı ya da sayı olmalı; burada {_tyd_turu(k)} var.")
         s[k] = ogeler[i + 1]
     return s
 
@@ -109,7 +244,7 @@ def _sozluk_al(s):
 def _sozluk_koy(s):
     def koy(anahtar, deger):
         if not isinstance(anahtar, (str, int, float)) or isinstance(anahtar, bool):
-            raise TypeError(f"Sözlüğün anahtarı yazı ya da sayı olmalı; burada {_tyd_tur_adi(anahtar)} var.")
+            raise TypeError(f"Sözlüğün anahtarı yazı ya da sayı olmalı; burada {_tyd_turu(anahtar)} var.")
         s[anahtar] = deger
     return koy
 
@@ -266,8 +401,8 @@ def _tyd_kez(n):
 
 
 def _tyd_gez(x):
-    if isinstance(x, (int, float)) and not isinstance(x, bool):
-        raise TypeError("Bir sayının içinde gezilemez; liste ya da yazı olmalı.")
+    if x is None or isinstance(x, (int, float, _TydTur)):
+        raise TypeError(f"Bir {_tyd_turu(x)} içinde gezilemez; liste ya da yazı olmalı.")
     if isinstance(x, dict):
         return list(x.keys())
     return x
@@ -278,6 +413,8 @@ def _tyd_liste(*ogeler):
 
 
 def _tyd_uzunluk(x):
+    if x is None or isinstance(x, (int, float, _TydTur)) or not hasattr(type(x), "__len__"):
+        raise TypeError(f"{_tyd_turu(x)} türünün uzunluğu olmaz.")
     return len(x)
 
 
@@ -331,15 +468,52 @@ def _tyd_mutlak(x):
     return abs(x)
 
 
+def _uc_hatasi(l):
+    """en_büyük / en_küçük yapılamadı: Dart'taki gibi ilk karşılaştırılamayan çift söylenir."""
+    l = list(l)
+    if not l:
+        return ValueError("Boş listede en büyük/en küçük yok.")
+    en = l[0]
+    for x in l[1:]:
+        sayilar = all(isinstance(d, (int, float)) and not isinstance(d, bool) for d in (x, en))
+        if not (sayilar or (isinstance(x, str) and isinstance(en, str))):
+            return TypeError(f"{_tyd_turu(x)} ile {_tyd_turu(en)} karşılaştırılamaz.")
+        en = max(x, en)
+    return TypeError("Bu değerler karşılaştırılamaz.")
+
+
+def _uc_listesi(degerler):
+    """Tek girdi liste (ya da başka bir dizi) ise onun öğeleri, değilse girdilerin kendisi."""
+    if len(degerler) == 1 and not isinstance(degerler[0], (str, dict)) and \
+            hasattr(type(degerler[0]), "__iter__"):
+        return degerler[0]
+    return degerler
+
+
 def _tyd_en_büyük(*degerler):
-    return max(degerler[0]) if len(degerler) == 1 else max(degerler)
+    l = _uc_listesi(degerler)
+    try:
+        return max(l)
+    except (TypeError, ValueError):
+        raise _uc_hatasi(l) from None
 
 
 def _tyd_en_küçük(*degerler):
-    return min(degerler[0]) if len(degerler) == 1 else min(degerler)
+    l = _uc_listesi(degerler)
+    try:
+        return min(l)
+    except (TypeError, ValueError):
+        raise _uc_hatasi(l) from None
 
 
 def _tyd_toplam(liste):
+    if liste is None or isinstance(liste, (str, dict, int, float, _TydTur)) or \
+            not hasattr(type(liste), "__iter__"):
+        raise TypeError("toplam bir liste bekliyor.")
+    liste = list(liste)
+    for x in liste:
+        if isinstance(x, bool) or not isinstance(x, (int, float)):
+            raise TypeError(f"\"toplam\" bir sayı bekliyor; burada {_tyd_turu(x)} var.")
     return sum(liste)
 
 
@@ -349,6 +523,15 @@ def _liste_oge(liste):
             raise IndexError(f"Listede {_tyd_yazi(sira)}. öğe yok, listede {len(liste)} öğe var.")
         return liste[sira - 1]
     return oge
+
+
+def _liste_koy(liste):
+    """liste.koy(sıra, değer): o sıradaki öğeyi değiştirir (1'den sayılır)."""
+    def koy(sira, deger):
+        if not isinstance(sira, int) or isinstance(sira, bool) or not 1 <= sira <= len(liste):
+            raise IndexError(f"Listede {_tyd_yazi(sira)}. öğe yok, listede {len(liste)} öğe var.")
+        liste[sira - 1] = deger
+    return koy
 
 
 def _liste_cikar(liste):
@@ -363,9 +546,38 @@ def _dogru_mu(x):
     return x is True
 
 
+def _sira_denetle(degerler):
+    """Sayılar ve yazılar karışıksa sıralanamaz (Dart, JS ve Godot'ta da aynı ileti)."""
+    sayi = yazi = False
+    for d in degerler:
+        if isinstance(d, str):
+            yazi = True
+        elif isinstance(d, (int, float)) and not isinstance(d, bool):
+            sayi = True
+    if sayi and yazi:
+        raise TypeError("Liste sıralanamıyor: sayı ile yazı karşılaştırılamaz.")
+
+
+def _sira_karsilastir(x, y):
+    """Python'un karşılaştıramadığı değerler (Dart'taki gibi): sayılar sayı, ötekiler yazı olarak."""
+    if all(isinstance(d, (int, float)) for d in (x, y)):
+        return (x > y) - (x < y)
+    a, b = _tyd_yazi(x), _tyd_yazi(y)
+    return (a > b) - (a < b)
+
+
 def _liste_sirala(l):
     def sirala(göre=None):
-        l.sort(key=göre)
+        import functools
+        anahtarlar = list(l) if göre is None else [göre(x) for x in l]
+        _sira_denetle(anahtarlar)
+        sira = list(range(len(l)))
+        try:
+            sira.sort(key=anahtarlar.__getitem__)
+        except TypeError:
+            kars = functools.cmp_to_key(_sira_karsilastir)
+            sira = sorted(range(len(l)), key=lambda i: kars(anahtarlar[i]))
+        l[:] = [l[i] for i in sira]
     return sirala
 
 
@@ -419,6 +631,7 @@ _LISTE = {
     "birleştir": lambda l: (lambda ayrac="": _tyd_yazi(ayrac).join(_tyd_yazi(x) for x in l)),
     "ekle_başa": lambda l: (lambda x: l.insert(0, x)),
     "boş_mu": lambda l: (lambda: len(l) == 0),
+    "koy": _liste_koy,
 }
 
 
@@ -1553,6 +1766,22 @@ class _Kurucu:
         self.yigin[-1].append(o)
         return o
 
+    def zamanlayici(self, her, sure, satir, islev):
+        """her 1 saniyede: / 3 saniye sonra: görünmez bir öğedir; süreyi oynatıcı sayar,
+        dolunca "çalışınca" olayını gönderir (cizici.dart)."""
+        if self.durdurulan is not None and satir in self.durdurulan:
+            self.gorulen_durmus.add(satir)     # bloğunda hata çıktı: ekrandan çıkana dek durur
+            return None
+        o = _Oge(self, "zamanlayıcı", None, {"her": her, "süre": sure}, None, None, satir)
+        o.olaylar["çalışınca"] = islev
+        self.yigin[-1].append(o)
+        return o
+
+    # _tyd_arayuz_baslat verir: hatası çıkan zamanlayıcıların satırları ve bu çizimde
+    # ekranda (durmuş olarak) görülenler.
+    durdurulan = None
+    gorulen_durmus = None
+
     def icerik_ekle(self, icerik):
         self.yigin[-1].extend(icerik)
 
@@ -1592,10 +1821,13 @@ def _tyd_arayuz_baslat(ekran, oynatici, dizin):
 
     program_dosyasi = ekran.__code__.co_filename
     isleyiciler = {}
+    durdurulan = set()          # bloğunda hata çıkan zamanlayıcılar (satır)
 
     def kur():
         k = _Kurucu()
+        k.durdurulan, k.gorulen_durmus = durdurulan, set()
         ekran(k)
+        durdurulan.intersection_update(k.gorulen_durmus)   # ekrandan çıkan yeniden başlayabilir
         isleyiciler.clear()
 
         def cevir(o, yol):
@@ -1622,7 +1854,7 @@ def _tyd_arayuz_baslat(ekran, oynatici, dizin):
         for cerceve in traceback.extract_tb(e.__traceback__):
             if cerceve.filename == program_dosyasi:
                 satir = cerceve.lineno
-        print(f"Hata ({satir}. satır): {e}", file=sys.stderr, flush=True)
+        print(f"Hata ({satir}. satır): {_tyd_hata_metni(e)}", file=sys.stderr, flush=True)
 
     if oynatici is None or dizin is None:
         # EXE'ye dönüştürülmüş program: oynatıcı EXE'nin yanındaki tyd_oynatici klasöründe,
@@ -1714,6 +1946,8 @@ def _tyd_arayuz_baslat(ekran, oynatici, dizin):
                 o.olaylar[m["ad"]]()
         except Exception as e:      # olaydaki hata pencereyi kapatmaz
             hata_yaz(e)
+            if o.ad == "zamanlayıcı":
+                durdurulan.add(o.satir)   # aynı hata durmadan yağmasın: zamanlayıcı durur
         gonder()
     bitir()
 
