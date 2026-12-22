@@ -1,6 +1,7 @@
 """TYD dili (.tyd) bağdaştırıcısı."""
 import os
 import shutil
+import unicodedata
 
 try:
     from ..ast_katmani import DogrulamaHatasi, DogrulamaSonucu
@@ -43,7 +44,7 @@ def _cozumle_denetle(kod, dizin=None):
     except RecursionError:          # son çare: çözümleyici sınırı zaten koruyor
         agac, _ = cozumle("")
         teshisler = [Teshis("TYD0112", 1, 1, 1, 2, ileti("TYD0112"))]
-    bilgi, ek = denetle(agac, dizin)
+    bilgi, ek = denetle(agac, dizin, tam=not teshisler)
     if any(t.onem == "hata" for t in teshisler):
         # Anlaşılmayan satırlar deneyerek onarılır: ileti asıl nedeni söyler, öteki satırlar
         # onarılmış programa göre denetlenir (doğru satırlar boşuna kızarmaz).
@@ -51,10 +52,33 @@ def _cozumle_denetle(kod, dizin=None):
         if bulunan:
             satirlar = {t.satir for t in bulunan}
             agac2, t2 = cozumle(onarilan)
-            teshisler, ek = bulunan, [t for t in t2 + denetle(agac2, dizin)[1] if t.satir not in satirlar]
+            ek2 = denetle(agac2, dizin, tam=not t2)[1]
+            if not t2:              # hâlâ anlaşılmayan satır varsa ad orada tanımlanmış olabilir
+                _birlestir(bulunan, ek2, (kod or "").split("\n"), onarilan.split("\n"))
+            teshisler, ek = bulunan, [t for t in t2 + ek2 if t.satir not in satirlar]
     teshisler = teshisler + ek
     teshisler.sort(key=lambda t: (t.satir, t.sutun))
     return agac, bilgi, teshisler
+
+
+# Onarılan satırda kalan ve önerisi olan ad yanlışları: tek ileti ve tek öneride birleşir.
+_AD_YANLISLARI = {"TYD0201", "TYD0306", "TYD0308", "TYD0502", "TYD0503", "TYD0504", "TYD0505"}
+
+
+def _birlestir(onarilanlar, denetimden, asil, onarilan):
+    """eğer sıcakık > 30 (hem : eksik hem ad yanlış): öneri ikisini birden düzeltir."""
+    for t in onarilanlar:
+        if t.kod == "TYD0154":      # notlar.ekle60): eksik olan ( idi; adı düzeltmek 60'ı silerdi
+            continue
+        e = next((e for e in denetimden if e.satir == t.satir and e.kod in _AD_YANLISLARI and e.oneriler), None)
+        if e is None:
+            continue
+        (s, bas, s2, bit), metin, _aciklama = e.oneriler[0]
+        if s == s2 == t.satir:
+            satir = onarilan[s - 1]
+            yeni = satir[:bas - 1] + metin + satir[bit - 1:]
+            t.notlar += [e.ileti] + e.notlar
+            t.oneriler = [((s, 1, s, len(asil[s - 1].rstrip("\r")) + 1), yeni, f"Şöyle yaz: {yeni.strip()}")]
 
 
 def _teshis_sozlugu(t):
@@ -109,9 +133,10 @@ def ifade_cevir(ifade, baglam=""):
         return ifade
 
 
-def hazirla(kod, kaynak_dizin, hedef_dizin):
+def hazirla(kod, kaynak_dizin, hedef_dizin, dosya=None):
     """Çalıştırma klasörünü hazırlar: çalışma kitaplığı ve `kullan` edilen
-    yerel .tyd / .trpy dosyalarının Python karşılıkları."""
+    yerel .tyd / .trpy dosyalarının Python karşılıkları. dosya: programın kaydedildiği dosya
+    (oyunun kayıt klasörü için)."""
     try:
         shutil.copyfile(_CALISMA, os.path.join(hedef_dizin, "_tyd_calisma.py"))
         for kaynak, hedef in _KITAPLIKLAR.items():
@@ -122,7 +147,7 @@ def hazirla(kod, kaynak_dizin, hedef_dizin):
     if os.environ.get("TYD_TEST") == "1":
         return _test_hazirla(kod, agac, bilgi, kaynak_dizin, hedef_dizin)
     if bilgi.oyun and not [t for t in teshisler if t.onem == "hata"]:
-        return _oyun_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin)
+        return _oyun_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin, dosya)
     sunucu = bilgi.pencereler and _python_gerekir(agac, bilgi, "oynatıcı")
     if bilgi.pencereler and not sunucu and not [t for t in teshisler if t.onem == "hata"]:
         return _pencereli_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin)
@@ -272,7 +297,7 @@ script = ExtResource("1")
 """
 
 
-def _oyun_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin):
+def _oyun_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin, dosya=None):
     """Oyun programı Godot 4'te çalışır: çalıştırma klasöründe bir Godot projesi kurulur
     (main.gd TYD'den üretilir); dönen Python kodu Godot'u başlatıp çıktısını aktarır."""
     try:
@@ -288,14 +313,14 @@ def _oyun_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin):
                       "(TürKod Kabuğu'nda: godot kur). Yaklaşık 80 MB indirilir, bir kez yeter.")
     proje = os.path.join(hedef_dizin, "oyun")
     try:
-        oyun_projesi_yaz(agac, bilgi, proje, (kaynak_dizin or "").replace("\\", "/"))
+        oyun_projesi_yaz(agac, bilgi, proje, (kaynak_dizin or "").replace("\\", "/"), dosya)
     except ValueError as e:
         return None, str(e)
     python = _BASLATICI.replace("ARGUMANLAR", repr([godot, "--path", proje]))
     return python, None
 
 
-def oyun_projesi_yaz(agac, bilgi, proje, dizin):
+def oyun_projesi_yaz(agac, bilgi, proje, dizin, dosya=None):
     """Godot projesini kurar: project.godot, main.tscn, TYD'den main.gd ve kitaplıklar.
     dizin: resim/ses dosyalarının aranacağı klasör ("" ise oyunun EXE'sinin yanı)."""
     try:
@@ -307,7 +332,7 @@ def oyun_projesi_yaz(agac, bilgi, proje, dizin):
     # Pencere baştan oyunun adı ve boyutuyla, küçültülmüş açılır; tyd_oyun.gd hazır
     # olunca (simge ve başlık yerindeyken) ortaya getirir.
     baslik, genislik, yukseklik = _oyun_ekrani(agac)
-    proje_dosyasi = (_PROJE.replace("KAYIT_KLASORU", oyun_kayit_klasoru(baslik))
+    proje_dosyasi = (_PROJE.replace("KAYIT_KLASORU", oyun_kayit_klasoru(baslik, dosya))
                      .replace("BASLIK", baslik.replace("\\", "").replace('"', "'"))
                      .replace("GENISLIK", str(genislik)).replace("YUKSEKLIK", str(yukseklik)))
     for ad, icerik in (("project.godot", proje_dosyasi), ("main.tscn", _SAHNE), ("main.gd", main)):
@@ -350,16 +375,22 @@ def _oyun_ekrani(agac):
     return baslik, genislik, yukseklik
 
 
-def oyun_kayit_klasoru(baslik):
+def oyun_kayit_klasoru(baslik, dosya=None):
     """Oyunun kayıt klasörü (Godot'un user:// klasörü), sistemin veri klasörüne göre:
     Windows'ta %APPDATA%, Linux'ta ~/.local/share (XDG_DATA_HOME), macOS'ta
-    ~/Library/Application Support altında TurKod/oyun_kayitlari/<oyunun adı>.
+    ~/Library/Application Support altında TurKod/oyun_kayitlari/<oyunun adı> - <dosyanın adı>.
 
     kullan dosya ile oyunda kaydedilen dosyalar (rekor, oyun kaydı ...) burada durur. Klasör
-    yalnızca oyunun adına (oyun.ekran("Ad", ...)) bağlıdır: TürKod'da oyun her çalıştırıldığında
-    ve oyunun EXE'sinde aynı klasör kullanılır; aynı adlı iki oyun kayıtlarını paylaşır."""
-    ad = "".join(c if (c.isalnum() or c in " -_.") else "_" for c in baslik).strip(" .")
-    return "TurKod/oyun_kayitlari/" + (ad[:60].strip(" .") or "TYD oyunu")
+    oyunun adına (oyun.ekran("Ad", ...)) ve programın dosya adına bağlıdır: TürKod'da oyun her
+    çalıştırıldığında ve oyunun EXE'sinde aynı klasör kullanılır, aynı adlı iki oyunun kayıtları
+    karışmaz. Klasörün yolu katılmaz: oyun başka yere taşınınca rekor kaybolmasın. Kaydedilmemiş
+    programda (dosya=None) yalnızca oyunun adı kullanılır."""
+    def temiz(metin):
+        metin = unicodedata.normalize("NFC", metin)      # macOS adları ayrışık verebilir (c + ¸)
+        return "".join(c if (c.isalnum() or c in " -_.") else "_" for c in metin).strip(" .")[:60].strip(" .")
+    ad = temiz(baslik) or "TYD oyunu"
+    dosya_adi = temiz(os.path.splitext(os.path.basename(dosya))[0]) if dosya else ""
+    return "TurKod/oyun_kayitlari/" + ad + (f" - {dosya_adi}" if dosya_adi else "")
 
 
 def program_simgesi(ad="program-logo.ico"):

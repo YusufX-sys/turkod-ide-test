@@ -152,7 +152,7 @@ Pratik notlar (ilk çekimde öğrenildi):
 | tamamlama.png | Öneri listesi | Yeni satırda "yaz" |
 | bul_degistir.png | Bul / Değiştir, "sayı" | Ctrl+H, Enter |
 | bolunmus_gorunum.png | Bölünmüş editör | Ctrl+\ |
-| sorunlar.png | Sorunlar penceresi | Ctrl+Shift+M |
+| sorunlar.png | Sorunlar penceresi, "Satırı düzelt" düğmeleriyle | 2026-12-22: iki hatalı bir .tyd dosyası, Ctrl+Shift+M; (336, 170)-(1088, 428), alttaki boşluk kırpıldı |
 | akilli_duzelt.png | Akıllı Düzeltme Raporu | Hatalı kodda Düzelt düğmesi |
 | hata_ayiklayici.png | Kesme noktasında durmuş program | 4. satıra kesme noktası, F5, F5 |
 | kaplumbaga_penceresi.png | Kaplumbağa çizim penceresi ("TürKod Kaplumbağa" başlığı, program simgesi) | kare_ciz.trpy çalıştırıldı; tam ekran görüntüsünden kırpıldı. 2026-11-04: pencere kısmı, `calistirici.Hazirlik` ile (IDE açılmadan) çalıştırılan programın PrintWindow görüntüsüyle değiştirildi; Tk penceresi DPI'a göre ölçeklenmediği için 1,25 kat büyütüldü |

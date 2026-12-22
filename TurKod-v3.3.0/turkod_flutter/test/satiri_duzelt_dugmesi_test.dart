@@ -77,7 +77,7 @@ void main() {
     await _kapat(t);
   });
 
-  for (final genislik in [1200.0, 683.0, 560.0, 520.0, 480.0]) {
+  for (final genislik in [1200.0, 683.0, 560.0, 520.0, 480.0, 440.0, 400.0, 360.0]) {
     testWidgets('durum çubuğu $genislik genişlikte taşmaz', (t) async {
       await t.binding.setSurfaceSize(Size(genislik, 300));
       await t.pumpWidget(_uygulama(

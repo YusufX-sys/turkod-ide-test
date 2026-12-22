@@ -81,6 +81,9 @@ ILETILER = {
     "TYD0163": "Adların içinde boşluk olmaz; araya _ konur: {dogru}",
     "TYD0164": "Süslü parantez çift tırnağın içinde olur: {ornek}",
     "TYD0219": "\"{ad}\" hazır bir komutun adı; değere başka bir ad ver, ör. {ad}_sonuç.",
+    "TYD0165": "Burada \"{yazilan}\" yazmışsın ama programın geri kalanında \"{dogru}\" yazıyor. "
+               "Her yerde aynı adı kullan: {dogru}.",
+    "TYD0166": "Ondalık sayılar virgülle değil noktayla yazılır: {dogru}.",
     "TYD0202": "\"{ad}\" TYD'nin kendi sözcüklerinden; başka bir ad seçin.",
     "TYD0203": "\"{ad}\" yalnızca bir komutun içinde kullanılabilir.",
     "TYD0204": "\"{ad}\" TYD'de ileride kullanılacak bir sözcük; şimdilik başka bir ad seçin.",
@@ -188,6 +191,7 @@ ILETILER = {
     "TYD0906": "\"{ad}\" ile {satir}. satırdaki \"{diger}\" ayrı değerler: büyük ve küçük harf farklı sayılır.",
     "TYD0907": "\"{ad}\" yalnızca {satir}. satırdaki eğer doğruysa oluşur; değilse program burada durur. "
                "Ondan önce \"{ad}\" için bir başlangıç değeri yaz.",
+    "TYD0909": "Burada virgül iki ayrı sayı yazdırır. Ondalık sayı istiyorsan nokta kullan: {dogru}.",
     "TYD0908": "\"{ad}\" cevap vermiyor, o yüzden burada \"yok\" çıkar; cevabı geri vermek için komutun içinde ver kullan.",
 }
 

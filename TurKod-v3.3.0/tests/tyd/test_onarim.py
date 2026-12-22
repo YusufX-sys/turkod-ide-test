@@ -51,6 +51,19 @@ ORNEKLER = [
     ('dene\n    yazdır 1 / 0\nolmazsa:\n    yazdır hata\n', "TYD0107", 1, "dene:"),
     ('dene:\n    yazdır 1 / 0\nolmasza:\n    yazdır hata\n', "TYD0141", 3, "olmazsa:"),
     ('tür Kedi\n    ad: yazı\n', "TYD0107", 1, "tür Kedi:"),
+    ('x = 1,5\nyazdır x\n', "TYD0166", 1, "x = 1.5"),
+    ('pencere Geri Sayım:\n    yazı "a"\n', "TYD0153", 1, 'pencere "Geri Sayım":'),
+    ('p = 0\npencere "S":\n    yazı Puan:  + p\n', "TYD0153", 3, '    yazı "Puan: " + p'),
+    ('ad = "\nyazdır ad\n', "TYD0005", 1, 'ad = ""'),
+    ('komut f(a):\n    ve a\nyazdır f(1)\n', "TYD0141", 2, "    ver a"),
+    ('komut f(a):\n    ver a\ntest "f":\n    doğrula f(3 = 3\n', "TYD0104", 4, "    doğrula f(3) = 3"),
+    ('n = liste(1, 2)\nyazdır "En az:", en_küçük(n, "En çok:", en_büyük(n)\n', "TYD0104", 2,
+     'yazdır "En az:", en_küçük(n), "En çok:", en_büyük(n)'),
+    ('tür Kedi:\n    ad: yazı\n    komut ses():\n        ver "miyav"\nyazdır Kedi("Tekir".ses()\n', "TYD0104", 5,
+     'yazdır Kedi("Tekir").ses()'),
+    ('kullan oyun\nk = oyun.kare(1, 2)\nkomut her_kare(süre:\n    k.x = 3\n', "TYD0104", 3, "komut her_kare(süre):"),
+    # aynı satırda iki yanlış: tek öneri ikisini de düzeltir
+    (SICAKLIK.format("eğer sıcakık > 30", "değilse:"), "TYD0107", 2, "eğer sıcaklık > 30:"),
     ('p = 0\npencere "S":\n    düğme "A"\n        tıklanınca:\n            p = 1\n', "TYD0107", 3,
      '    düğme "A":'),
 ]
@@ -88,6 +101,33 @@ ANLAM = [
     ('pencere "A":\n    yaz "merhaba"\n', 2, '    yazı "merhaba"'),
     ('ad = ""\npencere "A":\n    input ad\n', 3, "    giriş ad"),
     ('print("a", end="")\n', 1, 'yazdır "a"'),
+    ("x = 10\nx *= 2 + 3\nyazdır x\n", 2, "x = x * (2 + 3)"),
+    ("yazdır 1 // yorum\n", 1, None),
+    ("x = 5\nyazdır x^2\n", 2, None),
+    ("l = liste(liste(1))\nl[1][1] = 5\n", 2, None),
+    ('tür Kedi:\n    ad: yazı\n    komut ses():\n        ver "a"\nyazdır Kedi("T").ses)\n', 5,
+     'yazdır Kedi("T").ses()'),
+    ('pencere "A":\n    göster "merhaba"\n', 2, '    yazı "merhaba"'),
+    ('p = sözlük("Ece": 1)\np içindeki her ad için:\n    yazdır "{p.al[ad]}"\n', 3, None),   # pencere yok: "yazı" denmez
+    # --- denetçinin önerileri
+    ('kullan oyun\nk = oyun.resim(kedi.png, 1, 2)\n', 2, 'k = oyun.resim("kedi.png", 1, 2)'),
+    ('kullan oyun\nt = oyun.yazı(Puan: 0, 16, 12, boyut: 26)\n', 2, 't = oyun.yazı("Puan: 0", 16, 12, boyut: 26)'),
+    ('kullan oyun3b olarak oyun\nk = oyun.küp(-1,5, 0.5, 0)\n', 2, "k = oyun.küp(-1.5, 0.5, 0)"),
+    ('komut f(a):\n    ver a\nyazdır f(1,5)\n', 3, "yazdır f(1.5)"),
+    ('tür Kedi:\n    ad: yazı\nece = Kedi(Ece)\nyazdır ece.ad\n', 3, 'ece = Kedi("Ece")'),
+    ("komut f(a, b: syı):\n    ver a + b\nyazdır f(1, 2)\n", 1, "komut f(a, b: sayı):"),
+    ('stil büyük_yazı:\n    kalın\npencere "A":\n    yazı "a" ile stil büyük_yazi\n', 4,
+     '    yazı "a" ile stil büyük_yazı'),
+    ('yeni = ""\npencere "A":\n    giriş yni\n    yazı yeni\n', 3, "    giriş yeni"),
+    ('komut f(a):\n    yazdır a\nver a\n', 3, "    ver a"),
+    ('kullan oyun\nk = oyun.kare(1, 2)\nkomut her_kare(süre):\n    k.y = 1\nk.x = k.x + süre\n', 5,
+     "    k.x = k.x + süre"),
+    ('tür Kedi:\n    ad: yazı\nkomut ses():\n        yazdır bu.ad\n', 3, "    komut ses():"),
+    # yanlış olan kullanımlar değil tanım
+    ('aad = "Ece"\nyazdır ad\nyazdır "Merhaba {ad}"\n', 1, 'ad = "Ece"'),
+    ('komut f(slam):\n    yazdır selam\n    yazdır selam\nf("a")\n', 1, "komut f(selam):"),
+    ('tür Kedi:\n    yş: sayı\n    komut büyü():\n        bu.yaş = bu.yaş + 1\nk = Kedi(3)\nk.büyü()\nyazdır k.yaş\n', 2,
+     "    yaş: sayı"),
     ("gün = 1\nyazdır vergün\n", 2, 'yazdır "vergün"'),
 ]
 
@@ -122,6 +162,20 @@ class Onarim(unittest.TestCase):
                 self.assertEqual(yeni.split("\n")[satir - 1], dogru)
                 self.assertEqual([t["mesaj"] for t in dogrula(yeni).teshisler if t["onem"] == "hata"], [])
 
+    def test_tanim_yanlissa_tek_ileti(self):
+        kod = "pun = 0\n5 kez tekrarla:\n    puan = puan + 1\nyazdır puan\n"
+        t = dogrula(kod).teshisler
+        self.assertEqual([(x["kod"], x["satir"]) for x in t], [("TYD0165", 1)])
+        for kod in ("a = 1\nyazdır b, b\n", "puan1 = 5\nyazdır puan2, puan2\n",       # tanımı unutulmuş
+                    "puan = 1\nyazdır pun, pun, puan\n", "puan = 1\nyazdır pun\n"):
+            with self.subTest(kod=kod):
+                self.assertNotIn("TYD0165", [x["kod"] for x in dogrula(kod).teshisler])
+
+    def test_cok_satirli_blok_disarida(self):
+        t = dogrula("komut f(a):\n    yazdır a\neğer a > 1:\n    yazdır a\n").teshisler
+        self.assertEqual([(x["kod"], x["satir"], x["oneriler"]) for x in t], [("TYD0155", 3, [])])
+        self.assertIn("Altındaki satırları", t[0]["mesaj"])
+
     def test_dugmenin_icinde_iki_atama(self):
         kod = PENCERE.format("puan = puan + 1", "puan = puan * 2")
         for beklenen in ("TYD0525", "TYD0004"):
@@ -155,6 +209,96 @@ class Onarim(unittest.TestCase):
         t = dogrula("eğer = = :\n").teshisler
         self.assertTrue(t)
         self.assertFalse(dogrula("5 kez tekrarla:\n").basarili)
+
+    def test_oneri_programi_bozmaz(self):
+        """2026-12-22 incelemesi: önerinin sessizce yanlış program yaptığı ya da sağlam satırı suçladığı örnekler.
+        (kod, satır, ileti kodu, önerinin metni; None = öneri yok)"""
+        for kod, satir, ileti_kodu, metin in (
+                # komutu çağıran satır komutun içine sokulmaz
+                ('komut selamla(ad):\n    yazdır "Merhaba", ad\nselamla(ad)\n', 3, "TYD0201", '"ad"'),
+                ("komut kare(sayı):\n    ver sayı * sayı\nyazdır kare(sayı)\n", 3, "TYD0201", '"sayı"'),
+                ('komut selamla(ad):\n    yazdır ad\nselamla(ad)\nad = "Ece"\n', 3, "TYD0129", None),
+                ("komut f(adet):\n    yazdır adet\ntür Kedi:\n    x: sayı = adet\n", 4, "TYD0201", None),
+                # girdinin adı büyük harfle yazılmış: yazı değildir
+                ("komut iki_kat(yaş):\n    ver yaş * 2\nyazdır iki_kat(Yaş: 9)\n", 3, "TYD0308", "yaş"),
+                ("tür Kedi:\n    yaş: sayı\nk = Kedi(Yaş: 3)\n", 3, "TYD0308", "yaş"),
+                ("kullan oyun\npuan = 5\nt = oyun.yazı(Puan: puan)\n", 3, "TYD0153", '"Puan: {puan}"'),
+                ("kullan oyun\npuan = 5\nt = oyun.yazı(Puan: puan + 1, 16, 12, boyut: 26)\n", 3, "TYD0153",
+                 't = oyun.yazı("Puan: {puan + 1}", 16, 12, boyut: 26)'),
+                ("kullan oyun\ntop = oyun.daire(X: 100, Y: 200, yarıçap: 15)\n", 2, "TYD0303", None),
+                ("tür Kedi:\n    ad: yazı\n    yaş: sayı = 1\nk = Kedi(Boy: 30)\n", 4, "TYD0312", None),
+                ("kullan oyun\nk = oyun.resim(resimler/koşucu.png, 10, 20)\n", 2, "TYD0153", '"resimler/koşucu.png"'),
+                ("kullan oyun\nk = oyun.resim(arka-plan.png, 10, 20)\n", 2, "TYD0153", '"arka-plan.png"'),
+                ("kullan oyun\npuan = 0\nt = oyun.yazı(Puan: pun, 16, 12)\n", 3, "TYD0153",
+                 't = oyun.yazı("Puan: {puan}", 16, 12)'),
+                ("kullan oyun\nk = oyun.kare(100,200, 50)\n", 2, "TYD0303", None),
+                ("kullan oyun\ntop = oyun.daire(1, 2)\ntop.vy = 5\n", 3, "TYD0306", None),
+                ('sayı1 = ""\npencere "T":\n    giriş sayı1\n    giriş sayı2\n', 4, "TYD0507", None),
+                ('ad = ""\npencere "T":\n    giriş ad\n    giriş adı\n', 4, "TYD0507", None),
+                ("komut f(boy1, boy2):\n    yazdır boy1, boy2\nf(boy1: 4, boy3: 5)\n", 3, "TYD0308", None),
+                ('kullan python "json"\nveri = yanıt.json()\n', 2, "TYD0201", None),
+                ('komut merhaba(ad):\n    yazdır "M", ad\nkomut hoşça(ad):\n    yazdır "H", ad\nmerhaba(ad)\n', 5,
+                 "TYD0201", '"ad"'),
+                # ver'den sonrası çalışmaz: satır oraya taşınmaz
+                ("komut kare(sayı):\n    ver sayı * sayı\nver kare(5)\n", 3, "TYD0203", None),
+                ('sayi = 5\nkomut kare(sayı):\n    ver sayı * sayı\nyazdır "Sayı:", sayı\n', 4, "TYD0201", "sayi"),
+                ('yaş = 9\neğer yas >= 7 ve yas <= 12:\n    yazdır "H"\n', 2, "TYD0201", "yaş"),
+                ("puan = 0\nyazdır pun, pun\nyazdır pun\nyazdır puann, puann\nyazdır puann\n", 2, "TYD0201", "puan"),
+                ('kullan python "json"\nyanıt = json.loads("1")\nyazdır yanit.json()\n', 3, "TYD0201", "yanıt"),
+                # başka yerde tanımlı ad, tanım yanlışı sayılmaz
+                ("puanı = 10\nkomut f():\n    puan = 0\n    puan = puan + 1\n    ver puan\nyazdır f()\nyazdır puan\n",
+                 7, "TYD0201", "puanı"),
+                ('kullan oyun\nkomut menü():\n    yazdır "m"\noyun.sahne("menü")\nmenu()\nmenu()\n', 5, "TYD0201",
+                 "menü"),
+                # anlaşılmayan satırda tanımlanmış olabilecek ad değiştirilmez
+                ('puan = 100 200\npuan2 = 0\neğer puan > puan2\n    yazdır "K"\n', 3, "TYD0107", "eğer puan > puan2:"),
+                ("komut toplama a:\n    ver a\nx = toplama(3\nyazdır x\n", 3, "TYD0104", "x = toplama(3)"),
+                ('kullan oyun\n top = oyun.daire(300, 0, yarıçap: 15, renk: sarı")\n', 2, "TYD0143",
+                 'top = oyun.daire(300, 0, yarıçap: 15, renk: "sarı")'),
+                ('pencere "Oyun" olsun:\n    yazı "x"\n', 1, "TYD0151", 'pencere "Oyun":'),
+                ('test "topla" yap:\n    doğrula 1 = 1\n', 1, "TYD0151", 'test "topla":'),
+                ('pencere "S":\n    kutu ile genişlik 340 ise:\n        yazı "a"\n', 2, "TYD0151",
+                 "    kutu ile genişlik 340:"),
+                ('ad = "x"\npencere "S":\n    düğme ad ise:\n        tıklanınca:\n            yazdır 1\n', 3,
+                 "TYD0151", "    düğme ad:"),
+                ('komut böl(a, b):\n    ver a / b\ndene\n    Yazdır böl(10, 4)\nolmazsa:\n    yazdır "x"\n', 3,
+                 "TYD0107", "dene:"),
+                ('puan = 0\npencere "S":\n    düğme "A":\n        tıklanınca\n            puan = puan + 1\n'
+                 '    düğme "B":\n        tıklanınca\n            puan = 0\n', 4, "TYD0107", "        tıklanınca:"),
+                ('puan = 0\npencere "S":\n    düğme "A":\n            tıklanınca:\n            puan = 1\n', 4,
+                 "TYD0155", "        tıklanınca:"),
+                ('kitap = liste(\n    3, elma",\n    5, "armut")\n', 2, "TYD0143", '    3, "elma",'),
+                ('l = liste(\n    "a",\n    -5, b",\n    "c")\n', 3, "TYD0143", '    -5, "b",'),
+                ("yazdır 10:30\n", 1, "TYD0153", 'yazdır "10:30"'),
+                ("yazdır 1. soru: 5 kere 6 kaç eder?\n", 1, "TYD0153", 'yazdır "1. soru: 5 kere 6 kaç eder?"'),
+                ("can = 3\nyazdır Kalan: can hakkın var\n", 2, "TYD0153", 'yazdır "Kalan: can hakkın var"'),
+                ("tür Kedi:\n    ad: yazı\nyazdır Kahraman: Kedi\n", 3, "TYD0153", 'yazdır "Kahraman: Kedi"'),
+                ("puan = 0:\nyazdır puan\n", 1, "TYD0151", "puan = 0"),
+                ('komut f(a):\n     eğer a > 1:\n        yazdır "a"\n    eğer a > 2:\n        yazdır "b"\nf(3)\n', 2,
+                 "TYD0155", "    eğer a > 1:"),
+                ('yazdır en_büyük("elma", "armut"\n', 1, "TYD0104", 'yazdır en_büyük("elma", "armut")'),
+        ):
+            with self.subTest(kod):
+                t = [t for t in dogrula(kod).teshisler if t["onem"] == "hata"]
+                bu = next((t for t in t if t["satir"] == satir), None)
+                self.assertIsNotNone(bu, t)
+                self.assertEqual((bu["kod"], (bu["oneriler"] or [{"metin": None}])[0]["metin"]), (ileti_kodu, metin))
+
+    def test_saglam_satir_suclanmaz(self):
+        for kod, satirlar in (
+                ("komut kare a:\n    ver a * a\nkara = 3\nyazdır kare(4\n", {1, 4}),
+                ('kullan oyun\nk = oyun.kare(1, 2)\nkomut her_kare(süre):\n    eğer oyun.tuş("sol"):\n        k.x = 1\n'
+                 '    eğer oyun.tuş("sağ"):\n  = k.x = 3\n    k.y = 2\n', {7})):
+            with self.subTest(kod):
+                self.assertEqual({t["satir"] for t in dogrula(kod).teshisler if t["onem"] == "hata"}, satirlar)
+
+    def test_nokta_virgul_karisinca_ayar_yaziya_katilmaz(self):
+        t = dogrula('kullan oyun\nt = oyun.daire(300, 0. yarıçap: 15, renk: "sarı")\n').teshisler
+        self.assertFalse([o for x in t for o in x["oneriler"] if '"0.' in o["metin"]], t)
+
+    def test_kitaplik_uyesi_dosya_sanilmaz(self):
+        t = dogrula("kullan tarih.bugün\nyazdır 1\n").teshisler
+        self.assertFalse([o for x in t for o in x["oneriler"] if '"' in o["metin"]], t)
 
     def test_saglam_kod_onarilmaz(self):
         for g in ogrenme.GOREVLER:
@@ -214,6 +358,12 @@ class Supheliler(unittest.TestCase):
         self.assertEqual(self.kodlar('komut s(a):\n    yazdır a\ns("Ali")\n'), [])
 
 
+    def test_virgullu_sayi(self):
+        self.assertEqual(self.kodlar('yazdır "Boy:", 1,5\n'), ["TYD0909"])
+        for kod in ("yazdır 1, 5\n", "yazdır 1,2,3\n", "yazdır liste(1,5)\n"):
+            self.assertEqual(self.kodlar(kod), [])
+
+
 class Denetle(unittest.TestCase):
     def ayrinti(self, kimlik, kod):
         s = ogrenme.denetle(kimlik, kod, kaydet=False)
@@ -234,6 +384,13 @@ class Denetle(unittest.TestCase):
     def test_tek_harf_farki(self):
         kod = next(g for g in ogrenme.GOREVLER if g["kimlik"] == "karne")["cozum"]
         self.assertIn("I yerine İ yaz", self.ayrinti("karne", kod.replace("İyi", "Iyi")))
+
+    def test_oyun_puan_git_istemez(self):
+        kod = next(g for g in ogrenme.GOREVLER if g["kimlik"] == "oyun_puan")["cozum"]
+        yeni = kod.replace("top.git(rastgele(20, 580), 0)", "top.x = rastgele(20, 580)\n        top.y = 0")
+        self.assertNotEqual(yeni, kod)
+        s = ogrenme.denetle("oyun_puan", yeni, kaydet=False)
+        self.assertTrue(s["basarili"], s)
 
     def test_ver_unutulmus(self):
         kod = next(g for g in ogrenme.GOREVLER if g["kimlik"] == "selamla")["cozum"]

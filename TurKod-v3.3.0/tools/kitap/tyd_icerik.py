@@ -753,7 +753,9 @@ SAYFALAR = [
         ("maddeler", [
             "Oyunda `dosya` (`kaydet`, `yükle`, `var_mı`, `sil`, `oku`, `yaz`, `ekle`, `satırlar`, "
             "`içindekiler`), `tarih` ve `matematik` çalışır.",
-            "Oyunun dosyaları oyunun kendi kayıt klasöründe durur; adı tırnak içinde, klasörsüz yazılır.",
+            "Oyunun dosyaları oyunun kendi kayıt klasöründe durur; adı tırnak içinde, klasörsüz yazılır. "
+            "Klasör oyunun ve dosyanın adıyla bulunur: önce programını kaydet; dosyanın adını değiştirirsen rekor "
+            "baştan başlar.",
             "`veritabanı`, `internet` ve `tarih.bekle` oyunda yoktur; TYD bunu yazarken söyler.",
         ]),
         ("kutu", "gorev", "Öğrenme panelindeki **Oyunlar** birimini bitir: son görevde bu rekoru kendin "

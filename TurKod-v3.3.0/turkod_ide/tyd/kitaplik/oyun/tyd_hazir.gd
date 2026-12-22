@@ -9,9 +9,9 @@
 # klasörü; Windows, Linux ve macOS'ta çalışır, yazma izni hep vardır). Bu klasörün yeri
 # project.godot'taki application/config/custom_user_dir_name ayarıyla oyunun adına bağlanır
 # (turkod_ide/diller/tyd_dili.py oyun_projesi_yaz):
-#   Windows: %APPDATA%\TurKod\oyun_kayitlari\<oyunun adı>
-#   Linux:   ~/.local/share/TurKod/oyun_kayitlari/<oyunun adı>
-#   macOS:   ~/Library/Application Support/TurKod/oyun_kayitlari/<oyunun adı>
+#   Windows: %APPDATA%\TurKod\oyun_kayitlari\<oyunun adı> - <dosyanın adı>
+#   Linux:   ~/.local/share/TurKod/oyun_kayitlari/<oyunun adı> - <dosyanın adı>
+#   macOS:   ~/Library/Application Support/TurKod/oyun_kayitlari/<oyunun adı> - <dosyanın adı>
 # Oyunun adı oyun.ekran("Ad", ...) ile verilen başlıktır; TürKod'da oyun her çalıştırıldığında
 # (ve oyunun EXE'sinde) aynı klasör kullanılır, bu yüzden rekor bir sonraki oyunda da durur.
 # Dosya adı klasör içeremez ve bu klasörün dışına çıkamaz (/, \, .., : ... yasak).

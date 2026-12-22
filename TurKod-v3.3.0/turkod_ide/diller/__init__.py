@@ -23,7 +23,7 @@ class Dil:
     pythona_cevir: Optional[Callable] = None  # (kod, yerel_moduller) -> str
     ifade_cevir: Optional[Callable] = None    # (ifade, baglam_kodu) -> str
     bicimlendir: Optional[Callable] = None    # (kod, girinti) -> str
-    # (kod, kaynak_dizin|None, hedef_dizin) -> (python_kodu|None, hata|None):
+    # (kod, kaynak_dizin|None, hedef_dizin, dosya|None) -> (python_kodu|None, hata|None):
     # çalıştırma klasörünü hazırlar (çalışma kitaplığı, içe aktarılan dosyalar).
     hazirla: Optional[Callable] = None
 

@@ -777,7 +777,7 @@ SAYFALAR = [
         ("paragraf", "`Ctrl+Shift+M`'ye bas ya da durum çubuğundaki kırmızı yazıya tıkla: \"Sorunlar\" penceresi "
                      "açılır. Her hata satır numarasıyla yazılır; birine tıklarsan editör seni o satıra götürür. "
                      "Hiç sorun yoksa \"Bu dosyada sorun yok.\" der."),
-        ("resim", "sorunlar.png", "Sorunlar penceresi: hatanın açıklaması ve satırı", 145),
+        ("resim", "sorunlar.png", "Sorunlar penceresi: hatanın açıklaması, satırı ve (TYD'de) Satırı düzelt düğmesi", 145),
         ("kutu", "bilgi", "Çok uzun dosyalarda (5000 satırdan fazla) editör yavaşlamasın diye yalnızca hızlı bir "
                           "kontrol yapılır."),
     ]),

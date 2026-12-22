@@ -5315,7 +5315,8 @@ class IDECore:
         dizin = self._program_dizini(dosya)
         if secili_dil.hazirla is not None:
             try:
-                return secili_dil.hazirla(kod, dizin, hedef_dizin)
+                return secili_dil.hazirla(kod, dizin, hedef_dizin,
+                                          dosya if dizin and os.path.isfile(dosya) else None)
             except Exception as e:
                 return None, f"Çeviri hatası: {e}"
         if dizin and secili_dil.kimlik == "turkod":

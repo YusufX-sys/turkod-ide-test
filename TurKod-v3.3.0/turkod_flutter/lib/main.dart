@@ -11873,9 +11873,8 @@ class _CodeEditorState extends State<CodeEditor> {
   // Arama kutusuna yazarken (editöre hiç dokunmadan) vurgunun HEMEN
   // görünmesi için: UiProvider.findQuery/findOpen değiştiğinde, re_editor'ın
   // görünen satırları yeniden çizmesini (spanBuilder'ı tekrar çağırmasını)
-  // tetikleyecek zararsız bir "dürtme" yapıyoruz. _reCtrl'nin kendi
-  // seçimini kendisine yeniden atamak, metni/anlamı DEĞİŞTİRMEDEN
-  // notifyListeners() tetikler.
+  // forceRepaint ile tetikliyoruz. (Seçimi kendisine yeniden atamak yetmez:
+  // değer değişmediği için dinleyicilere haber verilmez.)
   String _lastSyncedFindQuery = '';
   bool _lastSyncedFindOpen = false;
   int _lastSyncedFindOptions = 0;
@@ -11892,7 +11891,7 @@ class _CodeEditorState extends State<CodeEditor> {
     _lastSyncedFindOpen = ui.findOpen;
     _lastSyncedFindOptions = ui.findOptionsVersion;
     if (!mounted) return;
-    _reCtrl.selection = _reCtrl.selection;
+    _reCtrl.forceRepaint();
     // Bul kutusu kapanınca (Esc / X) klavye odağı editöre geri döner.
     if (closed) _focus.requestFocus();
   }
@@ -13855,8 +13854,8 @@ class _CodeEditorState extends State<CodeEditor> {
     _ui?.setSorunlar(liste);
     if (listEquals(liste, _sorunlar)) return;
     _sorunlar = liste;
-    // Görünen satırların yeniden çizilmesi için zararsız dürtme.
-    if (mounted) _reCtrl.selection = _reCtrl.selection;
+    // Eski çizgiler silinsin, yenileri hemen görünsün.
+    if (mounted) _reCtrl.forceRepaint();
   }
 
   /// Görünüm satırındaki sorun aralıklarına dalgalı alt çizgi ekler.
@@ -19067,7 +19066,8 @@ class StatusBar extends StatelessWidget {
             top: BorderSide(color: theme.colorScheme.outlineVariant)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(children: [
+      // Dar pencerede uzun dosya adı kısalır, "UTF-8" yazılmaz: çubuk taşmaz.
+      child: LayoutBuilder(builder: (context, cubuk) => Row(children: [
         const DurumRozeti(),
         const SizedBox(width: 8),
         // Expanded + sağa hizalama: öğeler her zaman en sağda durur. (Önceki
@@ -19118,24 +19118,30 @@ class StatusBar extends StatelessWidget {
           const SizedBox(width: 8),
         ],
         // Satır gibi sütun da 1'den başlar (eskiden "Satır 1, Sütun 0").
-        if (!ayarlarSekmesi) ...[
+        if (!ayarlarSekmesi && cubuk.maxWidth >= 420) ...[
           Text('Satır ${ui.cursorLine}, Sütun ${ui.cursorColumn + 1}',
               style: TextStyle(
                   fontSize: 11,
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.8))),
           const SizedBox(width: 12),
         ],
-        Text(ed.activeTab?.name ?? 'Dosya Yok',
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: 11,
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.8))),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: cubuk.maxWidth * 0.3),
+          child: Text(ed.activeTab?.name ?? 'Dosya Yok',
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              style: TextStyle(
+                  fontSize: 11,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.8))),
+        ),
         const SizedBox(width: 12),
-        Text('UTF-8',
-            style: TextStyle(
-                fontSize: 11,
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.8))),
-        const SizedBox(width: 8),
+        if (cubuk.maxWidth >= 520) ...[
+          Text('UTF-8',
+              style: TextStyle(
+                  fontSize: 11,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.8))),
+          const SizedBox(width: 8),
+        ],
         for (final id in statusIds)
           Builder(builder: (c) {
             final a = findAction(actions, id);
@@ -19149,7 +19155,7 @@ class StatusBar extends StatelessWidget {
               onPressed: () => a.run(context),
             );
           }),
-      ]),
+      ])),
     );
   }
 }

@@ -341,7 +341,7 @@ class Hazirlik:
         gecici_sahiplen(self._gecici)
         if dil.hazirla is not None:
             # TYD: çalışma kitaplığı ve `kullan` edilen dosyalar hazırlanır.
-            python_kodu, hata = dil.hazirla(kod, self.cwd, self._gecici)
+            python_kodu, hata = dil.hazirla(kod, self.cwd, self._gecici, self.yol)
             if python_kodu is None:
                 self.hatalar.append(hata)
                 self.temizle()

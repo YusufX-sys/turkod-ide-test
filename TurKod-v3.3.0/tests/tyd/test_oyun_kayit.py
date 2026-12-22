@@ -190,6 +190,11 @@ class OyundaKayitDenetimi(unittest.TestCase):
         self.assertEqual(oyun_kayit_klasoru("Çılgın: Top?"), "TurKod/oyun_kayitlari/Çılgın_ Top_")
         self.assertEqual(oyun_kayit_klasoru("../.."), "TurKod/oyun_kayitlari/_")
         self.assertEqual(oyun_kayit_klasoru("  "), "TurKod/oyun_kayitlari/TYD oyunu")
+        # aynı adlı iki oyun kayıtlarını karıştırmaz; oyun taşınınca klasör değişmez
+        self.assertEqual(oyun_kayit_klasoru("Oyun", os.path.join("a", "top.tyd")), "TurKod/oyun_kayitlari/Oyun - top")
+        self.assertEqual(oyun_kayit_klasoru("Oyun", os.path.join("b", "top.tyd")), "TurKod/oyun_kayitlari/Oyun - top")
+        self.assertEqual(oyun_kayit_klasoru("Oyun", "uzay.tyd"), "TurKod/oyun_kayitlari/Oyun - uzay")
+        self.assertEqual(oyun_kayit_klasoru("Oyun", "c\u0327ic\u0327ek.tyd"), "TurKod/oyun_kayitlari/Oyun - çiçek")
         hedef = tempfile.mkdtemp(prefix="tyd_oyun_kayit_")
         eski = os.environ.get("TYD_GODOT")
         os.environ["TYD_GODOT"] = sys.executable          # yalnızca "bulundu" desin
@@ -201,6 +206,18 @@ class OyundaKayitDenetimi(unittest.TestCase):
             self.assertIn("config/use_custom_user_dir=true", proje)
             self.assertIn('config/custom_user_dir_name="TurKod/oyun_kayitlari/Rekor Testi"', proje)
             self.assertTrue(os.path.isfile(os.path.join(hedef, "oyun", "tyd_hazir.gd")))
+            # Çalıştır (editör ve terminal) dosyanın adını da iletir
+            yol = os.path.join(hedef, "rekorum.tyd")
+            with open(yol, "w", encoding="utf-8") as f:
+                f.write(REKOR)
+            from turkod_ide import calistirici
+            h = calistirici.Hazirlik(yol)
+            self.assertTrue(h.hazirla(), h.hatalar)
+            try:
+                with open(os.path.join(h._gecici, "oyun", "project.godot"), encoding="utf-8") as f:
+                    self.assertIn('oyun_kayitlari/Rekor Testi - rekorum"', f.read())
+            finally:
+                h.temizle()
         finally:
             if eski is None:
                 os.environ.pop("TYD_GODOT")

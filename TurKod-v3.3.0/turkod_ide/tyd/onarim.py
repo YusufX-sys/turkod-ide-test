@@ -17,7 +17,7 @@ from .alanlar import ALANLAR
 from .cozumleyici import cozumle
 from .denetci import YERLESIKLER, denetle
 from .sozcuk import AD, ANAHTAR, ANAHTARLAR, CIKINTI, GIRINTI, HATA, ISARET, SATIR, SAYI, SON, YAZI, belirtecle
-from .teshis import ESANLAM, Teshis, ileti, yakinlar
+from .teshis import ESANLAM, Teshis, ileti, oner, yakinlar
 from .turkce import kucuk
 
 # Yanlış yazılmış olabilecek sözcükler: anahtar sözcükler, hazır komutlar ve yalnızca kendi
@@ -27,6 +27,10 @@ SOZCUKLER = tuple(dict.fromkeys(
     + ["sözlük", "test", "dene", "sabit", "tür", "ile", "saniyede", "saniye", "sonra", "içerik", "doğrula"]))
 _BILINEN = set(SOZCUKLER) | set(AS.TUM_AYARLAR) | set(AS.RENKLER) | set(AS.HIZALAR) | set(AS.DIKEYLER) \
     | set(AS.TEMALAR) | set(ALANLAR) | {"bu", "hata", "python", "bir"}
+
+_YAZI_ALANLAR = set(AS.OGELER) | {"pencere", "test"}
+
+_SAYILI_KOMUTLAR = {k for k, v in YERLESIKLER.items() if v[1] is not None}     # istenen sayıda girdi almayanlar
 
 _AZAMI_ONARIM = 12          # bir programda onarılacak satır sayısı
 _AZAMI_ESIT = 8             # denetçiyle karşılaştırılacak düzeltme sayısı
@@ -177,6 +181,15 @@ def _karakterler(s: _Satir):
             yer = (a.sutun, s.bitis(b))
             yield "TYD0146", s.koy(*yer, _IKILI_DUZELT[iki]), yer, \
                 {"yazilan": iki, "dogru": _IKILI_DUZELT[iki]}
+    for a, v, b in zip(s.b, s.b[1:], s.b[2:]):                  # x = 1,5  →  x = 1.5
+        if v.metin == "," and a.tur == b.tur == SAYI and a.metin.isdigit() and b.metin.isdigit() \
+                and s.bitis(a) == v.sutun and s.bitis(v) == b.sutun:
+            yer, dogru = (a.sutun, s.bitis(b)), f"{a.metin}.{b.metin}"
+            yield "TYD0166", s.koy(*yer, dogru), yer, {"dogru": dogru}
+    m = re.match(r"kullan ([\w/]+\.(?:tyd|trpy)\b)", s.govde())
+    if m:                                                       # kullan hesap.tyd
+        yer = (s.gir + m.start(1), s.gir + m.end(1))
+        yield "TYD0153", s.koy(*yer, f'"{m[1]}"'), yer, {"icerik": m[1]}
     esit = [t for t in s.b if t.metin == "=="]
     if esit:
         yer = (esit[0].sutun, s.bitis(esit[0]))
@@ -259,6 +272,8 @@ def _ice_aktar(s: _Satir):
 
 def _sozcukler(s: _Satir):
     """(sütun aralığı, doğrusu, kod, değerler): yanlış yazılmış ya da başka dilden gelen sözcükler."""
+    if s.b[0].metin == "ve":                                    # ve sonuç  →  ver sonuç
+        yield (s.b[0].sutun, s.bitis(s.b[0])), "ver", "TYD0141", {"yazilan": "ve", "dogru": "ver"}
     for t in s.b[:16]:
         if t.tur != AD or t.metin in _BILINEN and t.metin not in ESANLAM:
             continue
@@ -309,7 +324,13 @@ def _tirnaklar(s: _Satir):
     if len(t) % 2 == 0 or len(t) > 9:
         return
     sinir = [s.gir] + t + [len(s.metin)]
-    for k in range(len(sinir) - 1):
+    # çok satırlı çağrının içi: satır yazıyla başlar (oyun haritası). 3, elma": sayı yazıya katılmaz
+    if s.b[0].tur not in (AD, ANAHTAR, SAYI) and s.metin[s.gir] not in "('-":
+        yield "TYD0143", s.koy(s.gir, s.gir, '"'), (s.gir, t[0] + 1)
+
+    def bos_yazi(k):                                # yeni = "  →  yeni = ""
+        return k % 2 == 1 and not s.metin[sinir[k] - 1].isalnum() and not re.search(r"\w", s.metin[sinir[k] + 1:sinir[k + 1]])
+    for k in sorted(range(len(sinir) - 1), key=lambda k: not bos_yazi(k)):
         bas, son = sinir[k], sinir[k + 1]
         if k % 2:                                   # yazının içi: kapanış eksik
             ic = s.metin[bas + 1:son]
@@ -328,19 +349,35 @@ def _tirnaklar(s: _Satir):
                 yield "TYD0143", s.koy(y, y, '"'), (y, son + 1)
 
 
-def _tirnaksizlar(s: _Satir, bilinen):
+def _tirnaksizlar(s: _Satir, bilinen, kaynak=""):
     """Hiç tırnak konmamış yazı: yazdır Merhaba Dünya!"""
     if s.b[0].metin in ("eğer", "değilse", "komut", "tür", "kullan", "tema", "stil"):
         return
-    for i, t in enumerate(s.b[1:6], 1):
+    degerler = set()
+    if re.search(r"\w: *\w", s.metin):               # yalnızca Puan: puan biçiminde gerekir
+        degerler = bilinen - _BILINEN - set(re.findall(r"(?m)^\s*(?:komut|tür|öğe)\s+(\w+)", kaynak))
+    for t in s.b[1:9]:
         if t.tur not in (AD, HATA, SAYI) or t.metin in bilinen:
             continue
         kalan = s.metin[t.sutun:s.son]
         kesim = [m.start() for m in re.finditer(r"\s*,|\)|\s*:\s*$| ile | \+ ", kalan)] + [len(kalan)]
         for y in dict.fromkeys(kesim):
-            ic = kalan[:y].rstrip()
+            ic = kalan[:y].rstrip() + " " * (kalan[y - 1:y + 2] == "  +")     # yazı Puan:  + puan
+            m = re.match(r"\w+: *(\w.*)", ic)
+            benzeri = m and re.fullmatch(r"[^\W\dA-ZÇĞİÖŞÜ]\w{2,}", m[1]) and m[1] not in bilinen \
+                and oner(m[1], sorted(degerler))
+            if benzeri and benzeri.rstrip("0123456789") != m[1].rstrip("0123456789"):       # Puan: pun
+                yeni = ic[:m.start(1)] + "{" + benzeri + "}"
+                yield s.koy(t.sutun, t.sutun + len(ic), f'"{yeni}"'), (t.sutun, t.sutun + len(ic)), yeni
+            if m and any(b.tur == AD and b.metin in degerler
+                         for b in s.b if t.sutun + m.start(1) <= b.sutun < t.sutun + len(ic)):
+                if kalan[y:y + 2] == "+ " or kalan[y:y + 3] == " + ":
+                    continue
+                yeni = ic[:m.start(1)] + "{" + m[1] + "}"                     # yazı(Puan: puan) → "Puan: {puan}"
+                if '"' not in yeni and "(" not in yeni:         # olmazsa düz yazı: Kalan: can hakkın var
+                    yield s.koy(t.sutun, t.sutun + len(ic), f'"{yeni}"'), (t.sutun, t.sutun + len(ic)), yeni
             if ic and '"' not in ic and "'" not in ic and not any(c in ic for c in _KIVRIK + "()[]{};#^") and "//" not in ic \
-                    and not (t.tur == SAYI and ("," in ic or re.fullmatch(r"[\d.\s*/+-]+", ic))):
+                    and not (t.tur == SAYI and ("," in ic or ":" in ic and "(" in s.metin[:t.sutun] or re.fullmatch(r"[\d.\s*/+-]+", ic))):
                 yield s.koy(t.sutun, t.sutun + len(ic), f'"{ic}"'), (t.sutun, t.sutun + len(ic)), ic
 
 
@@ -361,16 +398,40 @@ def _virguller(s: _Satir):
         yield yeni, (bosluk[0][1].sutun, s.bitis(bosluk[0][1]))
 
 
+def _olasi_kapanis(s: _Satir) -> List[int]:
+    """Kapanmamış çağrının büyük olasılıkla bittiği yer: doğrula iki_katı(3 = 6  →  iki_katı(3) = 6"""
+    yigin = []
+    for i, t in enumerate(s.b):
+        if t.metin == "(":
+            yigin.append(i)
+        elif t.metin == ")" and yigin:
+            yigin.pop()
+    if not yigin or not yigin[0] or s.b[yigin[0] - 1].tur != AD:
+        return []
+    acan, derinlik = yigin[0], 0
+    kosul = s.b[0].metin in ("eğer", "değilse", "doğrula") or any(t.metin == "iken" for t in s.b)
+    sayan = s.b[0].metin == "yazdır" and (
+        s.b[acan - 1].metin in _SAYILI_KOMUTLAR             # en_büyük("elma", "armut": yazılar da onun girdisi
+        or s.b[acan - 1].metin in ("en_büyük", "en_küçük") and s.b[acan + 1:] and s.b[acan + 1].tur != YAZI)
+    for a, t, b in zip(s.b[acan:], s.b[acan + 1:], s.b[acan + 2:]):
+        derinlik += {"(": 1, ")": -1}.get(t.metin, 0)
+        if not derinlik and a.metin != "(" and (
+                kosul and t.metin in ("=", "<", ">", "<=", ">=", "<>", "ve", "veya")
+                or sayan and t.metin == "," and b.tur == YAZI):
+            return [s.bitis(a)]
+    return []
+
+
 def _parantezler(s: _Satir, bilinen, komutlar):
     acilan = [t for t in s.b if t.metin == "("]
     kapanan = [t for t in s.b if t.metin == ")"]
     if len(acilan) > len(kapanan):
         yer = (acilan[0].sutun, s.bitis(acilan[0]))
         son = s.b[-1].sutun if s.iki_nokta else s.son
-        yerler = [son]
+        yerler = _olasi_kapanis(s) + [son]
         for a, b in zip(s.b, s.b[1:]):
-            if a.sutun >= acilan[0].sutun and (_deger_sonu(a) and not _deger_basi(b) and b.metin not in "(."
-                                               or a.metin == "("):
+            if a.sutun >= acilan[0].sutun and (_deger_sonu(a) and not _deger_basi(b) and b.metin != "("
+                                               and (b.metin != "." or a.tur == YAZI) or a.metin == "("):
                 yerler.append(s.bitis(a))
         for y in dict.fromkeys(yerler):
             y = len(s.metin[:y].rstrip())
@@ -478,6 +539,14 @@ def _girintiler(satirlar, n):
     return [(d, b) for d, b in dict(olasi).items() if d != simdi]
 
 
+def _ekranda_mi(satirlar, n) -> bool:
+    """Satır bir pencerenin ya da öğe tanımının içinde mi?"""
+    for i in range(n - 1, -1, -1):
+        if _icerikli(satirlar[i]) and _girinti(satirlar[i]) == 0:
+            return satirlar[i].startswith(("pencere", "Pencere", "öğe"))
+    return False
+
+
 def _adaylar(satirlar, n, bilinen, kaynak) -> List[Aday]:
     s = _Satir(satirlar[n])
     if not s.b:
@@ -502,7 +571,7 @@ def _adaylar(satirlar, n, bilinen, kaynak) -> List[Aday]:
     tum = (s.gir, s.son)
     for kod, yeni, yer, d in _karakterler(s):
         ekle(0, kod, yeni, yer, d)
-    if s.gir and s.b[0].metin == "yazdır":
+    if s.gir and s.b[0].metin == "yazdır" and _ekranda_mi(satirlar, n):
         yer = (s.gir, s.bitis(s.b[0]))
         ekle(-1, "TYD0160", s.koy(*yer, "yazı"), yer, sozcuk="yazı")
     for kod, dogru, yer, d in _bosluklu_adlar(s, bilinen):
@@ -522,10 +591,14 @@ def _adaylar(satirlar, n, bilinen, kaynak) -> List[Aday]:
     for t, sol, sag in _bitisikler(s):
         yer = (t.sutun, s.bitis(t))
         ekle(3, "TYD0142", s.koy(*yer, f"{sol} {sag}"), yer, {"sol": sol, "sag": sag})
+    if s.iki_nokta and len(s.b) > 3 and s.b[1].metin == "=":     # puan = 0:
+        ekle(0, "TYD0151", s.metin[:s.b[-1].sutun].rstrip(), (s.b[-1].sutun, s.son), {"yazilan": ":"})
     if not s.iki_nokta:
         ekle(4, "TYD0107", s.koy(s.son, s.son, ":"), (s.b[-1].sutun, s.son))
     else:
-        for t in s.b[1:-1][-2:]:        # eğer x > 3 ise:  →  fazla sözcük
+        # eğer x > 3 ise:  →  fazla sözcük;  pencere Geri Sayım: ise tırnağı unutulmuş yazıdır
+        yazisiz = s.b[0].metin in _YAZI_ALANLAR and s.b[1].tur == AD and s.b[1].metin not in bilinen
+        for t in s.b[1:-1][-2:] if not yazisiz else ():
             if t.tur == AD and t.metin not in bilinen:
                 yeni = s.metin[:t.sutun].rstrip() + ":"
                 ekle(5, "TYD0151", yeni, (t.sutun, s.bitis(t)), {"yazilan": s.metin[t.sutun:s.b[-1].sutun].strip()})
@@ -548,7 +621,7 @@ def _adaylar(satirlar, n, bilinen, kaynak) -> List[Aday]:
         ekle(10, kod, yeni, yer, {"dogru": yeni.strip()})
     for yeni, yer in _virguller(s):
         ekle(11, "TYD0148", yeni, yer)
-    for yeni, yer, ic in _tirnaksizlar(s, bilinen):
+    for yeni, yer, ic in _tirnaksizlar(s, bilinen, kaynak):
         ekle(13, "TYD0153", yeni, yer, {"icerik": ic})
     for bosluk, ust in _girintiler(satirlar, n):
         yer = (s.gir, s.son)
@@ -586,6 +659,16 @@ def _en_iyi(satirlar, n, kalan_is: List[int]) -> Optional[Aday]:
     if not once:
         return None
     komsular = [n, _komsu(satirlar, n, -1), _komsu(satirlar, n, 1)] + [bas + t.satir - 1 for t in once[:4]]
+    ust = next((i for i in range(n - 1, bas - 1, -1)        # girintisi eksik olan blok başı olabilir
+                if _icerikli(satirlar[i]) and _girinti(satirlar[i]) < _girinti(satirlar[n])), None)
+    komsular.append(ust)
+    komsular.append(next((i for i in range(n - 1, bas - 1, -1)      # bloğun ilk satırı 5 boşlukla başlamış
+                          if _icerikli(satirlar[i]) and _girinti(satirlar[i]) % 4), None))
+    for i in range(n - 1, bas - 1, -1):             # üstte kapanmamış parantez: komut her_kare(süre:
+        disi = _yazi_disi(satirlar[i].split("--")[0], str).split('"')[::2]
+        if sum(p.count("(") - p.count(")") for p in disi) > 0:
+            komsular.append(i)
+            break
     kaynak = "\n".join(satirlar)
     gorulen, hatali = set(), {t.satir for t in once}
     bulunan: List[Tuple[tuple, int, Aday]] = []
@@ -608,14 +691,17 @@ def _en_iyi(satirlar, n, kalan_is: List[int]) -> Optional[Aday]:
                 continue
             if i - bas + 1 not in hatali and any(t.satir == i - bas + 1 for t in kalan):
                 continue          # sağlam satırı bozup altındaki bloğu (ve hatasını) yok etmesin
-            puan = (hata, _bilinmeyen_sayisi(a.yeni, bilinen), _girinti(a.yeni) % 4 != 0, a.sira)
+            if i == ust and hata and i - bas + 1 not in hatali and _girinti(a.yeni) != _girinti(satirlar[i]):
+                continue          # üstteki sağlam satır ancak bütün hatayı açıklıyorsa suçlanır
+            puan = (hata, _bilinmeyen_sayisi(a.yeni, bilinen), _girinti(a.yeni) % 4 != 0,
+                    not (_girinti(satirlar[i]) % 4 and _girinti(a.yeni) % 4 == 0), a.sira)
             bulunan.append((puan, len(bulunan), a))
     if not bulunan:
         return None
     bulunan.sort(key=lambda x: x[:2])
     # Birkaç düzeltme de satırı anlaşılır yapıyorsa denetçiye de uyan seçilir: toplam(notlar) / 2
     # ile toplam(notlar / 2) ikisi de yazılabilir ama listeyi bölmek olmaz.
-    esit = [a for puan, _i, a in bulunan if puan[:3] == bulunan[0][0][:3]][:_AZAMI_ESIT]
+    esit = [a for puan, _i, a in bulunan if puan[:4] == bulunan[0][0][:4]][:_AZAMI_ESIT]
     if len(esit) == 1 or len(kaynak) > _AZAMI_DENETLENEN:
         return esit[0]
     kalan_is[0] -= 2 * len(kaynak) * len(esit)
@@ -637,6 +723,13 @@ def _teshis(a: Aday, eski: str) -> Teshis:
     return Teshis(a.kod, satir, a.yer[0], satir, a.yer[1], ileti(a.kod, **a.degerler), oneriler=[oneri])
 
 
+def _altindan(satirlar, t) -> bool:
+    """Boş bloğun nedeni altındaki satır mı? (blok başından daha solda ve girintisi 4'ün katı değil)"""
+    alt = _komsu(satirlar, t.satir - 1, 1) if t.kod == "TYD0108" else None
+    return alt is not None and _girinti(satirlar[alt]) < _girinti(satirlar[t.satir - 1]) \
+        and _girinti(satirlar[alt]) % 4 != 0
+
+
 def onar(kaynak: str) -> Tuple[str, List[Teshis]]:
     """(onarılmış metin, onarılan satırların teşhisleri). Satır sayısı değişmez."""
     satirlar = [s.rstrip("\r") for s in kaynak.split("\n")]
@@ -645,7 +738,9 @@ def onar(kaynak: str) -> Tuple[str, List[Teshis]]:
     atla = set()
     kalan_is = [_AZAMI_ISLENEN]
     for _ in range(_AZAMI_ONARIM):
-        hata = next((t for t in _hatalar("\n".join(satirlar)) if t.satir - 1 not in atla), None)
+        hata = min((t for t in _hatalar("\n".join(satirlar)) if t.satir - 1 not in atla),
+                   key=lambda t: t.satir + 1.5 * _altindan(satirlar, t),
+                   default=None)
         if hata is None:
             break
         if kalan_is[0] <= 0:

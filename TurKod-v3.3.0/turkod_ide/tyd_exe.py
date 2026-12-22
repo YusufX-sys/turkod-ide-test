@@ -233,8 +233,7 @@ def tyd_exe_yap(dosya, ayar, yaz=print, kod=None):
     bas = time.monotonic()
 
     if bilgi.oyun:
-        return _oyun_exe(agac, bilgi, ad, uzanti, kayit_yeri, kaynak_dizin, yaz, baslik, bas,
-                         ayar)
+        return _oyun_exe(agac, bilgi, ad, uzanti, kayit_yeri, dosya, yaz, baslik, bas, ayar)
 
     if not pencereli:
         return _konsol_programi(agac, bilgi, ad, uzanti, kayit_yeri, ayar, yaz, baslik, bas)
@@ -527,7 +526,7 @@ def _oyun_dosyalari(agac, kaynak_dizin):
     return sonuc
 
 
-def _oyun_exe(agac, bilgi, ad, uzanti, kayit_yeri, kaynak_dizin, yaz, baslik, bas, ayar=None):
+def _oyun_exe(agac, bilgi, ad, uzanti, kayit_yeri, dosya, yaz, baslik, bas, ayar=None):
     """TYD oyunu → Godot oyun paketi (.pck) + oyun çalıştırıcısı. Çalıştırıcı Godot'un
     dışa aktarma şablonudur; şablon kurulu değilse Godot'un kendisi kullanılır (büyük,
     başlıkta "(DEBUG)")."""
@@ -537,6 +536,7 @@ def _oyun_exe(agac, bilgi, ad, uzanti, kayit_yeri, kaynak_dizin, yaz, baslik, ba
     except ImportError:
         import godot_yoneticisi as gy  # type: ignore
         from diller.tyd_dili import oyun_projesi_yaz  # type: ignore
+    kaynak_dizin = os.path.dirname(dosya)
     godot = platform_katmani.godot_bul()
     if not godot:
         yaz("[HATA] Oyunu EXE yapmak için Godot gerekli. Önce terminale şunu yazın: turkod godot kur")
@@ -554,7 +554,7 @@ def _oyun_exe(agac, bilgi, ad, uzanti, kayit_yeri, kaynak_dizin, yaz, baslik, ba
     try:
         proje = os.path.join(gecici, "oyun")
         try:
-            oyun_projesi_yaz(agac, bilgi, proje, "")
+            oyun_projesi_yaz(agac, bilgi, proje, "", dosya)
         except ValueError as e:
             yaz(f"[HATA] {e}")
             return None
