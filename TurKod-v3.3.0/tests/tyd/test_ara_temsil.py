@@ -123,7 +123,7 @@ class AraTemsil(unittest.TestCase):
         self.assertIn("TYD0506", kodlar('pencere:\n    yazı "A":\n        değişince:\n'
                                         '            yazdır 1\n'))
         self.assertIn("TYD0507", kodlar('pencere:\n    giriş ad\n'))
-        self.assertIn("TYD0501", kodlar('x = 0\npencere:\n    x = 3\n'))
+        self.assertIn("TYD0525", kodlar('x = 0\npencere:\n    x = 3\n'))
         self.assertIn("TYD0508", kodlar('pencere:\n    yazı "a"\npencere:\n    yazı "b"\n'))
         self.assertIn("TYD0511", kodlar('pencere:\n    yazı "a" ile boyut\n'))
         self.assertIn("TYD0512", kodlar('tema parlak\n'))

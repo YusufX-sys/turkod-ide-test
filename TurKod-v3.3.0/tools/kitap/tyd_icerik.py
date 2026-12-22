@@ -354,7 +354,8 @@ SAYFALAR = [
     ("TYD sana nasıl yardım eder?", "Hataların dostça anlatıldığı dil", [
         ("paragraf", "TYD yanlışların çoğunu **program çalışmadan önce**, sen yazarken bulur. Hatalı satır "
                      "kırmızıyla işaretlenir; fareyi üstüne getirince ne olduğunu sıcak bir Türkçeyle söyler. "
-                     "Çoğu zaman da doğrusunu önerir."),
+                     "Çoğu zaman da doğrusunu önerir: durum çubuğundaki **Satırı düzelt** düğmesine basarsan "
+                     "satırı senin yerine düzeltir. Beğenmezsen `Ctrl+Z` ile geri al."),
         ("tablo", ["Sen yazarsın", "TYD der ki"], [
             ["puan = 5 ve sonra: yazdır puann","\"puann\" adında bir şey bulamadım. \"puan\" mu demek istediniz? "
                                       "(1. satırda tanımladınız)"],
@@ -363,6 +364,9 @@ SAYFALAR = [
             ["eğer doğru", "Bu satırın sonunda : eksik; bloktan önce : gelir."],
             ["dugme \"Tamam\"", "\"dugme\" diye bir ekran öğesi ya da olayı yok. \"düğme\" mu demek "
                                 "istediniz?"],
+            ["yazdır Merhaba Dünya!", "Yazılar çift tırnak içinde olur: \"Merhaba Dünya!\"."],
+            ["yazdır \"a\" 5", "Buradan önce virgül eksik; yan yana yazılanların arasına virgül konur."],
+            ["tekrarla 5 kez:", "Bu satır şöyle yazılır: 5 kez tekrarla:"],
             ["liste(1, 2).öğe(5)", "Listede 5. öğe yok, listede 2 öğe var."],
             ["yazdır 10 / x  (x = 0)", "Sıfıra bölünemez."],
             ["liste(3, \"a\").sırala()", "Liste sıralanamıyor: sayı ile yazı karşılaştırılamaz."],
@@ -387,7 +391,7 @@ SAYFALAR = [
             "Kodunu yaz ve **Denetle**'ye bas. TürKod programını çalıştırır ve çıktısına bakar; doğruysa "
             "\"Harika, görev tamam!\" der ve görevin yanına yeşil bir işaret koyar.",
             "Yanlışsa neyin eksik olduğunu söyler: \"Çıktıda ... yerine ... olmalı\", \"Kodda `*` işlemi "
-            "kullanılmalı\" gibi. Bazı görevlerde programını başka değerlerle de dener; hile yapamazsın!",
+            "kullanılmalı\" gibi. Tek bir harf farklıysa hangisi olduğunu da gösterir. Bazı görevlerde programını başka değerlerle de dener; hile yapamazsın!",
             "Takılırsan **İpucu**'na bas. İpuçları birer birer açılır; hepsi bitince çözüm görünür.",
             "**Kodi'ye sor** beni çağırır: cevabı söylemem ama sana yol gösteririm. **Kitapta oku** bu "
             "kitabın ilgili sayfasını açar.",

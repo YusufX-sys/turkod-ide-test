@@ -44,18 +44,22 @@ GOREVLER = [
         "kimlik": "merhaba", "unite": "İlk adımlar", "baslik": "Merhaba Dünya",
         "kitap": "İlk TYD programın",
         "anlatim": "Her programcının ilk işi dünyaya merhaba demektir! `yazdır` komutu "
-                   "ekrana bir şey yazar.\n\n**Görev:** Ekrana tam olarak `Merhaba Dünya!` yazdır.",
+                   "ekrana bir şey yazar. Yazılar çift tırnak içinde olur:\n\n"
+                   "```\nyazdır \"Selam!\"\n```\n\n"
+                   "**Görev:** Ekrana tam olarak `Merhaba Dünya!` yazdır.",
         "baslangic": "-- İlk programım: aşağıya yaz\n",
         "kurallar": {"cikti": ["Merhaba Dünya!"]},
-        "ipuclari": ["`yazdır` komutunu kullan.",
-                     "Yazılar çift tırnak içinde olur: `\"Merhaba Dünya!\"`"],
+        "ipuclari": ["Yazının başına da sonuna da çift tırnak (`\"`) koy.",
+                     "Şöyle: `yazdır \"Merhaba Dünya!\"`"],
         "cozum": "yazdır \"Merhaba Dünya!\"\n",
     },
     {
         "kimlik": "carpim", "unite": "İlk adımlar", "baslik": "Bilgisayar hesap yapsın",
         "kitap": "İlk TYD programın",
         "anlatim": "`yazdır` virgülle ayrılmış birkaç şeyi yan yana yazar; hesapları da "
-                   "kendisi yapar.\n\n**Görev:** Ekrana `10 x 7 = 70` yazdır. Ama 70'i sen "
+                   "kendisi yapar. Tırnağın içindekiler olduğu gibi yazılır, dışındakiler hesaplanır:\n\n"
+                   "```\nyazdır \"2 + 3 =\", 2 + 3\n```\n\nBu, `2 + 3 = 5` yazar. Çarpma işareti "
+                   "yıldızdır: `*`\n\n**Görev:** Ekrana `10 x 7 = 70` yazdır. Ama 70'i sen "
                    "yazma, bilgisayar `10 * 7` ile hesaplasın!",
         "baslangic": "",
         "kurallar": {"cikti": ["10 x 7 = 70"], "kullanir": ["op:*"]},
@@ -92,7 +96,10 @@ GOREVLER = [
         "kimlik": "sicaklik", "unite": "Kararlar", "baslik": "Hava nasıl?",
         "kitap": "Karar vermek: eğer",
         "anlatim": "`eğer` bir soru sorar; cevap doğruysa altındaki satırlar çalışır, "
-                   "değilse `değilse:` bloğu.\n\n**Görev:** `sıcaklık` 30'dan büyükse "
+                   "değilse `değilse:` satırının altındakiler:\n\n"
+                   "```\neğer yaş > 10:\n    yazdır \"Büyüksün\"\ndeğilse:\n    yazdır \"Küçüksün\"\n```\n\n"
+                   "Soru satırı `:` ile biter. Altındaki satır 4 boşluk içeriden başlar; satırın sonunda "
+                   "Enter'a basınca TürKod boşlukları kendisi koyar.\n\n**Görev:** `sıcaklık` 30'dan büyükse "
                    "`Çok sıcak!`, değilse `Güzel hava` yazdır. TürKod programını farklı "
                    "sıcaklıklarla da deneyecek!",
         "baslangic": "sıcaklık = 35\n",
@@ -108,7 +115,10 @@ GOREVLER = [
     {
         "kimlik": "karne", "unite": "Kararlar", "baslik": "Karne notu",
         "kitap": "Karar vermek: eğer",
-        "anlatim": "Birden çok seçenek varsa `değilse eğer` kullanırsın.\n\n**Görev:** `puan` "
+        "anlatim": "Birden çok seçenek varsa `değilse eğer` kullanırsın. `>=` \"büyük ya da eşit\" "
+                   "demektir:\n\n```\neğer yaş >= 18:\n    yazdır \"Yetişkin\"\n"
+                   "değilse eğer yaş >= 13:\n    yazdır \"Genç\"\ndeğilse:\n    yazdır \"Çocuk\"\n```\n\n"
+                   "**Görev:** `puan` "
                    "90 ya da üstüyse `Pekiyi`, 70 ya da üstüyse `İyi`, değilse `Çalışmalısın` yazdır.",
         "baslangic": "puan = 85\n",
         "kurallar": {"kullanir": ["Eger"],
@@ -124,7 +134,9 @@ GOREVLER = [
     {
         "kimlik": "kulup", "unite": "Kararlar", "baslik": "Çocuk kulübü",
         "kitap": "Karar vermek: eğer",
-        "anlatim": "`ve` iki soruyu birleştirir: ikisi de doğruysa sonuç doğrudur.\n\n"
+        "anlatim": "`ve` iki soruyu birleştirir: ikisi de doğruysa sonuç doğrudur. `>=` \"büyük ya da "
+                   "eşit\", `<=` \"küçük ya da eşit\" demektir:\n\n"
+                   "```\neğer saat >= 9 ve saat <= 17:\n```\n\n"
                    "**Görev:** `yaş` 7 ile 12 arasındaysa (7 ve 12 de olur) "
                    "`Kulübe hoş geldin!`, değilse `Üzgünüm` yazdır.",
         "baslangic": "yaş = 9\n",
@@ -185,7 +197,8 @@ GOREVLER = [
     {
         "kimlik": "katlar", "unite": "Döngüler", "baslik": "Bin'i geçene kadar",
         "kitap": "Tekrar tekrar",
-        "anlatim": "`iken` bir şey doğru olduğu sürece tekrarlar.\n\n**Görev:** `sayı = 1` ile "
+        "anlatim": "`iken` bir şey doğru olduğu sürece tekrarlar. Önce soru, sonra `iken:` yazılır:\n\n"
+                   "```\ncan > 0 iken:\n    can = can - 1\n```\n\n**Görev:** `sayı = 1` ile "
                    "başla; sayı 1000 ya da daha küçük olduğu sürece onu 3 ile çarp. Döngü bitince "
                    "sayıyı yazdır.",
         "baslangic": "sayı = 1\n",
@@ -199,7 +212,8 @@ GOREVLER = [
         "kimlik": "notlar", "unite": "Listeler", "baslik": "Not listesi",
         "kitap": "Listeler ve yazılar",
         "anlatim": "Listenin komutları noktayla çağrılır: `notlar.ekle(60)`, `notlar.sırala()`. "
-                   "`en_küçük` ve `en_büyük` listedeki en küçük ve en büyük sayıyı verir.\n\n"
+                   "Hazır komutların ise içine listenin adı yazılır: `en_küçük(notlar)` en küçük, "
+                   "`en_büyük(notlar)` en büyük sayıyı verir.\n\n"
                    "**Görev:** Listeye 60'ı ekle, sonra `En küçük: 60 En büyük: 95` yazdır.",
         "baslangic": "notlar = liste(70, 95, 82)\n",
         "kurallar": {"cikti": ["En küçük: 60 En büyük: 95"], "kullanir": ["uye:ekle"]},
@@ -249,11 +263,12 @@ GOREVLER = [
         "kimlik": "selamla", "unite": "Komutlar", "baslik": "Varsayılan girdi",
         "kitap": "Kendi komutunu yaz",
         "anlatim": "Bir girdiye varsayılan değer verebilirsin: `selam = \"Merhaba\"`. Çağırırken "
-                   "verilmezse o kullanılır.\n\n**Görev:** `selamla(ad, selam = \"Merhaba\")` "
+                   "verilmezse o kullanılır. Komut cevabı `ver` ile geri verir; `yazdır` onu ekrana "
+                   "yazar.\n\n**Görev:** `selamla(ad, selam = \"Merhaba\")` "
                    "komutunu yaz. Çıktı `Merhaba, Ali!` ve `Günaydın, Ayşe!` olmalı.",
         "baslangic": "-- komutunu buraya yaz\n\nyazdır selamla(\"Ali\")\n"
                      "yazdır selamla(\"Ayşe\", \"Günaydın\")\n",
-        "kurallar": {"cikti": ["Merhaba, Ali!", "Günaydın, Ayşe!"], "kullanir": ["Islev"]},
+        "kurallar": {"cikti": ["Merhaba, Ali!", "Günaydın, Ayşe!"], "kullanir": ["Islev", "Dondur"]},
         "ipuclari": ["`komut selamla(ad, selam = \"Merhaba\"):`",
                      "`ver selam + \", \" + ad + \"!\"`"],
         "cozum": "komut selamla(ad, selam = \"Merhaba\"):\n    ver selam + \", \" + ad + \"!\"\n\n"
@@ -323,12 +338,14 @@ GOREVLER = [
         "kimlik": "tur", "unite": "Veriler ve testler", "baslik": "Kendi türün",
         "kitap": "Kendi türün",
         "anlatim": "`tür` ile kendi türünü yaparsın: önce alanlar (`ad: yazı`), sonra komutlar. "
-                   "Komutun içinde `bu` o anki nesnedir.\n\n**Görev:** `Kedi` türünü yaz: "
+                   "Komutun içinde `bu` o anki nesnedir:\n\n"
+                   "```\ntür Araba:\n    marka: yazı\n\n    komut korna():\n"
+                   "        ver \"{bu.marka}: düt!\"\n```\n\n**Görev:** `Kedi` türünü yaz: "
                    "`ad` alanı ve `miyavla()` komutu olsun. Aşağıdaki satırlar `Tekir: miyav!` "
                    "ve `Pamuk: miyav!` yazmalı.",
         "baslangic": "-- türünü buraya yaz\n\nyazdır Kedi(\"Tekir\").miyavla()\n"
                      "yazdır Kedi(\"Pamuk\").miyavla()\n",
-        "kurallar": {"cikti": ["Tekir: miyav!", "Pamuk: miyav!"], "kullanir": ["TurTanim"]},
+        "kurallar": {"cikti": ["Tekir: miyav!", "Pamuk: miyav!"], "kullanir": ["TurTanim", "Dondur"]},
         "ipuclari": ["`tür Kedi:` ve içinde `ad: yazı`.",
                      "`komut miyavla():` ve içinde `ver \"{bu.ad}: miyav!\"`"],
         "cozum": "tür Kedi:\n    ad: yazı\n\n    komut miyavla():\n        ver \"{bu.ad}: miyav!\"\n\n"
@@ -381,7 +398,10 @@ GOREVLER = [
         "kimlik": "pencere", "unite": "Pencereler", "baslik": "İlk pencere",
         "kitap": "İlk pencere",
         "anlatim": "`pencere` bloğuna ekranda görünecekleri yukarıdan aşağı yazarsın. Değer "
-                   "değişince ekran kendiliğinden güncellenir.\n\n**Görev:** Başlığı `Sayaç` "
+                   "değişince ekran kendiliğinden güncellenir. Düğmeye basılınca olacaklar `tıklanınca:` "
+                   "satırının altına yazılır:\n\n"
+                   "```\npencere \"Işık\":\n    yazı ışık\n    düğme \"Aç\":\n        tıklanınca:\n"
+                   "            ışık = \"açık\"\n```\n\n**Görev:** Başlığı `Sayaç` "
                    "olan bir pencere yap. İçinde puanı gösteren bir `yazı` ve basınca puanı 1 "
                    "artıran `Artır` düğmesi olsun. Önizlemede dene!",
         "baslangic": "puan = 0\n",
@@ -497,7 +517,7 @@ GOREVLER = [
                      "    eğer oyun.tuş(\"sol\"):\n        sepet.x = sepet.x - 400 * süre\n"
                      "    eğer oyun.tuş(\"sağ\"):\n        sepet.x = sepet.x + 400 * süre\n",
         "kurallar": {"calistirma": False,
-                     "kullanir": ["uye:çarpıştı_mı", "ad:puan", "uye:metin", "uye:git"]},
+                     "kullanir": ["uye:çarpıştı_mı", "ad:puan", "uye:metin"]},
         "ipuclari": ["`her_kare`ın içine `eğer top.çarpıştı_mı(sepet):` ekle.",
                      "İçine `puan = puan + 1`, `tablo.metin = \"Puan: {puan}\"` ve "
                      "`top.git(rastgele(20, 580), 0)`."],
@@ -818,7 +838,10 @@ def sifirla():
 # --------------------------------------------------------------------- denetim
 def _dugumler(d):
     yield d
-    for c in getattr(d, "cocuklar", ()):
+    cocuklar = list(getattr(d, "cocuklar", ()))
+    if getattr(d, "tur", None) == "Bicimli":            # "Merhaba {ad}": süslü parantezin içi de sayılır
+        cocuklar += d.parcalar
+    for c in cocuklar:
         if hasattr(c, "tur"):
             yield from _dugumler(c)
 
@@ -862,7 +885,12 @@ def _yapi_eksikleri(agac, bilgi, kurallar):
                 eksik.append(f"Kodda {anlat[tur]} kullanılmalı.")
         elif tur == "op":
             if not any(d.tur == "Ikili" and d.op == deger for d in hepsi):
-                eksik.append(f"Kodda `{deger}` işlemi kullanılmalı.")
+                if any(d.tur == "Yazi" and re.search(rf"\d\s*{re.escape(deger)}\s*\d", str(d.deger))
+                       for d in hepsi):
+                    eksik.append(f"`{deger}` işlemi tırnağın içinde kalmış; tırnağın dışına çıkar ki "
+                                 "bilgisayar hesaplasın.")
+                else:
+                    eksik.append(f"Kodda `{deger}` işlemi kullanılmalı.")
         elif tur == "ad":
             if not any(d.tur == "Ad" and d.ad == deger for d in hepsi
                        if not (d.tur == "Ad" and _atama_hedefi(hepsi, d))):
@@ -898,15 +926,12 @@ def _atama_hedefi(hepsi, ad_dugumu):
 
 
 def _cozumle(kod):
+    """(ağaç, bilgi, teşhisler): editörün yazarken gösterdiği teşhislerin aynısı."""
     try:
-        from .tyd.cozumleyici import cozumle
-        from .tyd.denetci import denetle
+        from .diller.tyd_dili import _cozumle_denetle
     except ImportError:  # pragma: no cover
-        from tyd.cozumleyici import cozumle  # type: ignore
-        from tyd.denetci import denetle  # type: ignore
-    agac, t = cozumle(kod)
-    bilgi, t2 = denetle(agac)
-    return agac, bilgi, [x for x in t + t2 if x.onem == "hata"]
+        from diller.tyd_dili import _cozumle_denetle  # type: ignore
+    return _cozumle_denetle(kod)
 
 
 def _calistir(kod, girdi="", uzanti=".tyd"):
@@ -978,7 +1003,8 @@ def denetle(kimlik, kod, kaydet=True):
                 "ayrinti": [], "cikti": []}
     if _python_mu(g):
         return _denetle_python(kimlik, kod, k, kaydet)
-    agac, bilgi, hatalar = _cozumle(kod)
+    agac, bilgi, teshisler = _cozumle(kod)
+    hatalar = [t for t in teshisler if t.onem == "hata"]
     if hatalar:
         h = hatalar[0]
         return {"basarili": False, "ileti": "Kodda bir yanlış var; önce onu düzeltelim.",
@@ -1004,8 +1030,17 @@ def denetle(kimlik, kod, kaydet=True):
     if k.get("calistirma", True):
         cikti, hatali = _calistir_ve_karsilastir(kod, k, eksik, ".tyd")
         if hatali:
+            hatali["ayrinti"] = _supheler(teshisler) + hatali["ayrinti"]
             return hatali
+    if eksik:
+        eksik = _supheler(teshisler) + eksik
     return _sonuclandir(kimlik, eksik, cikti, kaydet)
+
+
+def _supheler(teshisler):
+    """Program çalışsa da yanlışın asıl nedeni olabilecekler (ör. Sayı / sayı, ver unutulmuş)."""
+    return [f"{t.satir}. satır: {' '.join([t.ileti] + list(t.notlar))}" for t in teshisler
+            if t.kod in ("TYD0906", "TYD0907", "TYD0908")]
 
 
 _DOSYA_IZINLI = ("kaydet", "yükle", "var_mı", "oku", "yaz", "ekle", "satırlar")
@@ -1054,8 +1089,10 @@ def _calistir_ve_karsilastir(kod, k, eksik, uzanti):
             break
         c2, h2 = _calistir(deneme, uzanti=uzanti)
         if h2 or c2 != beklenen:
+            yazim = "" if h2 or len(c2) != len(beklenen) else next(
+                (y for b, c in zip(beklenen, c2) if (y := _yazim_farki(b, c))), "")
             eksik.insert(0, f"{ad} {deger} olunca çıktı {_satirlar(beklenen)} olmalıydı, "
-                            f"{_satirlar(c2) if not h2 else 'hata'} oldu.")
+                            f"{_satirlar(c2) if not h2 else 'hata'} oldu.{' ' + yazim if yazim else ''}")
             break
     return cikti, None
 
@@ -1150,6 +1187,41 @@ def _sade(metin):
     return "".join(c for c in metin if c.isalnum())
 
 
+def _harfsiz(metin):
+    """Türkçe harfler de ASCII'ye indirilmiş: İyi / Iyi, Üzgünüm / Uzgunum aynı sayılır."""
+    return _sade(metin).translate(str.maketrans("çğıöşüâîû", "cgiosuaiu"))
+
+
+def _yazim_farki(beklenen, yazilan):
+    """İki yazı yalnızca birkaç harf ya da işaretle ayrılıyorsa farkın yeri; değilse ""."""
+    if beklenen == yazilan:
+        return ""
+    ayni = _harfsiz(beklenen) == _harfsiz(yazilan)
+    b, y = beklenen.split(), yazilan.split()
+    if len(b) != len(y):
+        return "Neredeyse oldu: boşluklara dikkat et." if ayni else ""
+    farkli = [(x, z) for x, z in zip(b, y) if x != z]
+    if not ayni and (len(farkli) != 1 or not _tek_harf(*farkli[0])):
+        return ""
+    if not farkli:
+        return "Neredeyse oldu: fazladan boşluk var."
+    x, z = farkli[0]
+    if len(x) == len(z):
+        i = next(i for i in range(len(x)) if x[i] != z[i])
+        return f"Neredeyse oldu, yalnızca bir harf farklı: \"{z}\" sözcüğünde {z[i]} yerine {x[i]} yaz." \
+            if sum(p != q for p, q in zip(x, z)) == 1 else f"Neredeyse oldu: \"{z}\" yerine \"{x}\" yaz."
+    return f"Neredeyse oldu: \"{z}\" yerine \"{x}\" yaz."
+
+
+def _tek_harf(a, b):
+    """Uzunca iki sözcük en çok bir harfle (ya da yer değiştirmiş iki harfle) ayrılıyor."""
+    try:
+        from .tyd.turkce import mesafe
+    except ImportError:  # pragma: no cover
+        from tyd.turkce import mesafe  # type: ignore
+    return min(len(a), len(b)) >= 4 and mesafe(a, b) <= 1 and not any(c.isdigit() for c in a + b)
+
+
 def _cikti_farki(beklenen, cikti):
     if not cikti:
         return f"Program hiçbir şey yazdırmadı; {_satirlar(beklenen)} yazmalı."
@@ -1160,5 +1232,8 @@ def _cikti_farki(beklenen, cikti):
         if b != c:
             if _sade(b) == _sade(c):
                 return f"Neredeyse! \"{c}\" yerine tam olarak \"{b}\" olmalı (büyük harfe, boşluklara ve işaretlere dikkat)."
+            yazim = _yazim_farki(b, c)
+            if yazim:
+                return f"{yazim} Çıktı tam olarak \"{b}\" olmalı."
             return f"Çıktıda \"{c}\" yerine \"{b}\" olmalı."
     return "Çıktı beklenenden farklı."

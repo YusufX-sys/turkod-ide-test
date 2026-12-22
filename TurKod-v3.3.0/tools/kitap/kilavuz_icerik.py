@@ -766,6 +766,7 @@ SAYFALAR = [
             ["✓ Sözdizimi doğru (yeşil)", "Kodunda yazım hatası yok. Harika!"],
             ["⚠ ... (turuncu)", "Uyarı var: kod çalışır ama bir sorun olabilir."],
             ["Satır N: ... (kırmızı)", "Yazım hatası var. Üstüne tıklarsan Sorunlar listesi açılır."],
+            ["Satırı düzelt (değnek)", "TYD dosyasında TürKod doğrusunu biliyorsa çıkar: basınca satır düzelir."],
             ["Odak Zamanlayıcı", "Ders çalışma saati (yalnızca bu eklenti açıksa)."],
             ["Satır X, Sütun Y", "İmlecin tam yeri."],
             ["Dosya adı", "Açık sekmenin adı (yoksa \"Dosya Yok\")."],
@@ -776,7 +777,7 @@ SAYFALAR = [
         ("paragraf", "`Ctrl+Shift+M`'ye bas ya da durum çubuğundaki kırmızı yazıya tıkla: \"Sorunlar\" penceresi "
                      "açılır. Her hata satır numarasıyla yazılır; birine tıklarsan editör seni o satıra götürür. "
                      "Hiç sorun yoksa \"Bu dosyada sorun yok.\" der."),
-        ("resim", "sorunlar.png", "Sorunlar penceresi: hatanın açıklaması ve satırı", 160),
+        ("resim", "sorunlar.png", "Sorunlar penceresi: hatanın açıklaması ve satırı", 145),
         ("kutu", "bilgi", "Çok uzun dosyalarda (5000 satırdan fazla) editör yavaşlamasın diye yalnızca hızlı bir "
                           "kontrol yapılır."),
     ]),

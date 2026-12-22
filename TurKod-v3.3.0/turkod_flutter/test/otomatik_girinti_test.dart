@@ -2,6 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:turkod_ide/main.dart';
 
 void main() {
+  test('TYD yorumu -- ile başlar', () {
+    TextEditingValue? tyd(String t) =>
+        blokAcanSatirdaYeniSatir(t, t.length, 4, yorum: '--');
+    expect(tyd('eğer x > 3: -- büyükse')?.text, 'eğer x > 3: -- büyükse\n    ');
+    expect(tyd('-- kurallar:'), isNull);
+    expect(tyd('eğer x > 3:')?.text, 'eğer x > 3:\n    ');
+  });
+
   String? sonuc(String t, int pos) {
     final v = blokAcanSatirdaYeniSatir(t, pos, 4);
     if (v == null) return null;

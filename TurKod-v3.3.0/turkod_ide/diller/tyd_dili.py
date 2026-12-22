@@ -6,6 +6,7 @@ try:
     from ..ast_katmani import DogrulamaHatasi, DogrulamaSonucu
     from ..tyd.cozumleyici import cozumle
     from ..tyd.denetci import denetle
+    from ..tyd.onarim import onar
     from ..tyd.uretici import Uretici, pythona
     from ..tyd.teshis import Teshis, ileti
     from . import Dil
@@ -13,6 +14,7 @@ except ImportError:  # paketsiz çalıştırma
     from ast_katmani import DogrulamaHatasi, DogrulamaSonucu  # type: ignore
     from tyd.cozumleyici import cozumle  # type: ignore
     from tyd.denetci import denetle  # type: ignore
+    from tyd.onarim import onar  # type: ignore
     from tyd.uretici import Uretici, pythona  # type: ignore
     from tyd.teshis import Teshis, ileti  # type: ignore
     from diller import Dil  # type: ignore
@@ -42,6 +44,14 @@ def _cozumle_denetle(kod, dizin=None):
         agac, _ = cozumle("")
         teshisler = [Teshis("TYD0112", 1, 1, 1, 2, ileti("TYD0112"))]
     bilgi, ek = denetle(agac, dizin)
+    if any(t.onem == "hata" for t in teshisler):
+        # Anlaşılmayan satırlar deneyerek onarılır: ileti asıl nedeni söyler, öteki satırlar
+        # onarılmış programa göre denetlenir (doğru satırlar boşuna kızarmaz).
+        onarilan, bulunan = onar(kod or "")
+        if bulunan:
+            satirlar = {t.satir for t in bulunan}
+            agac2, t2 = cozumle(onarilan)
+            teshisler, ek = bulunan, [t for t in t2 + denetle(agac2, dizin)[1] if t.satir not in satirlar]
     teshisler = teshisler + ek
     teshisler.sort(key=lambda t: (t.satir, t.sutun))
     return agac, bilgi, teshisler

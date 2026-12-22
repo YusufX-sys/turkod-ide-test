@@ -34,7 +34,7 @@ class Denetci(unittest.TestCase):
         self.assertEqual((t[0].satir, t[0].sutun), (2, 8))
 
     def test_tanimdan_once_kullanim(self):
-        self.assertIn("TYD0201", kodlar("yazdır x\nx = 1\n"))
+        self.assertIn("TYD0129", kodlar("yazdır x\nx = 1\n"))
 
     def test_islev_program_degerini_degistirir(self):
         b, t = denet("puan = 0\nkomut artır():\n    puan = puan + 1\n    yerel = 2\n")

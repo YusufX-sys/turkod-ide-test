@@ -1205,13 +1205,14 @@ class _SatiraGitDialogState extends State<_SatiraGitDialog> {
   }
 }
 
-void jumpToLineIn(TextEditingController c, int line) {
+void jumpToLineIn(TextEditingController c, int line, {bool satirSonu = false}) {
   final lines = c.text.split('\n');
   if (line < 1 || line > lines.length) return;
   var off = 0;
   for (var i = 0; i < line - 1; i++) {
     off += lines[i].length + 1;
   }
+  if (satirSonu) off += lines[line - 1].trimRight().length;
   final offset = off.clamp(0, c.text.length);
   if (c is SyntaxHighlightingController) {
     c.runProgrammatic(
@@ -11271,7 +11272,8 @@ class _EditorGuidePainter extends CustomPainter {
 /// Enter'ın sonucu: yeni satır bir girinti seviyesi içeriden başlar ve
 /// imlecin sağındaki metin oraya taşınır. Blok açmayan satırda null.
 @visibleForTesting
-TextEditingValue? blokAcanSatirdaYeniSatir(String t, int pos, int birim) {
+TextEditingValue? blokAcanSatirdaYeniSatir(String t, int pos, int birim,
+    {String yorum = '#'}) {
   pos = pos.clamp(0, t.length).toInt();
   final ls = t.lastIndexOf('\n', pos == 0 ? 0 : pos - 1) + 1;
   final once = t.substring(ls, pos);
@@ -11288,7 +11290,7 @@ TextEditingValue? blokAcanSatirdaYeniSatir(String t, int pos, int birim) {
       }
     } else if (c == '"' || c == "'") {
       tirnak = c;
-    } else if (c == '#') {
+    } else if (once.startsWith(yorum, i)) {
       kod = once.substring(0, i);
       break;
     }
@@ -12586,8 +12588,11 @@ class _CodeEditorState extends State<CodeEditor> {
   bool _blokAcanSatirdaYeniSatir() {
     final sel = _ctrl.selection;
     if (!sel.isValid || !sel.isCollapsed) return false;
+    final tydMi =
+        (_editor?.activeTab?.path ?? '').toLowerCase().endsWith('.tyd');
     final yeni = blokAcanSatirdaYeniSatir(
-        _ctrl.text, sel.baseOffset, _currentTabUnit);
+        _ctrl.text, sel.baseOffset, _currentTabUnit,
+        yorum: tydMi ? '--' : '#');
     if (yeni == null) return false;
     _ctrl.runProgrammatic(() {
       _ctrl.value = yeni;
@@ -13636,6 +13641,7 @@ class _CodeEditorState extends State<CodeEditor> {
             ad: hata ? null : h['ad']?.toString(),
             hata: hata,
             mesaj: _satirliMesaj(h, w.lineOffset),
+            onarim: Onarim.coz(h['oneriler'], kod, w.lineOffset),
           );
         }
 
@@ -17794,6 +17800,115 @@ class _StatsDialogState extends State<StatsDialog> {
   }
 }
 
+/// Denetimin önerdiği hazır düzeltme: [satir]. satırın [bas, bit) aralığı
+/// [metin] olur. [satirMetni] öneri yapılırken o satırda yazandır; satır o
+/// arada değiştiyse düzeltme uygulanmaz.
+@immutable
+class Onarim {
+  final int satir;
+  final int bas;
+  final int bit;
+  final String metin;
+  final String aciklama;
+  final String satirMetni;
+  const Onarim({
+    required this.satir,
+    required this.bas,
+    required this.bit,
+    required this.metin,
+    required this.aciklama,
+    required this.satirMetni,
+  });
+
+  static String _satirMetni(String s) =>
+      s.endsWith('\r') ? s.substring(0, s.length - 1) : s;
+
+  /// Backend'in `oneriler` listesinin ilki; tek satırlık değilse null.
+  static Onarim? coz(Object? oneriler, String kod, int lineOffset) {
+    if (oneriler is! List || oneriler.isEmpty) return null;
+    final o = oneriler.first;
+    final a = o is Map ? o['aralik'] : null;
+    if (a is! List || a.length != 4 || a.any((x) => x is! num)) return null;
+    if (a[0] != a[2]) return null;
+    final satir = (a[0] as num).toInt() + lineOffset;
+    final satirlar = kod.split('\n');
+    if (satir < 1 || satir > satirlar.length) return null;
+    final metin = _satirMetni(satirlar[satir - 1]);
+    // Backend sütunları harf harf sayar; Dart'ta bir emoji iki birimdir.
+    final harfler = metin.runes.toList();
+    int konum(num sutun) => String.fromCharCodes(
+            harfler.take((sutun.toInt() - 1).clamp(0, harfler.length)))
+        .length;
+    return Onarim(
+      satir: satir,
+      bas: konum(a[1] as num),
+      bit: konum(a[3] as num),
+      metin: o['metin']?.toString() ?? '',
+      aciklama: o['aciklama']?.toString() ?? '',
+      satirMetni: metin,
+    );
+  }
+
+  /// Düzeltilmiş kod; satır değişmişse null.
+  String? uygula(String kod) {
+    final satirlar = kod.split('\n');
+    if (satir > satirlar.length) return null;
+    final eski = satirlar[satir - 1];
+    if (_satirMetni(eski) != satirMetni || bas > bit) return null;
+    satirlar[satir - 1] = eski.replaceRange(bas, bit, metin);
+    return satirlar.join('\n');
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is Onarim &&
+      other.satir == satir &&
+      other.bas == bas &&
+      other.bit == bit &&
+      other.metin == metin &&
+      other.satirMetni == satirMetni;
+
+  @override
+  int get hashCode => Object.hash(satir, bas, bit, metin, satirMetni);
+}
+
+/// "Satırı düzelt": önerilen düzeltmeyi etkin dosyaya uygular (geri alınabilir).
+void onarimiUygula(BuildContext context, Onarim onarim) {
+  final ed = context.read<EditorProvider>();
+  final yeni = onarim.uygula(ed.activeContent.value);
+  if (yeni == null) {
+    showAppSnackbar(context, 'Satır bu arada değişmiş; biraz bekleyip yeniden dene.',
+        kind: SnackKind.info);
+    return;
+  }
+  ed.unfoldAll?.call();
+  ed.replaceActiveContent(yeni);
+  // İçerik değişince imleç başa döner; çocuk kaldığı satırda yazmayı sürdürsün.
+  final c = ed.uiController;
+  if (c != null) jumpToLineIn(c, onarim.satir, satirSonu: true);
+}
+
+class OnarimDugmesi extends StatelessWidget {
+  final Onarim onarim;
+  const OnarimDugmesi(this.onarim, {super.key});
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: onarim.aciklama,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            minimumSize: const Size(0, 22),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            textStyle: const TextStyle(fontSize: 11),
+          ),
+          onPressed: () => onarimiUygula(context, onarim),
+          icon: const Icon(Icons.auto_fix_high, size: 13),
+          label: const Text('Satırı düzelt'),
+        ),
+      );
+}
+
 /// Editörde dalgalı çizgiyle gösterilen bir hata ya da uyarı. [satir]
 /// dosyadaki (model) satırdır; [ad] verilmişse satırdaki o ad, yoksa
 /// [sutun]daki kelime çizilir.
@@ -17804,12 +17919,14 @@ class Sorun {
   final String? ad;
   final bool hata;
   final String mesaj;
+  final Onarim? onarim;
   const Sorun({
     required this.satir,
     this.sutun,
     this.ad,
     required this.hata,
     required this.mesaj,
+    this.onarim,
   });
 
   static final RegExp _harf = RegExp(r'[A-Za-z0-9_ÇŞĞÜÖİçşğüöı]');
@@ -17854,10 +17971,11 @@ class Sorun {
       other.sutun == sutun &&
       other.ad == ad &&
       other.hata == hata &&
-      other.mesaj == mesaj;
+      other.mesaj == mesaj &&
+      other.onarim == onarim;
 
   @override
-  int get hashCode => Object.hash(satir, sutun, ad, hata, mesaj);
+  int get hashCode => Object.hash(satir, sutun, ad, hata, mesaj, onarim);
 }
 
 /// Etkin dosyadaki tüm hata ve uyarıları listeler (Ctrl+Shift+M).
@@ -17889,6 +18007,8 @@ class SorunlarDialog extends StatelessWidget {
                     ),
                     title: Text(s.mesaj, style: const TextStyle(fontSize: 13)),
                     subtitle: Text('Satır ${s.satir}'),
+                    trailing:
+                        s.onarim == null ? null : OnarimDugmesi(s.onarim!),
                     onTap: () => Navigator.pop(context, s.satir),
                   );
                 },
@@ -18961,7 +19081,10 @@ class StatusBar extends StatelessWidget {
                   alignment: Alignment.centerRight,
                   child: Padding(
                     padding: const EdgeInsets.only(right: 12),
-                    child: Tooltip(
+                    // Dar pencerede düğmeye yer kalmaz; Sorunlar listesinde yine var.
+                    child: LayoutBuilder(builder: (context, kisit) =>
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(child: Tooltip(
                       message: ui.syntaxTooltip.isNotEmpty
                           ? '${ui.syntaxTooltip}\n(Tıklayın: Sorunlar listesi)'
                           : ui.syntaxStatus,
@@ -18981,7 +19104,11 @@ class StatusBar extends StatelessWidget {
                                       ? Colors.orange.shade700
                                       : theme.colorScheme.error)),
                       ),
-                    ),
+                      )),
+                      if (kisit.maxWidth >= 200)
+                        if (ui.sorunlar.firstOrNull?.onarim case final o?)
+                          OnarimDugmesi(o),
+                    ])),
                   ),
                 ),
         ),

@@ -12,8 +12,8 @@ ILETILER = {
     # 00xx — sözcük
     "TYD0001": "Bu karakteri tanıyamadım: \"{karakter}\".",
     "TYD0003": "Girinti için sekme yerine boşluk kullanın (4 boşluk).",
-    "TYD0004": "Bu satırın girintisi önceki satırların hiçbiriyle hizalı değil.",
-    "TYD0005": "Bu yazının tırnağı kapanmamış; satırın sonuna \" ekleyin.",
+    "TYD0004": "Bu satır üstündeki satırlarla aynı hizada değil; başındaki boşlukları düzelt (4, 8, 12 ...).",
+    "TYD0005": "Bu yazının tırnağı kapanmamış; yazının bittiği yere \" koy.",
     "TYD0006": "Yazıları çift tırnakla yazın: \"{icerik}\".",
     "TYD0007": "Ondalık sayılarda nokta kullanın: {oneri}.",
     # 01xx — sözdizimi
@@ -25,8 +25,8 @@ ILETILER = {
     "TYD0105": "Karşılaştırmaları zincirleyemezsiniz; ikiye bölüp ve ile birleştirin: 1 < x ve x < 5.",
     "TYD0106": "ve ile veya birlikte kullanılınca hangisinin önce yapılacağını parantezle belirtin.",
     "TYD0107": "Bu satırın sonunda : eksik; bloktan önce : gelir.",
-    "TYD0108": "Bu satırdan sonra girintili bir blok bekliyordum.",
-    "TYD0109": "Burada beklenmedik bir girinti var.",
+    "TYD0108": "Bu satırın altına, 4 boşluk içeriden en az bir satır yaz.",
+    "TYD0109": "Bu satır gereğinden fazla içeride; başındaki fazladan boşlukları sil.",
     "TYD0111": "Değer yalnızca bir ada verilebilir: ad = ifade.",
     "TYD0112": "Burası çok derin iç içe; kodu daha küçük parçalara (komutlara) bölün.",
     "TYD0114": "Yazının içindeki {{ kapanmamış; değeri {{ad}} gibi yazın, süslü parantezin kendisi için {{{{ yazın.",
@@ -49,9 +49,38 @@ ILETILER = {
     "TYD0132": "Bu liste yalnızca {beklenen} tutar; buraya {verilen} eklenemez.",
     "TYD0133": "Bu sözlüğün {ne} {beklenen} olmalı; burada {verilen} var.",
     "TYD0134": "\"test\" bloğuna bir ad verin: test \"toplama doğru mu\":",
+    "TYD0138": "Burada köşeli değil, normal parantez kullanılır: ( ).",
+    "TYD0139": "Burada \"{bulunan}\" olmasını beklemiyordum. Karşılaştırmak için =, <, >, <=, >= kullan: puan >= 90.",
+    # 0140-0159: deneyerek onarılan satırlar (onarim.py); hepsi "şöyle yaz" önerisiyle gelir
+    "TYD0140": "\"{yazilan}\" küçük harfle yazılır: {dogru}.",
+    "TYD0141": "\"{yazilan}\" yanlış yazılmış; doğrusu: {dogru}.",
+    "TYD0142": "\"{sol}\" ile \"{sag}\" arasına boşluk koy.",
+    "TYD0143": "Bu yazının başında \" eksik; yazılar \" ile başlar, \" ile biter.",
+    "TYD0144": "Bu tırnak başka bir tırnak; klavyedeki düz çift tırnağı (\") kullan.",
+    "TYD0145": "Burada ; değil : (iki nokta) olmalı.",
+    "TYD0146": "\"{yazilan}\" yerine {dogru} yazılır.",
+    "TYD0147": "Çarpma işareti yıldızdır: *",
+    "TYD0148": "Buradan önce virgül eksik; yan yana yazılanların arasına virgül konur.",
+    "TYD0149": "yazdır parantez istemez; parantezleri sil.",
+    "TYD0150": "Bu satır şöyle yazılır: {dogru}",
+    "TYD0151": "\"{yazilan}\" burada gerekmez; onu sil, : (iki nokta) kalsın.",
+    "TYD0152": "TYD'de \"{yazilan}\" yerine \"{dogru}\" yazılır.",
+    "TYD0153": "Yazılar çift tırnak içinde olur: \"{icerik}\".",
+    "TYD0154": "Burada fazladan bir ) var.",
+    "TYD0155": "Bu satır {ust}. satırın ({satir}) içinde olmalı: başında {n} boşluk olsun.",
+    "TYD0156": "Köşeli parantez yok; \"{ad}\" içindekileri al, öğe ve koy ile kullan. Listede sıra 1'den başlar.",
+    "TYD0157": "Satırın sonunda {yazilan} gerekmez.",
+    "TYD0158": "Bu satır gerekmez; rastgele sayı için hazır komut var: rastgele(1, 6).",
+    "TYD0159": "Bu satırın başında fazladan boşluk var; satır en baştan başlamalı.",
     "TYD0113": "Adlı girdilerden sonra adsız girdi gelemez; adsızları başa yazın.",
     # 02xx — adlar
     "TYD0201": "\"{ad}\" adında bir şey bulamadım.",
+    "TYD0160": "Pencerede yazı göstermek için yazdır değil, yazı kullanılır.",
+    "TYD0161": "Burada bir ( eksik: {dogru}",
+    "TYD0162": "Burada iki nokta değil, virgül kullanılır.",
+    "TYD0163": "Adların içinde boşluk olmaz; araya _ konur: {dogru}",
+    "TYD0164": "Süslü parantez çift tırnağın içinde olur: {ornek}",
+    "TYD0219": "\"{ad}\" hazır bir komutun adı; değere başka bir ad ver, ör. {ad}_sonuç.",
     "TYD0202": "\"{ad}\" TYD'nin kendi sözcüklerinden; başka bir ad seçin.",
     "TYD0203": "\"{ad}\" yalnızca bir komutun içinde kullanılabilir.",
     "TYD0204": "\"{ad}\" TYD'de ileride kullanılacak bir sözcük; şimdilik başka bir ad seçin.",
@@ -90,7 +119,7 @@ ILETILER = {
     "TYD0403": "Hesaplanan değerler birbirine çember gibi bağlı: {cember}.",
     "TYD0404": "hesapla yalnızca programın en dışında kullanılabilir.",
     # 05xx — ekran
-    "TYD0501": "Ekran bloğunda yalnızca öğeler (yazı, düğme ...), eğer ve döngüler olur; değer değiştirmek için tıklanınca gibi bir olay bloğu kullanın.",
+    "TYD0501": "Pencerenin içinde yalnızca öğeler (yazı, düğme ...), eğer ve döngüler olur.",
     "TYD0502": "\"{ad}\" diye bir ekran öğesi ya da olayı yok.",
     "TYD0503": "{oge} için \"{ad}\" diye bir ayar yok.",
     "TYD0504": "\"{deger}\" diye bir {tur} yok; şunlardan biri olabilir: {liste}.",
@@ -99,7 +128,7 @@ ILETILER = {
     "TYD0507": "{oge} bir program değerine bağlanır; önce programın başında \"{ad} = {ornek}\" yazın.",
     "TYD0508": "Programda yalnızca bir pencere olabilir.",
     "TYD0509": "{ad} yalnızca programın en dışında yazılır.",
-    "TYD0510": "Olay blokları yalnızca bir öğenin altında yazılır; örneğin düğmenin altında tıklanınca:.",
+    "TYD0510": "\"{olay}:\" bir öğenin içine yazılır: düğme satırının sonuna : koy, bu satırı onun altına 4 boşluk içeriden yaz.",
     "TYD0511": "\"{ad}\" ayarı bir değer istiyor: {ad} {ornek}.",
     "TYD0512": "\"{ad}\" diye bir tema yok; canlı ya da rahat olabilir.",
     "TYD0513": "{oge} içine başka öğe konamaz; öğeleri dizmek için satır, sütun ya da kutu kullanın.",
@@ -108,6 +137,9 @@ ILETILER = {
     "TYD0519": "içerik yalnızca bir öğe tanımının (öğe Ad(...):) içinde kullanılır.",
     "TYD0520": "\"{ad}\" bir komut; ekranda yalnızca öğeler kullanılır. Öğe yapmak için: öğe {ad}(...):",
     "TYD0521": "\"{ad}\" sahnesi için girdisiz bir komut gerekir: komut {ad}():",
+    "TYD0526": "Bu öğede \"{ad}:\" zaten var ({satir}. satır); ikisinin içindekileri tek \"{ad}:\" altında topla.",
+    "TYD0525": "Pencerede değer, düğmeye basılınca değişir: düğmenin içine \"tıklanınca:\" yaz, "
+               "\"{satir}\" satırını onun altına 4 boşluk içeriden koy.",
     # 0522-0524: oyunda hazır kitaplıklar (dosya ve tarih oyunda da çalışır)
     "TYD0522": "Oyunda {ad} kitaplığı kullanılamaz; oyun kendi başına çalışır. Rekoru ya da "
                "oyunun kaydını saklamak için kullan dosya yaz: dosya.kaydet(\"rekor\", puan) ile "
@@ -152,6 +184,25 @@ ILETILER = {
     "TYD0903": "Python kapısı: \"{ad}\" modülü denetlenmez; adları ve girdileri program çalışınca anlaşılır.",
     "TYD0904": "\"{ad}\" yerine Türkçesi \"{tr}\" yazılabilir; ikisi de çalışır.",
     "TYD0905": "\"{ad}\" bu köprüde yok; denetlenmeden doğrudan {kitaplik} kitaplığına gider.",
+    # 0906-0908: program çalışır ama büyük olasılıkla istenen bu değildir
+    "TYD0906": "\"{ad}\" ile {satir}. satırdaki \"{diger}\" ayrı değerler: büyük ve küçük harf farklı sayılır.",
+    "TYD0907": "\"{ad}\" yalnızca {satir}. satırdaki eğer doğruysa oluşur; değilse program burada durur. "
+               "Ondan önce \"{ad}\" için bir başlangıç değeri yaz.",
+    "TYD0908": "\"{ad}\" cevap vermiyor, o yüzden burada \"yok\" çıkar; cevabı geri vermek için komutun içinde ver kullan.",
+}
+
+# Başka dillerden ya da konuşma dilinden gelen sözcüklerin TYD'deki karşılığı.
+ESANLAM = {
+    "print": "yazdır", "yaz": "yazdır", "göster": "yazdır", "söyle": "yazdır", "input": "girdi",
+    "len": "uzunluk", "range": "aralık", "sum": "toplam", "min": "en_küçük", "max": "en_büyük",
+    "str": "yazıya", "int": "sayıya", "float": "sayıya", "round": "yuvarla", "abs": "mutlak",
+    "randint": "rastgele", "random": "rastgele", "list": "liste", "dict": "sözlük",
+    "True": "doğru", "False": "yanlış", "None": "yok", "true": "doğru", "false": "yanlış",
+    "and": "ve", "or": "veya", "return": "ver", "döndür": "ver", "def": "komut",
+    "fonksiyon": "komut", "function": "komut", "break": "dur", "continue": "sonraki",
+    "else": "değilse", "yoksa": "değilse", "elif": "değilse eğer", "if": "eğer", "try": "dene",
+    "except": "olmazsa", "class": "tür", "import": "kullan", "buton": "düğme", "button": "düğme",
+    "tıklayınca": "tıklanınca", "basınca": "tıklanınca",
 }
 
 _ONEMLER = {"09": "bilgi"}
@@ -196,14 +247,14 @@ def _uygun(ad: str, aday: str) -> bool:
     return turkce.ascii_katla(turkce.kucuk(ad)) == turkce.ascii_katla(turkce.kucuk(aday))
 
 
+def yakinlar(ad: str, adaylar: Sequence[str]) -> List[str]:
+    """Yazımı `ad`a yakın adaylar, en yakını başta."""
+    katli = turkce.ascii_katla(turkce.kucuk(ad))
+    puanli = [(turkce.mesafe(katli, turkce.ascii_katla(turkce.kucuk(a))), i, a)
+              for i, a in enumerate(adaylar) if a != ad and _uygun(ad, a)]
+    return [a for _puan, _i, a in sorted(puanli)]
+
+
 def oner(ad: str, adaylar: Sequence[str]) -> Optional[str]:
     """En yakın adı döndürür; yakın bir aday yoksa None."""
-    en_iyi, en_iyi_puan = None, None
-    katli = turkce.ascii_katla(turkce.kucuk(ad))
-    for aday in adaylar:
-        if aday == ad or not _uygun(ad, aday):
-            continue
-        puan = turkce.mesafe(katli, turkce.ascii_katla(turkce.kucuk(aday)))
-        if en_iyi_puan is None or puan < en_iyi_puan:
-            en_iyi, en_iyi_puan = aday, puan
-    return en_iyi
+    return next(iter(yakinlar(ad, adaylar)), None)

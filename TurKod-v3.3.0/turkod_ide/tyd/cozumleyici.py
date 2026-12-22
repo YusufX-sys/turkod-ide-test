@@ -65,6 +65,7 @@ class Cozumleyici:
         self.teshisler = teshisler
         self.derinlik = 0
         self.derin_bildirildi = False
+        self.oge_ici = 0                     # ekran öğesinin bloğunda mıyız (düğme "..." :)
         self.test_ici = False                # doğrula yalnızca test bloğunda anahtar sözcük
 
     def _dal(self):
@@ -111,11 +112,24 @@ class Cozumleyici:
         if self.isaret_mi(isaret):
             return self.al()
         if isaret == ":":
-            self.tesh("TYD0107", self.b_aralik(self.simdi))
+            j = self.i
+            while self.b[j].tur not in (SATIR, SON):
+                j += 1
+            if j > self.i and self.isaret_mi(":", self.b[j - 1]):   # : yerinde, arada fazlalık var
+                self.tesh("TYD0139", self.b_aralik(self.simdi), bulunan=_tanim(self.simdi))
+            else:
+                self.tesh("TYD0107", self.b_aralik(self.simdi))
         else:
             self.tesh("TYD0100", self.b_aralik(self.simdi),
                       beklenen=beklenen or f"\"{isaret}\"", bulunan=_tanim(self.simdi))
         raise _Kurtar()
+
+    def _blok_basi(self):
+        """Bloğu eksik olan satırın son belirteci (altına satır yazılacak yer)."""
+        j = self.i
+        while j > 0 and (self.b[j].tur in (SATIR, SON, GIRINTI, CIKINTI) or j == self.i):
+            j -= 1
+        return self.b_aralik(self.b[j])
 
     def bekle_anahtar(self, kelime) -> Belirtec:
         if self.anahtar_mi(kelime):
@@ -395,7 +409,7 @@ class Cozumleyici:
                       bulunan=_tanim(self.simdi))
             raise _Kurtar()
         if self.simdi.tur != GIRINTI:
-            self.tesh("TYD0108", self.b_aralik(self.simdi))
+            self.tesh("TYD0108", self._blok_basi())
             g = Dugum("Govde", gc, deyimler=deyimler)
             c.append(g)
             return g
@@ -483,7 +497,7 @@ class Cozumleyici:
         if self.simdi.tur == SATIR:
             gc.append(self.al())
         if self.simdi.tur != GIRINTI:
-            self.tesh("TYD0108", self.b_aralik(self.simdi))
+            self.tesh("TYD0108", self._blok_basi())
             raise _Kurtar()
         gc.append(self.al())
         self._dal()
@@ -712,7 +726,7 @@ class Cozumleyici:
                           bulunan=_tanim(self.simdi))
                 raise _Kurtar()
             if self.simdi.tur != GIRINTI:
-                self.tesh("TYD0108", self.b_aralik(self.simdi))
+                self.tesh("TYD0108", self._blok_basi())
                 g = Dugum("Govde", gc, deyimler=deyimler)
                 c.append(g)
                 return g
@@ -812,7 +826,19 @@ class Cozumleyici:
         if ifade.tur == "Ad":                  # bilinmeyen öğe adı: denetçi öneri verir
             self.i = bas
             return self.oge()
-        self.tesh("TYD0501", self.b_aralik(self.b[bas]))
+        b = self.b[bas]
+        if ifade.tur == "Ikili" and ifade.op == "=" and ifade.sol.tur in ("Ad", "Uye"):
+            # puan = puan + 1: düğmenin içine doğrudan yazılmış
+            satir = "".join(x.on + x.metin for x in self.b[bas:self.i]).strip()
+            bs, bc = self.b[self.i - 1].bitis
+            self.tesh("TYD0525", (b.satir, b.sutun, bs, bc), satir=satir)
+            onceki = self.teshisler[-2] if len(self.teshisler) > 1 else None
+            if self.oge_ici and not (onceki and onceki.kod == "TYD0525" and onceki.satir == b.satir - 1):
+                bosluk = " " * (b.sutun + 3)
+                self.teshisler[-1].oneriler.append((
+                    (b.satir, b.sutun, bs, bc), f"tıklanınca:\n{bosluk}{satir}", "\"tıklanınca:\" içine al"))
+            raise _Kurtar()
+        self.tesh("TYD0501", self.b_aralik(b))
         raise _Kurtar()
 
     def oge(self) -> Dugum:
@@ -826,7 +852,11 @@ class Cozumleyici:
         govde = None
         if self.isaret_mi(":"):
             c.append(self.al())
-            govde = self.ozel_govde(c, self.ekran_deyim)
+            self.oge_ici += 1
+            try:
+                govde = self.ozel_govde(c, self.ekran_deyim)
+            finally:
+                self.oge_ici -= 1
         else:
             self.satir_sonu(c)
         return Dugum("Oge", c, ad=ad.metin, ad_b=ad, deger=deger, ayarlar=ayarlar, govde=govde)
