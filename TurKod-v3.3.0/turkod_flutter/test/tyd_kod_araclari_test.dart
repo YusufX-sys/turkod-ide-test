@@ -58,5 +58,20 @@ void main() {
           buildAppActions().where((a) => a.menudeGoster != null).map((a) => a.id);
       expect(kosullu, ['run.tyd_test']);
     });
+
+    // macOS'ta kısayollar Cmd'ye çevrilirken de aynı kopyalama kullanılır.
+    test('kısayolu değiştirilince menü koşulu ve eklentisi kaybolmaz', () {
+      addTearDown(() => OzelKisayollar.ayarla(null));
+      final once = {for (final a in buildAppActions()) a.id: a};
+      OzelKisayollar.ayarla({for (final id in once.keys) id: 'Ctrl+Alt+F9'});
+      for (final a in buildAppActions()) {
+        final e = once[a.id]!;
+        expect(a.shortcut, 'Ctrl+Alt+F9', reason: a.id);
+        expect(a.menudeGoster == null, e.menudeGoster == null, reason: a.id);
+        expect(a.eklenti, e.eklenti, reason: a.id);
+        expect(a.menu, e.menu, reason: a.id);
+        expect(a.label, e.label, reason: a.id);
+      }
+    });
   });
 }

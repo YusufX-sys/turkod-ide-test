@@ -4994,6 +4994,22 @@ class AppAction {
     this.menudeGoster,
   });
 
+  /// Aynı eylem, başka kısayolla. Eylemin kopyalandığı tek yer burasıdır: yeni
+  /// bir alan eklenince burada da taşınır (eklenti ve menü koşulu eskiden
+  /// macOS'ta ya da kısayolu değiştirilen eylemde kayboluyordu).
+  AppAction kisayolla({required SingleActivator? activator, required String shortcut}) =>
+      AppAction(
+        id: id,
+        label: label,
+        menu: menu,
+        shortcut: shortcut,
+        activator: activator,
+        icon: icon,
+        run: run,
+        eklenti: eklenti,
+        menudeGoster: menudeGoster,
+      );
+
   bool gorunur(BuildContext context) =>
       eklenti == null || context.read<SettingsProvider>().eklentiYuklu(eklenti!);
 
@@ -6003,17 +6019,9 @@ class OzelKisayollar {
         if (!tablo.containsKey(a.id))
           a
         else
-          AppAction(
-            id: a.id,
-            label: a.label,
-            menu: a.menu,
-            icon: a.icon,
-            run: a.run,
+          a.kisayolla(
             activator: coz(tablo[a.id]!),
             shortcut: coz(tablo[a.id]!) == null ? '' : tablo[a.id]!,
-            // Eskiden düşüyordu: kısayolu değiştirilen eklenti eylemi,
-            // eklenti kurulu değilken de menüde görünüyordu.
-            eklenti: a.eklenti,
           ),
     ];
   }
@@ -6034,17 +6042,11 @@ List<AppAction> _varsayilanEylemler() {
 
 AppAction _sistemeUygunEylem(AppAction a) {
   final istisna = sistemKisayolIstisnasi(a.id);
-  return AppAction(
-    id: a.id,
-    label: a.label,
-    menu: a.menu,
-    icon: a.icon,
-    run: a.run,
+  return a.kisayolla(
     activator: istisna != null
         ? istisna.activator
         : (a.activator == null ? null : platformKisayolu(a.activator!)),
     shortcut: istisna?.shortcut ?? platformKisayolMetni(a.shortcut),
-    eklenti: a.eklenti,
   );
 }
 
