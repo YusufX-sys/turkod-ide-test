@@ -89,6 +89,10 @@ NOTLAR = {
     "tarih": "Python tarihleri TYD'den farklı yazdırır (16.12.2026 yerine 2026-12-16 gibi).",
     "veritabani": "Python'un sqlite3 kitaplığında satırlar demet (tuple) olarak gelir: "
                   "satır.ad yerine satır[0] gibi sırayla okunur.",
+    "aci": "TYD'de açılar derecedir, Python'da radyan: math.radians dereceyi radyana çevirir. "
+           "Sonuç 0.5 yerine 0.49999999999999994 gibi görünebilir.",
+    "dosya_ekle": "TYD'nin dosya.ekle komutu yazıyı hep yeni bir satıra koyar. Python koymaz: "
+                  "dosyanın son satırı \"\\n\" ile bitmiyorsa yeni yazı onun ucuna yapışır.",
     "karsiligi_yok": "Bazı TYD komutlarının Python'da hazır bir karşılığı yok; o satırlara "
                      "\"Python'da hazır karşılığı yok\" notu düşüldü.",
 }
@@ -562,7 +566,7 @@ class _Cevirmen:
         importlar = _importlari_birlestir(self.hazir_alan_kullanimi.get(alan) or [])
         if not importlar:
             ack = {"dosya": "pathlib", "tarih": "datetime", "internet": "urllib",
-                   "veritabanı": "sqlite3"}.get(alan, alan)
+                   "veritabanı": "sqlite3", "matematik": "math"}.get(alan, alan)
             self.atla(d, g, f"# kullan {alan}: Python'da bu iş için {ack} kitaplığı kullanılır")
             return
         self.basit(d, g, importlar)
@@ -1157,6 +1161,7 @@ class _Cevirmen:
             if ad == "yaz" and len(a) == 2:
                 return _I(f'Path({a[0]}).write_text({yazi(1)}, encoding="utf-8")')
             if ad == "ekle" and len(a) == 2:
+                self.notla("dosya_ekle")
                 x = d.argumanlar[1]
                 satir = py_yazi(x.deger + "\n") if x.tur == "Yazi" else f'{yazi(1)} + "\\n"'
                 if deyim:
@@ -1177,6 +1182,10 @@ class _Cevirmen:
                           f'encoding="utf-8")')
             if ad == "yükle":
                 return _I(f'json.loads(Path({a[0]}).read_text(encoding="utf-8"))')
+        if alan == "matematik":
+            sonuc = self._matematik(ad, [self.ifade(x) for x in d.argumanlar])
+            if sonuc is not None:
+                return sonuc
         if alan == "tarih":
             self.notla("tarih")
             if ad == "şimdi":
@@ -1210,6 +1219,37 @@ class _Cevirmen:
         if alan not in ("yapay_zekâ", "oyun", "oyun3b"):
             self.karsiligi_yok(tam)
         return _I(f"{self.atom(self.ifade(d.hedef.nesne))}.{ad}({self.arg_listesi(d)})")
+
+    def _matematik(self, ad, a) -> Optional[_I]:
+        """kullan matematik → math (TYD'de açılar derece, Python'da radyan)."""
+        if len(a) != {"rastgele_ondalık": 0, "üs": 2, "uzaklık": 4, "açı": 4}.get(ad, 1):
+            return None
+        if ad == "rastgele_ondalık":
+            self.alan_import("matematik", "import random")
+            return _I("random.random()")
+        m = [x.m for x in a]
+        if ad in ("sin", "cos", "tan", "açı"):
+            self.notla("aci")
+        if ad in ("karekök", "üs", "uzaklık"):
+            self.notla("gosterim")              # 4 yerine 4.0
+        if ad == "üs":
+            self.alan_import("matematik", "import math")
+            return _I(f"math.pow({m[0]}, {m[1]})")
+        if ad == "karekök":
+            metin = f"math.sqrt({m[0]})"
+        elif ad in ("sin", "cos", "tan"):
+            metin = f"math.{ad}(math.radians({m[0]}))"
+        elif ad in ("aşağı_yuvarla", "yukarı_yuvarla"):
+            metin = f"math.{'floor' if ad == 'aşağı_yuvarla' else 'ceil'}({m[0]})"
+        elif ad == "uzaklık":
+            metin = f"math.dist(({m[0]}, {m[1]}), ({m[2]}, {m[3]}))"
+        elif ad == "açı":
+            x1, y1 = (self.sar(x, x.p <= _TOPLA) for x in a[:2])
+            metin = f"math.degrees(math.atan2({m[3]} - {y1}, {m[2]} - {x1}))"
+        else:
+            return None
+        self.alan_import("matematik", "import math")
+        return _I(metin)
 
     def zaman_cagri(self, d):
         h = d.hedef
@@ -1285,6 +1325,9 @@ class _Cevirmen:
             if k is not None and "python" in k.hedefler and u is not None:
                 return _I(f"{n}.{u.yabanci or u.ad}")
             return _I(f"{n}.{d.ad}")
+        if tip == "alan:matematik" and d.ad == "pi":
+            self.alan_import("matematik", "import math")
+            return _I("math.pi")
         if tip == "zaman":
             ing = {"yıl": "year", "ay": "month", "gün": "day", "saat": "hour", "dakika": "minute",
                    "saniye": "second"}.get(d.ad)

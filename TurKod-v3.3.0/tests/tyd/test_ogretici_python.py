@@ -203,6 +203,29 @@ class TamMetin(unittest.TestCase):
                       'print(Path("a.txt").read_text(encoding="utf-8"), Path("a.txt").exists())\n')
         self.assertIn({"tyd": [1, 1], "python": [4, 4]}, r["parcalar"])
         self.assertIn({"tyd": [3, 3], "python": [6, 7]}, r["parcalar"])
+        self.assertIn(NOTLAR["dosya_ekle"], r["notlar"])
+
+    def test_matematik_kitapligi(self):
+        r = self.esit('kullan matematik\nyazdır matematik.karekök(3 * 3 + 7)\n'
+                      'yazdır yuvarla(matematik.sin(30), 2), matematik.aşağı_yuvarla(matematik.pi)\n'
+                      'a = 1\nyazdır matematik.açı(a + 1, a, 5, 9)\n',
+                      'import math\nprint(math.sqrt(3 * 3 + 7))\n'
+                      'print(round(math.sin(math.radians(30)), 2), math.floor(math.pi))\n'
+                      'a = 1\nprint(math.degrees(math.atan2(9 - a, 5 - (a + 1))))\n')
+        self.assertIn(NOTLAR["aci"], r["notlar"])
+        self.assertIn(NOTLAR["gosterim"], r["notlar"])
+        for n in r["notlar"]:
+            self.assertNotIn("hazır bir karşılığı yok", n)
+
+    def test_matematik_butun_uyeler(self):
+        for uye, girdi in (("karekök", "2"), ("üs", "2, 3"), ("sin", "1"), ("cos", "1"), ("tan", "1"),
+                           ("aşağı_yuvarla", "2.5"), ("yukarı_yuvarla", "2.5"),
+                           ("rastgele_ondalık", ""), ("uzaklık", "0, 0, 3, 4"),
+                           ("açı", "0, 0, 1, 1")):
+            with self.subTest(uye=uye):
+                py = cevir(f"kullan matematik\nx = matematik.{uye}({girdi})\nyazdır x\n")["python"]
+                self.assertNotIn("matematik", py)
+                exec(compile(py, "x.py", "exec"), {"print": lambda *_: None})
 
     def test_butun_hazir_komut_ve_yontemler_cevrilir(self):
         """denetci.YERLESIKLER ve YONTEMLER'in her biri Python karşılığına çevrilir (TYD adı kalmaz)."""
@@ -268,6 +291,11 @@ class Dogruluk(Klasorlu):
         '    yazdır uzunluk(dosya.oku("a.txt"))\ndosya.sil("a.txt")\n',
         'kullan python "random" olarak r\nkullan python "math"\n'
         'yazdır r.tamsayı(en_az: 4, en_çok: 4), math.tabana_yuvarla(2.7), math.faktöriyel(5)\n',
+        'kullan matematik\nm = matematik\n'
+        'yazdır yuvarla(matematik.uzaklık(1, 2, 4, 7), 3), yuvarla(matematik.karekök(2), 4)\n'
+        'yazdır yuvarla(matematik.cos(37), 5), yuvarla(matematik.açı(3, 4, 1, -5), 4)\n'
+        'yazdır matematik.yukarı_yuvarla(2.1), matematik.aşağı_yuvarla(-2.1)\n'
+        .replace('m = matematik\n', ''),
         '-- notlar korunur\nsayılar = liste(1, 2, 3)   -- üç sayı\nçiftler = 0\n\n'
         'sayılar içindeki her s için:\n    -- çift mi?\n    eğer s % 2 = 0:\n        çiftler = çiftler + 1\n'
         'yazdır "Çift sayısı: " + çiftler\n',

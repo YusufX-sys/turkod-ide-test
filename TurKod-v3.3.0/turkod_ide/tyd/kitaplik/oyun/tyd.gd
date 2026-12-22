@@ -88,8 +88,18 @@ static func buyuk(s: String) -> String:
 static func _g12(x: float) -> String:
 	var ust := int(floor(log(absf(x)) / log(10.0))) if x != 0.0 else 0
 	if ust < -4 or ust >= 12:
-		return "%e" % x
-	return String.num(x, maxi(0, 11 - ust))
+		# Python'daki "%.12g": 1.26765060023e+30 (Godot'un kendi "%e"si böyle yazmaz)
+		var m := String.num(x / pow(10.0, ust), 11)
+		if absf(m.to_float()) >= 10.0:
+			ust += 1
+			m = String.num(x / pow(10.0, ust), 11)
+		if m.contains("."):
+			m = m.rstrip("0").rstrip(".")
+		return "%se%s%02d" % [m, "-" if ust < 0 else "+", absi(ust)]
+	var s := String.num(x, maxi(0, 11 - ust))
+	if absf(s.to_float()) >= 1e12:          # 999999999999.96 yuvarlanınca bir basamak büyür
+		return "-1e+12" if x < 0.0 else "1e+12"
+	return s
 
 
 static func yazi(x) -> String:

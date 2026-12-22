@@ -211,10 +211,21 @@ class JavaScript(Klasorlu):
 
 
 @unittest.skipUnless(platform_katmani.godot_bul(), "Godot 4 bulunamadı")
-class Godot(unittest.TestCase):
+class Godot(Klasorlu):
     def test_oyunda_ayni(self):
         r, satirlar = _godot_calistir(self, "kullan oyun\n" + ORNEK + "oyun.bitir()\n")
         self.assertEqual(satirlar, BEKLENEN, r.stderr[-2000:])
+
+    def test_buyuk_ve_kucuk_sayilar(self):
+        """Çok büyük / küçük sayılar Python'daki gibi yazılır (eskiden 1.267651e+30)."""
+        sayilar = ["2.0 * 3 / 7", "10.5 * 1000000000000", "matematik.üs(2, 100)", "matematik.üs(10, 20)",
+                   "0 - matematik.üs(7, 40)", "1 / 3000000", "0 - 1 / 70000", "1 / 100000",
+                   "matematik.üs(10, 15)", "123456789012.7", "999999999999.96", "1 / 8192"]
+        kod = "kullan matematik\n" + "".join(f"yazdır {s}\n" for s in sayilar)
+        beklenen, hata = python_calistir(kod, self.klasor)
+        self.assertEqual(len(beklenen), len(sayilar), hata)
+        r, satirlar = _godot_calistir(self, "kullan oyun\n" + kod + "oyun.bitir()\n")
+        self.assertEqual(satirlar, beklenen, r.stderr[-2000:])
 
 
 if __name__ == "__main__":

@@ -91,6 +91,8 @@ Türkçe adların yanında ASCII takma adları da verilir (ç→c ...), başka �
   ve `oynatıcı` hedeflerinde; önizleme (`ara`) kendiliğinden çalıştırmaz, web'de dosya yok.
   Yorumlayıcıda `TydNesne`, `tydAlanlar`, `tydCagirAdli` (hazır kitaplık komutlarına adlı girdi).
   `internet` (Dart HTTP'si eşzamansız) ve `veritabanı` (sqlite3 pub paketi gerekir) Python'da kaldı.
+  (Güncel durum: `veritabanı` 2026-12-13 turunda dart:ffi ile, `internet` 2026-12-17 turunda eşzamansız olarak
+  Python'suz çalışır oldu; `matematik` her hedefte, `dosya` ve `tarih` oyunda da var.)
 - Köprü çıkarma: sözlük genişledi, edatlı kalıplar (-e/-den hâli, `…By…` → `…e_göre_…`; yumuşayan
   sözcükler çevrilmez). TypeScript: generic sınırı, aşırı yükleme birleştirme, statik üyeler
   (`Sınıf.üye`), get/set, enum, `type` takma adı, `const f: (x) => y`, çağrı imzalı nesne,

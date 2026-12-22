@@ -159,7 +159,7 @@ komut böl(a, b):
 - `olmazsa` bloğunda `hata` adı, olan yanlışın Türkçe iletisini taşır. Bu iletide satır numarası yoktur.
 - `hata_ver(yazı)` yerleşik komuttur. Programı durdurur ya da en yakın `olmazsa`ya gider.
 - `dur`, `sonraki` ve `ver` `dene`nin içinden de çalışır; yakalanmazlar.
-- **Godot oyununda** GDScript'in istisnası yok. Oyunda `dene` kullanılırsa derleme hatası verilir: "Oyunda dene/olmazsa kullanılamaz; önce değeri `eğer` ile denetle". `hata_ver` oyunu Türkçe iletiyle durdurur.
+- **Godot oyununda** GDScript'in istisnası yok, ama `dene` / `olmazsa` oyunda da çalışır (2026-12-16): üretilen kod her adımdan sonra bekleyen bir yanlış olup olmadığına bakar (`tyd.gd`, `bekleyen`). Yakalanmayan `hata_ver` oyunu Türkçe iletiyle durdurur.
 
 ### Faz 2: Daha az kodla daha çok iş
 
@@ -251,6 +251,6 @@ Programdaki karşılığı:
 1. `tür`, `dene`, `test` bağlama bağlı kelimelerdir. Bu yüzden eski programlarda bu adlarla tanımlanmış değerler bozulmaz.
 2. Nesnenin alanına türün içinde de `bu.` ile ulaşılır; çıplak ad kullanılmaz. Okunurluk için böyle.
 3. Kalıtım yok.
-4. Oyunda `dene` yok (GDScript sınırı); açık iletiyle bildirilir.
+4. Oyunda `dene` başta yoktu (GDScript sınırı); 2026-12-16 turunda eklendi.
 5. Tam kitap ayraç sayfalarıyla korunur, bölüm numaraları değişmez.
 6. Yazıda `{` yazmak için `{{` gerekir. Eski programlarda `{` içeren yazılar artık değer gibi okunur; denetçi bunu bilinmeyen ad olarak gösterir ve `{{` önerir.
