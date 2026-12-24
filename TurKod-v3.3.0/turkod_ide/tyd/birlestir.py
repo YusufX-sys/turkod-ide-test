@@ -82,6 +82,8 @@ class _Birlestirici:
         hatalar = [t for t in teshisler if t.onem == "hata"]
         if hatalar:
             raise BirlestirmeHatasi(f"{ad}: {hatalar[0].metin()}")
+        for d in agac.deyimler:                       # hata iletisi satırı doğru dosyada göstersin
+            d.alan["kaynak_dosya"] = yol
         self.zincir.append(yol)
         try:
             agac, bilgi = self.birlestir(agac, bilgi, os.path.dirname(yol))

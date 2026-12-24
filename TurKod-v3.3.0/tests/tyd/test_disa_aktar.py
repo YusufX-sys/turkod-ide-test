@@ -245,6 +245,31 @@ class JavaScript(Ortak):
         self.assertEqual(self.satirlar(out), BEKLENEN)
 
 
+    def test_hata_tyd_satirini_gosterir(self):
+        """index.js.map: hata, üretilen JavaScript'in değil TYD dosyasının satırını gösterir."""
+        for ad, kod in (("ek.tyd", "-- not\nkomut böl(a, b):\n    c = a\n    ver c / b\n"),
+                        ("ana.tyd", 'kullan "ek.tyd" olarak ek\n\ntür Kutu:\n    n: sayı = 1\n    komut aç(x):\n'
+                                    "        ver bu.n / x\n\nkomut dene_beni(b):\n    eğer b = 0:\n"
+                                    "        ver 10 / b\n    ver ek.böl(1, 0)\n\nkomut kutu_dene():\n"
+                                    "    k = Kutu()\n    ver k.aç(0)\n")):
+            with open(os.path.join(self.dizin, ad), "w", encoding="utf-8") as f:
+                f.write(kod)
+        klasor = DA.disa_aktar(os.path.join(self.dizin, "ana.tyd"), "javascript")
+        with open(os.path.join(klasor, "index.js.map"), encoding="utf-8") as f:
+            harita = json.load(f)
+        self.assertEqual([harita["version"], sorted(harita["sources"])], [3, ["ana.tyd", "ek.tyd"]])
+        with open(os.path.join(klasor, "package.json"), encoding="utf-8") as f:
+            self.assertIn("index.js.map", json.load(f)["files"])
+        betik = os.path.join(self.dizin, "dene.mjs")
+        with open(betik, "w", encoding="utf-8") as f:
+            f.write('import * as h from "./ana_npm/index.js";\n'
+                    "for (const is of [() => h.dene_beni(0), () => h.dene_beni(1), () => h.kutu_dene()]) {\n"
+                    "  try { is(); } catch (e) { console.log(e.stack.match(/(\\w+\\.tyd):(\\d+)/g).join(' ')); }\n}\n")
+        kod, out, err = _calistir([sdk_bul("node"), "--enable-source-maps", betik], self.dizin)
+        self.assertEqual(kod, 0, err)
+        self.assertEqual(self.satirlar(out), ["ana.tyd:10", "ek.tyd:4 ana.tyd:11", "ana.tyd:6 ana.tyd:15"])
+
+
 @unittest.skipUnless(sdk_bul("dart") and sablon_dizini(), "Dart kurulu değil")
 class Dart(Ortak):
     def test_paket(self):

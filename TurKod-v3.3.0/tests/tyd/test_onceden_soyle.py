@@ -377,12 +377,73 @@ class BaskaDosya(Temel):
         birlestir(agac, bilgi, "exe")
 
 
+class TurunAlani(Temel):
+    """Türün komutunda alan bu. ile yazılır; unutulunca ileti çareyi söylemiyordu."""
+    KOD = ("tür Kahraman:\n    can: sayı = 3\n    ad: yazı = \"Ali\"\n    komut dinlen(n):\n        bu.can = bu.can + n\n"
+           "    komut vur(x):\n        {}\n        ver x\nk = Kahraman()\nk.vur(1)\nk.dinlen(1)\n")
+
+    def test_okunan_alan(self):
+        for yanlis, dogru in (("yazdır can", "yazdır bu.can"), ("yazdır can - x", "yazdır bu.can - x"),
+                              ("dinlen(x)", "bu.dinlen(x)"), ("yazdır cann", "yazdır bu.can")):
+            kod = self.KOD.format(yanlis)
+            t = self.tek(kod, 7, "TYD0201", "bu." + dogru.split("bu.")[1].split()[0].split("(")[0])
+            self.assertIn(dogru, duzelt(kod, t))
+            self.sessiz(duzelt(kod, t))
+
+    def test_nesnenin_kendisi_bu(self):
+        for yanlis in ("self.can = 1", "this.can = 1", "kendi.can = 1", "yazdır self.can"):
+            kod = self.KOD.format(yanlis)
+            t = self.tek(kod, 7, "TYD0201", "bu.can")
+            self.sessiz(duzelt(kod, t))
+
+    def test_turun_kendisi(self):
+        """k = Kahraman (parantezsiz) nesne yapmaz: k.can anlaşılmaz bir şey yazıyordu."""
+        tur = "tür Kahraman:\n    can: sayı = 3\n    komut vur():\n        bu.can = bu.can - 1\n"
+        kod = tur + "k = Kahraman\nyazdır k.can\n"
+        t = self.tek(kod, 5, "TYD0920", "Kahraman()")
+        self.sessiz(duzelt(kod, t))
+        self.tek(tur + "l = liste(Kahraman, Kahraman())\n", 5, "TYD0920", "Kahraman()")
+        self.tek(tur.replace(" = 3", "") + "k = Kahraman\n", 5, "TYD0920", "Kahraman(can)")
+        for satir in ("Kahraman.can = 1", "yazdır Kahraman.can", "Kahraman.vur()"):
+            t = self.tek(tur + satir + "\n", 5, "TYD0317", "Kahraman()")
+            self.assertEqual(t.onem, "hata")
+        self.sessiz(tur + "yazdır liste(1, 2).dönüştür(Kahraman).ilk().can\n")      # komut gibi verilir
+        self.sessiz(tur + "komut yap(t):\n    ver t()\nk = yap(Kahraman)\nyazdır k.can\n")
+
+    def test_atanan_alan(self):
+        """can = 0 komut bitince unutulan bir değer yapar; kahramanın canı değişmez."""
+        kod = self.KOD.format("can = 0")
+        t = self.tek(kod, 7, "TYD0919", "bu.can = 0")
+        self.assertEqual(t.onem, "bilgi")
+        self.sessiz(duzelt(kod, t))
+        self.sessiz(self.KOD.format("can = bu.can - x\n        yazdır can"))       # ara değer, kullanılıyor
+        self.sessiz("can = 1\n" + self.KOD.format("can = 0") + "yazdır can\n")     # programın kendi değeri
+        self.sessiz(self.KOD.replace("vur(x)", "vur(x, can = 1)").format("can = 0"))  # komutun girdisi
+
+
 class Oyun(Temel):
     def test_3d_carpisinca(self):
         kod = "kullan oyun3b olarak oyun\na = oyun.küp(0, 0, 0)\nkomut çarpışınca(x, y):\n    yazdır \"çarptı\"\n"
         self.tek(kod, 3, "TYD0914", "çarpıştı_mı")
         self.sessiz(kod + "komut her_kare(s):\n    çarpışınca(a, a)\n")
         self.sessiz("kullan oyun\nkomut çarpışınca(x, y):\n    yazdır \"çarptı\"\n")
+
+    def test_olay_adi_yanlis(self):
+        """komut her_karee(süre): oyun adını tanımadığı için hiç çağırmıyor, kimse de söylemiyordu."""
+        bas = "kullan oyun\ntop = oyun.daire(10, 10)\n"
+        for yanlis, dogru in (("her_karee(süre)", "her_kare"), ("herkare(süre)", "her_kare"),
+                              ("her_karede(süre)", "her_kare"), ("güncelle(süre)", "her_kare"),
+                              ("tuşa_basınca(tuş)", "tuşa_basılınca"), ("tuş_basılınca(tuş)", "tuşa_basılınca"),
+                              ("çarpınca(a, b)", "çarpışınca"), ("carpisinca(a, b)", "çarpışınca")):
+            kod = f"{bas}komut {yanlis}:\n    top.y = top.y + 1\n"
+            t = self.tek(kod, 3, "TYD0918", f'"{dogru}"')
+            self.assertEqual(t.onem, "bilgi")
+            self.sessiz(duzelt(kod, t))
+        self.sessiz(bas + "komut her_karee(süre):\n    top.y = top.y + 1\nkomut her_kare(süre):\n    her_karee(süre)\n")
+        self.sessiz(bas + "komut güncelle(süre):\n    top.y = 1\ngüncelle(1)\n")          # kendisi çağırıyor
+        self.sessiz(bas + "komut güncelle():\n    top.y = 1\n")                            # olayın girdisi yok
+        self.sessiz(bas + "komut zıpla(süre):\n    top.y = 1\n")
+        self.sessiz("komut her_karee(süre):\n    yazdır süre\n")                           # oyun değil
 
     def test_kopru_turu(self):
         d = tempfile.mkdtemp()

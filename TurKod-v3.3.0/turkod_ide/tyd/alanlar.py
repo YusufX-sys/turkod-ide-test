@@ -139,6 +139,13 @@ OYUN_HAZIR_ALANLARI = ("dosya", "tarih")
 
 # Olay komutları (oyun): adıyla tanınır, oyun kendisi çağırır.
 OYUN_OLAYLARI = {"her_kare": 1, "tuşa_basılınca": 1, "çarpışınca": 2}
+# Oyunun tanımadığı ama bu olaylar için yazılan adlar (Türkçe harfsiz, alt çizgisiz).
+OLAY_ESANLAM = {
+    "herkarede": "her_kare", "guncelle": "her_kare", "update": "her_kare", "process": "her_kare",
+    "tusabasinca": "tuşa_basılınca", "tusbasilinca": "tuşa_basılınca", "tusabasildi": "tuşa_basılınca",
+    "tusabasildiginda": "tuşa_basılınca", "carpinca": "çarpışınca", "carpisti": "çarpışınca",
+    "carpistiginda": "çarpışınca", "degince": "çarpışınca",
+}
 
 TURLER = {
     "tablo": {

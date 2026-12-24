@@ -205,6 +205,22 @@ ILETILER = {
                "içine zamanlayıcı koy: {sure} saniye sonra:",
     "TYD0916": "\"{ad}\" komutu {ne_zaman} yeniden çalışır ve her seferinde \"{deger}\" değerini değiştirir. {cozum}",
     "TYD0917": "\"{ad}\" burada işe yaramaz; {neden}",
+    "TYD0317": "\"{ad}\" bir tür, yani kalıp; \"{uye}\" ondan yapılan nesnededir. Önce bir nesne yap, sonra onu "
+               "kullan: {ornek} = {dogru} ve {ornek}.{uye}",
+    "TYD0215": "\"{ad}\" adı girdilerde iki kez var; her girdinin adı başka olsun.",
+    "TYD0318": "{tur} türünde bir değerin içinde gezilemez; içinde gezmek için liste ya da yazı gerekir.",
+    "TYD0319": "Listede sıra 1'den başlar; {sira}. öğe yoktur.",
+    "TYD0921": "Bu satır hiç çalışmaz: {satir}. satırdaki \"{ad}\" {ne}.",
+    "TYD0922": "Bu döngü hiç bitmez: {neden}.",
+    "TYD0923": "Buraya hiç sıra gelmez: {alt} doğruysa {satir}. satırdaki {ust} de doğrudur, program orada kalır.{care}",
+    "TYD0924": "\"{ad}\" burada kendini durmadan çağırır; program bir süre sonra hata verip durur.",
+    "TYD0925": "{yazilan} boştur, içinde hiç sayı yok; küçük sayı önce yazılır.",
+    "TYD0926": "\"{ad}\" 0'dan başlıyor ama listede sıra 1'den başlar; {yontem} ilk turda hata verir.",
+    "TYD0920": "\"{ad}\" bir tür, yani kalıp; ondan yeni bir nesne yapmak için parantez gerekir: {dogru}",
+    "TYD0919": "Burada \"{ad}\", komut bitince unutulan yeni bir değer olur; {tur} türünün kendi \"{ad}\" değeri "
+               "değişmez. Onu değiştirmek için şöyle yaz: bu.{ad} = {deger}",
+    "TYD0918": "Oyun \"{ad}\" adlı komutu çağırmaz, içindekiler hiç çalışmaz. Kendiliğinden çalışması için adı "
+               "\"{dogru}\" olmalı.",
 }
 
 # Başka dillerden ya da konuşma dilinden gelen sözcüklerin TYD'deki karşılığı.

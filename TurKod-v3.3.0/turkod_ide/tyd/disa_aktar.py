@@ -25,7 +25,7 @@ import shutil
 import sys
 from typing import Dict, List, Optional
 
-from .js_uretici import JsUretici, js_yazi
+from .js_uretici import JsUretici, js_yazi, satir_haritasi
 from .dart_uretici import DartUretici, _kodla, dart_bagimliliklari, dart_yazi
 from .uretici import py_ad
 from . import alanlar as ALAN
@@ -452,6 +452,8 @@ def js_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
             bagimliliklar[paket] = "*"
     os.makedirs(cikti, exist_ok=True)
     _yaz(os.path.join(cikti, "index.js"), js)
+    _yaz(os.path.join(cikti, "index.js.map"),
+         json.dumps(satir_haritasi(uretici.satirlar, yol), ensure_ascii=False) + "\n")
     shutil.copyfile(_CALISMA_JS, os.path.join(cikti, "tyd_calisma.js"))
     belge = _dosya_belgesi(kod.splitlines())
     dts = ["// TürKod tarafından üretildi (TYD kitaplığının TypeScript türleri).", ""]
@@ -486,7 +488,7 @@ def js_paketi(yol, cikti, ad, surum, agac, bilgi, uyeler, kod) -> str:
         "description": (belge.splitlines() or [ad + " (TYD kitaplığı)"])[0],
         "type": "module", "main": "index.js", "types": "index.d.ts",
         "exports": {".": {"types": "./index.d.ts", "default": "./index.js"}},
-        "files": ["index.js", "index.d.ts", "tyd_calisma.js", "README.md"],
+        "files": ["index.js", "index.js.map", "index.d.ts", "tyd_calisma.js", "README.md"],
         "keywords": ["tyd", "turkod"],
     }
     if bagimliliklar:
@@ -677,7 +679,8 @@ def _readme(ad, belge, uyeler, takma, dil, kur, ornek) -> str:
                  "İngiliz harfleriyle yazılabilir."]
     satirlar += ["", {"python": "Seçimli girdiler adıyla da verilir: `komut(40, sınır=30)`.",
                       "javascript": "Girdiler adıyla da verilir; son girdi bir nesne olur: "
-                                    "`komut(40, { sınır: 30 })`.",
+                                    "`komut(40, { sınır: 30 })`.\n\nHata olunca TYD dosyasındaki satırı "
+                                    "görmek için: `node --enable-source-maps program.js`",
                       "dart": "Seçimli girdiler adıyla verilir: `komut(40, sinir: 30)`."}[dil]]
     return "\n".join(satirlar) + "\n"
 

@@ -9,6 +9,7 @@ değerler `h_` (her çağrıda yeniden hesaplanır) önekini alır; ASCII dış�
 biçiminde kodlanır. Dışarıya Türkçe adlarla (ve ASCII takma adlarıyla) verilir.
 """
 import json
+import os
 from typing import List, Set
 
 from .agac import Dugum
@@ -24,6 +25,62 @@ def _katla(ad: str) -> str:
 
 def js_yazi(metin: str) -> str:
     return json.dumps(metin, ensure_ascii=False)
+
+
+class _Satir(str):
+    """Üretilen JavaScript satırı; yer = (TYD dosyası ya da None, satır, sütun)."""
+    yer = None
+
+
+def _isaretle(satirlar, d: Dugum, dosya) -> List[str]:
+    """Henüz yeri bilinmeyen satırlara d deyiminin yerini yazar (içerideki deyimler kendi yerini korur)."""
+    b = d.ilk()
+    for i, s in enumerate(satirlar):
+        if b is not None and getattr(s, "yer", None) is None:
+            satirlar[i] = _Satir(s)
+            satirlar[i].yer = (dosya, b.satir, b.sutun)
+    return satirlar
+
+
+_TABAN64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+
+def _vlq(n: int) -> str:
+    n = -n << 1 | 1 if n < 0 else n << 1
+    sonuc = ""
+    while True:
+        n, basamak = n >> 5, n & 31
+        sonuc += _TABAN64[basamak | (32 if n else 0)]
+        if not n:
+            return sonuc
+
+
+def satir_haritasi(satirlar, ana_yol: str) -> dict:
+    """Kaynak haritası (v3): üretilen index.js'in her satırı TYD dosyasındaki yerine bağlanır."""
+    kaynaklar: List[str] = []
+    parcalar, onceki = [], (0, 0, 0)
+    for s in satirlar:
+        yer = getattr(s, "yer", None)
+        if yer is None:
+            parcalar.append("A")               # yeri yok: önceki satırın yeri sanılmasın
+        else:
+            yol = yer[0] or ana_yol
+            if yol not in kaynaklar:
+                kaynaklar.append(yol)
+            simdi = (kaynaklar.index(yol), yer[1] - 1, max(yer[2] - 1, 0))
+            parcalar.append("A" + "".join(_vlq(a - b) for a, b in zip(simdi, onceki)))
+            onceki = simdi
+        parcalar += [""] * s.count("\n")
+    icerik = []
+    for yol in kaynaklar:
+        with open(yol, encoding="utf-8-sig") as f:
+            icerik.append(f.read())
+    dizin = os.path.dirname(os.path.abspath(ana_yol))
+    adlar = [os.path.relpath(os.path.abspath(y), dizin).replace(os.sep, "/")
+             if os.path.splitdrive(os.path.abspath(y))[0] == os.path.splitdrive(dizin)[0]
+             else os.path.basename(y) for y in kaynaklar]
+    return {"version": 3, "file": "index.js", "sources": adlar, "sourcesContent": icerik, "names": [],
+            "mappings": ";".join(parcalar)}
 
 
 def _sayi(deger) -> str:
@@ -48,6 +105,8 @@ class JsUretici:
         self.b = bilgi
         self.yereller: List[Set[str]] = []
         self.sayac = 0
+        self.dosya = None                 # çevrilen deyimin TYD dosyası (None: kitaplığın kendisi)
+        self.satirlar: List[str] = []
         self.hata_yigini = []             # iç içe olmazsa bloklarının hata değişkenleri
         # javascript karşılığı olan köprüler: takma ad → Kopru (npm paketine bağlanır)
         self.kopruler = {}
@@ -180,7 +239,7 @@ class JsUretici:
     def govde(self, deyimler, g: int) -> List[str]:
         satirlar = []
         for d in deyimler:
-            satirlar += self.deyim(d, g)
+            satirlar += _isaretle(self.deyim(d, g), d, d.alan.get("kaynak_dosya") or self.dosya)
         return satirlar
 
     def deyim(self, d: Dugum, g: int) -> List[str]:
@@ -293,8 +352,9 @@ class JsUretici:
     def tur_tanimi(self, d: Dugum) -> List[str]:
         """tür Ad: → komutları m_ işlevleri, tanımı t_ (T.tur: alanlar + varsayılanlar + komutlar)."""
         satirlar = []
+        self.dosya = d.alan.get("kaynak_dosya")
         for k in d.komutlar:
-            satirlar += self.komut(k, tur=d.ad)
+            satirlar += _isaretle(self.komut(k, tur=d.ad), k, self.dosya)
         alanlar = ", ".join(
             f"[{js_yazi(a.ad)}, " + ("null" if a.varsayilan is None
                                     else f"() => {self.ifade(a.varsayilan)}") + "]"
@@ -328,12 +388,15 @@ class JsUretici:
         out.append("")
         for d in deyimler:
             if d.tur == "Hesapla":
-                out.append(f"function h_{_kodla(d.ad)}() {{ return {self.ifade(d.deger)}; }}")
+                out += _isaretle([f"function h_{_kodla(d.ad)}() {{ return {self.ifade(d.deger)}; }}"], d,
+                                 d.alan.get("kaynak_dosya"))
             elif d.tur == "Islev":
-                out += self.komut(d)
+                self.dosya = d.alan.get("kaynak_dosya")
+                out += _isaretle(self.komut(d), d, self.dosya)
         for d in deyimler:
             if d.tur == "TurTanim":
-                out += self.tur_tanimi(d)
+                out += _isaretle(self.tur_tanimi(d), d, d.alan.get("kaynak_dosya"))
+        self.dosya = None
         out += ["", "// Kitaplığın en üstündeki değerler"]
         out += self.govde(deyimler, 0)
         out.append("")
@@ -367,5 +430,6 @@ class JsUretici:
         out.append('export { TydHata } from "./tyd_calisma.js";')
         # Varsayılan nesne: hesaplanan değerler okunuşta hesaplanır, değerler değiştirilebilir
         # (import kitaplık from "..."; kitaplık.büyük_ad; kitaplık.sayaç = 10).
-        out += ["", "export default {"] + varsayilan + ["};"]
+        out += ["", "export default {"] + varsayilan + ["};", "//# sourceMappingURL=index.js.map"]
+        self.satirlar = out                        # satir_haritasi için
         return "\n".join(out) + "\n"

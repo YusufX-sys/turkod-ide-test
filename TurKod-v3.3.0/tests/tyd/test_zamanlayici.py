@@ -417,7 +417,7 @@ class OynaticidaCalisma(unittest.TestCase):
     def test_flutter_testi(self):
         """tyd_oynatici/test/zamanlayici_test.dart: sahte saatle sayım, ekran yenilemesi, hata,
         dene, eşzamansız köprü komutu ve pencere kapanınca durma."""
-        r = subprocess.run([sdk_bul("flutter"), "test", os.path.join("test", "zamanlayici_test.dart")],
+        r = subprocess.run([sdk_bul("flutter"), "test", "--reporter=expanded", os.path.join("test", "zamanlayici_test.dart")],
                            cwd=OYNATICI, capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=900)
         self.assertEqual(r.returncode, 0, r.stdout[-4000:] + r.stderr[-2000:])
