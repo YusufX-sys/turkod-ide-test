@@ -188,6 +188,9 @@ def _karakterler(s: _Satir):
                 and s.bitis(a) == v.sutun and s.bitis(v) == b.sutun:
             yer, dogru = (a.sutun, s.bitis(b)), f"{a.metin}.{b.metin}"
             yield "TYD0166", s.koy(*yer, dogru), yer, {"dogru": dogru}
+        if v.metin == ":" and a.tur == b.tur == SAYI and s.bitis(a) < v.sutun and s.bitis(v) < b.sutun:
+            yer = (v.sutun, s.bitis(v))                         # 6 : 2  →  6 / 2  (10:30 saat olabilir)
+            yield "TYD0146", s.koy(*yer, "/"), yer, {"yazilan": ":", "dogru": "/"}
     m = re.match(r"kullan ([\w/]+\.(?:tyd|trpy)\b)", s.govde())
     if m:                                                       # kullan hesap.tyd
         yer = (s.gir + m.start(1), s.gir + m.end(1))
@@ -494,6 +497,8 @@ def _koseliler(s: _Satir, kaynak):
                            lambda m: f"{m[1]}.{'al' if sozluk_mu(m[1]) else 'öğe'}({sira(m[1], m[2])})", metin)
         return metin
 
+    if re.search(r"\[[^\[\]]*\bfor\b", g):                      # [i for i in x]: tek satırda çevrilemez
+        return
     ad = re.search(r"(\w+)\[", g)
     m = re.match(r"([^\W\d]\w*)\[(.+?)\]\s*=\s*([^=].*)$", g)
     yeni = f"{m[1]}.koy({eris(sira(m[1], m[2]))}, {eris(m[3])})" if m else eris(g)

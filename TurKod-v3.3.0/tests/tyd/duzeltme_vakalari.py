@@ -879,6 +879,130 @@ v("başlangıç hangisi", 'k = 100\nx > 1 iken:\n    x = x / 3\nyazdır x\n')
 v("arada kalan satır", 'komut a():\n    x = 1\ny = 2\n    yazdır x + y\na()\n', 'komut a():\n    x = 1\n    y = 2\n    yazdır x + y\na()\n')
 v("görünmeyen karakter", 'yazdır\u00a0"a"\u200b\n', 'yazdır "a"\n')
 
+# Bağımsız ölçümde bulunanlar ve komşuları: yazarın istemediği bir program ortaya çıkmamalı
+v("sayaç adı yanlış", 'puan = 0\n3 kez tekrarla:\n    paun = paun + 1\nyazdır puan\n',
+  'puan = 0\n3 kez tekrarla:\n    puan = puan + 1\nyazdır puan\n')
+v("sayaç adı pencerede yanlış",
+  'puan = 0\npencere "A":\n    yazı puan\n    düğme "Artır":\n        tıklanınca:\n            pauan = pauan + 1\n',
+  'puan = 0\npencere "A":\n    yazı puan\n    düğme "Artır":\n        tıklanınca:\n            puan = puan + 1\n')
+v("yazı biriktirenin adı yanlış", 'metin = ""\nliste("a", "b") içindeki her h için:\n    metn = metn + h\nyazdır metin\n',
+  'metin = ""\nliste("a", "b") içindeki her h için:\n    metin = metin + h\nyazdır metin\n')
+v("iki sayaçtan birinin adı yanlış",
+  'evet = 0\nhayır = 0\nliste("e", "h") içindeki her c için:\n    eğer c = "e":\n        evt = evt + 1\n    değilse:\n'
+  '        hayır = hayir + 1\nyazdır evet, hayır\n',
+  'evet = 0\nhayır = 0\nliste("e", "h") içindeki her c için:\n    eğer c = "e":\n        evet = evet + 1\n    değilse:\n'
+  '        hayır = hayır + 1\nyazdır evet, hayır\n')
+v("başlangıcı yok ama kendi adı var", 'toplam_kız = 12\n3 kez tekrarla:\n    toplam_kaz = toplam_kaz + 1\nyazdır toplam_kız, toplam_kaz\n')
+v("numaralı sayaçlar ayrıdır", 'puan1 = 0\n2 kez tekrarla:\n    puan2 = puan2 + 1\nyazdır puan1, puan2\n',
+  'puan1 = 0\npuan2 = 0\n2 kez tekrarla:\n    puan2 = puan2 + 1\nyazdır puan1, puan2\n')
+v("liste adlı değer", 'liste = liste("a")\nyazdır listee\n', 'liste_sonuç = liste("a")\nyazdır liste_sonuç\n')
+v("liste adlı değer yazının içinde", 'liste = liste("a")\nyazdır "Hepsi: {lste}"\n', 'liste_sonuç = liste("a")\nyazdır "Hepsi: {liste_sonuç}"\n')
+v("liste(1) hangisi (açıkla)", 'liste = liste("a", "b")\nyazdır liste(1)\n')
+v("anlaşılmayan satırdan sonraki satır", 'TOPLAM = 5750\nYAZDIR "Ödenecek: " TOPLAM\nEĞER TOPLAM > 5500:\n    YAZDIR "Çok"\n',
+  'TOPLAM = 5750\nyazdır "Ödenecek: ", TOPLAM\neğer TOPLAM > 5500:\n    yazdır "Çok"\n')
+v("anlaşılmayan satır yerini koruyan satırı bozmaz", 'x = 5\nq w e r t y\nyazdır x\neğer x > 3:\n    yazdır "a"\n')
+v("adında boşluk olan değer", 'doğum yılı = 2010\nyaş = 2026 - doğum yılı\neğer yaş < 18\n    yazdır "Yaşın " yaş\n',
+  'doğum_yılı = 2010\nyaş = 2026 - doğum_yılı\neğer yaş < 18:\n    yazdır "Yaşın ", yaş\n')
+v("ondalık virgül hesapta", 'd = girdi("Santigrat: ")\nf = d * 1,8 + 32\nyazdır d "derece" f "fahrenhayt"\n',
+  'd = sayıya(girdi("Santigrat: "))\nf = d * 1.8 + 32\nyazdır d, "derece", f, "fahrenhayt"\n')
+v("ondalık virgül koşulda", 'boy = 1.9\neğer boy > 1,80:\n    yazdır "uzun"\n', 'boy = 1.9\neğer boy > 1.80:\n    yazdır "uzun"\n')
+v("süslü ayraç", 'x = 5\nif (x > 3) {\n    yazdır "a"\n}\n', 'x = 5\neğer x > 3:\n    yazdır "a"\n')
+v("süslü ayraç TYD sözcükleriyle", 'x = 5\neğer x > 3 {\nyazdır "a"\n}\ndeğilse {\nyazdır "b"\n}\n',
+  'x = 5\neğer x > 3:\n    yazdır "a"\ndeğilse:\n    yazdır "b"\n')
+v("javascript", 'let isim = "Lale";\nconst yas = 30;\nconsole.log("Merhaba " + isim);\nif (yas >= 18 && isim != "") {\n'
+  '    console.log("Yetişkin");\n} else {\n    console.log("Çocuk");\n}\n',
+  'isim = "Lale"\nyas = 30\nyazdır "Merhaba " + isim\neğer yas >= 18 ve isim <> "":\n    yazdır "Yetişkin"\ndeğilse:\n    yazdır "Çocuk"\n')
+v("javascript döngü ve komut", 'function kare(n) {\n  return n * n;\n}\nlet t = 0;\nfor (let i = 1; i <= 3; i++) {\n  t += kare(i);\n}\n'
+  'while (t > 10) {\n  t--;\n}\nconsole.log(t); // son\n',
+  'komut kare(n):\n    ver n * n\nt = 0\naralık(1, 3) içindeki her i için:\n    t = t + kare(i)\nt > 10 iken:\n    t = t - 1\nyazdır t -- son\n')
+v("süslü ayraçlı ama karşılığı yok (açıkla)", 'x = 5\nswitch (x) {\n    case 5: yazdır "a"\n}\n')
+v("pencerede yazdır", 'ad = ""\npencere "Giriş":\n    giriş ad ile ipucu "Adınız"\n    düğme "Gir":\n        tıklanınca:\n'
+  '            mesaj = "Hoş geldin " + ad\n    yazdır mesaj\n',
+  'ad = ""\nmesaj = ""\npencere "Giriş":\n    giriş ad ile ipucu "Adınız"\n    düğme "Gir":\n        tıklanınca:\n'
+  '            mesaj = "Hoş geldin " + ad\n    yazı mesaj\n')
+v("pencerede yazdır, değer var", 'mesaj = "selam"\npencere "A":\n    düğme "B":\n        tıklanınca:\n            mesaj = "x"\n    yazdır mesaj\n',
+  'mesaj = "selam"\npencere "A":\n    düğme "B":\n        tıklanınca:\n            mesaj = "x"\n    yazı mesaj\n')
+v("tırnaksız yazının içinde değer adı (açıkla)", 'ad = "Ayşe"\nyazdır Merhaba ad\n')
+v("sayı isteyen komuta tırnaklı sayı", 'komut kdv(fiyat: sayı):\n    ver fiyat * 1.2\nyazdır kdv("100")\n',
+  'komut kdv(fiyat: sayı):\n    ver fiyat * 1.2\nyazdır kdv(100)\n')
+v("sayı isteyen komut sessizce yazı birleştirir", 'komut iki_katı(n: sayı):\n    ver n + n\nyazdır iki_katı("7")\n',
+  'komut iki_katı(n: sayı):\n    ver n + n\nyazdır iki_katı(7)\n')
+v("türün komutuna tırnaklı sayı", 'tür H:\n    b: sayı = 50\n    komut çek(m: sayı):\n        bu.b = bu.b - m\nh = H()\nh.çek("30")\nyazdır h.b\n',
+  'tür H:\n    b: sayı = 50\n    komut çek(m: sayı):\n        bu.b = bu.b - m\nh = H()\nh.çek(30)\nyazdır h.b\n')
+v("kitaplığa tırnaklı sayı", 'kullan matematik\nyazdır matematik.karekök("16")\n', 'kullan matematik\nyazdır matematik.karekök(16)\n')
+v("listede tırnaklı sayılar", 'sayılar = liste("4", "5")\nt = 0\nsayılar içindeki her s için:\n    t = t + s\nyazdır t * 2\n',
+  'sayılar = liste(4, 5)\nt = 0\nsayılar içindeki her s için:\n    t = t + s\nyazdır t * 2\n')
+v("sayı olmayan yazı verilmiş (açıkla)", 'komut azalt(n):\n    ver n - 1\nyazdır azalt("beş")\n')
+v("girdilerin yeri karışmış", 'komut kimlik(ad: yazı, yaş: sayı):\n    yazdır "{ad} {yaş + 1} yaşına girecek"\nkimlik(9, "Ece")\n',
+  'komut kimlik(ad: yazı, yaş: sayı):\n    yazdır "{ad} {yaş + 1} yaşına girecek"\nkimlik("Ece", 9)\n')
+v("yüzde", 'maaş = 1000\nyazdır maaş * %10\n', 'maaş = 1000\nyazdır maaş * 10 / 100\n')
+v("yüzde ve sonda", 'maaş = 1000\nyeni = maaş + maaş * 25%\nyazdır yeni\n', 'maaş = 1000\nyeni = maaş + maaş * 25 / 100\nyazdır yeni\n')
+v("yüzde eklemek (açıkla)", 'maaş = 1000\nyazdır maaş + %10\n')
+v("çarpma işareti unutulmuş", 'en = 4\nboy = 6\nalan_ = en boy\nyazdır alan_\n', 'en = 4\nboy = 6\nalan_ = en * boy\nyazdır alan_\n')
+v("sayıyla ad arasında çarpma", 'boy = 6\nçevre = 4 boy\nyazdır çevre\n', 'boy = 6\nçevre = 4 * boy\nyazdır çevre\n')
+v("aradaki işaret bilinemez (açıkla)", 'a = 4\nb = 6\nc = a b\nyazdır c\n')
+v("ve yerine virgül", 'a = 5\nb = 6\neğer a > 1, b > 1:\n    yazdır "ikisi de"\n', 'a = 5\nb = 6\neğer a > 1 ve b > 1:\n    yazdır "ikisi de"\n')
+v("sözle karşılaştırma", 'yaş = 20\neğer yaş büyüktür 18:\n    yazdır "yetişkin"\n', 'yaş = 20\neğer yaş > 18:\n    yazdır "yetişkin"\n')
+v("18'den büyükse", "yaş = 20\neğer yaş 18'den büyükse:\n    yazdır \"yetişkin\"\n", 'yaş = 20\neğer yaş > 18:\n    yazdır "yetişkin"\n')
+v("TürKod dilinden gelen", 'fonksiyon kare(x):\n    döndür x * x\niçin i aralık(3):\n    yazdır(kare(i))\n',
+  'komut kare(x):\n    ver x * x\naralık(0, 2) içindeki her i için:\n    yazdır(kare(i))\n')
+v("sayacı kullanılmayan için aralık", 'için i aralık(3):\n    yazdır "tık"\n', '3 kez tekrarla:\n    yazdır "tık"\n')
+v("için aralık nereden başlar (açıkla)", 'için i aralık(3):\n    yazdır i\n')
+v("yazının dışında kalan ünlem", 'yazdır "Süre doldu"!\n', 'yazdır "Süre doldu!"\n')
+v("yazının sonunda yanlış tırnak", "yazdır \"Güle güle'\n", 'yazdır "Güle güle"\n')
+v("açılan parantez unutulmuş", 'h = liste("fil")\nh.ekle"maymun")\nyazdır h\n', 'h = liste("fil")\nh.ekle("maymun")\nyazdır h\n')
+v("uzunluk parantezi arada kalmış", 'l = liste(1, 2)\nyazdır "Toplam", uzunluk(l, "satır"\n', 'l = liste(1, 2)\nyazdır "Toplam", uzunluk(l), "satır"\n')
+v("ayarların arasında virgül yok", 'pencere "A":\n    yazı "a" ile boyut 18 renk mavı\n', 'pencere "A":\n    yazı "a" ile boyut 18, renk mavi\n')
+v("para biçimi", 'fiyat = 1.250,50\nyazdır fiyat\n', 'fiyat = 1250.50\nyazdır fiyat\n')
+v("komutun adı değer yerinde", 'toplm = 0\nliste(5, 6) içindeki her s için:\n    toplm = toplm + s\nyazdır "Sonuç", toplam\n',
+  'toplm = 0\nliste(5, 6) içindeki her s için:\n    toplm = toplm + s\nyazdır "Sonuç", toplm\n')
+v("türün komutu parantezsiz yazdırılmış", 'tür Top:\n    r: sayı\n    komut alan():\n        ver 3 * bu.r * bu.r\nt = Top(2)\nyazdır t.alan\n',
+  'tür Top:\n    r: sayı\n    komut alan():\n        ver 3 * bu.r * bu.r\nt = Top(2)\nyazdır t.alan()\n')
+v("döngüdeki nesnenin alanı", 'tür O:\n    ad: yazı\n    can: sayı = 9\nl = liste(O("A"), O("B"))\nl içindeki her o için:\n    yazdır o.adı, o.cann\n',
+  'tür O:\n    ad: yazı\n    can: sayı = 9\nl = liste(O("A"), O("B"))\nl içindeki her o için:\n    yazdır o.ad, o.can\n')
+v("ver, hiç komut yokken", 'x = 4\nver x * 2\n', 'x = 4\nyazdır x * 2\n')
+v("tırnaklı yanlış", 'bitti = "yanlış"\neğer değil bitti:\n    yazdır "sürüyor"\n', 'bitti = yanlış\neğer değil bitti:\n    yazdır "sürüyor"\n')
+v("toplamı istenen girdiler", 'a = girdi("Birinci: ")\nb = girdi("İkinci: ")\nyazdır "Toplamları:", a + b\n',
+  'a = sayıya(girdi("Birinci: "))\nb = sayıya(girdi("İkinci: "))\nyazdır "Toplamları:", a + b\n')
+v("pencerede toplanan girişler", 'a = ""\nb = ""\nsonuç = 0\npencere "Hesap":\n    giriş a\n    giriş b\n    düğme "Topla":\n        tıklanınca:\n'
+  '            sonuç = a + b\n    yazı sonuç\n',
+  'a = ""\nb = ""\nsonuç = 0\npencere "Hesap":\n    giriş a\n    giriş b\n    düğme "Topla":\n        tıklanınca:\n'
+  '            sonuç = sayıya(a) + sayıya(b)\n    yazı sonuç\n')
+v("yazının altındaki olay (açıkla)", 'puan = 0\npencere "Oyun":\n    yazı "Puan: {puan}"\n    tıklanınca:\n        puan = puan + 1\n')
+v("kısa adlı iki sayaç (açıkla)", 'kız = 3\n5 kez tekrarla:\n    kaz = kaz + 1\nyazdır kız\n')
+v("iki benzer sayaçtan hangisi (açıkla)", 'puanA = 0\npuanB = 0\npuan = puan + 1\nyazdır puanA, puanB\n')
+v("sayaç başka yerde doğru yazılmış", 'puan = 0\n3 kez tekrarla:\n    puan = puan + 1\neğer puan > 2:\n    paun = paun + 10\nyazdır puan\n',
+  'puan = 0\n3 kez tekrarla:\n    puan = puan + 1\neğer puan > 2:\n    puan = puan + 10\nyazdır puan\n')
+v("tanımı anlaşılmayan ad başka ada çevrilmez (açıkla)", 'a = 3\nb = 4\ntoplam_ = a b\nyazdır toplam_\n')
+v("tek satırda süslü ayraç", 'x = 5;\nif (x > 3) { console.log("a"); } else { console.log("b"); }\n',
+  'x = 5\neğer x > 3:\n    yazdır "a"\ndeğilse:\n    yazdır "b"\n')
+v("süslü ayraç alt satırda", "let x = 3;\nif (x == 3)\n{\n    console.log('üç');\n}\n", 'x = 3\neğer x = 3:\n    yazdır "üç"\n')
+v("süslü ayraç ve iki nokta", 'eğer 5 > 3: {\n    yazdır "a"\n}\n', 'eğer 5 > 3:\n    yazdır "a"\n')
+v("süslü ayraçlı programda ikinci yanlış", 'x = 5;\nif (x => 3) {\n    console.log("a");\n}\n', 'x = 5\neğer x >= 3:\n    yazdır "a"\n')
+v("javascript listesi", 'const l = [1, 2];\nif (l[0] === 1) {\n    l.push(3);\n}\nconsole.log(l.length);\n',
+  'l = liste(1, 2)\neğer l.öğe(1) = 1:\n    l.ekle(3)\nyazdır uzunluk(l)\n')
+v("süslü ayraç kapanmamış (açıkla)", 'eğer 5 > 3 {\n    yazdır "a"\n')
+v("girintili programda let", 'let x = 5;\neğer x > 3:\n    yazdır x\n', 'x = 5\neğer x > 3:\n    yazdır x\n')
+v("tek satırda blok", 'x = 5\neğer x > 3: yazdır "a"\ndeğilse: yazdır "b"\n', 'x = 5\neğer x > 3:\n    yazdır "a"\ndeğilse:\n    yazdır "b"\n')
+v("noktalı virgülle iki iş", 'a = 5; b = 6\nyazdır a + b\n', 'a = 5\nb = 6\nyazdır a + b\n')
+v("kesmeli yazı tek tırnakta", "yazdır 'Ali'nin evi'\n", 'yazdır "Ali\'nin evi"\n')
+v("sayıya bitişik ad", 'en = 4\nyazdır 2en\n', 'en = 4\nyazdır 2 * en\n')
+v("sayının yanındaki ünlem (açıkla)", 'x = 3!\nyazdır x\n')
+v("pencerede artı unutulmuş", 'p = 0\npencere "P":\n    yazı "Puan: " p ile renk kırmızı boyut 20\n    düğme "Artır":\n        tıklanınca:\n            p += 1\n',
+  'p = 0\npencere "P":\n    yazı "Puan: " + p ile renk kırmızı, boyut 20\n    düğme "Artır":\n        tıklanınca:\n            p = p + 1\n')
+v("komutun iki satırı dışarıda", 'komut topla(a, b):\nc = a + b\nver c\nyazdır topla(2, 3)\n', 'komut topla(a, b):\n    c = a + b\n    ver c\nyazdır topla(2, 3)\n')
+v("türün alanı yanlış yazılmış", 'tür T:\n    can: sayı = 3\n    komut vur():\n        cna = can - 1\nt = T()\nt.vur()\nyazdır t.can\n',
+  'tür T:\n    can: sayı = 3\n    komut vur():\n        bu.can = bu.can - 1\nt = T()\nt.vur()\nyazdır t.can\n')
+v("listeye eklenen girdi toplanıyor", 'l = liste()\n3 kez tekrarla:\n    l.ekle(girdi("Not: "))\nyazdır toplam(l)\n',
+  'l = liste()\n3 kez tekrarla:\n    l.ekle(sayıya(girdi("Not: ")))\nyazdır toplam(l)\n')
+v("aralıkta tırnaklı sayılar", 'aralık("1", "3") içindeki her i için:\n    yazdır i\n', 'aralık(1, 3) içindeki her i için:\n    yazdır i\n')
+
+v("tek satırda liste kurma (açıkla)", 'komut f(x):\n    ver [i for i in x]\nyazdır f(liste(1, 2))\n')
+v("tek satırda liste kurma, return ile (açıkla)", 'komut f(x):\n    return [i for i in x]\nyazdır f(liste(1, 2))\n')
+v("okuldaki bölme işareti", 'x = 12 : 4\nyazdır 6 : 2, x\n', 'x = 12 / 4\nyazdır 6 / 2, x\n')
+v("saat bölme değildir", 'yazdır 10:30\n', 'yazdır "10:30"\n')
+v("lambda (açıkla)", 'f = lambda x: x + 1\nyazdır f(2)\n')
+
 # Tuhaf ama doğru programlar: hiçbirine dokunulmamalı
 DOGRULAR = ['''tür N:
     x: sayı = 1
@@ -1030,4 +1154,49 @@ değilse:
 aralık(1, 3) içindeki her i için:
     l.ekle(girdi("{i}. ad: "))
 yazdır l.birleştir(", ")
+''','''stok = sözlük("elma": 3, "armut": 5)
+dene:
+    yazdır stok.al("elmas")
+olmazsa:
+    yazdır "elmas satmıyoruz"
+''','''s = sözlük("ali": 1)
+eğer s.içerir("alo"):
+    yazdır s.al("alo")
+değilse:
+    yazdır "alo yok"
+''','''s = sözlük("a": 1)
+komut bak():
+    ver s.al("b")
+dene:
+    yazdır bak()
+olmazsa:
+    yazdır "yok"
+''','''s = sözlük("kalem": 1)
+pencere "A":
+    düğme "Bak":
+        tıklanınca:
+            dene:
+                yazdır s.al("kalemm")
+            olmazsa:
+                yazdır "yok"
+''','''komut göster(kod: yazı):
+    yazdır "Kod " + kod
+göster("0555")
+tel = "555"
+yazdır tel + "1"
+''','''isimler = liste("Ece")
+resimler = liste()
+resimler.ekle("a.png")
+yazdır isimler, resimler
+''','''fiyat = 3.5
+yazdır 1, 2, 3
+oran = 100 % 30
+yazdır oran * 10 / 100, fiyat
+''','''süs = "{{a}} yok"
+yazdır süs
+yazdır "if (x > 3) {{"
+''','''yazdır "1" = 1, 1 = 1.0
+yazdır "a; b" -- not; not
+''','''aile = "👨‍👩‍👧"
+yazdır aile, uzunluk(aile)
 ''']

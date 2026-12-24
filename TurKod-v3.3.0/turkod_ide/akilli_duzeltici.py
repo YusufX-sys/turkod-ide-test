@@ -3131,6 +3131,21 @@ class AkilliDuzeltici:
                     "metin": f"ℹ️ {neden} yalnızca sözdizimi doğrulandı."}
         return {"durum": sonuc["durum"], "metin": ""}
 
+    def _ozet(self, son, n, hata_uyari):
+        if n and son["durum"] == "ok":
+            ozet = f"{n} sorun buldum ve düzelttim; kod artık hatasız çalışıyor."
+        elif n:
+            ozet = f"{n} sorunu düzelttim ancak hâlâ dikkat gerektiren bir sorun var."
+        elif son["durum"] == "ok" and not hata_uyari:
+            ozet = "Kodda düzeltilmesi gereken bir hata bulamadım. 👍"
+        elif son["durum"] == "ok":
+            ozet = "Kod çalışıyor ama gözden geçirmeniz gereken noktalar var."
+        else:
+            ozet = "Hatayı güvenle otomatik düzeltemedim; nedenini ve önerimi aşağıda bulabilirsiniz."
+        if self.uyarilar:
+            ozet += f" {len(self.uyarilar)} öneri/uyarı var."
+        return ozet
+
     def _rapor(self, orijinal, kod, son, sure):
         degisti = kod != orijinal
         hata_uyari = sum(1 for u in self.uyarilar if u.seviye == "hata")
@@ -3155,19 +3170,7 @@ class AkilliDuzeltici:
         else:
             guven = 100 if son["durum"] == "ok" else 0
 
-        n = len(self.duzeltmeler)
-        if n and son["durum"] == "ok":
-            ozet = f"{n} sorun buldum ve düzelttim; kod artık hatasız çalışıyor."
-        elif n:
-            ozet = f"{n} sorunu düzelttim ancak hâlâ dikkat gerektiren bir sorun var."
-        elif son["durum"] == "ok" and not hata_uyari:
-            ozet = "Kodda düzeltilmesi gereken bir hata bulamadım. 👍"
-        elif son["durum"] == "ok":
-            ozet = "Kod çalışıyor ama gözden geçirmeniz gereken noktalar var."
-        else:
-            ozet = "Hatayı güvenle otomatik düzeltemedim; nedenini ve önerimi aşağıda bulabilirsiniz."
-        if self.uyarilar:
-            ozet += f" {len(self.uyarilar)} öneri/uyarı var."
+        ozet = self._ozet(son, len(self.duzeltmeler), hata_uyari)
 
         self.dusun(f"🏁 Bitti: {ozet}", bekle=False)
 

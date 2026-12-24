@@ -96,6 +96,45 @@ class AkilliDuzelt(unittest.TestCase):
             self.assertTrue(d["satir"] and d["baslik"] and len(d["aciklama"]) > 30, d)
         self.assertIn("Şimdi:", r["rapor"]["duzeltmeler"][0]["aciklama"])
 
+    def test_son_soz_dogrudur(self):
+        """Kuşku, tahmin ya da kalan yanlış varken "hatasız çalışıyor" ya da "hata bulamadım" denmez."""
+        def soz(kod):
+            r = duzelt(kod)
+            return r["mesaj"], r["rapor"]
+        for ad, kod, anahtar in (
+                ("tahmin: sabit", "sabit K = 1\nK = 2\nyazdır K\n", "sabit"),
+                ("tahmin: ve ile veya", "a = doğru\neğer a ve a veya a:\n    yazdır 1\n", "parantez"),
+                ("tahmin: hangi satırlar içeride", 'n = 4\neğer n < 5:\nyazdır "a"\nyazdır "b"\n', 'yazdır "b"'),
+                ("tahmin: tırnak nerede kapanıyor", 'yaş = 11\nyazdır "Yaşın, yaş\n', "tırnağı en sona"),
+                ("tahmin: sözlükteki ad", 's = sözlük("anne": 1)\nyazdır s.al("ane")\n', "başka bir şeyse"),
+                ("tahmin: koşula bağlı değer", 'x = 1\neğer x > 5:\n    y = "a"\nyazdır y\n', "y ne olsun"),
+                ("kuşku: cevapsız komut", 'komut f():\n    yazdır 1\ns = f()\nyazdır "S: " + s\n', ""),
+                ("kuşku: binlik nokta", "maaş = 40.000\nyazdır maaş\n", "40000"),
+                ("kuşku: ondalık virgül", "yazdır 3,5 * 2\n", "3.5"),
+                ("kuşku: hesapla durmadan artırıyor",
+                 "s = 0\nkomut artır():\n    s = s + 1\n    ver s\nhesapla iki = artır() * 2\nyazdır iki\n", "hesapla"),
+                ("kuşku: komutun kendisi", "komut kare(n):\n    ver n * n\nyazdır kare\n", "kare(")):
+            with self.subTest(ad):
+                mesaj, rapor = soz(kod)
+                self.assertNotIn("hatasız çalışıyor", mesaj)
+                self.assertNotIn("bulamadım", mesaj)
+                self.assertTrue(any(anahtar in u["baslik"] + u["oneri"] for u in rapor["uyarilar"]), rapor["uyarilar"])
+        self.assertIn("hatasız çalışıyor", soz("a = 5\nyazdır a / 2)\n")[0])
+        self.assertIn("bulamadım", soz("a = 5\nyazdır a / 2\n")[0])
+        # Pencereli program çalıştırılıp denenmez: çalıştığı söylenemez
+        self.assertNotIn("çalışıyor", soz('pencere "A"\n    yazı "a"\n')[0])
+
+    def test_oneri_programa_uyar(self):
+        """Programda girdi yokken girdi anlatılmaz; anlaşılan satırlar için boşuna uyarı verilmez."""
+        def oneriler(kod):
+            return " ".join(f"{u['baslik']} {u['oneri']}" for u in duzelt(kod)["rapor"]["uyarilar"])
+        self.assertNotIn("girdi", oneriler('komut azalt(n):\n    ver n - 1\nyazdır azalt("beş")\n'))
+        self.assertNotIn("girdi(", oneriler('l = liste("Ada")\nyazdır l.öğe(1) - 3\n'))
+        self.assertNotIn("Liste", oneriler("yazdır doğru + 1\n"))
+        s = oneriler('x = 5\nq w e r t y\nyazdır x\neğer x > 3:\n    yazdır "a"\n')
+        self.assertNotIn("hizada", s)                       # yeri doğru olan satır
+        self.assertNotIn('"c" adında', oneriler("a = 1\nb = 2\nc = a b\nyazdır c\n"))
+
     def test_calisirken_cikan_yanlis(self):
         r = duzelt("a = 0\nyazdır 5\nyazdır 10 / a\n")
         self.assertEqual(r["rapor"]["durum"], "hata")

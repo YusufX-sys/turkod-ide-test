@@ -20,16 +20,22 @@ try:
     from .akilli_duzeltici import AkilliDuzeltici, Bulgu
     from .diller.tyd_dili import _cozumle_denetle, _derle
     from .tyd.denetci import YERLESIKLER
-    from .tyd.duzeltmeler import (Duzeltme, Program, adaylar, anlat, benzer, kolun_basi, pythondan, sessiz, suphe,
-                                  tek_basina_onar, topluca, yazi_girdileri)
+    from .tyd.duzeltmeler import (SUSLU_ILETI, SUSLU_ONERI, Duzeltme, Program, adaylar, anlasilmayan_tanim, anlat,
+                                  ayri_deger_olabilir, benzer, deger_yerinde, girinti_adayi, kaliplar, kolun_basi,
+                                  olasilik, pythondan, satirin_sessizleri, sessiz, suphe, suslu_satir, susludan,
+                                  tek_basina_onar, tirnakli_degerler, topluca, yazi_girdileri, yeri_dogru, zararli)
 except ImportError:
     from akilli_duzeltici import AkilliDuzeltici, Bulgu  # type: ignore
     from diller.tyd_dili import _cozumle_denetle, _derle  # type: ignore
     from tyd.denetci import YERLESIKLER  # type: ignore
-    from tyd.duzeltmeler import (Duzeltme, Program, adaylar, anlat, benzer, kolun_basi, pythondan, sessiz,  # type: ignore
-                                 suphe, tek_basina_onar, topluca, yazi_girdileri)
+    from tyd.duzeltmeler import (SUSLU_ILETI, SUSLU_ONERI, Duzeltme, Program, adaylar, anlasilmayan_tanim,  # type: ignore
+                                 anlat, ayri_deger_olabilir, benzer, deger_yerinde, girinti_adayi, kaliplar, kolun_basi,
+                                 olasilik, pythondan, satirin_sessizleri, sessiz, suphe, suslu_satir, susludan,
+                                 tek_basina_onar, tirnakli_degerler, topluca, yazi_girdileri, yeri_dogru, zararli)
 
-_GORUNMEZ = re.compile("[\u200b-\u200f\u2060\ufeff\u00ad]")
+# U+200D emojileri birleştirir (aile, meslek): emojiden sonra gelen silinmez
+_GORUNMEZ = re.compile("[\u200b\u200c\u200e\u200f\u2060\ufeff\u00ad]|"
+                       "(?<![\u2600-\u27bf\ufe0f\U0001f000-\U0001faff])\u200d")
 _AZAMI_DUZELTME = 80
 _AZAMI_SURE = 20.0                 # denetim için; çok uzun ve çok yanlışlı programda yarıda kalıp anlatır
 _CALISMA_SURESI = 2.5
@@ -98,6 +104,8 @@ os._exit(0)
 '''
 _ISARET = "\x02TYD-DENEME "
 _YAZIYLA_HESAP = re.compile(r"\byazı\b.*(karşılaştırılamaz|arasında (?!toplama))")
+_SAYI_YERINE_YAZI = re.compile(_YAZIYLA_HESAP.pattern + r"|\byazı\b.*arasında toplama|bir sayı bekliyor; burada yazı")
+_MANTIK_YERINE_YAZI = re.compile(r"yalnızca doğru/yanlış")
 
 # Çalışırken çıkan yanlış: (iletideki kalıp, ne yapmalı)
 _CALISMA_ANLAT = [
@@ -115,11 +123,20 @@ _CALISMA_ANLAT = [
     (r"durmadan çağırıyor", "Komut kendini çağırıyor ama duracağı yer yok. Komutun başına \"eğer n = 0: ver 0\" gibi, "
                            "kendini çağırmadan bittiği bir durum yaz."),
     (r"henüz bir değer almadı", "Bu adın değerini veren satır çalışmamış. Üstte ona bir başlangıç değeri ver."),
-    (r"(yazı ile sayı|sayı ile yazı)", "İkisinden biri yazı, öbürü sayı. girdi(...) hep yazı verir; sayı olarak "
-                                       "kullanacaksan sayıya(girdi(...)) yaz. Yazıyla birleştirmek için yazıya(...) var."),
+    (r"Liste sıralanamıyor", "Listede hem sayı hem yazı var. Sıralamak için hepsi sayı ya da hepsi yazı olmalı."),
+    (r"(yazı ile sayı|sayı ile yazı)|bekliyor; burada yazı", "Tırnak içindeki \"5\" bir yazıdır, sayı değildir. Hesap "
+                                       "yapacağın değerleri tırnaksız yaz; elinde yazı varsa sayıya(...) ile çevir."),
+    (r"yalnızca doğru/yanlış", "Tırnak içindeki \"doğru\" bir yazıdır. doğru ve yanlış değerlerini tırnaksız yaz."),
+    (r"uzunluğu olmaz", "uzunluk(...) bir yazıda kaç harf, listede ya da sözlükte kaç öğe olduğunu söyler; başka değerlerde "
+                        "çalışmaz."),
+    (r"türünde .* diye bir şey yok", "Noktadan sonraki adı türün içinde nasıl yazdıysan öyle yaz."),
+    (r"diye bir şey bulamadım", "Noktadan sonraki ad bu değerde yok. Değerin sayı mı, yazı mı, liste mi olduğuna bak; her "
+                                "birinin kendi komutları var."),
     (r"yok ile|ile yok", "Buradaki değerlerden biri \"yok\". Cevap vermeyen bir komutun sonucu olabilir; komutun sonuna "
-                         "ver yaz."),
+                         "ver yaz. bul(...) da aradığını bulamayınca yok verir."),
 ]
+_GIRDI_ONERISI = ("İkisinden biri yazı, öbürü sayı. girdi(...) hep yazı verir; sayı olarak kullanacaksan sayıya(girdi(...)) yaz. "
+                  "Yazıyla birleştirmek için yazıya(...) var.")
 
 
 def tyd_riskleri(kod, dizin=None, gorulen=None) -> List[str]:
@@ -170,6 +187,9 @@ class TydDuzeltici(AkilliDuzeltici):
         self._programlar: Dict[str, Program] = {}
         self._denemeler: Dict[str, dict] = {}
         self._son_an = 0.0
+        self._asil = ""
+        self._yazim_notu = 0               # "ikisi de çalışır" denen yerler: bakılması gerekmez
+        self._tahminler: List[tuple] = []        # (düzeltilen satırın metni, öteki olasılık, altındaki satırın metni)
 
     # ------------------------------------------------------------------ denetim ve deneme
     def program(self, kod) -> Program:
@@ -178,6 +198,7 @@ class TydDuzeltici(AkilliDuzeltici):
             if len(self._programlar) > 40:
                 self._programlar.clear()
             p = self._programlar[kod] = Program(kod, self.dizin, _denetle)
+            p.kaynak = self._asil or kod
         return p
 
     def _suresi_doldu(self):
@@ -285,10 +306,18 @@ class TydDuzeltici(AkilliDuzeltici):
             return {"ok": False, "hata": "Düzeltilecek kod bulunamadı."}
         n = len(asil.splitlines())
         self.dusun(f"📖 {n} satırlık TYD programını okuyorum…")
-        kod = self._temizle(asil)
+        kod = self._asil = self._temizle(asil)
         p = self.program(kod)
         if p.hatalar:
             self.dusun(f"🔎 {len(p.hatalar)} yanlış buldum; her birini deneyerek düzeltiyorum…")
+            suslu = suslu_satir(kod)
+            d = susludan(p)
+            if d is not None and self.program(d.kod).sozdizimi < p.sozdizimi:
+                kod = self._uygula(p, d, "sozdizimi")
+            elif suslu:                         # yarım yamalak çevirmek kodu daha da karıştırır
+                self._uyari_ekle(suslu, SUSLU_ILETI, SUSLU_ONERI, "hata", "sozdizimi")
+                return self._rapor(asil, kod, {"durum": "sozdizimi", "metin": f"{suslu}. satır: {SUSLU_ILETI}"},
+                                   time.time() - bas)
         kod = self._hatalari_duzelt(kod)
         if self.program(kod).hatalar:
             kod = self._ai_asamasi(kod)
@@ -296,6 +325,7 @@ class TydDuzeltici(AkilliDuzeltici):
             kod = self._uyarilari_duzelt(kod)
             kod = self._sessizleri_duzelt(kod)
             kod = self._girdiyi_duzelt(kod)
+            kod = self._tirnagi_duzelt(kod)
         son = self._sonuc(kod)
         return self._rapor(asil, kod, son, time.time() - bas)
 
@@ -380,14 +410,22 @@ class TydDuzeltici(AkilliDuzeltici):
         return None
 
     def _adaylar(self, p, t):
+        for d in self._butun_adaylar(p, t):
+            if d.kalip or not zararli(p, d):
+                yield d
+
+    def _butun_adaylar(self, p, t):
+        yield from kaliplar(p, t)
         yield from adaylar(p, t)
+        yield from satirin_sessizleri(p, t)
         if t.kod == "TYD0201":
             yield from self._ad_onerisi(p, t)
         elif t.kod not in _ONERISIZ and not kolun_basi(p, t):
             for (s1, c1, s2, c2), metin, aciklama in t.oneriler:
                 yeni = p.yama([(p.yer(s1, c1), p.yer(s2, c2), metin)])
                 sonraki = metin.strip().split("\n")[0]
-                baslik = "Gereksiz satır silindi" if not metin.strip() and s1 == s2 else (
+                baslik = "Satır içeri alındı" if metin and not metin.strip() and (s1, c1) == (s2, c2) else \
+                    "Gereksiz satır silindi" if not metin.strip() and s1 == s2 else (
                     aciklama.rstrip(".") if not sonraki else f"Şöyle yazıldı: {sonraki[:90]}")
                 yield Duzeltme(yeni, t.satir, baslik, " ".join([t.ileti] + t.notlar), 0.9, t.kod == "TYD0210")
         yield from tek_basina_onar(p, t)
@@ -399,6 +437,8 @@ class TydDuzeltici(AkilliDuzeltici):
         if d is None:
             return
         ad = d.ad
+        if ayri_deger_olabilir(p, ad) or anlasilmayan_tanim(p, ad):
+            return
         bilinen = list(p.bilgi.program_degerleri) + list(p.bilgi.islevler) + list(p.bilgi.turler) \
             + [a for a, _d in p.bilgi.alanlar] + [h.ad for h in p.hepsi("Hesapla")] \
             + ["doğru", "yanlış", "sözlük"]
@@ -410,7 +450,7 @@ class TydDuzeltici(AkilliDuzeltici):
             bilinen += [x.hedef.ad for x in p.hepsi("Atama") if x.hedef.tur == "Ad" and islev in p.atalar(x)]
         bilinen += [x.degisken for x in p.hepsi("Her", "EkranHer") if x in p.atalar(d)] + list(YERLESIKLER)
         es = benzer(ad, bilinen)
-        if es is not None:
+        if es is not None and not (es[1] in YERLESIKLER and not p.atamalar(es[1]) and deger_yerinde(p, d)):
             uzaklik, dogru = es
             guven = 0.96 if not uzaklik else 0.9 if uzaklik == 1 else 0.84
             if p.tanimsiz_kullanim_yok(dogru) and p.atamalar(dogru) and len(p.adlar(ad)) > 1 and dogru not in YERLESIKLER:
@@ -426,6 +466,7 @@ class TydDuzeltici(AkilliDuzeltici):
         baba = p.baba(d)
         if ad[:1].isupper() and len(p.adlar(ad)) == 1 and baba is not None and (
                 baba.tur in ("Yazdir", "Oge") or baba.tur == "Atama" and baba.deger is d
+                or baba.tur == "Ikili" and baba.op == "+" and "yazı" in (p.tip(baba.sol), p.tip(baba.sag))
                 or baba.tur == "Cagri" and baba.hedef is not d and p.tip(d) != "komut"):
             yield Duzeltme(p.degistir((d, f'"{ad}"')), t.satir, f"Yazı tırnağa alındı: \"{ad}\"",
                            "Yazılar çift tırnak içinde olur; tırnaksız sözcük bir değerin adı sanılır.", 0.82)
@@ -437,6 +478,9 @@ class TydDuzeltici(AkilliDuzeltici):
         y = self.program(d.kod)
         if d.kesin and t is not None and not any(x.satir <= t.satir for x in y.hatalar):
             return True
+        if d.kalip:                     # satır artık anlaşılıyor; içinde ad ya da tür yanlışı kaldıysa sıradaki turda bakılır
+            eski, yeni = ([x.satir for x in q.hatalar if x.kod[3:5] in ("00", "01")] for q in (p, y))
+            return t.satir not in yeni and (len(yeni) < len(eski) or min(yeni, default=10 ** 9) > min(eski, default=0))
         if not y.puan < p.puan:
             # kullan satırı düzelince başka bir satırın yanlışı değişik görünebilir; yeri aynıysa sorun değil
             if t is not None and t.kod != "TYD0108" and y.sozdizimi and y.ilk_takilan == t.satir <= p.ilk_takilan \
@@ -470,12 +514,21 @@ class TydDuzeltici(AkilliDuzeltici):
 
     def _uygula(self, p, d, kategori):
         eski, yeni = p.satirlar, d.kod.split("\n")
-        aciklama = d.aciklama
+        aciklama, tahmin = d.aciklama, d.tahmin
         if len(eski) == len(yeni):
             fark = [(a.strip(), b.strip()) for a, b in zip(eski, yeni) if a != b]
             if len(fark) == 1 and fark[0][0] != fark[0][1] and max(map(len, fark[0])) <= 120:
                 aciklama += f"\nÖnce: {fark[0][0]}\nŞimdi: {fark[0][1]}"
+                m = re.match(r'([^"]*"[^",]+)"(,[^"]*)$', fark[0][1])       # yazdır "Yaşın, yaş
+                if m and m[1] + m[2] == fark[0][0]:
+                    tahmin = tahmin or f"Virgülden sonrası da yazının içindeyse tırnağı en sona koy: {fark[0][0]}\""
         self._duzeltme_ekle(Bulgu(d.satir, d.baslik, aciklama, d.guven, kategori))
+        alt = girinti_adayi(p, d)
+        if tahmin or alt is not None:
+            degisen = next((b for a, b in zip(eski, yeni) if a != b), "") if len(eski) == len(yeni) else next(
+                (b for i, b in enumerate(yeni) if i >= len(eski) or b != eski[i]), "")
+            self._tahminler.append((degisen, tahmin or "Yalnızca bu satırı içeri aldım. Altındaki satır da bu bloğun içinde "
+                                    f"olacaksa onun başına da 4 boşluk koy: {alt.strip()[:60]}", alt))
         return d.kod
 
     # ----------------------------------------------------------- uyarılar ve sessiz yanlışlar
@@ -510,7 +563,8 @@ class TydDuzeltici(AkilliDuzeltici):
                 if d.kod in reddedilen or d.kod == kod:
                     continue
                 y = self.program(d.kod)
-                if y.hatalar or len(y.teshisler) > len(p.teshisler) or self._bozdu_mu(kod, d):
+                if y.hatalar or len(y.teshisler) > len(p.teshisler) or d.durursa and not self._burada_duruyor(p, d) \
+                        or self._bozdu_mu(kod, d):
                     reddedilen.add(d.kod)
                     continue
                 yeni = d
@@ -520,11 +574,32 @@ class TydDuzeltici(AkilliDuzeltici):
             kod = self._uygula(p, yeni, "anlam")
         return kod
 
+    def _burada_duruyor(self, p, d) -> bool:
+        """Program gerçekten bu satırda bu iletiyle mi duruyor? (olmayan adı bilerek soran program durmaz)"""
+        s = self.dene(p.kod)
+        if s["durum"] == "hata":
+            return s["satir"] == d.satir and d.durursa in s["mesaj"]
+        return s["durum"] == "atlandi" and not p.hepsi("Dene")
+
+    def _tirnagi_duzelt(self, kod):
+        """Program, tırnaklı yazılmış bir sayı (ya da "doğru") yüzünden duruyorsa: hangisi tırnaktan çıkınca sonuna kadar
+        gidiyor, denenerek bulunur. Birden çoğu uyuyorsa hangisi olduğu bilinemez, dokunulmaz."""
+        s = self.dene(kod)
+        mantik = s["durum"] == "hata" and _MANTIK_YERINE_YAZI.search(s["mesaj"])
+        if s["durum"] != "hata" or not (mantik or _SAYI_YERINE_YAZI.search(s["mesaj"])):
+            return kod
+        p = self.program(kod)
+        adaylar_ = tirnakli_degerler(p, bool(mantik))
+        if len(adaylar_) > 6:
+            return kod
+        olan = [d for d in adaylar_ if self._girdi_uygun_mu(p, d)]
+        return self._uygula(p, olan[0], "calisma") if len(olan) == 1 else kod
+
     def _girdiyi_duzelt(self, kod):
         """Program, sorulan soruya verilen cevap yazı kaldığı için duruyorsa (komuta verilip orada çarpılan girdi gibi):
         hangi girdi sayıya çevrilince program sonuna kadar gidiyor, denenerek bulunur."""
         s = self.dene(kod)
-        if s["durum"] != "hata" or not s.get("girdili") or not _YAZIYLA_HESAP.search(s["mesaj"]):
+        if s["durum"] != "hata" or not s.get("girdili") or not _SAYI_YERINE_YAZI.search(s["mesaj"]):
             return kod
         p = self.program(kod)
         tekler = yazi_girdileri(p)
@@ -552,36 +627,85 @@ class TydDuzeltici(AkilliDuzeltici):
         return sira.get(b["durum"], 1) < sira.get(a["durum"], 1)
 
     # ----------------------------------------------------------- sonuç
+    @staticmethod
+    def _asil_yanlislar(p):
+        """Başka bir satırın yanlışından doğan iletiler gösterilmez: değeri anlaşılmayan satırda verilen ad, üstündeki
+        satır anlaşılmadığı için hizası bozuk sanılan satır."""
+        anlasilmayan = [t.satir for t in p.hatalar if t.kod[3:5] in ("00", "01") and t.kod != "TYD0004"]
+        verilen = {m[1] for n in anlasilmayan if n <= len(p.satirlar)
+                   for m in [re.match(r"\s*(?:sabit |hesapla )?(\w+)\s*=", p.satirlar[n - 1])] if m}
+        kalan = [t for t in p.hatalar if not (
+            t.kod == "TYD0004" and any(n < t.satir for n in anlasilmayan) and yeri_dogru(p, t.satir - 1)
+            or t.kod == "TYD0201" and any(t.ileti.startswith(f'"{ad}"') for ad in verilen))]
+        return kalan or p.hatalar
+
+    def _tahminleri_anlat(self, kod):
+        satirlar = kod.split("\n")
+        for metin, oneri, alt in self._tahminler:
+            n = next((i for i, s in enumerate(satirlar) if s == metin), None)
+            if n is None or alt is not None and (n + 1 >= len(satirlar) or satirlar[n + 1] != alt):
+                continue                        # satır sonradan yine değişti ya da altındaki de içeri alındı
+            self._uyari_ekle(n + 1, f"Burada ne istediğini tahmin ettim: {metin.strip()[:80]}", oneri, "bilgi")
+
+    def _ozet(self, son, n, hata_uyari):
+        k = len(self.uyarilar) - self._yazim_notu
+        if son["durum"] != "ok":
+            if n:
+                return f"{n} sorunu düzelttim ama iş bitmedi: bakman gereken {k} yer daha var, aşağıda anlattım."
+            return f"Kodunu değiştirmedim. Bakman gereken {k} yer var; ne yapabileceğini aşağıda anlattım."
+        if n and k:
+            return f"{n} sorun buldum ve düzelttim. {k} yere bir de sen bak; nedenini aşağıda yazdım."
+        if n:
+            return f"{n} sorun buldum ve düzelttim; " + (
+                "kod artık hatasız çalışıyor." if son.get("denendi") else "denetleyince başka yanlış görmedim.")
+        if k:
+            return f"Kodunu değiştirmedim ama {k} yere bir bak; nedenini aşağıda yazdım."
+        return "Kodda düzeltilmesi gereken bir hata bulamadım. 👍"
+
     def _sonuc(self, kod):
         p = self.program(kod)
-        for t in p.hatalar[:12]:
-            oneri = anlat(t)
-            if t.oneriler and t.kod not in _ONERISIZ:
-                oneri = (oneri + " " if oneri else "") + f"Belki: {t.oneriler[0][1].strip()[:90]}"
+        hatalar = self._asil_yanlislar(p)
+        for t in hatalar[:12]:
+            oneri = olasilik(p, t)
+            if not oneri:
+                oneri = anlat(t)
+                (s1, c1, s2, c2), metin, _a = t.oneriler[0] if t.oneriler else ((1, 1, 1, 1), "", "")
+                if metin.strip() and t.kod not in _ONERISIZ:
+                    d = Duzeltme(p.yama([(p.yer(s1, c1), p.yer(s2, c2), metin)]), t.satir, "", "")
+                    if not zararli(p, d) and not any(x.satir == t.satir and x.kod[3:5] in ("00", "01")
+                                                     for x in self.program(d.kod).hatalar):
+                        oneri = (oneri + " " if oneri else "") + f"Belki: {metin.strip()[:90]}"
             self._uyari_ekle(t.satir, " ".join([t.ileti] + t.notlar), oneri, "hata", "sozdizimi")
         for t in p.teshisler:
             if t.onem != "hata" and t.kod not in _SESSIZ_BILGILER:
                 self._uyari_ekle(t.satir, " ".join([t.ileti] + t.notlar), anlat(t), "bilgi")
+                self._yazim_notu += t.kod == "TYD0901"
+        soylenen = {u.satir for u in self.uyarilar}
         for satir, mesaj, oneri in () if p.hatalar else suphe(p):
-            self._uyari_ekle(satir, mesaj, oneri, "bilgi")
+            if satir not in soylenen:
+                self._uyari_ekle(satir, mesaj, oneri, "bilgi")
+        self._tahminleri_anlat(kod)
         if p.hatalar:
-            t = p.hatalar[0]
-            kalan = f" (toplam {len(p.hatalar)} yer)" if len(p.hatalar) > 1 else ""
+            t = hatalar[0]
+            kalan = f" (toplam {len(hatalar)} yer)" if len(hatalar) > 1 else ""
             return {"durum": "sozdizimi", "metin": f"{t.satir}. satır hâlâ düzeltilmeli{kalan}: {t.ileti}"}
         if p.bilgi.pencereler or p.bilgi.oyun:
             ne = "Oyunu" if p.bilgi.oyun else "Pencereli programı"
-            return {"durum": "ok", "metin": f"{ne} baştan sona denetledim, yanlış kalmadı. Nasıl göründüğüne bakmak için "
+            return {"durum": "ok", "metin": f"{ne} baştan sona denetledim, yanlış görmedim. Nasıl göründüğüne bakmak için "
                                              "Çalıştır'a (F5) bas."}
         s = self.dene(kod)
         if s["durum"] == "ok":
-            return {"durum": "ok", "metin": "Programı baştan sona çalıştırıp denedim, hatasız bitti."
+            return {"durum": "ok", "denendi": True, "metin": "Programı baştan sona çalıştırıp denedim, hatasız bitti."
                     + (" Sorulara cevap olarak 1, 2, 3 ... yazdım." if s.get("soru") else "")}
         if s["durum"] == "hata":
-            oneri = next((o for k, o in _CALISMA_ANLAT if re.search(k, s["mesaj"])), "")
+            girdi = bool(s.get("girdili") or p.bilgi.baglar or any(
+                c.hedef.tur == "Ad" and c.hedef.ad == "girdi" for c in p.hepsi("Cagri")))
+            oneri = _GIRDI_ONERISI if girdi and _SAYI_YERINE_YAZI.search(s["mesaj"]) else next(
+                (o for k, o in _CALISMA_ANLAT if re.search(k, s["mesaj"])), "")
             if s.get("girdili"):
                 self._uyari_ekle(s["satir"] or None, f"Sorulara 1, 2, 3 ... diye cevap verince program burada durdu: "
                                  f"{s['mesaj']}", oneri, "uyari", "calisma")
-                return {"durum": "ok", "metin": "Programda yanlış kalmadı; ama verilen cevaba göre durabilir."}
+                return {"durum": "ok", "metin": "Denetlerken yanlış görmedim; ama program verilen cevaba göre durabilir."}
             self._uyari_ekle(s["satir"] or None, s["mesaj"], oneri, "hata", "calisma")
             return {"durum": "hata", "metin": f"Program {s['satir']}. satırda duruyor: {s['mesaj']}"}
         if s["durum"] == "zaman_asimi":
@@ -591,10 +715,10 @@ class TydDuzeltici(AkilliDuzeltici):
             return {"durum": "zaman_asimi", "metin": f"Program {_CALISMA_SURESI:g} saniyede bitmedi; en son "
                                                      f"{s.get('satir')}. satırdaydı."}
         if s["durum"] == "girdi":
-            return {"durum": "ok", "metin": "Programda yanlış kalmadı. Kullanıcıdan cevap beklediği için sonuna kadar "
-                                            "deneyemedim."}
+            return {"durum": "ok", "metin": "Denetlerken yanlış görmedim. Kullanıcıdan cevap beklediği için programı sonuna "
+                                            "kadar deneyemedim."}
         neden = "Güvenlik için programı çalıştırmadım; " if self.python_hata else ""
-        return {"durum": "ok", "metin": f"{neden}programı baştan sona denetledim, yanlış kalmadı."}
+        return {"durum": "ok", "metin": f"{neden}programı baştan sona denetledim, yanlış görmedim."}
 
 
 def duzelt(core, kod, progress_callback=None, calistir=True, dosya: Optional[str] = None) -> dict:

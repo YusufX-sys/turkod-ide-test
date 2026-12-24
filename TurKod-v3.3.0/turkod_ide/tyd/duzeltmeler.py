@@ -50,6 +50,9 @@ class Duzeltme:
     aciklama: str
     guven: float = 0.9
     kesin: bool = False               # önceki hâlin yanlış olduğu her durumda belli (bitmeyen döngü, eksik :)
+    kalip: bool = False               # satır tek anlamı olan bir kalıba uydu; aynı satırda ad yanlışı kalmış olabilir
+    tahmin: str = ""                  # ne istendiği tam belli değil: kullanıcıya söylenecek öteki olasılık
+    durursa: str = ""                 # yalnızca program çalışırken bu satırda bu iletiyle duruyorsa uygulanır
 
 
 class Program:
@@ -57,11 +60,12 @@ class Program:
 
     def __init__(self, kod: str, dizin: Optional[str], denetle: Callable):
         self.kod, self.dizin = kod, dizin
+        self.kaynak = kod                  # düzeltmelerden önceki program (motor verir)
         self._denetle = denetle
         self.satirlar = kod.split("\n")
         self.agac, self.bilgi, self.teshisler = denetle(kod, dizin)
         self.hatalar: List[Teshis] = [t for t in self.teshisler if t.onem == "hata"]
-        self._tipler = self._babalar = None
+        self._tipler = self._babalar = self._turler = None
         self._bas = [0]
         for s in self.satirlar:
             self._bas.append(self._bas[-1] + len(s) + 1)
@@ -153,8 +157,15 @@ class Program:
         return [d for d in dugumler(self.agac) if d.ilk() is not None and d.aralik() == yer]
 
     def hepsi(self, *turler) -> List[Dugum]:
-        r = [d for d in dugumler(self.agac) if d.tur in turler and d.ilk() is not None]
-        return sorted(r, key=self.aralik)
+        if self._turler is None:            # uzun programda ağaç her soruda yeniden gezilmez
+            self._turler = {}
+            for i, d in enumerate(dugumler(self.agac)):
+                if d.ilk() is not None:
+                    self._turler.setdefault(d.tur, []).append((self.aralik(d), i, d))
+            for r in self._turler.values():
+                r.sort()
+        r = [x for tur in dict.fromkeys(turler) for x in self._turler.get(tur, ())]
+        return [d for _yer, _i, d in (sorted(r) if len(turler) > 1 else r)]
 
     # ----------------------------------------------------------- değişiklik
     def yama(self, parcalar) -> str:
@@ -554,8 +565,8 @@ def _parcalar(s: _Satir):
     return i, j
 
 
-def _satir_adayi(p, t, yeni, baslik, aciklama, guven, kesin=False):
-    return Duzeltme(p.satir_koy(t.satir, yeni), t.satir, baslik, aciklama, guven, kesin)
+def _satir_adayi(p, t, yeni, baslik, aciklama, guven, kesin=False, **k):
+    return Duzeltme(p.satir_koy(t.satir, yeni), t.satir, baslik, aciklama, guven, kesin, **k)
 
 
 @kodlar("TYD0159", "TYD0004")
@@ -690,7 +701,8 @@ def _ve_veya(p, t):
         yield _satir_adayi(p, t, yeni, f"Parantez kondu: {yeni.strip()}",
                            "ve ile veya yan yana gelince hangisinin önce yapılacağı belli olmaz. Ben önce ve'yi "
                            "parantez içine aldım (matematikteki çarpma gibi). Sen önce veya'yı istiyorsan parantezi "
-                           "onun çevresine taşı.", 0.78)
+                           "onun çevresine taşı.", 0.78, tahmin="Önce veya'ya bakılsın istiyorsan parantezi veya'nın iki "
+                           "yanının çevresine taşı.")
 
 
 @kodlar("TYD0100")
@@ -880,7 +892,7 @@ def _parantez_kapat(p, t):
     for y in sorted({y for y in yerler if y <= son}, reverse=True):
         aday = _satir_adayi(p, t, satir[:y] + ")" + satir[y:], "Parantez kapatıldı",
                             "Açılan her ( için bir ) gerekir; burada biri eksikti.", 0.93)
-        if re.search(r"(?<![\w.])\d+\.[^\W\d]", satir[:y] + ")" + satir[y:]):
+        if re.search(r"(?<![\w.])\d+\.[^\W\d]", satir[:y] + ")" + satir[y:]) or satir[y:].lstrip().startswith("("):
             continue                        # liste(3, 1.içerir(...)): sayının komutu olmaz
         q = p.yeni(aday.kod)
         if q.puan < p.puan and not any(x.satir == t.satir and x.kod[3:5] in ("00", "01", "03") for x in q.hatalar):
@@ -1090,6 +1102,41 @@ def _baslangic(p, ad) -> Optional[str]:
     return None
 
 
+_DEGERIN_TURU = {"0": "sayı", "1": "sayı", '""': "yazı", "liste()": "liste", "sözlük()": "sözlük"}
+
+
+def _benzer_sayac(p, ad, deger) -> Tuple[Optional[str], bool]:
+    """Başlangıcı olmayan paun = paun + 1 için üstte değeri verilmiş benzer ad (puan) ve onun istendiği kesin mi?
+
+    Ayrı bir sayaç da olabilir (toplam_kız, toplam_kaz); yalnızca kendi satırında geçen, hiçbir yerde kullanılmayan
+    değer ise yanlış yazılmıştır."""
+    if deger is None:
+        return None, False
+    tur = _DEGERIN_TURU.get(deger)
+    yakin = [a for a in sorted(p.bilgi.program_degerleri) if a != ad and p.atamalar(a) and max(len(a), len(ad)) > 2
+             and (benzer(ad, [a]) or tek_harf(ad, [a])) and p.tip(_yalin(p.atamalar(a)[0].deger)) in (tur, "herhangi")]
+    if not yakin:
+        return None, False
+
+    def kendi_satirinda(d):
+        return any(a.tur == "Atama" and a.hedef.tur == "Ad" and a.hedef.ad == ad
+                   or a.tur == "IfadeDeyim" and _uye_cagrisi(_yalin(a.ifade), "ekle", "ekle_başa", "koy")
+                   and _yalin(a.ifade).hedef.nesne is d for a in p.atalar(d))
+    return yakin[0], len(yakin) == 1 and max(len(yakin[0]), len(ad)) > 3 and all(kendi_satirinda(d) for d in p.adlar(ad))
+
+
+def anlasilmayan_tanim(p, ad) -> bool:
+    """Ad, anlaşılmayan bir satırda tanımlanmış: yanlış yazılmış değil, o satır düzelince yerine oturur."""
+    a = re.escape(ad)
+    return not p.atamalar(ad) and ad not in p.bilgi.islevler and ad not in p.bilgi.turler and re.search(
+        rf"(?m)^\s*(?:(?:sabit|hesapla)\s+)?{a}\s*=(?!=)|^\s*(?:komut|tür|öğe)\s+{a}\b", p.kod) is not None
+
+
+def ayri_deger_olabilir(p, ad) -> bool:
+    es, kesin = _benzer_sayac(p, ad, _baslangic(p, ad))
+    return es is not None and not kesin
+
+
 @kodlar("TYD0201")
 def _bilinmeyen(p, t):
     adli = [d for d in p.tam(t) if d.tur == "Ad"]
@@ -1097,6 +1144,8 @@ def _bilinmeyen(p, t):
         return
     d = adli[-1]
     ad, baba = d.ad, p.baba(d)
+    if anlasilmayan_tanim(p, ad):
+        return
     # kullan unutulmuş
     if baba is not None and baba.tur == "Uye" and baba.nesne is d and ad in ALANLAR and ad != "yapay_zekâ":
         yield Duzeltme(p.araya(p.kullan_yeri(), f"kullan {ad}"), t.satir, f"Programın başına kullan {ad} yazıldı",
@@ -1134,6 +1183,14 @@ def _bilinmeyen(p, t):
         yield Duzeltme(p.degistir(*parcalar), t.satir, f"Sözlüğün anahtarı tırnağa alındı: \"{ad}\"",
                        "Sözlükte aranan ad bir yazıdır; yazılar çift tırnak içinde olur.", 0.94)
         return
+    deger = _baslangic(p, ad)
+    es, kesin = _benzer_sayac(p, ad, deger)
+    if es is not None:
+        if kesin:                               # puan = 0 ... paun = paun + 1: değeri hiç kullanılmayan ikinci bir sayaç
+            yield Duzeltme(p.degistir(*[(x, es) for x in p.adlar(ad)]), t.satir, f"Ad düzeltildi: {ad} → {es}",
+                           f"\"{ad}\" diye bir değer yok, \"{es}\" var; bu satır {es} değerini değiştirmeliydi. Bir ad her "
+                           "yerde harfi harfine aynı yazılır.", 0.92)
+        return                                  # ayrı bir değer de olabilir: `olasilik` ikisini de anlatır
     # veır, sonrsaki: satırda yalnızca yanlış yazılmış bir TYD sözcüğü var
     for _a, metin, _ac in t.oneriler:
         if p.satirlar[t.satir - 1].strip() == ad and metin in SOZCUKLER:
@@ -1218,7 +1275,6 @@ def _bilinmeyen(p, t):
                            f".{baba.ad} yazılar içindir; yazılar çift tırnak içinde olur.", 0.88)
             return
     # başlangıç değeri unutulmuş
-    deger = _baslangic(p, ad)
     if deger is not None and any(p.metin(p.atamalar(a)[0].deger) != deger for a in okunmayan):
         return                  # k = 100 ... x = x / 3: başlangıcı belki de adı yanlış yazılan k'dir, bilinemez
     if deger is not None and (p.atamalar(ad) or deger != '""'):
@@ -1230,6 +1286,19 @@ def _bilinmeyen(p, t):
         yield Duzeltme(p.araya(n, f"{ad} = {deger}"), t.satir, f"Başlangıç değeri verildi: {ad} = {deger}",
                        f"Bir değere ekleme yapmadan önce onun bir başlangıcı olmalı; \"{ad}\" ilk kullanıldığında daha "
                        "yoktu.", 0.94)
+        return
+    # mesaj yalnızca düğmeye basılınca değer alıyor ama pencerede gösteriliyor
+    pencere = p.hepsi("Pencere")
+    olayda = [a for a in p.atamalar(ad) if any(x.tur in ("Olay", "Zamanlayici") for x in p.atalar(a))]
+    if len(pencere) == 1 and pencere[0] in p.atalar(d) and olayda and len(olayda) == len(p.atamalar(ad)):
+        deger = _BOS_DEGER.get(p.tip(_yalin(olayda[0].deger)))
+        if deger is not None:
+            n = p.blok(pencere[0])[0]
+            while n > 1 and p.satirlar[n - 2].strip().startswith("--"):
+                n -= 1
+            yield Duzeltme(p.araya(n, f"{ad} = {deger}"), t.satir, f"Başlangıç değeri verildi: {ad} = {deger}",
+                           f"\"{ad}\" ancak {olayda[0].ilk().satir}. satır çalışınca değer alıyor; ama pencere açılır açılmaz "
+                           "gösteriliyor. Pencereden önce bir başlangıcı olmalı.", 0.94)
         return
     # renk = mavi: yazıyla karşılaştırılan çıplak sözcük
     if baba is not None and baba.tur == "Ikili" and baba.op in ("=", "<>"):
@@ -1276,7 +1345,14 @@ def _ad_cakismasi(p, t):
     yeni = f"{ad}_sonuç"
     if p.adlar(yeni) or not p.atamalar(ad):
         return
-    parcalar = [(d, yeni) for d in p.adlar(ad)
+    ilk = p.atamalar(ad)[0]
+    if any(_cagri_mi(c, "liste") and len(c.argumanlar) == 1 and p.tip(_yalin(c.argumanlar[0])) == "sayı"
+           and p.aralik(c) > p.aralik(ilk) for c in p.hepsi("Cagri")) and ad == "liste":
+        return                              # liste(1): birinci öğe mi, içinde 1 olan yeni bir liste mi?
+    yanlislar = {m[1] for m in (re.match(r'"(.+?)"', x.ileti) for x in p.hatalar if x.kod == "TYD0201")
+                 if m and not p.atamalar(m[1]) and (benzer(m[1], p.bilgi.program_degerleri | set(p.bilgi.islevler)
+                                                           | {ad}) or (0, ""))[1] == ad}
+    parcalar = [(d, yeni) for x in {ad} | yanlislar for d in p.adlar(x)     # listee: aynı değerin yanlış yazılmışı
                 if not (p.baba(d) is not None and p.baba(d).tur == "Cagri" and p.baba(d).hedef is d)]
     yield Duzeltme(p.degistir(*parcalar), t.satir, f"Değerin adı değiştirildi: {ad} → {yeni}",
                    f"\"{ad}\" bir komutun adı. Değere de aynı ad verilirse komut kaybolur; ikisinin adı ayrı olmalı.", 0.88)
@@ -1303,7 +1379,9 @@ def _sabit(p, t):
     b = a.cocuklar[0]
     x = p.yer(b.satir, b.sutun)
     yield Duzeltme(p.yama([(x, p.aralik(a.hedef)[0], "")]), b.satir, f"\"{ad}\" sabit olmaktan çıkarıldı",
-                   f"sabit \"bu değer hiç değişmeyecek\" demektir ama program {t.satir}. satırda onu değiştiriyor.", 0.93)
+                   f"sabit \"bu değer hiç değişmeyecek\" demektir ama program {t.satir}. satırda onu değiştiriyor.", 0.93,
+                   tahmin=f"{ad} hiç değişmesin istiyorsan başına yine sabit yaz ve onu değiştiren satırı sil: "
+                          f"{p.satirlar[t.satir - 1].strip()[:60]}")
 
 
 @kodlar("TYD0126", "TYD0404")
@@ -1592,8 +1670,8 @@ def _olay_disarida(p, t):
     g = _girinti(s[t.satir - 1])
     ust = next(i for i in range(t.satir - 2, -1, -1) if _icerikli(s[i]))
     m = s[ust].strip()
-    if _girinti(s[ust]) != g or m.split()[0] not in ("düğme", "yazı", "resim", "giriş", "onay", "kutu", "kaydırıcı", "seçim"):
-        return
+    if _girinti(s[ust]) != g or m.split()[0] not in ("düğme", "giriş", "onay", "kaydırıcı", "seçim"):
+        return                              # yazı, resim: düğme satırı unutulmuş da olabilir, bilinemez
     son = t.satir
     while son < len(s) and (not s[son].strip() or _girinti(s[son]) > g):
         son += 1
@@ -1697,7 +1775,8 @@ def _belki_yok(p, t):
     g = " " * _girinti(p.satirlar[ust.ilk().satir - 1])
     yield Duzeltme(p.araya(n, f"{g}{ad} = {deger}"), t.satir, f"Başlangıç değeri verildi: {ad} = {deger}",
                    f"\"{ad}\" yalnızca {n}. satırdaki koşul doğruysa oluşuyordu; koşul yanlış olunca program burada "
-                   "dururdu. Başta bir değeri olunca hep çalışır.", 0.88)
+                   "dururdu. Başta bir değeri olunca hep çalışır.", 0.88,
+                   tahmin=f"Koşul yanlışken {ad} ne olsun, sen seç: {deger} yerine istediğin değeri yaz.")
 
 
 @kodlar("TYD0906")
@@ -1711,7 +1790,8 @@ def _harf_farki(p, t):
 # ------------------------------------------------------------------ teşhis çıkmayan sessiz yanlışlar
 def sessiz(p: Program) -> Iterator[Duzeltme]:
     """Denetçinin yanlış demediği ama büyük olasılıkla istenmeyen kod."""
-    for f in (_yanlis_yontem, _turun_alani, _bitisik_hesapla, _okunmayan_ad, _yazi_sayi_kars, _sonradan_girdi, _biriken_girdi, _listede_yazi_sayi, _oyunda_klasor, _yontem_deyimi, _toplanan_girdi, _sifirdan_sayan, _sozluk_anahtari, _bitmeyen_dongu):
+    for f in (_yanlis_yontem, _turun_alani, _bitisik_hesapla, _okunmayan_ad, _yazi_sayi_kars, _sonradan_girdi, _biriken_girdi, _listede_yazi_sayi, _oyunda_klasor, _yontem_deyimi, _toplanan_girdi, _sifirdan_sayan, _sozluk_anahtari, _bitmeyen_dongu,
+              _verilen_degerler, _parantezsiz_komut, _komutdeger_yerinde, _olmayan_alan, _toplanan_giris):
         try:
             yield from f(p)
         except (IndexError, AttributeError, ValueError, KeyError, TypeError, StopIteration):
@@ -1745,9 +1825,16 @@ def _turun_alani(p):
             girdiler = {g.ad for g in k.girdiler}
             ic = list(dugumler(k))
             for a in ic:
-                if a.tur != "Atama" or a.hedef.tur != "Ad" or a.hedef.ad not in alanlar - girdiler:
+                if a.tur != "Atama" or a.hedef.tur != "Ad" or a.hedef.ad in girdiler:
                     continue
                 ad = a.hedef.ad
+                es = None if ad in alanlar else tek_harf(ad, [x.ad for x in dugumler(a.deger) if x.tur == "Uye"
+                                                              and p.metin(x.nesne) == "bu" and x.ad in alanlar])
+                if es is not None and len(ad) > 2 and sum(x.tur == "Ad" and x.ad == ad for x in ic) == 1:
+                    yield Duzeltme(p.degistir((a.hedef, f"bu.{es}")), a.ilk().satir, f"Ad düzeltildi: {ad} → bu.{es}",
+                                   f"\"{ad}\" hiçbir yerde kullanılmıyor; bu satır nesnenin {es} değerini değiştirmeliydi.", 0.9)
+                if ad not in alanlar:
+                    continue
                 if sum(x.tur == "Ad" and x.ad == ad for x in ic) == sum(
                         x.tur == "Atama" and x.hedef.tur == "Ad" and x.hedef.ad == ad for x in ic):     # hiç okunmuyor
                     yield Duzeltme(p.degistir((a.hedef, f"bu.{ad}")), a.ilk().satir, f"bu.{ad} yapıldı",
@@ -1788,6 +1875,34 @@ def suphe(p: Program) -> Iterator[Tuple[int, str, str]]:
             if es is not None:
                 yield (ilk.ilk().satir, f"\"{ad}\" bir değer alıyor ama hiçbir yerde kullanılmıyor.",
                        f"\"{es[1]}\" yazmak istediysen adı düzelt; ayrı bir değerse sorun yok.")
+    for d in p.hepsi("Sayi"):
+        m = p.metin(d)
+        if re.fullmatch(r"[1-9]\d{0,2}\.000", m):
+            yield (d.ilk().satir, f"{m} burada yalnızca {m[:-4]} demek; nokta ondalık bölümü ayırır.",
+                   f"{m[:-4]} bin demek istediysen noktasız yaz: {m.replace('.', '')}")
+    for n, satir in enumerate(p.satirlar, 1):
+        m = re.sub(r'"[^"]*"', "§", _notu_ayir(satir)[0])
+        y = re.findall(r"(?<![\w.,])\d+,\d+(?![\w.,])", m) if re.match(r"\s*yazdır\s", m) else []
+        if len(y) == 1 and m.count(",") == 1 and "(" not in m and re.search(rf"{y[0]}\s*[*/+-]|[*/+-]\s*{y[0]}", m):
+            yield (n, f"Burada virgül iki ayrı değer yazdırır: {y[0].replace(',', ' ve ')}.",
+                   f"Ondalık sayı istediysen nokta kullan: {y[0].replace(',', '.')}")
+    for h in p.hepsi("Hesapla"):
+        k = next((x.hedef.ad for x in dugumler(h.deger) if x.tur == "Cagri" and x.hedef.tur == "Ad"
+                  and p.bilgi.islev_globalleri.get(id(p.bilgi.islevler.get(x.hedef.ad)))), None)
+        if k is not None:
+            yield (h.ilk().satir, f"\"{h.ad}\" her kullanıldığında {k}() yeniden çalışır ve başka bir değeri de değiştirir.",
+                   f"Bir kez hesaplansın istiyorsan baştaki hesapla sözcüğünü sil: {h.ad} = ...")
+    for c in p.hepsi("Cagri"):
+        for tur, v in _istenenler(p, c):
+            if {tur, p.tip(_yalin(v))} == {"sayı", "yazı"}:
+                yield (c.ilk().satir, f"\"{c.hedef.ad}\" burada bir {tur} istiyor ama {p.metin(v)[:40]} bir {p.tip(_yalin(v))}.",
+                       "Komutun tanımında girdinin yanına ne istediği yazılmış. Ya verdiğin değeri ona uydur ya da tanımdaki "
+                       "türü değiştir.")
+    for d in p.hepsi("Ad"):
+        if (d.ad in YERLESIKLER or d.ad in p.bilgi.islevler) and not p.atamalar(d.ad) and deger_yerinde(p, d) \
+                and d.ad not in p.bilgi.program_degerleri:
+            yield (d.ilk().satir, f"\"{d.ad}\" bir komutun adı; burada cevabı değil, komutun kendisi duruyor.",
+                   f"Cevabını istiyorsan parantezle çağır: {d.ad}(...). Bir değer istiyorsan onun adını yaz.")
 
 
 def _bitisik_hesapla(p):
@@ -1808,8 +1923,8 @@ def _yazi_sayi_kars(p):
         if d.op not in _KARSILASTIRMA:
             continue
         sol, sag = _yalin(d.sol), _yalin(d.sag)
-        if {p.tip(sol), p.tip(sag)} != {"yazı", "sayı"}:
-            continue
+        if {p.tip(sol), p.tip(sag)} != {"yazı", "sayı"} or {sol.tur, sag.tur} == {"Yazi", "Sayi"} and d.op in ("=", "<>"):
+            continue                                # yazdır "1" = 1: bilerek denenmiş
         y = sol if p.tip(sol) == "yazı" else sag
         satir = d.ilk().satir
         if _sayisal(y) or y.tur in ("Ad", "Cagri"):
@@ -1959,17 +2074,26 @@ _SAYI_SORUSU = re.compile(r"\b(sayı|kaç|rakam|puan|not[uı]|yaş|boy|kilo|fiya
 
 def _toplanan_girdi(p):
     """a = girdi("1. sayı: ")  b = girdi("2. sayı: ")  yazdır a + b  →  "35" değil 8"""
-    def sorusu(d):
+    def toplam_mi(d):
+        """yazdır "Toplamları:", a + b;  toplam_ = a + b"""
+        x, b = p.deyimi(d), p.baba(d)
+        yazilar = [_yalin(y).deger for y in x.degerler if _yalin(y).tur == "Yazi"] if x.tur == "Yazdir" else [
+            x.hedef.ad] if x.tur == "Atama" and x.hedef.tur == "Ad" else []
+        return b is x and any(re.match(r"\W*topla", kucuk(y)) for y in yazilar)
+
+    def sorusu(d, toplam=False):
         if d.tur != "Ad":
             return None
         a = p.atamalar(d.ad)
         v = _yalin(a[0].deger) if len(a) == 1 else None
         return v if v is not None and _cagri_mi(v, "girdi") and v.argumanlar and v.argumanlar[0].tur == "Yazi" \
-            and _SAYI_SORUSU.search(v.argumanlar[0].deger) else None
+            and (_SAYI_SORUSU.search(v.argumanlar[0].deger)
+                 or toplam and not re.search(r"\b(ad|isim|soyad|kelime|sözcük|harf|yazı|cümle)", v.argumanlar[0].deger, re.I)) \
+            else None
     for d in p.hepsi("Ikili"):
         if d.op != "+":
             continue
-        s, g = sorusu(_yalin(d.sol)), sorusu(_yalin(d.sag))
+        s, g = sorusu(_yalin(d.sol), toplam_mi(d)), sorusu(_yalin(d.sag), toplam_mi(d))
         if s is not None and g is not None:
             parcalar = {id(x): (x, f"sayıya({p.metin(x)})") for x in (s, g)}
             yield Duzeltme(p.degistir(*parcalar.values()), s.ilk().satir, "Girilen sayılar sayıya çevrildi",
@@ -2042,16 +2166,20 @@ def _sozluk_anahtari(p):
             if any(b.tur in ("Cagri", "Atama") for b in babalar):
                 continue                                             # sözlük başka yere veriliyor: orada değişebilir
         cagrilar = [p.baba(b) for b in babalar if b.tur == "Uye"]
-        if any(_uye_cagrisi(c, "koy", "çıkar") for c in cagrilar):
-            continue
+        if any(_uye_cagrisi(c, "koy", "çıkar", "içerir") for c in cagrilar):
+            continue                                                 # olup olmadığına bakılıyor: olmayabilir
         for c in cagrilar:
             if _uye_cagrisi(c, "al") and len(c.argumanlar) == 1 and c.argumanlar[0].tur == "Yazi":
                 k = c.argumanlar[0].deger
-                o = oner(k, anahtarlar) if k not in anahtarlar else None
+                o = (benzer(k, anahtarlar) or (0, None))[1] if k not in anahtarlar else None
+                if o is None and k not in anahtarlar and len(k) > 2:        # ane → anne; alo ile ali ayrı adlardır
+                    o = next((a for a in (tek_harf(k, anahtarlar),) if a and len(a) != len(k)), None)
                 if o:
                     yield Duzeltme(p.degistir((c.argumanlar[0], f'"{o}"')), c.ilk().satir,
                                    f"Sözlükteki ad düzeltildi: \"{k}\" → \"{o}\"",
-                                   f"Sözlükte \"{k}\" yok, \"{o}\" var. Aranan ad harfi harfine aynı olmalı.", 0.92)
+                                   f"Sözlükte \"{k}\" yok, \"{o}\" var. Aranan ad harfi harfine aynı olmalı.", 0.92,
+                                   tahmin=f"\"{k}\" gerçekten başka bir şeyse onu sözlüğe de ekle ya da olmayınca ne "
+                                          f"olacağını yaz: {ad}.al(\"{k}\", 0)", durursa=f'"{k}" yok')
 
 
 def _bitmeyen_dongu(p):
@@ -2088,7 +2216,8 @@ def _bitmeyen_dongu(p):
                     yeni = f"{ad} = {ad} {'+' if yukari else '-'} {m[2]}"
                     yield Duzeltme(p.degistir((icte[0], yeni)), icte[0].ilk().satir, f"Sayma yönü düzeltildi: {yeni}",
                                    f"Döngü {p.metin(k)} olduğu sürece sürer; {ad} yanlış yöne gittiği için hiç "
-                                   "bitmezdi.", 0.85, True)
+                                   "bitmezdi.", 0.85, True, tahmin="Sayma yönü doğruydu da koşul yanlışsa bu satırı eski "
+                                   "hâline getir, koşuldaki işareti çevir.")
             continue
         if ilk.tur == "Cagri" and _cagri_mi(ilk, "girdi") or _cagri_mi(ilk, "sayıya") and _cagri_mi(_yalin(ilk.argumanlar[0]), "girdi"):
             yeni = p.metin(oncekiler[-1])
@@ -2112,7 +2241,8 @@ def _bitmeyen_dongu(p):
             yeni = f"{ad} = {ad} {'+' if op in ('<', '<=') else '-'} 1"
             yield Duzeltme(p.araya(sonu, g + yeni), satir, f"Döngünün sonuna {yeni} eklendi",
                            f"\"{ad}\" döngünün içinde hiç değişmiyordu; {p.metin(k)} hep doğru kalır, döngü sonsuza "
-                           "kadar sürerdi.", 0.9, True)
+                           "kadar sürerdi.", 0.9, True,
+                           tahmin=f"{ad} her turda birer birer değişiyor; başka türlü değişecekse bu satırı düzelt.")
 
 
 def eval_kars(a, op, b) -> bool:
@@ -2205,6 +2335,758 @@ def pythondan(p: Program) -> Optional[Duzeltme]:
                     "\"... içindeki her x için:\", def yerine komut yazılır.", 0.86)
 
 
+# ------------------------------------------------------------------ tek anlamı olan satır kalıpları
+# Her işlev satırı (notsuz) alır, yalnızca başka türlü okunamayan bir yanlışı düzeltir; yoksa satırı aynen verir.
+_AD = r"[^\W\d]\w*"
+_SAYI = r"\d+(?:\.\d+)?"
+
+
+def _notu_ayir(satir) -> Tuple[str, str]:
+    """yazdır a  -- not  →  ("yazdır a", "  -- not")"""
+    m = re.search(r"\s*(?<!\S)--", re.sub(r'"[^"]*"', lambda m: "a" * len(m[0]), satir))
+    return (satir[:m.start()], satir[m.start():]) if m else (satir, "")
+
+
+def _maskele(satir) -> Tuple[str, List[str]]:
+    """Yazıları §0§ gibi işaretlerle değiştirir: içlerindeki virgül ve işaretler karışmasın."""
+    yazilar: List[str] = []
+
+    def al(m):
+        yazilar.append(m[0])
+        return f"§{len(yazilar) - 1}§"
+    return re.sub(r'"[^"]*"', al, satir), yazilar
+
+
+def _ac(satir, yazilar) -> str:
+    return re.sub(r"§(\d+)§", lambda m: yazilar[int(m[1])], satir)
+
+
+def _taninan(p, n) -> set:
+    """Öteki satırlarda geçen adlar."""
+    return {"hata"} | {x for i, s in enumerate(p.satirlar) if i != n
+                       for x in re.findall(_AD, re.sub(r'"[^"]*"', "", _notu_ayir(s)[0]))} | p.adlar_kumesi
+
+
+def _sayi_mi(p, ad) -> bool:
+    a = p.atamalar(ad)
+    return bool(a) and all(p.tip(_yalin(x.deger)) == "sayı" for x in a)
+
+
+def _k_buyuk_harf(p, s, n):
+    m = re.match(rf"(\s*)({_AD})(?!\s*[=.(\w])(\s+{_AD})?", s)
+    if not m or m[2].isupper() is False or kucuk(m[2]) not in _SATIR_BASI:
+        return s
+    ikinci = kucuk(m[3]) if m[3] and kucuk(m[2]) == "değilse" and kucuk(m[3]).strip() == "eğer" else m[3] or ""
+    return m[1] + kucuk(m[2]) + ikinci + s[m.end():]
+
+
+def _k_son_isaret(p, s, n):
+    """yazdır "Süre doldu"!  →  yazdır "Süre doldu!\""""
+    if s.count('"') % 2:
+        return s
+    parca = re.split(r'("[^"]*")', s)
+    for i in range(2, len(parca), 2):
+        m = re.match(r"\s*([!?…]+|\.(?=\s*$))(?=\s*([,)+:]|$))", parca[i])
+        if m:
+            parca[i - 1] = parca[i - 1][:-1] + m[1] + '"'
+            parca[i] = parca[i][m.end():]
+    return "".join(parca)
+
+
+def _k_yanlis_kapanis(p, s, n):
+    """yazdır "Güle güle'  →  yazdır "Güle güle\""""
+    if '"' not in s and s.count("'") > 2 and s.count("'") % 2:      # yazdır 'Ali'nin evi'
+        return re.sub(r"^(\s*yazdır )'(.*)'$", r'\1"\2"', s)
+    if s.count('"') % 2 == 0:
+        return s
+    y = re.sub(r"'(?=\s*\)*\s*:?$)", '"', s)
+    return y if y != s else re.sub(r"""(?<=[\s(,])'(?=[^'"]*"\s*\)*\s*:?$)""", '"', s)
+
+
+def _k_yuzde(p, s, n):
+    """maaş * %10, maaş * 10%  →  maaş * 10 / 100"""
+    m, y = _maskele(s)
+    m = re.sub(rf"\*\s*%\s*({_SAYI})(?![\w.])", r"* \1 / 100", m)
+    m = re.sub(rf"\*\s*({_SAYI})\s*%(?=\s*($|[),:+-]))", r"* \1 / 100", m)
+    return _ac(re.sub(rf"((?:=|\(|,|\+|-|\byazdır|\bver)\s*)%\s*({_SAYI})\s*\*", r"\1\2 / 100 *", m), y)
+
+
+def _k_acik_parantez(p, s, n):
+    """l.ekle"a")  →  l.ekle("a")"""
+    m, y = _maskele(s)
+    if m.count(")") != m.count("(") + 1:
+        return s
+    yerler = [x for x in re.finditer(rf"({_AD})\s?(?=§\d+§)", m) if m[x.start() - 1:x.start()] == "."
+              or x[1] in YERLESIKLER or x[1] in p.bilgi.islevler]
+    return _ac(m[:yerler[0].end(1)] + "(" + m[yerler[0].end():], y) if len(yerler) == 1 else s
+
+
+def _k_para(p, s, n):
+    """fiyat = 1.250,50  →  fiyat = 1250.50"""
+    return re.sub(rf"^(\s*(?:sabit |hesapla )?{_AD}\s*=\s*)(\d{{1,3}}(?:\.\d{{3}})+),(\d{{1,2}})$",
+                  lambda m: m[1] + m[2].replace(".", "") + "." + m[3], s)
+
+
+def _k_ondalik(p, s, n):
+    """f = d * 1,8 + 32;  eğer boy > 1,80:  parantezin ve yazdır satırının dışında virgülün başka anlamı yoktur"""
+    if not re.match(rf"\s*((?:sabit |hesapla )?{_AD}(\.{_AD})*\s*=(?!=)|(değilse )?eğer\b|ver\b)", s):
+        return s
+    m, y = _maskele(s)
+    derin, disi = 0, []
+    for c in m:
+        derin += {"(": 1, ")": -1}.get(c, 0)
+        disi.append(c if derin <= 0 else "·")
+    yerler = [x.start(1) for x in re.finditer(r"(?<![\w.,])\d+(,)\d+(?![\w.,])", "".join(disi))]
+    if len(yerler) != disi.count(","):
+        return s
+    for i in yerler:
+        m = m[:i] + "." + m[i + 1:]
+    return _ac(m, y)
+
+
+def _k_yan_yana(p, s, n):
+    """yazdır "Yaşın " yaş "!"  →  aralarına virgül"""
+    m = re.match(r"\s*(yazdır|yazı|düğme)\s", s)
+    if s.count('"') % 2 or not m:
+        return s
+    b, taninan = _Satir(s).b, _taninan(p, n)
+    if m[1] != "yazdır":                            # öğe tek değer alır: yazı "Puan: " + puan ile boyut 20
+        b = b[:next((i for i, x in enumerate(b) if x.metin == "ile"), len(b))]
+
+    def deger(x):
+        return x.tur in ("YAZI", "SAYI") or x.tur == "AD" and x.metin in taninan
+    if any(x.tur == "AD" and x.metin not in taninan and x.metin not in YERLESIKLER and b[i].metin != "."
+           for i, x in enumerate(b[1:])):
+        return s                                    # yazdır "Merhaba" dünya: dünya bir yazı olabilir
+    yerler = [_Satir.bitis(x) for x, z in zip(b[1:], b[2:]) if "YAZI" in (x.tur, z.tur)
+              and (deger(x) or x.metin == ")") and (deger(z) or z.metin in YERLESIKLER)]
+    for i in reversed(yerler):
+        s = s[:i] + (("," if s[i:i + 1] == " " else ", ") if m[1] == "yazdır" else " +" if s[i:i + 1] == " " else " + ") + s[i:]
+    return s
+
+
+def _k_ve_virgul(p, s, n):
+    """eğer a > 1, b > 1:  →  eğer a > 1 ve b > 1:"""
+    from .onarim import _girdilere_bol
+    m = re.match(r"(\s*(?:değilse\s+)?eğer\s+)(.+?)(\s*:?)$", s) or re.match(r"(\s*)(.+?)(\s+iken\s*:?)$", s)
+    parcalar = _girdilere_bol(m[2]) if m else []
+    if len(parcalar) < 2 or any(not re.search(r"[<>=]", _maskele(x)[0]) or re.search(r"\bveya\b", _maskele(x)[0])
+                                for x in parcalar):
+        return s
+    return m[1] + " ve ".join(parcalar) + m[3]
+
+
+_DEGER = rf"(?:§\d+§|{_SAYI}|{_AD}(?:\.{_AD})*(?:\([^()]*\))?)"
+_IKINCI = rf"(?:({_SAYI}|§\d+§)\s*['’]?|({_AD})['’])"
+_SOZLE = [(re.compile(rf"(?<=[\w§)])\s+{a}\s+(?=[\w§(-])"), f" {b} ") for a, b in (
+    (r"büyük(?:tür)?\s+(?:veya\s+|ya\s+da\s+)?eşit(?:tir)?", ">="),
+    (r"küçük(?:tür)?\s+(?:veya\s+|ya\s+da\s+)?eşit(?:tir)?", "<="),
+    (r"eşit\s+değil(?:dir)?", "<>"), ("büyüktür", ">"), ("küçüktür", "<"), ("eşittir", "="))]
+_SON_SOZ = r"(?:\s+ise)?(?=\s*(?::|$|\bve\b|\bveya\b|\biken\b))"
+_SOZLE_SONDA = [(re.compile(rf"({_DEGER})\s+{_IKINCI}\s*{ek}{_SON_SOZ}"), b) for ek, b in (
+    (r"[dt][ea]n\s+büyük(?:se|tür)?", ">"), (r"[dt][ea]n\s+küçük(?:se|tür)?", "<"),
+    (r"[yn]?[eaıiuü]\s+eşit\s+değil(?:se|dir)?", "<>"), (r"[yn]?[eaıiuü]\s+eşit(?:se|tir)?", "="))]
+
+
+def _k_sozle(p, s, n):
+    """eğer yaş büyüktür 18: / eğer yaş 18'den büyükse:  →  eğer yaş > 18:"""
+    if not re.match(r"\s*(değilse\s+)?eğer\b", s) and not re.search(r"\biken\s*:?$", s):
+        return re.sub(rf"^(\s*{_AD})\s+eşittir\s+(?=\S)", r"\1 = ", s)                    # x eşittir 5
+    m, y = _maskele(s)
+    for desen, isaret in _SOZLE:
+        m = desen.sub(isaret, m)
+    for desen, isaret in _SOZLE_SONDA:
+        m = desen.sub(lambda x: f"{x[1]} {isaret} {x[2] or x[3]}", m)
+    return _ac(m, y)
+
+
+_CARPIM_ADI = re.compile(r"(alan|hacim|çarpım|tutar|ücret)", re.I)
+
+
+def _k_carpma(p, s, n):
+    """çevre = 4 boy  →  4 * boy;  alan_ = en boy  →  en * boy (adından belli)"""
+    m, y = _maskele(s)
+    s = _ac(re.sub(rf"(?<![\w.§])({_SAYI})(?=({_AD})(?![\w(]))",
+                   lambda x: f"{x[1]} * " if _sayi_mi(p, x[2]) else x[0], m), y)        # yazdır 2en
+    m = re.match(rf"\s*(?:(?:hesapla |sabit )?({_AD})\s*=(?!=)\s*|ver\s+)(.+)$", s)
+    if not m or re.search(r'["§,]', m[2]):
+        return s
+    sag = re.sub(rf"(?<![\w.])({_SAYI})\s*(?=({_AD})(?![\w(]))",
+                 lambda x: f"{x[1]} * " if _sayi_mi(p, x[2]) else x[0], m[2])
+    if m[1] and _CARPIM_ADI.match(m[1]):
+        sag = re.sub(rf"(?<![\w.])({_AD}) (?=({_AD})(?![\w(]))",
+                     lambda x: f"{x[1]} * " if _sayi_mi(p, x[1]) and _sayi_mi(p, x[2]) else x[0], sag)
+    return s[:m.start(2)] + sag
+
+
+def _k_ayar_virgul(p, s, n):
+    """yazı "a" ile boyut 18 renk mavi  →  ... ile boyut 18, renk mavi"""
+    b = _Satir(s).b if s.count('"') % 2 == 0 else []
+    ayarlar = AS.PENCERE_AYARLARI if b and b[0].metin == "pencere" else AS.OGELER[b[0].metin][2] \
+        if b and b[0].metin in AS.OGELER else {}
+    ile = next((i for i, x in enumerate(b) if x.metin == "ile"), len(b))
+    for i in range(len(b) - 1, ile + 1, -1):
+        once = b[i - 1]
+        if b[i].metin not in ayarlar or once.metin == "," or ayarlar.get(once.metin, "bayrak") != "bayrak":
+            continue
+        if once.metin == "ve":                      # boyut 18 ve renk mavi
+            s = s[:_Satir.bitis(b[i - 2])] + "," + s[_Satir.bitis(once):]
+        else:
+            s = s[:_Satir.bitis(once)] + "," + s[_Satir.bitis(once):]
+    return s
+
+
+_KALIPLAR = [
+    (_k_buyuk_harf, "Sözcük küçük harfle yazıldı", "TYD'nin sözcükleri küçük harfle yazılır."),
+    (_k_yanlis_kapanis, "Yazının tırnağı düzeltildi", "Bir yazı çift tırnakla başlar, yine çift tırnakla biter; burada "
+                                                      "bir ucunda tek tırnak vardı."),
+    (_k_son_isaret, "Yazının dışında kalan işaret içeri alındı", "Ünlem, soru işareti ve nokta da yazının parçasıdır; "
+                                                               "tırnağın içinde olur."),
+    (_k_acik_parantez, "Unutulan ( kondu", "Komuta verilen değerler parantez içinde yazılır; açan parantez eksikti."),
+    (_k_yuzde, "Yüzde hesabı yazıldı", "TYD'de % bölümden kalanı bulur. Yüzde 10 almak için 10 ile çarpıp 100'e bölersin: "
+                                       "maaş * 10 / 100."),
+    (_k_para, "Sayı noktayla yazıldı", "Sayının binlik bölümleri ayrılmaz, kuruşundan önce virgül değil nokta konur: "
+                                       "1250.50."),
+    (_k_ondalik, "Ondalık sayı noktayla yazıldı", "Ondalık sayılarda virgül değil nokta kullanılır: 1.8."),
+    (_k_ayar_virgul, "Ayarların arasına virgül kondu", "Öğenin birkaç ayarı varsa aralarına virgül konur: ile boyut 18, "
+                                                     "renk mavi."),
+    (_k_ve_virgul, "Virgül yerine ve yazıldı", "İki sorunun ikisi de doğru olsun istiyorsan aralarına ve yazılır."),
+    (_k_sozle, "Karşılaştırma işaretle yazıldı", "TYD'de büyüktür >, küçüktür <, eşittir = işaretiyle yazılır."),
+    (_k_carpma, "Çarpma işareti kondu", "Matematikte yan yana yazılan çarpma, programda * ile yazılır."),
+    (_k_yan_yana, "Değerlerin arasındaki işaret kondu", "Değerler yan yana yazılmaz: yazdır'da aralarına virgül, pencerede "
+                                                        "görünen yazıda + konur."),
+]
+
+
+def kaliplar(p, t) -> Iterator[Duzeltme]:
+    """Satırdaki tek anlamlı yanlışlar birlikte düzeltilir; satırda başka yanlış da varsa onunla birlikte denenir."""
+    n = t.satir - 1
+    if n >= len(p.satirlar) or t.kod[3:5] not in ("00", "01", "02"):
+        return
+    asil, notu = _notu_ayir(p.satirlar[n])
+    yeni, adimlar = asil, []
+    for f, baslik, aciklama in _KALIPLAR:
+        y = f(p, yeni, n)
+        if y != yeni:
+            adimlar.append((baslik, aciklama))
+            yeni = y
+    if not adimlar or len(adimlar) == 1 and adimlar[0][0] == _KALIPLAR[0][1] and t.kod == "TYD0201":
+        return
+    alt = next((s for s in p.satirlar[n + 1:] if _icerikli(s)), "")
+    if not yeni.rstrip().endswith(":") and (yeni.split() or [""])[0] in _BLOK_BASI and _girinti(alt) > _girinti(asil):
+        yeni = yeni.rstrip() + ":"
+    tahmin = "Yan yana duran iki değer çarpılacak diye düşündüm. Toplanacaksa * yerine + yaz." \
+        if any(b == "Çarpma işareti kondu" for b, _a in adimlar) and not re.search(r"\d \* ", yeni) else ""
+    d = Duzeltme(p.satir_koy(t.satir, yeni + notu), t.satir, " ve ".join(
+        [b if i == 0 else kucuk(b[0]) + b[1:] for i, (b, _a) in enumerate(adimlar[-2:])]),
+                 " ".join(a for _b, a in adimlar), 0.93, kalip=True, tahmin=tahmin)
+    yield d
+    q = p.yeni(d.kod)
+    if any(x.satir == t.satir and x.kod[3:5] in ("00", "01") for x in q.hatalar):
+        t2 = Teshis("TYD0100", t.satir, 1, t.satir, 1, "")
+        for e in [*topluca(q, t2), *tek_basina_onar(q, t2)]:
+            yield Duzeltme(e.kod, t.satir, d.baslik, d.aciklama + " " + e.aciklama, 0.88, kalip=True, tahmin=tahmin)
+
+
+@kodlar("TYD0100", "TYD0163", "TYD0142", "TYD0202", "TYD0151", "TYD0148")
+def _adinda_bosluk(p, t):
+    """doğum yılı = 2010  →  doğum_yılı, geçtiği her yerde"""
+    m = re.match(rf"\s*(?:sabit |hesapla )?({_AD}(?: {_AD}){{1,2}})\s*=(?!=)", p.satirlar[t.satir - 1])
+    sozler = m[1].split() if m else []
+    if not m or any(x in ANAHTAR or x in SOZCUKLER for x in sozler) or sozler[0] in p.adlar_kumesi \
+            or any(mesafe(ascii_katla(kucuk(sozler[0])), k) <= 2 for k in ("sabit", "hesapla", "yazdir")):
+        return
+    yeni = "_".join(sozler)
+    desen = re.compile(rf"(?<![\w.]){re.escape(m[1])}(?!\w)")
+    satirlar = [re.sub(r"\{[^{}]*\}", lambda x: desen.sub(yeni, x[0]), _yazi_disi(s, lambda x: desen.sub(yeni, x)))
+                for s in p.satirlar]
+    yield Duzeltme("\n".join(satirlar), t.satir, f"Adın içindeki boşluğa _ kondu: {yeni}",
+                   "Bir adın içinde boşluk olmaz; sözcükler alt çizgiyle birleştirilir. Adın geçtiği her yer değişti.",
+                   0.95, kalip=True)
+
+
+_TEK_SATIR = re.compile(r"(\s*)((?:eğer|if|değilse eğer|elif|else if)\s[^:]+|değilse|else|dene|olmazsa|[^:]+\s(?:iken|tekrarla|için))"
+                        r"\s*:\s*([^\s:].*)$")
+
+
+@kodlar("TYD0100", "TYD0107", "TYD0108", "TYD0101", "TYD0152")
+def _tek_satirda_blok(p, t):
+    """eğer x > 3: yazdır "a"  →  yazdır "a" alt satıra, içeri"""
+    maske, yazilar = _maskele(p.satirlar[t.satir - 1])
+    m = _TEK_SATIR.match(maske)
+    if not m or m[2].count("(") != m[2].count(")"):
+        return
+    bas = re.sub(r"^if\b", "eğer", re.sub(r"^(elif|else if)\b", "değilse eğer", re.sub(r"^else$", "değilse", m[2])))
+    ic = re.sub(r"^print\s*\((.*)\)$", r"yazdır \1", m[3])
+    satirlar = [_ac(f"{m[1]}{bas}:", yazilar), _ac(f"{m[1]}    {ic}", yazilar)]
+    yield Duzeltme("\n".join(p.satirlar[:t.satir - 1] + satirlar + p.satirlar[t.satir:]), t.satir,
+                   "İki noktadan sonrası alt satıra alındı", "Bloğun içindekiler iki noktanın yanına değil, altındaki satıra "
+                   "4 boşluk içeriden yazılır.", 0.95, kalip=True)
+
+
+def _olayin_icinde(p, n) -> Optional[bool]:
+    """Satır pencerenin içinde mi: None (değil), False (ekranda görünen yer), True (tıklanınca gibi bir olayın içi)"""
+    g = _girinti(p.satirlar[n])
+    for i in range(n - 1, -1, -1):
+        s = p.satirlar[i]
+        if _icerikli(s) and _girinti(s) < g:
+            g, bas = _girinti(s), s.split()[0].rstrip(":")
+            if bas in AS.OLAYLAR or re.match(r"\s*(her .+ saniyede|.+ saniye sonra)\s*:?$", s):
+                return True
+            if bas in ("pencere", "öğe"):
+                return False
+    return None
+
+
+@kodlar("TYD0004", "TYD0160", "TYD0501")
+def _pencerede_yazdir(p, t):
+    """Ekranda görünecek yazı: yazdır mesaj  →  yazı mesaj"""
+    from .onarim import _girdilere_bol
+    m = re.match(r"(\s*)yazd[ıi]r (.+)$", _notu_ayir(p.satirlar[t.satir - 1])[0])
+    if m and _olayin_icinde(p, t.satir - 1) is False and len(_girdilere_bol(m[2])) == 1:
+        yield _satir_adayi(p, t, f"{m[1]}yazı {m[2]}", f"yazdır yerine yazı kullanıldı: yazı {m[2][:50]}",
+                           "yazdır terminale yazar. Pencerenin içinde bir yazı göstermek için yazı kullanılır.", 0.95,
+                           kalip=True)
+
+
+@kodlar("TYD0202", "TYD0100", "TYD0534", "TYD0151", "TYD0107")
+def _icin_aralik(p, t):
+    """için i aralık(3):  TürKod dilinde 0, 1, 2 demektir. Başka programda 1'den mi 0'dan mı başlayacağı bilinemez."""
+    from .onarim import _girdilere_bol
+    m = _ICIN_ARALIK.match(p.satirlar[t.satir - 1])
+    if not m:
+        return
+    a = _girdilere_bol(m[3])
+    g, alt = len(m[1]), []
+    for s in p.satirlar[t.satir:]:
+        if _icerikli(s) and _girinti(s) <= g:
+            break
+        alt.append(s)
+    if len(a) == 1 and not re.search(rf"(?<!\w){re.escape(m[2])}(?!\w)", "\n".join(alt)):
+        yeni = f"{a[0]} kez tekrarla:"
+    elif _TURKOD_IZI.search(p.kaynak) and len(a) in (1, 2) and a[-1].isdigit():
+        yeni = f"aralık({a[0] if len(a) == 2 else 0}, {int(a[-1]) - 1}) içindeki her {m[2]} için:"
+    else:
+        return
+    yield _satir_adayi(p, t, m[1] + yeni, f"Döngü şöyle yazıldı: {yeni}",
+                       "TYD'de döngü \"aralık(1, 3) içindeki her i için:\" diye yazılır; ilk ve son sayı da içindedir.", 0.92)
+
+
+_ICIN_ARALIK = re.compile(rf"(\s*)(?:için|her)\s+({_AD})\s+(?:için\s+|içinde\s+)?aralık\s*\((.+)\)\s*(?:içinde|içindeki)?\s*:?\s*$")
+_TURKOD_IZI = re.compile(r"(?m)^\s*(fonksiyon|döndür|yoksa|sınıf)\b|^\s*yazdır\(.*\)\s*$")
+
+
+@kodlar("TYD0203")
+def _komutsuz_ver(p, t):
+    """Hiç komut yokken ver x * 2  →  yazdır x * 2"""
+    m = re.match(r"(\s*)ver (.+)$", p.satirlar[t.satir - 1])
+    if m and not re.search(r"(?m)^\s*(komut|fonksiyon|def|tür|function)\b", p.kaynak):
+        yield _satir_adayi(p, t, f"{m[1]}yazdır {m[2]}", f"ver yerine yazdır yazıldı: yazdır {m[2][:50]}",
+                           "ver yalnızca bir komutun içinde, sonucu dışarı vermek için kullanılır. Sonucu ekranda "
+                           "göstermek için yazdır yazılır.", 0.9)
+
+
+def yeri_dogru(p, n) -> bool:
+    """Satır üstündeki bir satırla aynı hizada ve arada açık kalmış blok yok: yeri doğru, içeri alınmaz."""
+    g, arada = _girinti(p.satirlar[n]), False
+    alt = next((s for s in p.satirlar[n + 1:] if _icerikli(s)), "")
+    if _girinti(alt) == g and re.match(r"\s*(değilse|olmazsa)\b", alt):
+        return False                            # girintisi unutulan iki satır: altındaki değilse boşta kalmış
+    if re.match(r"\s*(ver|dur|sonraki)\b", p.satirlar[n]):
+        return False                            # yalnızca komutun ya da döngünün içinde olur
+    for i in range(n - 1, -1, -1):
+        s = p.satirlar[i]
+        if not _icerikli(s) or _girinti(s) > g:
+            arada = arada or _icerikli(s)
+            continue
+        return _girinti(s) == g and (arada or not (
+            _notu_ayir(s)[0].rstrip().endswith(":") or kucuk(s.split()[0].rstrip(":")) in _BLOK_BASI
+            or re.search(r"\b(iken|tekrarla|için)\s*$", _notu_ayir(s)[0])))
+    return False
+
+
+# Python'un tek satırlık kısaltmaları: [x for x in l], lambda x: x + 1, "a" if x > 3 else "b"
+_KISALTMA = re.compile(r"\[[^\[\]]*\bfor\b[^\[\]]*\bin\b|\blambda\b|\S\s+if\b.+\belse\b")
+
+
+def zararli(p, d) -> bool:
+    """Denetçi kabul etse de yazarın istediğini bozan aday: yeri doğru satırı içeri almak, değerin adını yazıya katmak"""
+    yeni = d.kod.split("\n")
+    if len(yeni) != len(p.satirlar):
+        return False
+    fark = [i for i, (a, b) in enumerate(zip(p.satirlar, yeni)) if a != b]
+    if len(fark) != 1:
+        return False
+    n = fark[0]
+    eski, yeni = p.satirlar[n], yeni[n]
+    if eski.strip() == yeni.strip():
+        alt = next((s for s in p.satirlar[n + 1:] if _icerikli(s)), "")
+        return _girinti(yeni) > _girinti(eski) and yeri_dogru(p, n) and (
+            _girinti(eski) >= _girinti(alt) or eski.rstrip().endswith(":"))
+    if _KISALTMA.search(_maskele(eski)[0]):
+        return True
+    if '"' in eski:
+        return False
+    if re.match(rf"\s*{_AD}\s*=", eski) and re.search(r'"(?=[^"]*\d)[\d\W]+"$', yeni):       # x = 3!  →  x = "3!"
+        return True
+    if '""' in yeni and "'" in eski and "''" not in eski:        # 'Ali'nin evi'  →  "Ali",nin,evi,""
+        return True
+    icleri = [re.sub(r"\{[^{}]*\}", "", x).strip() for x in re.findall(r'"([^"]*)"', yeni)]
+    return any(" " in x and set(re.findall(_AD, x)) & degerler(p) for x in icleri)
+
+
+def degerler(p) -> set:
+    return {a for a in p.bilgi.program_degerleri if p.atamalar(a)}
+
+
+def girinti_adayi(p, d) -> Optional[str]:
+    """Yalnızca t. satırı içeri alan aday: altındaki satır da bloğun içinde olabilir mi? (o satırın metni)"""
+    yeni = d.kod.split("\n")
+    if len(yeni) != len(p.satirlar):
+        return None
+    fark = [i for i, (a, b) in enumerate(zip(p.satirlar, yeni)) if a != b]
+    if len(fark) != 1 or p.satirlar[fark[0]].strip() != yeni[fark[0]].strip():
+        return None
+    n = fark[0]
+    alt = next((s for s in p.satirlar[n + 1:n + 2] if _icerikli(s)), "")
+    m = next((re.match(r"\s*komut (\w+)", s) for s in reversed(p.satirlar[:n]) if _icerikli(s)), None)
+    if d.kesin or re.match(r"\s*ver\b", yeni[n]) or re.match(r"\s*(değilse|olmazsa)\b", alt) \
+            or m and re.search(rf"(?<!\w){re.escape(m[1])}\(", alt):       # selam("Ece"): komutun kendisi çağrılıyor
+        return None
+    return alt if alt and _girinti(yeni[n]) > _girinti(p.satirlar[n]) == _girinti(alt) else None
+
+
+# ------------------------------------------------------------------ süslü ayraçlı program (JavaScript, C ...)
+_JS_SATIR = re.compile(r"(?m)^\s*((let|const|var)\s+\w+\s*=|console\.log\s*\(|function\s+\w+\s*\()")
+
+
+def _js_parcala(kod):
+    """[[derinlik, metin, not, blok mu, satırın girintisi]]; ayraçlar uyuşmuyorsa None. Yazılar §0§ ile maskelenir."""
+    deyimler, yazilar, derin = [], [], 0
+    for satir in kod.split("\n"):
+        def al(m):
+            ic = m[0][1:-1]
+            yazilar.append(m[0] if m[0][0] == '"' or '"' in ic else f'"{ic}"')
+            return f"§{len(yazilar) - 1}§"
+        s = re.sub(r""""[^"]*"|'[^']*'""", al, satir)
+        m = re.search(r"//|(?<!\S)--(?=\s|$)", s)
+        notu = _ac(s[m.end():], yazilar).strip() if m else None
+        s = s[:m.start()] if m else s
+        once, parantez, parca, sozluk, g = len(deyimler), 0, "", 0, _girinti(satir)
+        for c in s + "\n":
+            if c == "{" and (sozluk or parantez or re.search(r"[=(,\[]\s*$|\breturn\s*$", parca)):
+                sozluk += 1
+            elif c == "}" and sozluk:
+                sozluk -= 1
+            elif c == "{":
+                parca = parca.rstrip().rstrip(":")                  # eğer x > 3: {
+                if parca.strip() or not deyimler or deyimler[-1][3] or deyimler[-1][2] is not None:
+                    deyimler.append([derin, parca.strip(), None, True, g])
+                else:                               # if (x > 3) altındaki satırda tek başına {
+                    deyimler[-1][3] = True
+                derin, parca = derin + 1, ""
+                continue
+            elif c in "}\n" or c == ";" and not parantez:
+                if parca.strip():
+                    deyimler.append([derin, parca.strip(), None, False, g])
+                parca = ""
+                if c == "}":
+                    derin -= 1
+                    if derin < 0:
+                        return None
+                continue
+            parantez += {"(": 1, "[": 1, ")": -1, "]": -1}.get(c, 0)
+            parca += c
+        if sozluk or parantez:
+            return None                             # birkaç satıra yayılmış çağrı: karşılığı bir satırda yok
+        if notu is not None:
+            if len(deyimler) > once:
+                deyimler[-1][2] = notu
+            else:
+                deyimler.append([derin, "", notu, False, g])
+        elif not satir.strip():
+            deyimler.append([derin, "", None, False, g])
+    return (deyimler, yazilar) if derin == 0 else None
+
+
+def _js_ifade(x) -> str:
+    x = re.sub(r"[!=]==?", lambda m: "=" if m[0][0] == "=" else "<>", x)
+    x = re.sub(r"\s*&&\s*", " ve ", re.sub(r"\s*\|\|\s*", " veya ", x))
+    x = re.sub(r"!(?=[\w(§])", "değil ", x)
+    for a, b in (("true", "doğru"), ("false", "yanlış"), ("null", "yok"), ("undefined", "yok")):
+        x = re.sub(rf"(?<![\w.]){a}\b", b, x)
+    for a, b in (("parseInt", "sayıya"), ("parseFloat", "sayıya"), ("Number", "sayıya"), ("prompt", "girdi"),
+                 ("String", "yazıya")):
+        x = re.sub(rf"(?<![\w.]){a}\s*\(", f"{b}(", x)
+    x = re.sub(r"([\w.]+)\.length\b", r"uzunluk(\1)", x.replace(".push(", ".ekle("))
+    return re.sub(r"(?<![\w)\]])\[([^\[\]]*)\]", r"liste(\1)", x).strip()
+
+
+def _js_icteki(x) -> str:
+    """(a > 3)  →  a > 3 (parantez bütününü sarıyorsa)"""
+    x = x.strip()
+    derin = 0
+    for i, c in enumerate(x):
+        derin += {"(": 1, ")": -1}.get(c, 0)
+        if derin == 0 and i < len(x) - 1:
+            return x
+    return x[1:-1].strip() if x.startswith("(") and x.endswith(")") else x
+
+
+def _js_blok(s) -> Optional[str]:
+    """Süslü ayraçtan önceki bölümün TYD'deki blok başı"""
+    m = re.match(r"(else\s+if|elif|değilse\s+eğer|if|eğer|while)\b\s*(.+)$", s)
+    if m:
+        k = _js_ifade(_js_icteki(m[2]))
+        return f"{k} iken:" if m[1] == "while" else f"{'eğer' if m[1] in ('if', 'eğer') else 'değilse eğer'} {k}:"
+    if re.match(r"(else|değilse|yoksa)$", s):
+        return "değilse:"
+    if re.match(r"(try|dene)$", s):
+        return "dene:"
+    if re.match(r"(catch\b.*|olmazsa)$", s):
+        return "olmazsa:"
+    m = re.match(rf"(?:function|fonksiyon|komut)\s+({_AD}\s*\([^()]*\))$", s)
+    if m:
+        return f"komut {m[1]}:"
+    m = re.match(rf"for\s*\(\s*(?:let|const|var)\s+({_AD})\s+of\s+(.+)\)$", s)
+    if m:
+        return f"{_js_ifade(m[2])} içindeki her {m[1]} için:"
+    m = re.match(rf"for\s*\(\s*(?:(?:let|var|int)\s+)?({_AD})\s*=\s*([^;]+);\s*\1\s*(<=?|>=?)\s*([^;]+);"
+                 rf"\s*(?:\1(\+\+|--)|(\+\+|--)\1|\1\s*([+-])=\s*(\d+))\s*\)$", s)
+    if m:
+        artan, son = (m[5] or m[6] or m[7])[0] == "+", _js_ifade(m[4])
+        adim = f", adım: {'' if artan else '-'}{m[8] or 1}" if not artan or m[8] else ""
+        if artan != (m[3][0] == "<"):
+            return None
+        if len(m[3]) == 1:
+            fark = -1 if artan else 1
+            son = str(int(son) + fark) if son.isdigit() else f"{son} {'-' if artan else '+'} 1"
+        return f"aralık({_js_ifade(m[2])}, {son}{adim}) içindeki her {m[1]} için:"
+    if s.split()[0] in _BLOK_BASI + tuple(AS.OLAYLAR) or re.search(r"\b(iken|tekrarla|için)$", s):
+        return s + ":"
+    return None
+
+
+def _js_deyim(s) -> Optional[str]:
+    s = re.sub(rf"^(?:let|const|var|int|float|double|string|String|bool)\s+(?={_AD}\s*=)", "", s)
+    m = re.match(rf"({_AD}(?:\.{_AD})*)\s*(\+\+|--)$", s)
+    if m:
+        return f"{m[1]} = {m[1]} {m[2][0]} 1"
+    m = re.match(rf"({_AD}(?:\.{_AD})*)\s*([-+*/])=\s*(.+)$", s)
+    if m:
+        v = _js_ifade(m[3])
+        return f"{m[1]} = {m[1]} {m[2]} " + (v if m[2] == "+" or re.fullmatch(r"[\w.§]+(\([^()]*\))?", v) else f"({v})")
+    m = re.match(r"(?:console\.log|alert|print|yazdır)\s*\((.*)\)$", s)
+    if m:
+        return f"yazdır {_js_ifade(m[1])}" if m[1].strip() else 'yazdır ""'
+    m = re.match(r"return\b\s*(.*)$", s)
+    if m:
+        return f"ver {_js_ifade(m[1])}".rstrip()
+    if s in ("break", "continue"):
+        return {"break": "dur", "continue": "sonraki"}[s]
+    if re.match(r"(let|const|var|case|default|switch|new|class|import|export|do|printf|cout|System)\b|.*=>", s):
+        return None
+    return _js_ifade(s)
+
+
+def suslu_satir(kod) -> int:
+    """{ ile açılan ilk bloğun satırı; süslü ayraçlı blok yoksa 0."""
+    for n, satir in enumerate(kod.split("\n"), 1):
+        s = re.split(r"//|(?<!\S)--(?=\s|$)", re.sub(r""""[^"]*"|'[^']*'""", "§", satir))[0].rstrip()
+        if s.endswith("{") and '"' not in s and not re.search(r"[=(,\[{]\s*\{$|^\s*[\w§]+\s*:\s*\{$", s) \
+                or re.search(r"\b(if|eğer|else|değilse|while|for|iken)\b.*\{.*\}\s*$|=>\s*\{", s):
+            return n
+    return 0
+
+
+def susludan(p: Program) -> Optional[Duzeltme]:
+    """Blokları { } ile yazılmış programın tamamı TYD'ye çevrilir; tek bir satırın karşılığı yoksa hiç dokunulmaz."""
+    ilk = suslu_satir(p.kod) or (p.kod.count("\n", 0, m.start(1)) + 1 if (m := _JS_SATIR.search(p.kod)) else 0) \
+        or next((n for n, x in enumerate(p.satirlar, 1)                     # a = 5; b = 6
+                 if re.match(r"[^();]+(\([^();]*\))*[^();]*;\s*[^\s;]", _maskele(_notu_ayir(x)[0])[0])), 0)
+    parcalar = _js_parcala(p.kod) if ilk else None
+    if parcalar is None:
+        return None
+    deyimler, yazilar = parcalar
+    satirlar = []
+    suslu = any(d[3] for d in deyimler)
+    for derin, s, notu, blok, g in deyimler:
+        if suslu and s.endswith(":") and not blok:
+            return None                             # hem : hem { ile yazılmış bloklar
+        yeni = "" if not s and not blok else _js_blok(s) if blok and s else None if blok else _js_deyim(s)
+        if yeni is None:
+            return None
+        if re.search(r"[\[\]{}]", yeni):               # l[0], {a: 1}
+            yeni = next((y for _k, y, _d in _koseliler(_Satir(_ac(yeni, yazilar)), "\n".join(satirlar))), yeni)
+        if notu is not None:
+            yeni = f"{yeni} -- {notu}".strip()
+        satirlar.append(" " * (4 * derin if suslu else g) + _ac(yeni, yazilar) if yeni else "")
+    if p.kod.endswith("\n") and satirlar and satirlar[-1]:
+        satirlar.append("")
+    return Duzeltme("\n".join(satirlar), ilk, "Başka dilin yazımı TYD'ye çevrildi", "let, console.log ve satır "
+                    "sonundaki ; başka dillerindir. TYD'de değer x = 5 diye verilir, ekrana yazdır ile yazılır ve her iş ayrı "
+                    "satırdadır." if not suslu else
+                    "Bu program başka bir dil gibi, { ve } ile yazılmıştı. TYD'de blok başlatan satır : ile biter, içindeki "
+                    "satırlar 4 boşluk içeriden yazılır; bloğu kapatan bir işaret yoktur.", 0.9)
+
+
+SUSLU_ILETI = "Bu program { ve } ile yazılmış; TYD'de bloklar süslü ayraçla yazılmaz."
+SUSLU_ONERI = ("Koduna dokunmadım; bir satırının TYD'deki karşılığını bulamadım. { yerine satırın sonuna : koy, içindeki "
+               "satırları 4 boşluk içeri al, } işaretini sil. Örneğin: eğer x > 3: altına, 4 boşluk içeriden: yazdır \"a\"")
+
+
+# ------------------------------------------------------------------ komuta verilen değerler
+def _istenenler(p, c) -> List[Tuple[str, Dugum]]:
+    """Çağrıdaki değerler ve komutun (ya da türün) onlar için yazdığı tür: [("sayı", düğüm)]"""
+    h, tanim = c.hedef, None
+    if h.tur == "Ad" and not p.atamalar(h.ad):
+        tanim = p.bilgi.islevler.get(h.ad) or p.bilgi.turler.get(h.ad)
+    elif h.tur == "Uye":
+        tip = p.tip(h.nesne)
+        olan = [k for t in p.hepsi("TurTanim") if tip in (t.ad, "herhangi") for k in t.komutlar if k.ad == h.ad]
+        if len(olan) == 1 and not (tip == "herhangi" and any(h.ad in v for v in YONTEMLER.values())):
+            tanim = olan[0]
+    if tanim is None:
+        return []
+    girdiler = tanim.alanlar if tanim.tur == "TurTanim" else tanim.girdiler
+    adli = {ad.metin if hasattr(ad, "metin") else ad: v for ad, v in c.adli or []}
+    return [(g.tip or "", v) for g, v in zip(girdiler, c.argumanlar)] \
+        + [(g.tip or "", adli[g.ad]) for g in girdiler if g.ad in adli]
+
+
+def _verilen_degerler(p, satir=None):
+    """kdv("100") → kdv(100);  kimlik(9, "Ece") → kimlik("Ece", 9): komut hangi türü istediğini yazmış"""
+    for c in p.hepsi("Cagri"):
+        if satir is not None and c.ilk().satir != satir:
+            continue
+        ikili = [(tur, v, p.tip(_yalin(v))) for tur, v in _istenenler(p, c)]
+        ters = [(tur, v, tip) for tur, v, tip in ikili if {tur, tip} == {"sayı", "yazı"}]
+        ad = c.hedef.ad
+        if len(ters) == 2 and ters[0][0] != ters[1][0] and not any(_sayisal(_yalin(v)) for _t, v, _tip in ters):
+            (_t, a, _), (_t, b, _) = ters
+            yield Duzeltme(p.degistir((a, p.metin(b)), (b, p.metin(a))), c.ilk().satir,
+                           f"{ad} komutuna verilenlerin yeri değişti",
+                           f"\"{ad}\" önce {ters[0][0]}, sonra {ters[1][0]} istiyor; ikisi ters sırada verilmişti.", 0.93)
+            continue
+        for tur, v, _tip in ters:
+            v = _yalin(v)
+            if tur == "sayı" and (v.tur in ("Ad", "Cagri") or _tirnakli_sayi(v)):
+                yield from sayi_yap(p, v, satir=c.ilk().satir)
+
+
+def _tirnakli_sayi(d) -> bool:
+    """"30" bir sayı olabilir; "0555" ise numaradır, sayı yapılınca değişir."""
+    return _sayisal(d) and not re.match(r"\s*[+-]?0\d", d.deger)
+
+
+def tirnakli_degerler(p, mantik=False) -> List[Duzeltme]:
+    """Tırnaktan çıkarılınca program sürebilir mi diye denenecek değerler: önce tek tek, sonra listesiyle birlikte."""
+    if mantik:
+        return [Duzeltme(p.degistir((d, d.deger)), d.ilk().satir, f"{d.deger} tırnaktan çıkarıldı",
+                         "doğru ve yanlış, tırnaksız yazılınca evet-hayır değeridir; tırnak içinde yalnızca bir yazıdır.",
+                         0.9) for d in p.hepsi("Yazi") if d.deger in ("doğru", "yanlış")]
+
+    def oneri(dd):
+        return Duzeltme(p.degistir(*[(d, _sayi(d)) for d in dd]), dd[0].ilk().satir,
+                        f"{', '.join(p.metin(d) for d in dd)[:60]} tırnaktan çıkarıldı", TIRNAK_ACIKLAMA, 0.9)
+    tekler = [d for d in p.hepsi("Yazi") if _tirnakli_sayi(d)]
+    gruplar = [[x for x in map(_yalin, c.argumanlar) if _tirnakli_sayi(x)] for c in p.hepsi("Cagri")]
+    return [oneri([d]) for d in tekler] + [oneri(g) for g in gruplar if len(g) > 1]
+
+
+def deger_yerinde(p, d) -> bool:
+    """yazdır x, x + 1, eğer x: değerinin kullanıldığı yer (komutun kendisi olarak verilmesi değil)"""
+    b = p.baba(d)
+    while b is not None and b.tur == "Paren":
+        d, b = b, p.baba(b)
+    return b is not None and (b.tur in ("Yazdir", "Ikili", "Tekli", "Bicimli") or b.tur == "Iken" and b.kosul is d
+                              or b.tur == "Eger" and any(kosul is d for kosul, _govde in b.kollar))
+
+
+def _parantezsiz_komut(p, satir=None):
+    """yazdır t.alan  →  yazdır t.alan()"""
+    def olur(girdiler):
+        return all(g.varsayilan is not None for g in girdiler)
+    for d in p.hepsi("Uye", "Ad"):
+        if satir is not None and d.ilk().satir != satir or not deger_yerinde(p, d):
+            continue
+        if d.tur == "Ad":
+            k = p.bilgi.islevler.get(d.ad)
+            komut = k is not None and not p.atamalar(d.ad) and d.ad not in p.bilgi.program_degerleri and olur(k.girdiler)
+        else:
+            tip = p.tip(d.nesne)
+            y = YONTEMLER.get(tip, {}).get(d.ad)
+            komut = y is not None and y[0] == 0 and y[2] != "yok" or any(
+                k.ad == d.ad and olur(k.girdiler) for t in p.hepsi("TurTanim") if t.ad == tip for k in t.komutlar)
+        if komut:
+            m = p.metin(d)
+            yield Duzeltme(p.degistir((d, m + "()")), d.ilk().satir, f"Parantez eklendi: {m}()",
+                           "Bu bir komut; cevabını almak için adının sonuna parantez konur.", 0.95)
+
+
+def _komutdeger_yerinde(p, satir=None):
+    """toplm = toplm + s ... yazdır toplam: hazır komutun adı, hiç okunmayan değerin adı sanılmış"""
+    for d in p.hepsi("Ad"):
+        if satir is not None and d.ilk().satir != satir or d.ad not in YERLESIKLER or p.atamalar(d.ad) \
+                or not deger_yerinde(p, d):
+            continue
+        okunmayan = [a for a in sorted(degerler(p)) if all(any(
+            x.tur == "Atama" and x.hedef.tur == "Ad" and x.hedef.ad == a for x in p.atalar(y)) for y in p.adlar(a))]
+        es = benzer(d.ad, okunmayan)
+        if es is not None:
+            yield Duzeltme(p.degistir((d, es[1])), d.ilk().satir, f"Ad düzeltildi: {d.ad} → {es[1]}",
+                           f"\"{d.ad}\" hazır bir komutun adı; senin değerinin adı \"{es[1]}\" ve başka hiçbir yerde "
+                           "kullanılmıyordu.", 0.9)
+
+
+def _olmayan_alan(p, satir=None):
+    """döngüdeki o nesnesi için o.adı: hiçbir türde yok, kendi türündeki ad'a benziyor"""
+    kendi = {a.ad for t in p.hepsi("TurTanim") for a in t.alanlar + t.komutlar}
+    if not kendi or any(d.python is not None for d in p.hepsi("KullanAlan")) or p.hepsi("Kullan"):
+        return
+    hepsi = {y for v in YONTEMLER.values() for y in v} | {y for v in ALAN_TURLERI.values() for y in v} | kendi
+    for u in p.hepsi("Uye"):
+        if satir is not None and u.ad_b.satir != satir or u.ad in hepsi or p.tip(u.nesne) not in {"herhangi"} | {
+                t.ad for t in p.hepsi("TurTanim")} or any(x.tur == "Dene" for x in p.atalar(u)):
+            continue
+        es = (benzer(u.ad, kendi) or (0, None))[1] or tek_harf(u.ad, kendi)
+        if es is not None:
+            y = p.yer(u.ad_b.satir, u.ad_b.sutun)
+            yield Duzeltme(p.yama([(y, y + len(u.ad), es)]), u.ad_b.satir, f"{u.ad} yerine {es} yazıldı",
+                           f"Türünde \"{u.ad}\" diye bir şey yok, \"{es}\" var. Program bu satıra gelince dururdu.", 0.92)
+
+
+def _toplanan_giris(p):
+    """sonuç = 0 ... düğmede sonuç = a + b (giriş a, giriş b): sayı bekleyen yere iki yazı yan yana konuyor"""
+    for a in p.hepsi("Atama"):
+        v = _yalin(a.deger)
+        if a.hedef.tur != "Ad" or v.tur != "Ikili" or v.op != "+":
+            continue
+        obur = [x for x in p.atamalar(a.hedef.ad) if x is not a]
+        yanlar = [_yalin(v.sol), _yalin(v.sag)]
+        if obur and all(p.tip(_yalin(x.deger)) == "sayı" for x in obur) and all(
+                y.tur == "Ad" and _giris_mi(p, y.ad) and all(_yalin(x.deger).tur == "Yazi" for x in p.atamalar(y.ad))
+                for y in yanlar):
+            yield Duzeltme(p.degistir(*[(y, f"sayıya({y.ad})") for y in yanlar]), a.ilk().satir, "Girilenler sayıya çevrildi",
+                           f"Yazı kutusuna yazılan hep yazıdır. Çevrilmezse 3 + 5 yerine yazılar yan yana konur: 35. "
+                           f"\"{a.hedef.ad}\" başta sayı olduğu için toplam istediğini anladım.", 0.92)
+
+
+_KESIN_SESSIZLER = (_verilen_degerler, _parantezsiz_komut, _komutdeger_yerinde, _olmayan_alan)
+
+
+def satirin_sessizleri(p, t) -> Iterator[Duzeltme]:
+    """Sessiz yanlışlardan bu satırdakiler: denetçi aynı yeri yanlış diye gösterdiyse de çözüm budur."""
+    if t.kod[3:5] in ("00", "01") or p.sozdizimi:
+        return
+    for f in _KESIN_SESSIZLER:
+        try:
+            yield from f(p, t.satir)
+        except (IndexError, AttributeError, ValueError, KeyError, TypeError):
+            if SIKI:
+                raise
+
+
 # ------------------------------------------------------------------ düzeltilmeyenler: ne yapılmalı?
 _BLOK_BASI = ("eğer", "değilse", "komut", "tür", "pencere", "düğme", "satır", "sütun", "dene", "olmazsa", "tıklanınca",
               "değişince", "öğe")
@@ -2243,10 +3125,95 @@ _ANLAT = {
 }
 
 
+_ANLAT_HESAP = {
+    "mantık": "doğru ve yanlış ile hesap yapılmaz; onlar bir sorunun cevabıdır. eğer ile sorup ona göre hesap yap.",
+    "sözlük": "Sözlükteki bir değerle hesap yapmak için önce onu al: s.al(\"ad\")",
+    "yok": "Buradaki değerlerden biri \"yok\". Cevap vermeyen bir komutun sonucu olabilir; komutun sonuna ver yaz.",
+    "yazı": "Yazıyla hesap yapılmaz; tırnak içindeki \"5\" de bir yazıdır. Sayıyı tırnaksız yaz ya da yazıyı sayıya(...) ile "
+            "sayıya çevir.",
+}
+
+
+def olasilik(p: Program, t: Teshis) -> str:
+    """Programa bakınca birkaç şey istenmiş olabileceği görülüyorsa: olasılıklar ve her biri için ne yazılacağı."""
+    satir = p.satirlar[t.satir - 1] if t.satir <= len(p.satirlar) else ""
+    m = re.match(r'"(.+?)"', t.ileti)
+    if t.kod == "TYD0201" and m:
+        ad, deger = m[1], _baslangic(p, m[1])
+        komut = next((k for a in p.atamalar(ad) for k in p.atalar(a) if k.tur == "Islev"), None)
+        if komut is not None and not any(k is komut for d in p.tam(t) for k in p.atalar(d)):
+            return f"\"{ad}\" yalnızca {komut.ad} komutunun içinde var; dışarıdan görünmez. Komutun sonuna ver {ad} yaz, " \
+                   f"dışarıda da komutun cevabını kullan: x = {komut.ad}(...)"
+        es, kesin = _benzer_sayac(p, ad, deger)
+        if es is not None and not kesin:
+            return f"İki olasılık var: \"{es}\" demek istediysen {ad} yerine {es} yaz. \"{ad}\" ayrı bir değerse en başa " \
+                   f"şunu yaz: {ad} = {deger}"
+    if t.kod == "TYD0510":
+        return "Düğme satırını unuttuysan bu satırın üstüne düğme \"Artır\": yaz. Yazının kendisine tıklanacaksa üstteki " \
+               "satırın sonuna : koy. İkisinde de bu satırı ve altındakileri 4 boşluk içeri al."
+    if t.kod in ("TYD0205", "TYD0219") and m and m[1] == "liste":
+        return "\"liste\" yeni liste yapan komutun adı. Değerine başka bir ad ver (listem gibi). Birinci öğesini almak için de " \
+               "listem.öğe(1) yaz."
+    m = _ICIN_ARALIK.match(satir)
+    if m and "," not in m[3] and m[3].strip().isdigit():
+        i, n = m[2], int(m[3])
+        return f"1'den {n}'e kadar saymak için: aralık(1, {n}) içindeki her {i} için: 0'dan başlayıp {n} kez dönmek için: " \
+               f"aralık(0, {n - 1}) içindeki her {i} için:"
+    if m and "," in m[3]:
+        return f"Sayma döngüsü şöyle yazılır: aralık({m[3].strip()}) içindeki her {m[2]} için: İlk ve son sayı da içindedir."
+    s = _notu_ayir(satir)[0]
+    if t.kod[3:5] not in ("00", "01", "02"):
+        return ""
+    if _KISALTMA.search(_maskele(s)[0]):
+        return "Bu kısaltma Python'a özgü; TYD'de her iş kendi satırında yazılır. Liste kuracaksan önce boş liste aç, sonra " \
+               "döngüyle doldur: l = liste() altına aralık(1, 3) içindeki her i için: onun altına, 4 boşluk içeriden: " \
+               "l.ekle(i). Hesap için komut, seçim için eğer / değilse yaz."
+    m = re.match(r"\s*yazd[ıi]r (.+)$", s)
+    if m and _olayin_icinde(p, t.satir - 1) is False:
+        return "Pencerenin içinde yazdır değil yazı kullanılır ve tek bir değer alır. Birkaç değeri + ile birleştir: " \
+               "yazı \"Puan: \" + puan"
+    if t.kod[3:5] == "02":
+        return ""
+    m = re.match(rf"\s*{_AD}(\s*,\s*{_AD})+\s*=", s)
+    if m:
+        return "Bir satırda tek bir ada değer verilir. Her biri için ayrı satır yaz: a = 1 ve altına b = 2"
+    m = re.match(r"\s*(?:değilse\s+)?eğer\s+(.+?)\s*:?$", _maskele(s)[0])
+    if m and re.search(r",(?![^()]*\))", m[1]):
+        return "Soruların arasına virgül değil sözcük konur: ikisi de doğru olsun istiyorsan ve, biri yetiyorsa veya yaz. Her " \
+               "soru tam olmalı: x = 1 veya x = 2"
+    m = re.match(r"\s*yazdır (.+)$", s)
+    adlar_ = [x for x in re.findall(_AD, s)[1:] if x in degerler(p)]
+    if m and '"' not in s and adlar_ and " " in m[1].strip() and not re.search(r"[(+*/=]", m[1]):
+        once = m[1][:re.search(rf"(?<!\w){adlar_[0]}(?!\w)", m[1]).start()].strip(" ,")
+        ornek = f'yazdır "{once}", {adlar_[0]}' if once else f"yazdır {adlar_[0]}"
+        return f"\"{adlar_[0]}\" senin bir değerin. Onun içindekini göstermek istiyorsan tırnağın dışında bırak: {ornek}. Hepsi " \
+               f"düz yazıysa bütününü tırnağa al: yazdır \"{m[1].strip()}\""
+    m = re.search(rf"({_AD}|{_SAYI})\s*([+-])\s*%\s*({_SAYI})", s)
+    if m:
+        return f"% işareti TYD'de yüzde değildir. {m[1]} değerine yüzde {m[3]} {'eklemek' if m[2] == '+' else 'indirim yapmak'} " \
+               f"için: {m[1]} {m[2]} {m[1]} * {m[3]} / 100"
+    if re.search(rf"(?<![\w)])\s*%\s*{_SAYI}|{_SAYI}\s*%\s*$", _maskele(s)[0]):
+        return "% işareti TYD'de yüzde değildir. Bir sayının yüzde 10'u şöyle bulunur: sayı * 10 / 100. Ekranda % işaretini " \
+               "göstermek için onu tırnağa al: \"%10\""
+    m = re.search(rf"=\s*({_SAYI})\s*([!?;:'#$&]+)\s*$", s)
+    if m:
+        return f"Sayının yanında başka işaret olmaz; yalnızca {m[1]} yaz. Bir yazı istiyorsan tırnağa al: \"{m[1]}{m[2]}\""
+    m = re.search(rf"=\s*({_AD}) ({_AD})\s*$", s)
+    if m and {m[1], m[2]} <= degerler(p):
+        return f"{m[1]} ile {m[2]} arasında bir işaret eksik: çarpmak için {m[1]} * {m[2]}, toplamak için {m[1]} + {m[2]} yaz."
+    return ""
+
+
 def anlat(t: Teshis) -> str:
     """Kendiliğinden düzeltilemeyen yanlış için ne yapılacağı."""
     ad = re.match(r'"(.+?)"', t.ileti)
     metin = _ANLAT.get(t.kod, "")
+    if t.kod == "TYD0301" and "liste" not in t.ileti:
+        metin = _ANLAT_HESAP["mantık" if "mantık" in t.ileti else "sözlük" if "sözlük" in t.ileti else
+                             "yok" if re.search(r"\byok\b", t.ileti) else "yazı"]
+    elif t.kod == "TYD0201" and ad and ad[1] == "bu":
+        metin = "bu yalnızca bir türün içindeki komutta, o nesnenin kendisi demektir. Dışarıda önce nesneyi kur, sonra onun " \
+                "adını yaz: t = Top() ve altında yazdır t.hız"
     return metin.replace("{ad}", ad[1] if ad else "ad")
 
 
