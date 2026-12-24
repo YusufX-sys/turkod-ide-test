@@ -836,6 +836,31 @@ v("tırnak ile sözcüğünden önce", 'pencere "Geri Sayım ile genişlik 320, 
   'pencere "Geri Sayım" ile genişlik 320, yükseklik 260:\n    yazı "x"\n')
 v("iç içe listede parantez bilinemez", 'yazdır liste(liste(1, 2, 3, liste(4, 5, 6))\n')
 v("karşılaştırmada parantez bilinemez", 'l = liste(3, 4)\nyazdır en_büyük(l, en_küçük(l), l.öğe(1) < l.öğe(2)\n')
+v("tahmin oyunu", 'sayı = rastgele(1, 3)\ntahmin = 0\ntahmin <> sayı iken\n    tahmin = girdi("Tahmin: ")\n    eğer tahmin < sayı\n        yazdır "büyük\nyazdır "bildin!\n',
+  'sayı = rastgele(1, 3)\ntahmin = 0\ntahmin <> sayı iken:\n    tahmin = sayıya(girdi("Tahmin: "))\n    eğer tahmin < sayı:\n        yazdır "büyük"\nyazdır "bildin!"\n')
+v("girdi döngüde yeniden sorulunca", 'x = girdi("Sayı: ")\nx <> 5 iken:\n    x = girdi("Sayı: ")\n',
+  'x = sayıya(girdi("Sayı: "))\nx <> 5 iken:\n    x = sayıya(girdi("Sayı: "))\n')
+v("toplama eklenen girdi", 'puan = 0\n3 kez tekrarla:\n    n = girdi("Not: ")\n    puan = puan + n\nyazdır puan / 3\n',
+  'puan = 0\n3 kez tekrarla:\n    n = sayıya(girdi("Not: "))\n    puan = puan + n\nyazdır puan / 3\n')
+v("düğmenin içi", 'puan = 0\npencere "Sayaç"\n    yazı puan\n    düğme "Artır"\n        puan = puan + 1\n',
+  'puan = 0\npencere "Sayaç":\n    yazı puan\n    düğme "Artır":\n        tıklanınca:\n            puan = puan + 1\n')
+v("işaret yazısı", 'işlem = girdi("İşlem: ")\neğer işlem = -\n    yazdır 1\n', 'işlem = girdi("İşlem: ")\neğer işlem = "-":\n    yazdır 1\n')
+v("1den 10a kadar", 'için i 1den 10a kadar:\n    yazdır 7 * i\n', 'aralık(1, 10) içindeki her i için:\n    yazdır 7 * i\n')
+v("1'den 10'a kadar", "i 1'den 10'a kadar\n    yazdır 7 * i\n", 'aralık(1, 10) içindeki her i için:\n    yazdır 7 * i\n')
+v("son öğe python gibi", 'm = ["a", "b"]\nyazdır m[len(m)-1]\n', 'm = liste("a", "b")\nyazdır m.öğe(uzunluk(m))\n')
+v("dön ile sonuç", 'komut kare(x)\n    dön x * x\nyazdır kare(3)\n', 'komut kare(x):\n    ver x * x\nyazdır kare(3)\n')
+v("komuta verilen girdi", 'komut kare(x):\n    ver x * x\nad = girdi("Adın: ")\nn = girdi("Sayı: ")\nyazdır ad, kare(n)\n',
+  'komut kare(x):\n    ver x * x\nad = girdi("Adın: ")\nn = sayıya(girdi("Sayı: "))\nyazdır ad, kare(n)\n')
+v("komuta verilen iki girdi", 'komut alan(x, y):\n    ver x * y\na = girdi("En: ")\nb = girdi("Boy: ")\nyazdır alan(a, b)\n',
+  'komut alan(x, y):\n    ver x * y\na = sayıya(girdi("En: "))\nb = sayıya(girdi("Boy: "))\nyazdır alan(a, b)\n')
+v("içinde mi sorusu", 't = sözlük("Ali": "555")\nk = "Ali"\neğer k t içinde:\n    yazdır t[k]\ndeğilse\n    yazdır "yok"\n',
+  't = sözlük("Ali": "555")\nk = "Ali"\neğer t.içerir(k):\n    yazdır t.al(k)\ndeğilse:\n    yazdır "yok"\n')
+v("python in sorusu", 'l = [1, 2]\nif 3 not in l:\n    print(1)\nelse:\n    print(2)\n',
+  'l = liste(1, 2)\neğer değil l.içerir(3):\n    yazdır 1\ndeğilse:\n    yazdır 2\n')
+v("türün alanı ve parantezsiz komut", 'tür A:\n    hız: sayı = 0\n    komut hızlan():\n        hız = hız + 10\n    komut kes():\n        hız = 0\na = A()\na.hızlan\nyazdır a.hız\n',
+  'tür A:\n    hız: sayı = 0\n    komut hızlan():\n        bu.hız = bu.hız + 10\n    komut kes():\n        bu.hız = 0\na = A()\na.hızlan()\nyazdır a.hız\n')
+v("tuş basıldı mı", 'kullan oyun\nx = 0\nkomut her_kare(süre):\n    eğer oyun.basıldı("boşluk")\n        x = x + 1\n',
+  'kullan oyun\nx = 0\nkomut her_kare(süre):\n    eğer oyun.tuş("boşluk"):\n        x = x + 1\n')
 v("tırnak artıdan önce, ile sonda", 'p = 3\npencere "S":\n    yazı "Puan:  + p ile boyut 28, kalın\n',
   'p = 3\npencere "S":\n    yazı "Puan: " + p ile boyut 28, kalın\n')
 v("tırnak ayardan önce", 'ad = ""\npencere "S":\n    giriş ad ile etiket "Yeni görev, genişle\n',
@@ -855,7 +880,33 @@ v("arada kalan satır", 'komut a():\n    x = 1\ny = 2\n    yazdır x + y\na()\n'
 v("görünmeyen karakter", 'yazdır\u00a0"a"\u200b\n', 'yazdır "a"\n')
 
 # Tuhaf ama doğru programlar: hiçbirine dokunulmamalı
-DOGRULAR = ['''cevap = girdi("Kaç? ")
+DOGRULAR = ['''tür N:
+    x: sayı = 1
+    komut k():
+        x = 5
+        ver x + bu.x
+n = N()
+yazdır n.k()
+''','''c = 0
+c = girdi("Ad: ")
+eğer c = "Ece":
+    yazdır "selam"
+''','''cevap = 0
+cevap = girdi("Ad: ")
+yazdır cevap
+''','''toplam = 0
+n = ""
+n <> "4" iken:
+    n = girdi("Sayı: ")
+    eğer n <> "4":
+        toplam = toplam + sayıya(n)
+yazdır toplam
+''','''yazılan = ""
+3 kez tekrarla:
+    h = girdi("Harf: ")
+    yazılan = yazılan + h
+yazdır yazılan
+''','''cevap = girdi("Kaç? ")
 eğer cevap = "3":
     yazdır "üç"
 ''','''l = liste("a", "b", "c")

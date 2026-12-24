@@ -478,7 +478,12 @@ def _koseliler(s: _Satir, kaynak):
         return re.search(rf"(?m)^\s*{re.escape(ad)}\s*=\s*(sözlük\(|\{{)", kaynak)
 
     def sira(ad, ic):
-        return "1" if ic.strip() == "0" and not sozluk_mu(ad) else ic     # Python 0'dan, TYD 1'den sayar
+        if sozluk_mu(ad):
+            return ic
+        son = re.fullmatch(r"\s*(?:len|uzunluk)\((\w+)\)\s*-\s*1\s*", ic)
+        if son:                                                # l[len(l) - 1]: son öğe
+            return f"uzunluk({son[1]})"
+        return "1" if ic.strip() == "0" else ic                # Python 0'dan, TYD 1'den sayar
 
     def eris(metin):
         """n[i]  →  n.öğe(i)"""

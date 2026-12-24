@@ -20,14 +20,14 @@ try:
     from .akilli_duzeltici import AkilliDuzeltici, Bulgu
     from .diller.tyd_dili import _cozumle_denetle, _derle
     from .tyd.denetci import YERLESIKLER
-    from .tyd.duzeltmeler import (Duzeltme, Program, adaylar, anlat, benzer, pythondan, sessiz, suphe,
-                                  tek_basina_onar, topluca)
+    from .tyd.duzeltmeler import (Duzeltme, Program, adaylar, anlat, benzer, kolun_basi, pythondan, sessiz, suphe,
+                                  tek_basina_onar, topluca, yazi_girdileri)
 except ImportError:
     from akilli_duzeltici import AkilliDuzeltici, Bulgu  # type: ignore
     from diller.tyd_dili import _cozumle_denetle, _derle  # type: ignore
     from tyd.denetci import YERLESIKLER  # type: ignore
-    from tyd.duzeltmeler import (Duzeltme, Program, adaylar, anlat, benzer, pythondan, sessiz,  # type: ignore
-                                 suphe, tek_basina_onar, topluca)
+    from tyd.duzeltmeler import (Duzeltme, Program, adaylar, anlat, benzer, kolun_basi, pythondan, sessiz,  # type: ignore
+                                 suphe, tek_basina_onar, topluca, yazi_girdileri)
 
 _GORUNMEZ = re.compile("[\u200b-\u200f\u2060\ufeff\u00ad]")
 _AZAMI_DUZELTME = 80
@@ -97,6 +97,7 @@ except BaseException as h:
 os._exit(0)
 '''
 _ISARET = "\x02TYD-DENEME "
+_YAZIYLA_HESAP = re.compile(r"\byazı\b.*(karşılaştırılamaz|arasında (?!toplama))")
 
 # Çalışırken çıkan yanlış: (iletideki kalıp, ne yapmalı)
 _CALISMA_ANLAT = [
@@ -114,6 +115,8 @@ _CALISMA_ANLAT = [
     (r"durmadan çağırıyor", "Komut kendini çağırıyor ama duracağı yer yok. Komutun başına \"eğer n = 0: ver 0\" gibi, "
                            "kendini çağırmadan bittiği bir durum yaz."),
     (r"henüz bir değer almadı", "Bu adın değerini veren satır çalışmamış. Üstte ona bir başlangıç değeri ver."),
+    (r"(yazı ile sayı|sayı ile yazı)", "İkisinden biri yazı, öbürü sayı. girdi(...) hep yazı verir; sayı olarak "
+                                       "kullanacaksan sayıya(girdi(...)) yaz. Yazıyla birleştirmek için yazıya(...) var."),
     (r"yok ile|ile yok", "Buradaki değerlerden biri \"yok\". Cevap vermeyen bir komutun sonucu olabilir; komutun sonuna "
                          "ver yaz."),
 ]
@@ -292,6 +295,7 @@ class TydDuzeltici(AkilliDuzeltici):
         if not self.program(kod).hatalar:
             kod = self._uyarilari_duzelt(kod)
             kod = self._sessizleri_duzelt(kod)
+            kod = self._girdiyi_duzelt(kod)
         son = self._sonuc(kod)
         return self._rapor(asil, kod, son, time.time() - bas)
 
@@ -379,7 +383,7 @@ class TydDuzeltici(AkilliDuzeltici):
         yield from adaylar(p, t)
         if t.kod == "TYD0201":
             yield from self._ad_onerisi(p, t)
-        elif t.kod not in _ONERISIZ:
+        elif t.kod not in _ONERISIZ and not kolun_basi(p, t):
             for (s1, c1, s2, c2), metin, aciklama in t.oneriler:
                 yeni = p.yama([(p.yer(s1, c1), p.yer(s2, c2), metin)])
                 sonraki = metin.strip().split("\n")[0]
@@ -514,6 +518,26 @@ class TydDuzeltici(AkilliDuzeltici):
                 return kod
             kod = self._uygula(p, yeni, "anlam")
         return kod
+
+    def _girdiyi_duzelt(self, kod):
+        """Program, sorulan soruya verilen cevap yazı kaldığı için duruyorsa (komuta verilip orada çarpılan girdi gibi):
+        hangi girdi sayıya çevrilince program sonuna kadar gidiyor, denenerek bulunur."""
+        s = self.dene(kod)
+        if s["durum"] != "hata" or not s.get("girdili") or not _YAZIYLA_HESAP.search(s["mesaj"]):
+            return kod
+        p = self.program(kod)
+        tekler = yazi_girdileri(p)
+        if not 1 <= len(tekler) <= 4:
+            return kod
+        olan = [d for d in tekler if self._girdi_uygun_mu(p, d)]
+        if not olan and len(tekler) > 1:
+            olan = [d for d in yazi_girdileri(p, hepsi=True) if self._girdi_uygun_mu(p, d)]
+        return self._uygula(p, olan[0], "calisma") if len(olan) == 1 else kod
+
+    def _girdi_uygun_mu(self, p, d) -> bool:
+        y = self.program(d.kod)
+        return not self._suresi_doldu() and not y.hatalar and len(y.teshisler) <= len(p.teshisler) \
+            and self.dene(d.kod)["durum"] == "ok" and not any(True for _ in sessiz(y))
 
     def _bozdu_mu(self, once, d) -> bool:
         """Düzeltmeden sonra program eskisinden kötü mü çalışıyor?"""

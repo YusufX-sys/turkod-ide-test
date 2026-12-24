@@ -202,7 +202,7 @@ ESANLAM = {
     "str": "yazıya", "int": "sayıya", "float": "sayıya", "round": "yuvarla", "abs": "mutlak",
     "randint": "rastgele", "random": "rastgele", "list": "liste", "dict": "sözlük",
     "True": "doğru", "False": "yanlış", "None": "yok", "true": "doğru", "false": "yanlış",
-    "and": "ve", "or": "veya", "return": "ver", "döndür": "ver", "def": "komut",
+    "and": "ve", "or": "veya", "return": "ver", "döndür": "ver", "dön": "ver", "def": "komut",
     "fonksiyon": "komut", "function": "komut", "break": "dur", "continue": "sonraki",
     "else": "değilse", "yoksa": "değilse", "elif": "değilse eğer", "if": "eğer", "try": "dene",
     "except": "olmazsa", "class": "tür", "import": "kullan", "buton": "düğme", "button": "düğme",
