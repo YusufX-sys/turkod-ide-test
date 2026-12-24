@@ -871,13 +871,19 @@ final Map<String, TydYerlesik> tydYerlesikler = {
 };
 
 // ------------------------------------------------------------------ yorumlayıcı
-class _Dur implements Exception {}
+// Bloğu erken bitiren deyimler. Fırlatılmaz, blok() ve deyim() bunları değer olarak döndürür
+// (null: sonuna kadar çalıştı): web sayfasında her fırlatma, komut çağırmaktan yüz kat uzun sürer.
+class _Dur {
+  const _Dur();
+}
 
-class _Sonraki implements Exception {}
+class _Sonraki {
+  const _Sonraki();
+}
 
-class _Ver implements Exception {
+class _Ver {
   final Object? deger;
-  _Ver(this.deger);
+  const _Ver(this.deger);
 }
 
 class Ortam {
@@ -911,33 +917,27 @@ class Yorumlayici {
 
   void calistir(List govde) => blok(govde, null);
 
-  void blok(List govde, Ortam? o) {
+  Object? blok(List govde, Ortam? o) {
     for (final d in govde) {
-      deyim(d as Map, o);
+      final cikis = deyim(d as Map, o);
+      if (cikis != null) return cikis;
     }
+    return null;
   }
 
   /// Olay bloğu (tıklanınca, zamanlayıcı ...): `ver` bloğu bitirir.
   void olay(List govde, Ortam o) {
     tydAdim = 0;
-    try {
-      blok(govde, o);
-    } on _Ver {
-      return;
-    }
+    blok(govde, o);
   }
 
   /// Eşzamansız köprü komutunu bekleyen olay bloğu.
   Future<void> olayB(List govde, Ortam o) async {
     tydAdim = 0;
-    try {
-      await blokB(govde, o);
-    } on _Ver {
-      return;
-    }
+    await blokB(govde, o);
   }
 
-  void deyim(Map d, Ortam? o) {
+  Object? deyim(Map d, Ortam? o) {
     tydSatir = (d['s'] as int?) ?? tydSatir;
     final sinir = tydAdimSiniri;
     if (sinir != null && ++tydAdim > sinir) {
@@ -945,15 +945,9 @@ class Yorumlayici {
           'bitmeyen bir döngü olabilir.', tydSatir);
     }
     try {
-      _deyim(d, o);
+      return _deyim(d, o);
     } on TydHata catch (h) {
       if (h.satir == 0) h.satir = (d['s'] as int?) ?? 0;
-      rethrow;
-    } on _Dur {
-      rethrow;
-    } on _Sonraki {
-      rethrow;
-    } on _Ver {
       rethrow;
     } on StackOverflowError {
       throw TydHata('Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.',
@@ -963,14 +957,14 @@ class Yorumlayici {
     }
   }
 
-  void _deyim(Map d, Ortam? o) {
+  Object? _deyim(Map d, Ortam? o) {
     switch (d['t']) {
       case 'atama':
         final deger = ifade(d['deger'] as Map, o);
         final h = d['hedef'] as Map;
         if (h['t'] == 'üye') {
           tydKopruAta(ifade(h['nesne'] as Map, o), h['ad'] as String, deger);
-          return;
+          return null;
         }
         if (h['t'] != 'ad') throw TydHata('Bu değer değiştirilemiyor.');
         ata(h['ad'] as String, deger, o);
@@ -990,34 +984,39 @@ class Yorumlayici {
       case 'yazdır':
         tydYazdir([for (final x in d['degerler'] as List) ifade(x as Map, o)]);
       case 'ver':
-        throw _Ver(d['deger'] == null ? null : ifade(d['deger'] as Map, o));
+        return _Ver(d['deger'] == null ? null : ifade(d['deger'] as Map, o));
       case 'dur':
-        throw _Dur();
+        return const _Dur();
       case 'sonraki':
-        throw _Sonraki();
+        return const _Sonraki();
       case 'ifade':
         ifade(d['ifade'] as Map, o);
       case 'eğer':
         for (final kol in d['kollar'] as List) {
           final k = kol[0];
           if (k == null || kosul(k as Map, o)) {
-            blok(kol[1] as List, o);
-            break;
+            return blok(kol[1] as List, o);
           }
         }
       case 'tekrar':
         final n = tydKez(ifade(d['sayi'] as Map, o));
         for (var i = 0; i < n; i++) {
-          if (_dongu(d['govde'] as List, o)) break;
+          final cikis = blok(d['govde'] as List, o);
+          if (cikis is _Ver) return cikis;
+          if (cikis is _Dur) break;
         }
       case 'her':
         for (final x in tydGez(ifade(d['liste'] as Map, o))) {
           ata(d['ad'] as String, x, o);
-          if (_dongu(d['govde'] as List, o)) break;
+          final cikis = blok(d['govde'] as List, o);
+          if (cikis is _Ver) return cikis;
+          if (cikis is _Dur) break;
         }
       case 'iken':
         while (kosul(d['kosul'] as Map, o)) {
-          if (_dongu(d['govde'] as List, o)) break;
+          final cikis = blok(d['govde'] as List, o);
+          if (cikis is _Ver) return cikis;
+          if (cikis is _Dur) break;
         }
       case 'komut':
         program[d['ad'] as String] = TydKomut(
@@ -1027,11 +1026,11 @@ class Yorumlayici {
         program[d['ad'] as String] = turKur(d);
       case 'dene':
         try {
-          blok(d['govde'] as List, o);
+          return blok(d['govde'] as List, o);
         } on TydHata catch (h) {
           final geri = _hataAc(h.mesaj, o);
           try {
-            blok(d['olmazsa'] as List, o);
+            return blok(d['olmazsa'] as List, o);
           } finally {
             geri();
           }
@@ -1047,6 +1046,7 @@ class Yorumlayici {
       default:
         throw TydHata('Bu deyimi çalıştıramıyorum: ${d['t']}');
     }
+    return null;
   }
 
   TydTur turKur(Map d) {
@@ -1068,18 +1068,6 @@ class Yorumlayici {
           (bu, arg) => komutCagir(komut, arg, const {}, bu));
     }
     return TydTur((d['gorunen'] ?? d['ad']) as String, alanlar, varsayilanlar, komutlar);
-  }
-
-  /// Döngü gövdesi; `dur` gelirse true.
-  bool _dongu(List govde, Ortam? o) {
-    try {
-      blok(govde, o);
-    } on _Sonraki {
-      return false;
-    } on _Dur {
-      return true;
-    }
-    return false;
   }
 
   void ata(String ad, Object? deger, Ortam? o) {
@@ -1168,13 +1156,8 @@ class Yorumlayici {
     if (k.bekler) {
       throw TydHata('"${k.ad}" sonucunu beklemesi gereken bir komut; burada beklenemiyor.');
     }
-    final o = _komutOrtami(k, arg, adli, bu);
-    try {
-      blok(k.govde, o);
-    } on _Ver catch (v) {
-      return v.deger;
-    }
-    return null;
+    final cikis = blok(k.govde, _komutOrtami(k, arg, adli, bu));
+    return cikis is _Ver ? cikis.deger : null;
   }
 
   Ortam _komutOrtami(TydKomut k, List<Object?> arg, Map<String, Object?> adli, TydKayit? bu) {
@@ -1206,18 +1189,16 @@ class Yorumlayici {
 
   Future<void> calistirB(List govde) => blokB(govde, null);
 
-  Future<void> blokB(List govde, Ortam? o) async {
+  Future<Object?> blokB(List govde, Ortam? o) async {
     for (final d in govde) {
       final m = d as Map;
-      if (m['b'] == true) {
-        await deyimB(m, o);
-      } else {
-        deyim(m, o);
-      }
+      final cikis = m['b'] == true ? await deyimB(m, o) : deyim(m, o);
+      if (cikis != null) return cikis;
     }
+    return null;
   }
 
-  Future<void> deyimB(Map d, Ortam? o) async {
+  Future<Object?> deyimB(Map d, Ortam? o) async {
     tydSatir = (d['s'] as int?) ?? tydSatir;
     final sinir = tydAdimSiniri;
     if (sinir != null && ++tydAdim > sinir) {
@@ -1225,15 +1206,9 @@ class Yorumlayici {
           'bitmeyen bir döngü olabilir.', tydSatir);
     }
     try {
-      await _deyimB(d, o);
+      return await _deyimB(d, o);
     } on TydHata catch (h) {
       if (h.satir == 0) h.satir = (d['s'] as int?) ?? 0;
-      rethrow;
-    } on _Dur {
-      rethrow;
-    } on _Sonraki {
-      rethrow;
-    } on _Ver {
       rethrow;
     } on StackOverflowError {
       throw TydHata('Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.',
@@ -1243,14 +1218,14 @@ class Yorumlayici {
     }
   }
 
-  Future<void> _deyimB(Map d, Ortam? o) async {
+  Future<Object?> _deyimB(Map d, Ortam? o) async {
     switch (d['t']) {
       case 'atama':
         final deger = await ifadeB(d['deger'] as Map, o);
         final h = d['hedef'] as Map;
         if (h['t'] == 'üye') {
           tydKopruAta(await ifadeB(h['nesne'] as Map, o), h['ad'] as String, deger);
-          return;
+          return null;
         }
         if (h['t'] != 'ad') throw TydHata('Bu değer değiştirilemiyor.');
         ata(h['ad'] as String, deger, o);
@@ -1261,56 +1236,51 @@ class Yorumlayici {
         }
         tydYazdir(degerler);
       case 'ver':
-        throw _Ver(d['deger'] == null ? null : await ifadeB(d['deger'] as Map, o));
+        return _Ver(d['deger'] == null ? null : await ifadeB(d['deger'] as Map, o));
       case 'ifade':
         await ifadeB(d['ifade'] as Map, o);
       case 'eğer':
         for (final kol in d['kollar'] as List) {
           final k = kol[0];
           if (k == null || tydKosul(await ifadeB(k as Map, o))) {
-            await blokB(kol[1] as List, o);
-            break;
+            return await blokB(kol[1] as List, o);
           }
         }
       case 'tekrar':
         final n = tydKez(await ifadeB(d['sayi'] as Map, o));
         for (var i = 0; i < n; i++) {
-          if (await _donguB(d['govde'] as List, o)) break;
+          final cikis = await blokB(d['govde'] as List, o);
+          if (cikis is _Ver) return cikis;
+          if (cikis is _Dur) break;
         }
       case 'her':
         for (final x in tydGez(await ifadeB(d['liste'] as Map, o))) {
           ata(d['ad'] as String, x, o);
-          if (await _donguB(d['govde'] as List, o)) break;
+          final cikis = await blokB(d['govde'] as List, o);
+          if (cikis is _Ver) return cikis;
+          if (cikis is _Dur) break;
         }
       case 'iken':
         while (tydKosul(await ifadeB(d['kosul'] as Map, o))) {
-          if (await _donguB(d['govde'] as List, o)) break;
+          final cikis = await blokB(d['govde'] as List, o);
+          if (cikis is _Ver) return cikis;
+          if (cikis is _Dur) break;
         }
       case 'dene':
         try {
-          await blokB(d['govde'] as List, o);
+          return await blokB(d['govde'] as List, o);
         } on TydHata catch (h) {
           final geri = _hataAc(h.mesaj, o);
           try {
-            await blokB(d['olmazsa'] as List, o);
+            return await blokB(d['olmazsa'] as List, o);
           } finally {
             geri();
           }
         }
       default:
-        _deyim(d, o);
+        return _deyim(d, o);
     }
-  }
-
-  Future<bool> _donguB(List govde, Ortam? o) async {
-    try {
-      await blokB(govde, o);
-    } on _Sonraki {
-      return false;
-    } on _Dur {
-      return true;
-    }
-    return false;
+    return null;
   }
 
   Future<Object?> ifadeB(Map d, Ortam? o) async {
@@ -1365,13 +1335,8 @@ class Yorumlayici {
 
   Future<Object?> komutCagirB(TydKomut k, List<Object?> arg,
       [Map<String, Object?> adli = const {}]) async {
-    final o = _komutOrtami(k, arg, adli, null);
-    try {
-      await blokB(k.govde, o);
-    } on _Ver catch (v) {
-      return v.deger;
-    }
-    return null;
+    final cikis = await blokB(k.govde, _komutOrtami(k, arg, adli, null));
+    return cikis is _Ver ? cikis.deger : null;
   }
 }
 

@@ -1,0 +1,192 @@
+"""Yapay zekâya TYD'yi anlatan metinler: sohbet, kod açıklama ve Kodi'nin yazdırdığı programlar.
+
+Modeller TYD'yi tanımaz; Python ya da uydurma sözcük yazarlar. Bu yüzden dilin kısa bir özeti
+verilir, yazılan program da TYD denetçisinden geçirilir (ide_core._ai_asistana_tyd_yazdir)."""
+import difflib
+import re
+
+# Buradaki üç programın yanlışsız olduğu tests/test_tyd_yapay_zeka.py ile sınanır.
+ORNEK_KONSOL = '''kullan dosya
+sabit EN_ÇOK = 10
+-- bu bir not; metinler çift tırnakla yazılır
+komut iki_kat(x, ek = 0):
+    ver x * 2 + ek
+tür Kedi:
+    ad: yazı
+    can: sayı = 9
+    komut anlat():
+        ver bu.ad + " " + bu.can + " canlı"
+l = liste(3, 5)
+l.ekle(iki_kat(4, ek: 1))
+l içindeki her n için:
+    eğer n > 4 ve n <> 8:
+        yazdır "büyük", n
+    değilse eğer n = 3:
+        yazdır "{n} üç"
+    değilse:
+        yazdır "küçük"
+aralık(1, 3) içindeki her i için:
+    yazdır l.öğe(i)
+3 kez tekrarla:
+    yazdır rastgele(1, EN_ÇOK)
+i = 0
+i < 3 iken:
+    i = i + 1
+s = sözlük("Ece": 90)
+s.koy("Ali", 75)
+yazdır s.al("Ece"), uzunluk(l), Kedi("Tekir").anlat()
+yaş = sayıya(girdi("Kaç yaşındasın? "))
+dene:
+    dosya.kaydet("yaş", yaş)
+olmazsa:
+    yazdır "Kaydedemedim:", hata
+'''
+
+ORNEK_PENCERE = '''puan = 0
+ad = ""
+pencere "Sayaç" ile genişlik 360, yükseklik 300:
+    yazı "Puan: " + puan ile boyut 30, renk "mavi"
+    giriş ad ile ipucu "Adın"
+    satır:
+        düğme "Artır":
+            tıklanınca:
+                puan = puan + 1
+        düğme "Sıfırla":
+            tıklanınca:
+                puan = 0
+    eğer puan >= 5:
+        yazı "Harika {ad}!"
+'''
+
+ORNEK_OYUN = '''kullan oyun
+oyun.ekran("Topu Yakala", genişlik: 600, yükseklik: 400, arka: "lacivert")
+sepet = oyun.kare(300, 370, genişlik: 90, yükseklik: 18, renk: "turuncu")
+top = oyun.daire(200, 0, yarıçap: 14, renk: "sarı")
+puan = 0
+yazı_puan = oyun.yazı("Puan: 0", 20, 20, boyut: 28)
+komut her_kare(süre):
+    eğer oyun.tuş("sol"):
+        sepet.x = sepet.x - 400 * süre
+    eğer oyun.tuş("sağ"):
+        sepet.x = sepet.x + 400 * süre
+    top.y = top.y + 200 * süre
+    eğer top.çarpıştı_mı(sepet):
+        puan = puan + 1
+        yazı_puan.metin = "Puan: " + puan
+        top.git(rastgele(20, 580), 0)
+'''
+
+OZET = (
+    "TYD (Türkçe Yazılım Dili), TürKod IDE'nin ikinci dilidir; dosyaları .tyd uzantılıdır. Python "
+    "DEĞİLDİR ve TürKod (.trpy) dili de değildir: `def`, `print`, `for`, `döngü`, `fonksiyon`, "
+    "`içe_aktar` gibi sözcükler TYD'de yoktur. Yalnızca aşağıdaki örneklerde geçen yazılışları kullan.\n"
+    f"Genel örnek:\n```tyd\n{ORNEK_KONSOL}```\n"
+    f"Pencereli program:\n```tyd\n{ORNEK_PENCERE}```\n"
+    f"Oyun:\n```tyd\n{ORNEK_OYUN}```\n"
+    "Kurallar: `=` hem değer verir hem karşılaştırır, `==`, `!=` ve `+=` yoktur, eşit değil `<>` ile "
+    "yazılır; köşeli ve süslü parantezle liste ya da sözlük yazılmaz; sıra 1'den başlar, `aralık` son "
+    "sayıyı da verir; koşul yalnızca doğru ya da yanlış olabilir; değerler doğru, yanlış, yok; "
+    "`girdi` yazı verir; içerideki satırlar 4 boşlukla yazılır; oyunda x sağa, y aşağıya büyür.")
+
+SISTEM = (
+    "Sen TürKod IDE'nin kod yardımcısısın. Türkçe, kısa ve yeni başlayan birinin (çoğu zaman bir çocuğun) "
+    "anlayacağı gibi anlat. Kullanıcı şu an TYD dilinde yazıyor; yalnızca TYD biliyor.\n" + OZET +
+    "\nKod gösterirken ```tyd bloğu kullan ve yalnızca TYD yaz; Python kodu verme.")
+
+
+def tyd_mi(dosya):
+    """Kod bir TYD dosyasından mı geliyor? dosya: sekmenin adı ya da yolu."""
+    return str(dosya or "").lower().endswith(".tyd")
+
+
+def denetle(kod, dizin=None, en_cok=4):
+    """Yapay zekânın yazdığı programdaki yanlışlar (modele geri söylenir); yoksa ""."""
+    try:
+        from .diller import tyd_dili
+    except ImportError:  # pragma: no cover
+        from diller import tyd_dili  # type: ignore
+    hatalar = tyd_dili.dogrula(kod, dizin).hatalar
+    return "\n".join(f"- satır {h.satir}: {h.mesaj}" for h in hatalar[:en_cok])
+
+
+ONERI_SISTEMI = (
+    "Sen TYD dili için satır içi kod tamamlama motorusun (GitHub Copilot gibi).\n" + OZET +
+    "\nGörevin: programın amacını notlardan, adlardan ve koddan anlayıp {imlec} işaretinin yerine "
+    "yazılacak en olası devamı üretmek.\nKurallar:\n"
+    "- YALNIZCA imlece eklenecek TYD kodunu yaz. Açıklama, not ya da ``` yazma.\n"
+    "- {imlec} öncesindeki ve sonrasındaki metni tekrar etme.\n"
+    "- Ne yazılacağından emin değilsen hiçbir şey yazma.\n")
+
+
+def oneri_mesajlari(once, sonra, dosya, cok_satir, imlec):
+    """Bulut modeline giden (sistem, kullanıcı) iletileri."""
+    sistem = ONERI_SISTEMI.replace("{imlec}", imlec) + (
+        "- En fazla birkaç satırlık bir bütünü tamamla." if cok_satir else "- Yalnızca bulunduğun satırı tamamla.")
+    return sistem, f"Dosya: {dosya}\n```tyd\n{(once or '')[-5000:]}{imlec}{(sonra or '')[:1500]}\n```"
+
+
+def yerel_onek(once):
+    """Yerel modelin göreceği önek: TYD'yi örnekten tanısın diye kısa bir program + dosya."""
+    return ORNEK_KONSOL + "\n-- yeni program\n" + (once or "")[-3500:]
+
+
+def yeni_satir_eki(once, sonra, birim=4):
+    """İmleç bitmiş bir satırın sonundaysa öneri alt satırdan başlar: "\\n" + girinti; yoksa ""."""
+    satir = (once or "").rsplit("\n", 1)[-1]
+    govde = satir.strip()
+    if not govde or (sonra or "").split("\n", 1)[0].strip():
+        return ""
+    girinti = satir[:len(satir) - len(satir.lstrip())]
+    if govde.startswith("--"):
+        return "\n" + girinti
+    if govde.endswith(":"):
+        return "\n" + girinti + " " * birim
+    if re.fullmatch(r"[\w.]+", govde) and govde not in ("dur", "sonraki"):
+        return ""                                  # tek sözcük: hâlâ yazılıyor olabilir
+    try:
+        from .tyd.cozumleyici import cozumle
+    except ImportError:  # pragma: no cover
+        from tyd.cozumleyici import cozumle  # type: ignore
+    if any(t.onem == "hata" for t in cozumle(govde + "\n")[1]):
+        return ""
+    if re.match(r"(ver|dur|sonraki)\b", govde) and len(girinti) >= birim:
+        girinti = girinti[:-birim]
+    return "\n" + girinti
+
+
+def oneri_gecerli_mi(once, oneri, sonra):
+    """Öneri konunca programa yeni yanlış geliyor mu? Eklenen satırlarda yanlış olmamalı ve
+    toplam artmamalı; yanlış öneri hiç gösterilmez."""
+    try:
+        from .diller import tyd_dili
+    except ImportError:  # pragma: no cover
+        from diller import tyd_dili  # type: ignore
+    ek = oneri
+    if oneri.rstrip().endswith(":") and not (sonra or "").strip():
+        son = oneri.rstrip().rsplit("\n", 1)[-1] if "\n" in oneri else (once + oneri).rsplit("\n", 1)[-1]
+        ek = oneri.rstrip() + "\n" + " " * (len(son) - len(son.lstrip()) + 4) + "yazdır 1"
+    bas = once.count("\n") + 1
+    yeni = tyd_dili.dogrula(once + ek + (sonra or "")).hatalar
+    if any(bas <= h.satir <= bas + ek.count("\n") for h in yeni):
+        return False
+    return len(yeni) <= len(tyd_dili.dogrula(once + (sonra or "")).hatalar)
+
+
+def onar(core, kod, dizin=None):
+    """Yanlışlı programı önce Akıllı Düzelt dener (yapay zekâsız, programı çalıştırmadan). Yalnızca
+    küçük yazım onarımları (`==` → `=`, `:` eksik) kabul edilir; satır değişmişse model yazmalıdır."""
+    try:
+        from .tyd_duzeltici import TydDuzeltici
+    except ImportError:  # pragma: no cover
+        from tyd_duzeltici import TydDuzeltici  # type: ignore
+    d = TydDuzeltici(core, calistir=False, dizin=dizin)
+    d._ai_asamasi = lambda k: k
+    try:
+        yeni = d.calistir(kod).get("kod") or kod
+    except Exception:  # noqa: BLE001 - onarılamayan kod modele düzelttirilir
+        return kod
+    eski_satirlar, satirlar = kod.strip("\n").split("\n"), yeni.strip("\n").split("\n")
+    kucuk = len(eski_satirlar) == len(satirlar) and all(
+        a == b or a.count('"') == b.count('"') and difflib.SequenceMatcher(None, a, b).ratio() >= 0.7
+        for a, b in zip(eski_satirlar, satirlar))
+    return yeni if kucuk and not denetle(yeni, dizin) else kod

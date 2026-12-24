@@ -335,5 +335,88 @@ class IstisnaVeDurdurmaTestleri(unittest.TestCase):
         self.assertIn("Merhaba Çiğdem 😀", o.metin())
 
 
+class TydTestleri(unittest.TestCase):
+    KEDI = ("tür Kedi:\n    can: sayı\n\n    komut düş():\n        bu.can = bu.can - 1\n"
+            "        ver bu.can\n\nk = Kedi(9)\nl = liste(70, 4.0)\ndoğru_mu = doğru\nk.düş()\nyazdır k.can\n")
+    PENCERE = ('puan = 0\npencere "Sayaç":\n    yazı puan\n    düğme "Artır":\n'
+               "        tıklanınca:\n            puan = puan + 1\n")
+
+    def oynatici(self, olaylar):
+        """Pencere açmayan oynatıcı: ekranı her aldığında sıradaki olayı yollar, sonra kapanır."""
+        klasor = tempfile.mkdtemp(prefix="turkod_oynatici_")
+        self.addCleanup(shutil.rmtree, klasor, True)
+        betik = os.path.join(klasor, "oynatici.py")
+        with open(betik, "w", encoding="utf-8") as f:
+            f.write("import sys, json\nfor olay in " + repr(olaylar) + ":\n    sys.stdin.readline()\n"
+                    "    print(json.dumps(olay), flush=True)\nsys.stdin.readline()\n")
+        yol = os.path.join(klasor, "oynatici.bat" if os.name == "nt" else "oynatici.sh")
+        with open(yol, "w", encoding="utf-8") as f:
+            f.write(f'@"{sys.executable}" -X utf8 "{betik}"\n' if os.name == "nt"
+                    else f'#!/bin/sh\nexec "{sys.executable}" -X utf8 "{betik}"\n')
+        os.chmod(yol, 0o755)
+        eski = os.environ.get("TYD_OYNATICI")
+        os.environ["TYD_OYNATICI"] = yol
+        self.addCleanup(lambda: os.environ.update(TYD_OYNATICI=eski) if eski is not None
+                        else os.environ.pop("TYD_OYNATICI", None))
+
+    def test_turun_komutuna_girilir_degerler_tyd_gibi_gorunur(self):
+        o = _Oturum(self, self.KEDI, [11], dil="tyd")
+        d = o.bekle()
+        self.assertEqual(d["satir"], 11)
+        self.assertEqual(o.degerler(d), {"k": "Kedi(can: 9)", "l": "liste(70, 4)", "doğru_mu": "doğru"})
+        tipler = {x["ad"]: x["tip"] for x in d["kuresel"]}
+        self.assertEqual((tipler["l"], tipler["doğru_mu"], tipler["k"]), ("liste", "mantık", "Kedi"))
+        self.assertEqual([c["ad"] for x in d["kuresel"] if x["ad"] == "l" for c in x["cocuklar"]],
+                         ["[1]", "[2]"])
+        core().debug_icine()
+        d = o.bekle()
+        self.assertEqual((d["satir"], d["fonksiyon"]), (5, "düş"))
+        core().debug_adim()
+        self.assertEqual(o.bekle()["satir"], 6)
+        core().debug_adim()
+        self.assertEqual(o.bekle()["satir"], 12)
+        core().debug_devam()
+        self.assertEqual(o.bitis(), 0)
+        self.assertIn("8", o.metin())
+
+    def test_pencerede_yalnizca_kullanicinin_satirlarinda_durur(self):
+        self.oynatici([{"olay": "1", "ad": "tıklanınca"}] * 2)
+        o = _Oturum(self, self.PENCERE, [6], dil="tyd")
+        d = o.bekle()
+        self.assertEqual((d["satir"], d["fonksiyon"], o.degerler(d)), (6, "olay", {"puan": "0"}))
+        core().debug_adim()                       # olay bitti: pencere sürer, ikinci tıklamada durur
+        d = o.bekle()
+        self.assertEqual((d["satir"], o.degerler(d)), (6, {"puan": "1"}))
+        core().debug_devam()
+        self.assertEqual(o.bitis(), 0)
+
+    def test_pencerede_kesme_noktasi_yokken_adim_adim(self):
+        self.oynatici([])
+        o = _Oturum(self, self.PENCERE, [], dil="tyd")
+        satirlar = [o.bekle()["satir"]]
+        for _ in range(2):
+            core().debug_adim()
+            ad, veri = o.olaylar.get(timeout=_SURE)
+            while ad not in ("debug_durdu", "debug_bitti"):
+                ad, veri = o.olaylar.get(timeout=_SURE)
+            if ad == "debug_bitti":
+                break
+            satirlar.append(veri["satir"])
+        self.assertEqual(satirlar, [1, 2])        # gizli başlatma satırları görünmez
+
+    def test_olayda_dururken_durdurulur(self):
+        self.oynatici([{"olay": "1", "ad": "tıklanınca"}])
+        o = _Oturum(self, self.PENCERE, [6], dil="tyd")
+        o.bekle()
+        core().debug_durdur()
+        o.bitis()
+        self.assertNotIn("Hata", o.metin())
+
+    def test_oyunda_yapilamadigi_soylenir(self):
+        r = core().debug_baslat("kullan oyun\nk = oyun.kare(1, 2)\n", [2], dil="tyd")
+        self.assertFalse(r["ok"])
+        self.assertIn("Oyunlarda satır satır hata ayıklama yok", r["hata"])
+
+
 if __name__ == "__main__":
     unittest.main()

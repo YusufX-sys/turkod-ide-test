@@ -145,6 +145,8 @@ class _Birlestirici:
         yuklenen: Dict[str, str] = {}               # dosya → ilk takma adı
         self.ayni = {}                              # ikinci takma ad → ilk takma ad
         for d in agac.deyimler:
+            if d.tur == "Test":
+                continue                         # yalnızca turkod test ile (Python'da) çalışır
             if d.tur != "Kullan":
                 deyimler.append(d)
                 continue
@@ -186,7 +188,7 @@ class _Birlestirici:
                 raise BirlestirmeHatasi(f"{self._yer(d)}{e}") from None
             adlar = self._ekle(k_agac, k_bilgi, takma, yeni)
             kitapliklar[takma] = adlar
-            deyimler += k_agac.deyimler
+            deyimler += [x for x in k_agac.deyimler if x.tur != "Test"]
         agac.alan["deyimler"] = deyimler
         self._kullanimlari_cevir(deyimler, kitapliklar, yeni, self.ayni)
         yeni.birlesik_agaclar = getattr(bilgi, "birlesik_agaclar", []) + self.agaclar
@@ -283,6 +285,7 @@ class _Birlestirici:
         """Programda `kitaplık.ad` → `kitaplık.ad` adlı tek ad (yerel bir adla gölgelenmemişse)."""
         if not kitapliklar:
             return
+        from .uretici import _yerel_atamalar
 
         def cevir(d: Dugum, yereller: Set[str], islev: Optional[Dugum]):
             if d.tur == "Uye" and d.nesne.tur == "Ad" and d.nesne.ad in kitapliklar \
@@ -314,6 +317,10 @@ class _Birlestirici:
                         if g.varsayilan is not None:
                             cevir(g.varsayilan, set(), None)
                     cevir(c.govde, _yereller(c, globaller), c)
+                elif c.tur in ("Olay", "Zamanlayici"):       # olayın kendi adları (s = 2) kitaplık değildir
+                    if c.alan.get("sure") is not None:
+                        cevir(c.sure, yereller, islev)
+                    cevir(c.govde, yereller | _yerel_atamalar(c.govde, set(yeni.islev_globalleri.get(id(c), []))), islev)
                 else:
                     cevir(c, yereller, islev)
 

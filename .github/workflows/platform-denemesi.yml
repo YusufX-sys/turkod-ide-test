@@ -68,6 +68,22 @@ jobs:
       - name: Ekransız pencere sunucusu (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb
+      # Dart ve Godot, Python testlerinden önce kurulur: yoksa TYD'nin EXE, npm eşliği ve oyun
+      # testleri sessizce atlanır, iş yine yeşil görünür (Windows'ta bunlar yerelde çalışır).
+      - uses: subosito/flutter-action@v2
+        if: runner.os != 'Windows'
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_SURUMU }}
+          cache: true
+      - name: Oyun motoru ve TYD oynatıcısı
+        if: runner.os != 'Windows'
+        run: |
+          (cd tyd_oynatici && flutter pub get)
+          python -c 'from turkod_ide import godot_yoneticisi as g; g.komut(["kur"])'
+          TYD_GODOT="$(python -c 'from turkod_ide import platform_katmani as p; print(p.godot_bul() or "")' | tail -1)"
+          test -x "$TYD_GODOT"
+          echo "TYD_GODOT=$TYD_GODOT" >> "$GITHUB_ENV"
       - name: Python testleri
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
@@ -76,12 +92,6 @@ jobs:
             python -m pytest tests -q -rs -p no:cacheprovider --ignore=tests/e2e_backend.py
           fi
       # Flutter arayüzünün çözümlemesi ve birim testleri (Windows'ta yerelde çalıştırılır).
-      - uses: subosito/flutter-action@v2
-        if: runner.os != 'Windows'
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_SURUMU }}
-          cache: true
       - name: Flutter analyze
         if: runner.os != 'Windows'
         working-directory: TurKod-v3.3.0/turkod_flutter

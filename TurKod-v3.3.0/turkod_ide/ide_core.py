@@ -36,7 +36,7 @@ try:
     from .cikti_cevirici import SatirCevirici
     from .debugger import DebugHatasi, DebugOturumu
     from .akilli_duzeltici import AkilliDuzeltici, tanimsiz_adlar
-    from . import tyd_duzeltici
+    from . import tyd_duzeltici, tyd_yapay_zeka
     from .settings import AyarlarYoneticisi
     from .signing import DijitalImza
     from .tokenizer import TokenTuru, TokenizerHatasi, tokenize
@@ -67,6 +67,7 @@ except ImportError:
     from debugger import DebugHatasi, DebugOturumu
     from akilli_duzeltici import AkilliDuzeltici, tanimsiz_adlar
     import tyd_duzeltici
+    import tyd_yapay_zeka
     from settings import AyarlarYoneticisi
     from signing import DijitalImza
     from tokenizer import TokenTuru, TokenizerHatasi, tokenize
@@ -2982,12 +2983,13 @@ class IDECore:
             eylemler.append(e)
             kod_eylemleri = [e]
         for e in kod_eylemleri:
+            tyd = kodi_bilgisi.tyd_istegi_mi(e, mesaj, baglam)
             taslak = e.pop("kod", "")  # Kodi'nin kendi yazdığı kod (yedek)
             if isinstance(taslak, str) and "```" in taslak:
                 # Model kodu "kod" alanına ```python işaretleriyle koyabiliyor.
                 ic = kodi_bilgisi.kod_bloklari(kodi_bilgisi.kod_blogunu_kapat(taslak))
                 taslak = max((k for _, _, k in ic), key=len) if ic else taslak.replace("```", "")
-            if taslak:
+            if taslak and not tyd:
                 taslak = kodi_bilgisi.son_kod_blogu(self._cevabi_turkceye_cevir(
                     f"```python\n{taslak}\n```")) or taslak
             if bloklar and (not taslak or kodi_bilgisi.satir_sayisi(bloklar[-1][2])
@@ -2998,7 +3000,15 @@ class IDECore:
                 metin = metin[:bas].rstrip() + "\n\n" + metin[son:].lstrip()
                 taslak = taslak or blok
             istek = e.pop("istek", "")
-            kod = self._ai_asistana_kod_yazdir(istek, mesaj, e.get("hedef"), baglam)
+            if tyd:
+                if e.get("hedef", "yeni_sekme") == "yeni_sekme":
+                    # Uzantı yanlışsa kod yanlış dilde açılır.
+                    e["ad"] = os.path.splitext(e.get("ad") or "program")[0] + ".tyd"
+                kod = self._ai_asistana_tyd_yazdir(istek, mesaj, e.get("hedef"), baglam)
+                if taslak and tyd_yapay_zeka.denetle(taslak):
+                    taslak = ""        # yedek ancak TYD'de yanlışsızsa kullanılır
+            else:
+                kod = self._ai_asistana_kod_yazdir(istek, mesaj, e.get("hedef"), baglam)
             if kod:
                 e["yazan"] = "AI Asistan"
             e["kod"] = (kod or taslak or "").rstrip("\n")
@@ -3096,6 +3106,62 @@ class IDECore:
             return None
         return (kodi_bilgisi.son_kod_blogu(self._cevabi_turkceye_cevir(f"```python\n{py}\n```"))
                 or py)
+
+    def _ai_asistana_tyd_yazdir(self, istek, mesaj, hedef=None, baglam=None):
+        """_ai_asistana_kod_yazdir'ın TYD hâli: program TYD özetiyle yazdırılır, TYD denetçisinden
+        geçirilir; yanlış kalırsa önce Akıllı Düzelt dener, sonra modele düzelttirilir. Yanlışı
+        giderilemeyen program verilmez (None)."""
+        istek = " ".join(str(istek or "").split())
+        mesaj = " ".join(str(mesaj or "").split())
+        gorev = "sohbet" if self._gorev_atamasi("sohbet") else self._kodi_gorevi()
+        if not (istek or mesaj) or not self.ai_hazir_mi(gorev)[0]:
+            return None
+        soru = f"Şu programı TYD dilinde yaz.\nİSTEK: {istek or mesaj}\n"
+        if istek and mesaj and mesaj != istek:
+            soru += f"KULLANICININ SÖZÜ: {mesaj}\n"
+        mevcut = str((baglam or {}).get("aktif_kod") or "") if isinstance(baglam, dict) else ""
+        ekle = hedef == "imlec" and bool(mevcut.strip())
+        if mevcut.strip() and hedef in ("imlec", "degistir"):
+            soru += ("\nDosyadaki mevcut kod ("
+                     + ("yazacağın kod imlecin olduğu yere eklenecek; dosyadakileri yeniden yazma" if ekle
+                        else "yazacağın kod bunun YERİNE geçecek, eksiksiz yaz")
+                     + f"):\n```tyd\n{mevcut[:4000]}\n```\n")
+        soru += "\nKodun tamamını TEK bir ```tyd bloğuna koy; \"...\" ile yer bırakma."
+        yerel_degerler = [(y, getattr(y, "deger", None)) for y in (
+            self._ai_dusunce, self._ai_kullanim, self._ai_gorsel_atildi, self._ai_kullanilan,
+            self._ai_kesildi)]
+        gecmis = []
+        try:
+            for _ in range(1 + self.KOD_DUZELTME_SINIRI):
+                try:
+                    cevap = self._ai_api_cagri(soru, gorev=gorev, gecmis_listesi=gecmis, ham_cevap=True,
+                                               gecmis_adet=2, en_uzun_bekleme=40,
+                                               sistem=tyd_yapay_zeka.SISTEM)
+                except AIHatasi as e:
+                    print(f"[TurKod] Kodi → AI Asistan: TYD kodu yazdırılamadı: {e}", flush=True)
+                    return None
+                ic = kodi_bilgisi.kod_bloklari(kodi_bilgisi.kod_blogunu_kapat(cevap),
+                                               yalniz_program=True)
+                if not ic:
+                    soru = "Kodu ```tyd bloğunda yazmadın. Kodun TAMAMINI tek bir ```tyd bloğunda yaz."
+                    continue
+                kod = max((k for _, _, k in ic), key=len)
+                # İmlece eklenecek parça dosyadaki adları kullanabilir: birlikte denetlenir.
+                bas = mevcut.rstrip("\n") + "\n" if ekle else ""
+                hata = tyd_yapay_zeka.denetle(bas + kod)
+                if hata and not ekle:
+                    kod = tyd_yapay_zeka.onar(self, kod)
+                    hata = tyd_yapay_zeka.denetle(kod)
+                if not hata:
+                    return kod
+                print(f"[TurKod] Kodi → AI Asistan: TYD kodunda hata ({hata}); düzelttiriliyor.",
+                      flush=True)
+                soru = (f"Bu TYD programında yanlış var:\n{hata}\nYalnızca sana verilen örneklerdeki "
+                        "yazılışları kullanarak düzelt; kodun TAMAMINI tek bir ```tyd bloğunda yeniden yaz.")
+            return None
+        finally:
+            for y, deger in yerel_degerler:
+                y.deger = deger
 
     def _kod_denetle(self, py):
         """Python kodunun denetimi: hata açıklaması ya da "" (sorun yok).
@@ -3367,10 +3433,15 @@ class IDECore:
                 u32.SetThreadDpiAwarenessContext(ctypes.c_void_p(eski))
         return {"ok": True, "x": nokta.x, "y": nokta.y}
 
-    def ai_mesaj_hazirla(self, mesaj, kod=None):
+    def ai_mesaj_hazirla(self, mesaj, kod=None, dosya=None):
+        """Sohbet iletisi + editördeki kod. TürKod kodu Python hâliyle, TYD kodu (dosya: .tyd
+        sekmesinin adı) olduğu gibi gider: TürKod çeviricisi TYD'yi bozuyordu."""
         python_kodu = ""
+        tyd = tyd_yapay_zeka.tyd_mi(dosya)
 
-        if kod:
+        if kod and tyd:
+            python_kodu = kod.strip("\n") if kod.strip() else ""
+        elif kod:
             try:
                 python_kodu = turkce_kodu_donustur(kod)
             except Exception:
@@ -3395,9 +3466,12 @@ class IDECore:
             govde = govde[-butce:]
         baslik = ("[Kod (son satırlar)]:" if len(satirlar) < python_kodu.count("\n") + 1
                   else "[Kod]:")
-        return f"{mesaj}\n{baslik}\n```python\n{govde}\n```"
+        return f"{mesaj}\n{baslik}\n```{'tyd' if tyd else 'python'}\n{govde}\n```"
 
-    def ai_kodu_acikla_prompt(self, kod):
+    def ai_kodu_acikla_prompt(self, kod, dosya=None):
+        if tyd_yapay_zeka.tyd_mi(dosya):
+            return ("Aşağıdaki TYD kodunu satır satır açıkla ve ne yaptığını özetle:\n"
+                    f"```tyd\n{kod}\n```")
         return (
             "Aşağıdaki TürKod kodunu satır satır açıkla ve ne yaptığını özetle "
             "(açıklamada Python'dan söz etme; dilin adı TürKod):\n"
@@ -3406,7 +3480,11 @@ class IDECore:
             "```"
         )
 
-    def ai_kodu_optimize_prompt(self, kod):
+    def ai_kodu_optimize_prompt(self, kod, dosya=None):
+        if tyd_yapay_zeka.tyd_mi(dosya):
+            return ("Aşağıdaki TYD kodunu daha sade ve daha hızlı hâle getir; yaptığı iş değişmesin:\n"
+                    f"```tyd\n{kod}\n```\n"
+                    "Yaptığın iyileştirmeleri kısaca açıkla, kodun tamamını tek bir ```tyd bloğunda ver.")
         return (
             "Aşağıdaki TürKod kodunu optimize et ve daha verimli hale getir:\n"
             "```TürKod\n"
@@ -3417,16 +3495,16 @@ class IDECore:
             "- Optimize edilmiş kodu TürKod bloğunda ver"
         )
 
-    def ai_sor(self, mesaj, kod=None):
+    def ai_sor(self, mesaj, kod=None, dosya=None):
         hazir, hata = self.ai_hazir_mi("sohbet")
         if not hazir:
             return {"ok": False, "hata": hata}
 
-        tam_mesaj = self.ai_mesaj_hazirla(mesaj, kod)
+        tam_mesaj = self.ai_mesaj_hazirla(mesaj, kod, dosya)
         self.ai_mesajlar.append({"gonderen": "user", "mesaj": mesaj})
 
         try:
-            cevap = self._ai_api_cagri(tam_mesaj, gorev="sohbet")
+            cevap = self._ai_api_cagri(tam_mesaj, gorev="sohbet", sistem=self._ai_sistemi(dosya))
             self.ai_mesajlar.append({"gonderen": "assistant", "mesaj": cevap})
 
             return {
@@ -3441,7 +3519,12 @@ class IDECore:
         except Exception as e:
             return {"ok": False, "hata": str(e)}
 
-    def ai_prompt_gonder(self, prompt, gorev=None):
+    @staticmethod
+    def _ai_sistemi(dosya):
+        """TYD sekmesinde yapay zekâya TYD anlatılır; yoksa None (Ayarlar'daki yönerge kullanılır)."""
+        return tyd_yapay_zeka.SISTEM if tyd_yapay_zeka.tyd_mi(dosya) else None
+
+    def ai_prompt_gonder(self, prompt, gorev=None, dosya=None):
         hazir, hata = self.ai_hazir_mi(gorev)
         if not hazir:
             return {"ok": False, "hata": hata}
@@ -3449,7 +3532,7 @@ class IDECore:
         self.ai_mesajlar.append({"gonderen": "user", "mesaj": prompt})
 
         try:
-            cevap = self._ai_api_cagri(prompt, gorev=gorev)
+            cevap = self._ai_api_cagri(prompt, gorev=gorev, sistem=self._ai_sistemi(dosya))
             self.ai_mesajlar.append({"gonderen": "assistant", "mesaj": cevap})
 
             return {
@@ -3464,19 +3547,25 @@ class IDECore:
         except Exception as e:
             return {"ok": False, "hata": str(e)}
 
-    def ai_kodu_acikla(self, kod):
+    def ai_kodu_acikla(self, kod, dosya=None):
         kod = (kod or "").strip()
 
         if not kod:
             return {"ok": False, "hata": "Açıklanacak kod bulunamadı."}
 
-        return self.ai_prompt_gonder(self.ai_kodu_acikla_prompt(kod), gorev="aciklama")
+        return self.ai_prompt_gonder(self.ai_kodu_acikla_prompt(kod, dosya), gorev="aciklama", dosya=dosya)
 
-    def ai_hata_acikla(self, kod, hata):
+    def ai_hata_acikla(self, kod, hata, dosya=None):
         """Çalıştırmada çıkan hatayı yeni başlayan birine açıklatır."""
         hata = (hata or "").strip()
         if not hata:
             return {"ok": False, "hata": "Açıklanacak hata bulunamadı."}
+        if tyd_yapay_zeka.tyd_mi(dosya):
+            return self.ai_prompt_gonder(
+                "Yeni başlayan bir öğrenciyim. Aşağıdaki TYD kodunu çalıştırınca şu hata çıktı:\n"
+                f"```\n{hata}\n```\nKod:\n```tyd\n{(kod or '').strip()}\n```\n"
+                "Hatanın ne anlama geldiğini basitçe açıkla, hangi satırda ve neden olduğunu söyle ve "
+                "düzeltilmiş satırı göster.", gorev="hata_aciklama", dosya=dosya)
         return self.ai_prompt_gonder(
             "Yeni başlayan bir öğrenciyim. Aşağıdaki TürKod kodunu çalıştırınca "
             "şu hata çıktı:\n"
@@ -3510,13 +3599,13 @@ class IDECore:
         finally:
             self.ai_mesaj_gecmisi = gecmis
 
-    def ai_kodu_optimize(self, kod):
+    def ai_kodu_optimize(self, kod, dosya=None):
         kod = (kod or "").strip()
 
         if not kod:
             return {"ok": False, "hata": "Optimize edilecek kod bulunamadı."}
 
-        return self.ai_prompt_gonder(self.ai_kodu_optimize_prompt(kod), gorev="aciklama")
+        return self.ai_prompt_gonder(self.ai_kodu_optimize_prompt(kod, dosya), gorev="aciklama", dosya=dosya)
 
     def _ai_kaynak(self, gorev, son_cagri=False):
         """Yanıtı hangi sağlayıcı/modelin ürettiği (AI panelinde gösterilir).
@@ -3989,17 +4078,19 @@ class IDECore:
             return {"ok": True, "oneri": "", "neden": "konum"}
         cok_satir = bool(self.ayarlar.get("ai_tamamlama_cok_satir"))
         ad = os.path.basename(dosya or "") or "adsız.trpy"
+        tyd = tyd_yapay_zeka.tyd_mi(ad)
         kaynak = "yerel" if atama[0] == "yerel" else "api"
         # Satır bitmişse öneri alt satırdan, doğru girintiyle başlar: model
         # imleci yeni satırın başında görür.
-        ek = hayalet_tamamlama.yeni_satir_eki(once, sonra, turkce_kodu_donustur)
+        ek = (tyd_yapay_zeka.yeni_satir_eki(once, sonra) if tyd
+              else hayalet_tamamlama.yeni_satir_eki(once, sonra, turkce_kodu_donustur))
         if not ek and not zorla and hayalet_tamamlama.kelime_ortasi_mi(once):
             # Yarım kelimeyi ("yazd") öneri listesi tamamlar; model bilemez.
             return {"ok": True, "oneri": "", "neden": "kelime"}
         once = once + ek
         # Aynı konum için (geri silip yeniden yazma, imleci oynatma) model
         # tekrar çalıştırılmaz.
-        anahtar = (atama, cok_satir,
+        anahtar = (atama, cok_satir, tyd,
                    once[-2000:], sonra[:400])
         onbellek = getattr(self, "_hayalet_onbellek", None)
         if onbellek is None:
@@ -4013,9 +4104,12 @@ class IDECore:
             # Yerel kodlama modelleri Python ile çok daha isabetli ve hızlı:
             # kod Python'a çevrilip ortadan doldurma yapılır, sonuç TürKod'a
             # geri çevrilir. Boş satır bir bloğun bittiğini gösterir.
+            # TYD olduğu gibi gider; dili başa konan örnekten tanır.
             r = yerel_modeller.tamamla(
-                model, hayalet_tamamlama.python_onu(once, turkce_kodu_donustur),
-                hayalet_tamamlama.python_sonu(sonra, turkce_kodu_donustur),
+                model,
+                tyd_yapay_zeka.yerel_onek(once) if tyd
+                else hayalet_tamamlama.python_onu(once, turkce_kodu_donustur),
+                sonra if tyd else hayalet_tamamlama.python_sonu(sonra, turkce_kodu_donustur),
                 en_fazla=96 if cok_satir else 32,
                 dur=(["\n\n", "```"] + hayalet_tamamlama.blok_sonu_durdurucular(once))
                 if cok_satir else ["\n", "```"])
@@ -4023,7 +4117,7 @@ class IDECore:
                 return r
             ham = r.get("tamamlama", "")
             kaynak_adi = f"TürKod Yerel • {model}"
-            python_cikti = True
+            python_cikti = not tyd
         else:
             kimlik, model = atama
             api = None
@@ -4034,7 +4128,9 @@ class IDECore:
                     api = yerel_modeller.sunucu_url()
                 except yerel_modeller.YerelAIHatasi as e:
                     return {"ok": False, "hata": str(e)}
-            sistem, kullanici = hayalet_tamamlama.sohbet_mesajlari(once, sonra, ad, cok_satir)
+            sistem, kullanici = (
+                tyd_yapay_zeka.oneri_mesajlari(once, sonra, ad, cok_satir, hayalet_tamamlama.IMLEC) if tyd
+                else hayalet_tamamlama.sohbet_mesajlari(once, sonra, ad, cok_satir))
             try:
                 ham = ai_katalogu.sohbet(
                     kimlik, model, [{"role": "user", "content": kullanici}], sistem=sistem,
@@ -4049,8 +4145,10 @@ class IDECore:
             kaynak_adi = f"{self._saglayici_adi(kimlik)} • {model}"
             python_cikti = False
         oneri = hayalet_tamamlama.temizle(ham, once, sonra, cok_satir,
-                                          cevirici=python_kodu_turkceye_cevir,
+                                          cevirici=None if tyd else python_kodu_turkceye_cevir,
                                           python_cikti=python_cikti)
+        if tyd and oneri and not tyd_yapay_zeka.oneri_gecerli_mi(once, oneri, sonra):
+            oneri = ""
         if oneri and ek:
             # Alt satıra geçiş ve girinti önerinin başına eklenir; model yine
             # de girinti yazdıysa ikinci kez eklenmez.
@@ -5317,7 +5415,7 @@ class IDECore:
                 return argumanlar.split()
         return [str(a) for a in argumanlar]
 
-    def _python_kodu_hazirla(self, kod, dosya, hedef_dizin, dil=None):
+    def _python_kodu_hazirla(self, kod, dosya, hedef_dizin, dil=None, hata_ayikla=False):
         """Kodu (ve aynı klasördeki içe aktarılan .trpy modüllerini) çevirir.
         Döndürür: (python_kodu, hata_metni)."""
         secili_dil = dil_bul(dosya, dil)
@@ -5326,7 +5424,8 @@ class IDECore:
         if secili_dil.hazirla is not None:
             try:
                 return secili_dil.hazirla(kod, dizin, hedef_dizin,
-                                          dosya if dizin and os.path.isfile(dosya) else None)
+                                          dosya if dizin and os.path.isfile(dosya) else None,
+                                          **({"hata_ayikla": True} if hata_ayikla else {}))
             except Exception as e:
                 return None, f"Çeviri hatası: {e}"
         if dizin and secili_dil.kimlik == "turkod":
@@ -6366,7 +6465,7 @@ class IDECore:
         # TürKod penceresinin klasörüne dokunmasın.
         self._gecici_sahiplen(gecici_dizin)
         python_kodu, hata = self._python_kodu_hazirla(
-            kod, dosya, gecici_dizin, secili_dil.kimlik)
+            kod, dosya, gecici_dizin, secili_dil.kimlik, hata_ayikla=True)
         if python_kodu is None:
             shutil.rmtree(gecici_dizin, ignore_errors=True)
             return {"ok": False, "hata": hata}
@@ -6404,6 +6503,7 @@ class IDECore:
                     izlenenler=self._python_izlenenler(),
                     kaynak_kod=kod,
                     isabetler=self._python_isabetleri(),
+                    dil=secili_dil.kimlik,
                 )
             except Exception as e:
                 shutil.rmtree(gecici_dizin, ignore_errors=True)

@@ -366,7 +366,7 @@ def _cmd_ai_baglanti_kes(params):
 
 
 def _cmd_ai_sor(params):
-    return core.ai_sor(params.get("mesaj", ""), params.get("kod"))
+    return core.ai_sor(params.get("mesaj", ""), params.get("kod"), params.get("dosya"))
 
 
 # Kodi köprüsü: TürKod'un ana penceresi ile masaüstü Kodi penceresi (ikinci
@@ -427,11 +427,11 @@ def _cmd_kodi_sor(params):
 
 
 def _cmd_ai_kodu_acikla(params):
-    return core.ai_kodu_acikla(params.get("kod", ""))
+    return core.ai_kodu_acikla(params.get("kod", ""), params.get("dosya"))
 
 
 def _cmd_ai_hata_acikla(params):
-    return core.ai_hata_acikla(params.get("kod", ""), params.get("hata", ""))
+    return core.ai_hata_acikla(params.get("kod", ""), params.get("hata", ""), params.get("dosya"))
 
 
 def _cmd_ai_baglanti_test(params):
@@ -439,7 +439,7 @@ def _cmd_ai_baglanti_test(params):
 
 
 def _cmd_ai_kodu_optimize(params):
-    return core.ai_kodu_optimize(params.get("kod", ""))
+    return core.ai_kodu_optimize(params.get("kod", ""), params.get("dosya"))
 
 
 def _cmd_ai_temizle(params):

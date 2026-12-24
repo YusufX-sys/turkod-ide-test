@@ -24,7 +24,8 @@ class Dil:
     ifade_cevir: Optional[Callable] = None    # (ifade, baglam_kodu) -> str
     bicimlendir: Optional[Callable] = None    # (kod, girinti) -> str
     # (kod, kaynak_dizin|None, hedef_dizin, dosya|None) -> (python_kodu|None, hata|None):
-    # çalıştırma klasörünü hazırlar (çalışma kitaplığı, içe aktarılan dosyalar).
+    # çalıştırma klasörünü hazırlar (çalışma kitaplığı, içe aktarılan dosyalar). Hata ayıklarken
+    # ayrıca hata_ayikla=True verilir.
     hazirla: Optional[Callable] = None
 
 

@@ -43,6 +43,18 @@ PROGRAMLAR = {
              "artır()\nartır(5)\nyazdır puan\n"
              "komut fakt(n):\n    eğer n <= 1:\n        ver 1\n    ver n * fakt(n - 1)\n"
              "yazdır fakt(10)\n",
+    # ver, dur ve sonraki iç içe blokların (eğer, dene, olmazsa, döngü) hepsinden doğru yere çıkar
+    "cikis": 'komut ara(l, aranan):\n    l içindeki her x için:\n        dene:\n'
+             '            eğer x = aranan:\n                ver "bulundu " + x\n'
+             '            eğer x = 0:\n                hata_ver("sıfır")\n'
+             '        olmazsa:\n            ver hata + "!"\n    ver "yok"\n'
+             "yazdır ara(liste(3, 1, 2), 1), ara(liste(3, 0, 2), 2), ara(liste(3), 9)\n"
+             "t = 0\naralık(1, 4) içindeki her i için:\n    3 kez tekrarla:\n        t = t + 1\n"
+             "        dene:\n            eğer i = 2:\n                dur\n"
+             "            eğer i = 3:\n                sonraki\n            t = t + 10\n"
+             "        olmazsa:\n            t = t + 1000\n    eğer i = 4:\n        dur\n    t = t + 100\n"
+             "yazdır t\nkomut boş():\n    2 kez tekrarla:\n        ver\n    yazdır \"buraya gelmez\"\n"
+             "yazdır boş()\n",
 }
 
 

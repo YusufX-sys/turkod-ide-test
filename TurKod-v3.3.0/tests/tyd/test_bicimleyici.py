@@ -58,6 +58,16 @@ class Bicimleyici(unittest.TestCase):
                                                           .replace("yazdir", "yazdır")
                                                           .replace("degilse", "değilse")))
 
+    def test_blok_sonundaki_not_blokta_kalir(self):
+        kod = ('komut f():\n  eğer 1<2:\n    ver 1\n    -- içteki\n  -- ortadaki\n-- dıştaki\n\nyazdır f()\n')
+        beklenen = ('komut f():\n    eğer 1 < 2:\n        ver 1\n        -- içteki\n    -- ortadaki\n'
+                    '-- dıştaki\n\nyazdır f()\n')
+        self.assertEqual(bicimlendir(kod), beklenen)
+        self.assertEqual(bicimlendir(beklenen), beklenen)
+        for kod in ('eğer 1 < 2:\n    yazdır 1\n    -- not\ndeğilse:\n    yazdır 2\n',
+                    'komut f():\n    ver 1\n    -- dosyanın son satırı\n'):
+            self.assertEqual(bicimlendir(kod), kod)
+
     def test_hatali_kod(self):
         with self.assertRaises(BicimHatasi):
             bicimlendir("eğer x\n")

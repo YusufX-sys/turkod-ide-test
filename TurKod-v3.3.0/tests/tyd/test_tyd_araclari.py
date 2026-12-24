@@ -92,6 +92,12 @@ class Tamamlama(unittest.TestCase):
         self.assertEqual(oneriler, ["ad", "yaş", "miyav"])
         self.assertEqual(self.nokta("k", kelime="m"), ["miyav"])
 
+    def test_listeden_gelen_nesnede_kendi_turunun_uyeleri(self):
+        kod = ("tür Kedi:\n    ad: yazı\n    can: sayı\nkediler = liste(Kedi(\"Tekir\", 9))\n"
+               "kediler içindeki her kedi için:\n    yazdır kedi.\n")
+        r = Cekirdek.core().tamamlama_onerileri("", kod, once="    yazdır kedi.", satir=6, dil="tyd")
+        self.assertEqual(kelimeler(r)[:2], ["ad", "can"])
+
     def test_bu_turun_komutunda(self):
         kod = KOD.replace("        yazdır bu.ad", "        yazdır bu.")
         satir = kod.split("\n").index("        yazdır bu.") + 1
@@ -235,6 +241,12 @@ class TanimaGit(unittest.TestCase):
         kod = KOD + "k.miyav()\n"
         self.assertEqual(self.git("miyav", 1, kod=kod), satir_sutun(kod, "miyav"))
 
+    def test_listeden_gelen_nesnenin_alani(self):
+        kod = AdiDegistir.LISTEDE
+        s, c = satir_sutun(kod, "can\n    kedi")
+        r = Cekirdek.core().tanim_bul(kod, "can", dil="tyd", satir=s, sutun=c)
+        self.assertEqual((r["ok"], r.get("satir")), (True, 3), r)
+
     def test_girdi_ve_adli_girdi(self):
         self.assertEqual(self.git("b", 1, ad="b"), satir_sutun(KOD, "b = 2"))   # a + b
         self.assertEqual(self.git("b: 3", ad="b"), satir_sutun(KOD, "b = 2"))
@@ -277,6 +289,37 @@ class AdiDegistir(unittest.TestCase):
         self.assertIn("    isim: yazı", r["kod"])
         self.assertIn("bu.isim", r["kod"])
         self.assertIn("k.isim", r["kod"])
+
+    LISTEDE = ("tür Kedi:\n    ad: yazı\n    can: sayı\n\nkediler = liste(Kedi(\"Tekir\", 9))\n"
+               "kediler içindeki her kedi için:\n    yazdır kedi.can\n    kedi.can = kedi.can - 1\n"
+               "yazdır kediler.ilk().can\n")
+
+    def test_listeden_gelen_nesnenin_alani(self):
+        """Nesnenin türü bilinmese de alan yalnızca bir türde varsa her yerde değişir."""
+        for parca, eski in (("can: sayı", "can"), ("can\n    kedi", "can")):
+            r = self.degistir(parca, "sağlık", kod=self.LISTEDE, eski=eski)
+            self.assertTrue(r["ok"], r)
+            self.assertEqual(r["kod"], self.LISTEDE.replace("can", "sağlık"))
+            self.assertEqual(r["sayi"], 5)
+
+    def test_alan_hangi_turun_belli_degilse_dokunulmaz(self):
+        """Yarım ad değiştirme programı bozar: emin olunmayan yer varsa hiçbir şey değişmez."""
+        iki_tur = ("tür Kuş:\n    can: sayı\n" + self.LISTEDE)
+        r = self.degistir("can: sayı", "sağlık", kod=iki_tur, eski="can")
+        self.assertFalse(r["ok"])
+        self.assertIn("9. satır", r["hata"])
+        self.assertIn("Kuş", r["hata"])
+        self.assertIn("Kedi", r["hata"])
+        # Veritabanından gelen satırın alanı da aynı adı taşıyabilir.
+        veri = ("kullan veritabanı\nd = veritabanı.aç(\"a.db\")\ntür Kedi:\n    ad: yazı\n"
+                "d.sorgula(\"select ad from k\") içindeki her s için:\n    yazdır s.ad\n")
+        r = self.degistir("ad: yazı", "isim", kod=veri, eski="ad")
+        self.assertFalse(r["ok"])
+        self.assertIn("6. satır", r["hata"])
+        # Hazır komutla aynı adlı alan: l.ilk listenin komutu da olabilir.
+        hazir = "tür Çift:\n    ilk: sayı\nkomut f(l):\n    ver l.ilk\nyazdır f(Çift(3))\n"
+        r = self.degistir("ilk: sayı", "birinci", kod=hazir, eski="ilk")
+        self.assertFalse(r["ok"])
 
     def test_yazinin_icindeki_deger(self):
         kod = 'ad = "Ece"\nyazdır "Merhaba {ad}!"\n-- ad burada değişmez\nyazdır "ad"\n'

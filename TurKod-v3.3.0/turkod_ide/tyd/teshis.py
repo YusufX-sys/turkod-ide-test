@@ -152,6 +152,8 @@ ILETILER = {
     "TYD0524": "Oyunda klasör yapılamaz: oyunun dosyaları kendi kayıt klasöründe durur. Dosyaya "
                "yalnızca adını ver, ör. dosya.kaydet(\"rekor\", puan).",
     "TYD0518": "Oyun programında pencere, yapay zekâ, Python kapısı ve yalnızca Python'la çalışan köprüler kullanılamaz; oyun kendi başına çalışır.",
+    "TYD0527": "\"{ad}\" oyunda çalışmaz: oyunda köprünün yalnızca kendi komutları kullanılır, köprüden gelen "
+               "\"{tur}\" nesnesinin komutları kullanılamaz.",
     # 0530-0534: pencerede zamanlayıcı (her 1 saniyede: / 3 saniye sonra:)
     "TYD0530": "Zamanlayıcı en az 0.05 saniyede bir çalışabilir; daha kısa süre bilgisayarı çok "
                "yorar. Örneğin: her 0.1 saniyede:",
@@ -193,6 +195,16 @@ ILETILER = {
                "Ondan önce \"{ad}\" için bir başlangıç değeri yaz.",
     "TYD0909": "Burada virgül iki ayrı sayı yazdırır. Ondalık sayı istiyorsan nokta kullan: {dogru}.",
     "TYD0908": "\"{ad}\" cevap vermiyor, o yüzden burada \"yok\" çıkar; cevabı geri vermek için komutun içinde ver kullan.",
+    "TYD0910": "Burada yazı ile sayı karşılaştırılıyor; ikisi hiç eşit olmaz (\"5\" bir yazıdır, 5 bir sayıdır).",
+    "TYD0911": "Bu satır hiçbir şeyi değiştirmez, ekranda da bir şey göstermez.",
+    "TYD0912": "\"{ad}\" bir komut; çalışması için parantez gerekir: {dogru}",
+    "TYD0913": "\"{ad}\" {ne}, cevap vermez; burada \"yok\" çıkar.",
+    "TYD0914": "3D oyunda \"çarpışınca\" kendiliğinden çalışmaz. Çarpışmaya her_kare komutunun içinde bak, "
+               "ör. eğer oyuncu.çarpıştı_mı(duvar):",
+    "TYD0915": "\"{ad}\" beklerken pencere donar; düğmeler çalışmaz, ekran yenilenmez. Beklemek için pencerenin "
+               "içine zamanlayıcı koy: {sure} saniye sonra:",
+    "TYD0916": "\"{ad}\" komutu {ne_zaman} yeniden çalışır ve her seferinde \"{deger}\" değerini değiştirir. {cozum}",
+    "TYD0917": "\"{ad}\" burada işe yaramaz; {neden}",
 }
 
 # Başka dillerden ya da konuşma dilinden gelen sözcüklerin TYD'deki karşılığı.

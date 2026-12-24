@@ -3909,7 +3909,11 @@ class _KodiSozu extends StatelessWidget {
                       ikon: Icons.tab_rounded,
                       ipucu: 'Yeni sekmede aç',
                       onPressed: () => onIzin(
-                          KodiEylemi('kod_yaz', {'kod': kod, 'hedef': 'yeni_sekme'}),
+                          KodiEylemi('kod_yaz', {
+                            'kod': kod,
+                            'hedef': 'yeni_sekme',
+                            if (dil.toLowerCase() == 'tyd') 'ad': 'kodi_kodu.tyd',
+                          }),
                           hedef: 'yeni_sekme'),
                     ),
                     PanelDugmesi(

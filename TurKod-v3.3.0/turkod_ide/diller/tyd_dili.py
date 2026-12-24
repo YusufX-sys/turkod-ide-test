@@ -134,10 +134,11 @@ def ifade_cevir(ifade, baglam=""):
         return ifade
 
 
-def hazirla(kod, kaynak_dizin, hedef_dizin, dosya=None):
+def hazirla(kod, kaynak_dizin, hedef_dizin, dosya=None, hata_ayikla=False):
     """Çalıştırma klasörünü hazırlar: çalışma kitaplığı ve `kullan` edilen
     yerel .tyd / .trpy dosyalarının Python karşılıkları. dosya: programın kaydedildiği dosya
-    (oyunun kayıt klasörü için)."""
+    (oyunun kayıt klasörü için). hata_ayikla: pencereli programın mantığı da Python'da çalışır
+    (oynatıcı yalnızca çizer), böylece kullanıcının satırlarında durulabilir."""
     try:
         shutil.copyfile(_CALISMA, os.path.join(hedef_dizin, "_tyd_calisma.py"))
         for kaynak, hedef in _KITAPLIKLAR.items():
@@ -147,9 +148,13 @@ def hazirla(kod, kaynak_dizin, hedef_dizin, dosya=None):
     agac, bilgi, teshisler = _cozumle_denetle(kod, kaynak_dizin)
     if os.environ.get("TYD_TEST") == "1":
         return _test_hazirla(kod, agac, bilgi, kaynak_dizin, hedef_dizin)
+    if bilgi.oyun and hata_ayikla:
+        return None, ("Oyunlarda satır satır hata ayıklama yok, çünkü oyun ayrı bir oyun motorunda "
+                      "çalışır. Bir değeri görmek için o satıra yazdır koy (yazdır puan), sonra oyunu "
+                      "Çalıştır ile aç.")
     if bilgi.oyun and not [t for t in teshisler if t.onem == "hata"]:
         return _oyun_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin, dosya)
-    sunucu = bilgi.pencereler and _python_gerekir(agac, bilgi, "oynatıcı")
+    sunucu = bilgi.pencereler and (hata_ayikla or _python_gerekir(agac, bilgi, "oynatıcı"))
     if bilgi.pencereler and not sunucu and not [t for t in teshisler if t.onem == "hata"]:
         return _pencereli_hazirla(agac, bilgi, kaynak_dizin, hedef_dizin)
     gorulen = set()
@@ -170,6 +175,25 @@ def hazirla(kod, kaynak_dizin, hedef_dizin, dosya=None):
         python += (f"_tyd_arayuz_baslat(_tyd_ekran, {oynatici!r}, "
                    f"{(kaynak_dizin or os.getcwd())!r})\n")
     return python, None
+
+
+def trpy_icin_derle(kod, yol, hedef_dizin):
+    """TürKod dilindeki (.trpy) programın içe aktardığı .tyd dosyası: (python, adları, hata).
+    Çalışma kitaplığı ve dosyanın kullandığı öteki dosyalar hedef_dizin'e yazılır."""
+    ad = os.path.basename(yol)
+    try:
+        agac, bilgi, _t = _cozumle_denetle(kod, os.path.dirname(yol))
+        if bilgi.pencereler or bilgi.oyun:
+            return None, (), (f"{ad} pencere ya da oyun içeriyor; içe_aktar ile yalnızca komut, tür ve "
+                              "değer yazılmış TYD dosyaları kullanılabilir.")
+        shutil.copyfile(_CALISMA, os.path.join(hedef_dizin, "_tyd_calisma.py"))
+        for kaynak, hedef in _KITAPLIKLAR.items():
+            shutil.copyfile(os.path.join(_KITAPLIK, kaynak), os.path.join(hedef_dizin, hedef))
+        python = _derle(kod, os.path.dirname(yol), hedef_dizin, {yol}, [yol])
+        open(os.path.join(hedef_dizin, os.path.splitext(ad)[0] + ".tydmod"), "w").close()
+    except (OSError, _HazirlikHatasi) as e:
+        return None, (), str(e).replace(yol, ad)
+    return python, [*bilgi.islevler, *bilgi.turler, *bilgi.program_degerleri], None
 
 
 def _test_hazirla(kod, agac, bilgi, kaynak_dizin, hedef_dizin):

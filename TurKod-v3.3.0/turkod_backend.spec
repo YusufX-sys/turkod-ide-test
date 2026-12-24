@@ -83,6 +83,9 @@ datas.append((os.path.join(PAKET, "tyd", "kitaplik", "yapay_zeka.py"),
               os.path.join("turkod_ide", "tyd", "kitaplik")))
 datas.append((os.path.join(PAKET, "tyd", "kitaplik", "standart.py"),
               os.path.join("turkod_ide", "tyd", "kitaplik")))
+# Öğrenme kipi: pencere ve oyun görevlerini deneyen betik (ogrenme._dene)
+datas.append((os.path.join(PAKET, "tyd", "kitaplik", "gorev_deneme.py"),
+              os.path.join("turkod_ide", "tyd", "kitaplik")))
 # turkod dışa_aktar --dil javascript: npm paketine kopyalanan çalışma kitaplığı
 datas.append((os.path.join(PAKET, "tyd", "kitaplik", "tyd_calisma.js"),
               os.path.join("turkod_ide", "tyd", "kitaplik")))

@@ -3871,6 +3871,7 @@ def _trpy_oku(yol):
 def yerel_modulleri_hazirla(kod, kaynak_dizin, hedef_dizin):
     """Kodun (dolaylı olarak da) içe aktardığı, kaynak_dizin'deki .trpy
     dosyalarını Python'a çevirip hedef_dizin'e <ad>.py olarak yazar.
+    Aynı klasördeki TYD dosyası da içe aktarılabilir ("içe_aktar kitap" → kitap.tyd).
     Alt klasörlerdeki paketler de desteklenir: "içe_aktar paketim.modul1"
     -> paketim/modul1.trpy (+ varsa paketim/__init__.trpy); paket içindeki
     göreli içe aktarma ("den .modul1 içe_aktar bir") çözülür.
@@ -3883,6 +3884,7 @@ def yerel_modulleri_hazirla(kod, kaynak_dizin, hedef_dizin):
 
     yerel = {}
     kaynaklar = {}   # ad -> (metin, paket_mi, yol)
+    tyd_modulleri = {}   # ad -> Python karşılığı
     hatalar = []
     if not kaynak_dizin or not os.path.isdir(kaynak_dizin):
         return yerel, [], hatalar
@@ -3896,6 +3898,8 @@ def yerel_modulleri_hazirla(kod, kaynak_dizin, hedef_dizin):
             return yol + TRPY_UZANTI, False
         if os.path.isfile(os.path.join(yol, "__init__" + TRPY_UZANTI)):
             return os.path.join(yol, "__init__" + TRPY_UZANTI), True
+        if os.path.isfile(yol + ".tyd"):
+            return yol + ".tyd", False
         return None, False
 
     def paketi(ad):
@@ -3929,6 +3933,21 @@ def yerel_modulleri_hazirla(kod, kaynak_dizin, hedef_dizin):
         except OSError as e:
             hatalar.append(f"{os.path.relpath(yol, kaynak_dizin)} okunamadı: {e}")
             continue
+        if yol.endswith(".tyd"):
+            try:
+                from .diller.tyd_dili import trpy_icin_derle
+            except ImportError:
+                from diller.tyd_dili import trpy_icin_derle  # type: ignore
+            py, adlar, hata = trpy_icin_derle(metin, yol, hedef_dizin)
+            if hata:
+                if hata not in hatalar:
+                    hatalar.append(hata)
+                continue
+            tyd_modulleri[ad] = py
+            kaynaklar[ad] = (metin, False, yol)
+            # Adları TürKod'da yazılmış gibi tanıtılır: çevirici kitap.üç_katı adını çevirmesin.
+            yerel[ad] = kullanici_tanimlari("".join(f"fonksiyon {a}():\n    geç\n" for a in adlar))
+            continue
         kaynaklar[ad] = (metin, paket_mi, yol)
         yerel[ad] = kullanici_tanimlari(_tanim_icin_maskele(metin))
         kuyruk.extend(aday_adlar(metin, paketi(ad)))
@@ -3950,7 +3969,8 @@ def yerel_modulleri_hazirla(kod, kaynak_dizin, hedef_dizin):
     yazilan = []
     for ad, (metin, paket_mi, yol) in kaynaklar.items():
         try:
-            py = turkce_kodu_donustur(metin, yerel_moduller=dosyaya_ozel(metin, paketi(ad)))
+            py = tyd_modulleri.get(ad) or turkce_kodu_donustur(
+                metin, yerel_moduller=dosyaya_ozel(metin, paketi(ad)))
             parcalar = ad.split(".")
             hedef = (os.path.join(hedef_dizin, *parcalar, "__init__.py") if paket_mi
                      else os.path.join(hedef_dizin, *parcalar) + ".py")

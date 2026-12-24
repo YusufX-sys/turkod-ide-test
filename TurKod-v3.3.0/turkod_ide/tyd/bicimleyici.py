@@ -15,8 +15,9 @@ class BicimHatasi(Exception):
     pass
 
 
-def _not_satirlari(on: str, girinti: str):
-    """Satır başı önemsizlerinden (boş satırlar, not satırları) kanonik metin."""
+def _not_satirlari(on: str, girinti: str, kapanan=(), boy: int = 4):
+    """Satır başı önemsizlerinden (boş satırlar, not satırları) kanonik metin. kapanan: burada biten
+    blokların kaynaktaki girintileri (dıştan içe); bloğun içine yazılmış not blokta kalır."""
     parcalar = on.replace("\r\n", "\n").split("\n")
     sonuc, bos = [], 0
     for p in parcalar[:-1]:
@@ -26,7 +27,11 @@ def _not_satirlari(on: str, girinti: str):
             continue
         sonuc.extend([""] * min(bos, 2))
         bos = 0
-        sonuc.append(girinti + icerik)
+        genislik = len(p.expandtabs(4)) - len(p.expandtabs(4).lstrip())
+        ic = 0
+        while ic < len(kapanan) and genislik >= kapanan[ic]:
+            ic += 1
+        sonuc.append(girinti + " " * (boy * ic) + icerik)
     sonuc.extend([""] * min(bos, 2))
     on_ek = "﻿" if on.startswith("﻿") else ""
     return on_ek + "".join(s + "\n" for s in sonuc)
@@ -41,10 +46,15 @@ def bicimlendir(kaynak: str, girinti_boyu: int = 4) -> str:
     derinlik = 0
     satir_basi = True
     bekleyen_on = []
+    acik, kapanan = [], []  # açık blokların ve son deyimden beri bitenlerin kaynaktaki girintileri
     onceki = None          # önceki gerçek (metinli) belirteç
     for b in belirtecler:
         if b.tur in _SIFIR:
             derinlik += 1 if b.tur == GIRINTI else -1
+            if b.tur == GIRINTI:
+                acik.append(None)
+            elif acik:
+                kapanan.insert(0, acik.pop())
             bekleyen_on.append(b.on)
             continue
         on = "".join(bekleyen_on) + b.on
@@ -53,18 +63,8 @@ def bicimlendir(kaynak: str, girinti_boyu: int = 4) -> str:
 
         if b.tur == SON:
             # dosya sonundaki notlar ve boş satırlar
-            satirlar = [s.strip().lstrip("﻿") for s in on.replace("\r\n", "\n").split("\n")]
-            while satirlar and not satirlar[-1]:
-                satirlar.pop()
-            sonuc, bos = [], 0
-            for s in satirlar:
-                if not s:
-                    bos += 1
-                    continue
-                sonuc.extend([""] * min(bos, 2))
-                bos = 0
-                sonuc.append(s)
-            cikti.append("".join(s + "\n" for s in sonuc))
+            metin = _not_satirlari(on.lstrip("﻿") + "\n", "", kapanan, girinti_boyu).rstrip("\n")
+            cikti.append(metin + "\n" if metin else "")
             break
         if b.tur == SATIR:
             yorum = on.strip()
@@ -74,7 +74,10 @@ def bicimlendir(kaynak: str, girinti_boyu: int = 4) -> str:
             continue
         if satir_basi:
             g = " " * (girinti_boyu * max(derinlik, 0))
-            cikti.append(_not_satirlari(on, g) + g + metin)
+            if acik and acik[-1] is None:
+                acik[-1] = b.sutun - 1
+            cikti.append(_not_satirlari(on, g, kapanan, girinti_boyu) + g + metin)
+            kapanan = []
             satir_basi = False
             onceki = b
             continue

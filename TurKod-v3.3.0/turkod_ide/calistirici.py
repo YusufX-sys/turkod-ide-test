@@ -427,6 +427,7 @@ Kod araçları:
   turkod --anlam <kelime>                   Kelimenin ne işe yaradığını anlatır
   turkod --dersler                          TürKod derslerini listeler (kabukta: ders 1)
   turkod test <dosya.tyd>                   TYD dosyasındaki test bloklarını çalıştırır
+  turkod test <klasör>                      Klasördeki bütün TYD testlerini çalıştırır (bu klasör: .)
 
 EXE'ye dönüştürme:
   turkod exe_yap <dosya.trpy> [seçenekler]  Programı her bilgisayarda çalışan EXE yapar
@@ -471,6 +472,40 @@ def _sigint_isleyicisi():
     if platform_katmani.windows_mu():
         return signal.SIG_IGN
     return lambda *_a: None
+
+
+def testleri_calistir(yollar):
+    """turkod test <klasör ya da dosyalar>: klasörde (alt klasörlerle) içinde test bloğu olan her
+    .tyd dosyası. Çıkış kodu 1: en az bir dosyada kalan test var."""
+    _konsol_hazirla()
+    dosyalar = [y for y in yollar if not os.path.isdir(y)]
+    for klasor in (y for y in yollar if os.path.isdir(y)):
+        for kok, altlar, adlar in os.walk(klasor):
+            altlar[:] = sorted(a for a in altlar if not a.startswith(".") and a != "node_modules")
+            for ad in sorted(adlar):
+                yol = os.path.join(kok, ad)
+                if ad.lower().endswith(".tyd"):
+                    try:
+                        if re.search(r'^test\s*"', _dosya_oku(yol), re.M):
+                            dosyalar.append(yol)
+                    except OSError:
+                        pass
+    if not dosyalar:
+        print("Bu klasörde testi olan bir TYD dosyası bulamadım. Test şöyle yazılır:\n"
+              '  test "toplama":\n      doğrula 2 + 2 = 4')
+        return 2
+    os.environ["TYD_TEST"] = "1"
+    kalan = []
+    for yol in dosyalar:
+        ad = os.path.relpath(yol, yollar[0]) if len(yollar) == 1 else os.path.normpath(yol)
+        print(f"── {ad}", flush=True)
+        if konsolda_calistir(yol):
+            kalan.append(ad)
+        print(flush=True)
+    print(f"{len(dosyalar)} dosya: " + ("bütün testler geçti." if not kalan else
+                                        f"{len(dosyalar) - len(kalan)} geçti, {len(kalan)} dosyada kalan test var: "
+                                        + ", ".join(kalan)))
+    return 1 if kalan else 0
 
 
 def konsolda_calistir(yol, argumanlar=(), konsol_hazirla=True):
@@ -611,7 +646,7 @@ def dosya_duzelt(yol, kaydet=False, yaz=_yazdir):
 
 def dosya_bicimlendir(yol, kaydet=False, yaz=_yazdir):
     kod = _dosya_oku(yol)
-    sonuc = _cekirdek().kodu_bicimlendir(kod)
+    sonuc = _cekirdek().kodu_bicimlendir(kod, yol)
     if not sonuc.get("ok", True):
         yaz(f"✗ {sonuc.get('hata', 'Biçimlendirilemedi.')}")
         return 1
@@ -725,9 +760,14 @@ def cli_main(argv):
             from tyd import disa_aktar
         return disa_aktar.disa_aktar_komutu(argv[1:], lambda m="": print(m, flush=True))
     if ilk.lower() == "test":
+        verilen = argv[1:]
+        if verilen and all(os.path.isdir(a) or a.lower().endswith(".tyd") for a in verilen) \
+                and (len(verilen) > 1 or os.path.isdir(verilen[0])):
+            return testleri_calistir(verilen)
         if len(argv) < 2 or not argv[1].lower().endswith(".tyd"):
             _konsol_hazirla()
-            print("Kullanım: turkod test <dosya.tyd>  (dosyadaki test bloklarını çalıştırır)")
+            print("Kullanım: turkod test <dosya.tyd>  (dosyadaki test bloklarını çalıştırır)\n"
+                  "          turkod test <klasör>     (klasördeki bütün testleri çalıştırır; bu klasör için nokta: .)")
             return 2
         os.environ["TYD_TEST"] = "1"
         return konsolda_calistir(argv[1], argv[2:])

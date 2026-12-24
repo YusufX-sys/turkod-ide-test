@@ -30,8 +30,18 @@ class Gorevler(unittest.TestCase):
             self.assertGreaterEqual(len(g["ipuclari"]), 2, g["kimlik"])
             self.assertIsNotNone(ogrenme._kitap_sayfasi(g["kitap"]), g["kitap"])
 
-    def test_cozumler_gecer_baslangiclar_gecmez(self):
-        for g in ogrenme.GOREVLER:
+    # Her görev iki kez çalıştırılır; uzun sürdüğü için üçe bölünür (ayrı ayrı çalıştırılabilsin).
+    def test_cozumler_gecer_baslangiclar_gecmez_1(self):
+        self._cozumler_gecer(0)
+
+    def test_cozumler_gecer_baslangiclar_gecmez_2(self):
+        self._cozumler_gecer(1)
+
+    def test_cozumler_gecer_baslangiclar_gecmez_3(self):
+        self._cozumler_gecer(2)
+
+    def _cozumler_gecer(self, parca):
+        for g in ogrenme.GOREVLER[parca::3]:
             with self.subTest(g["kimlik"]):
                 r = ogrenme.denetle(g["kimlik"], g["cozum"], kaydet=False)
                 self.assertTrue(r["basarili"], r)
@@ -70,12 +80,98 @@ class Gorevler(unittest.TestCase):
         sira = [u for i, u in enumerate(uniteler) if i == 0 or uniteler[i - 1] != u]
         self.assertEqual(len(sira), len(set(sira)), sira)
         self.assertEqual(sira[-2:], ["Oyunlar", "Python'a geçiş"])
-        # Oyun görevleri çalıştırılmadan (Godot olmadan) yalnızca yapılarıyla denetlenir.
+        # Oyun görevleri Godot olmadan denenir: motor yerine küçük bir taklit çalışır (_dene).
         with mock.patch.object(ogrenme, "_calistir", side_effect=AssertionError("çalıştırıldı")):
             for g in oyunlar + [ogrenme._gorev("geri_sayim")]:
                 with self.subTest(g["kimlik"]):
                     self.assertIs(g["kurallar"].get("calistirma"), False)
                     self.assertTrue(ogrenme.denetle(g["kimlik"], g["cozum"], kaydet=False)["basarili"])
+
+    def test_pencere_ve_oyunda_davranis_denenir(self):
+        """Yapısı doğru, davranışı yanlış program "görev tamam" almaz; ne olduğu söylenir."""
+        for kimlik, eski, yeni, beklenen in (
+                ("pencere", "puan + 1", "puan - 1", "0 iken -1 oldu; 1 olmalıydı"),
+                ("pencere", "            puan = puan + 1", "            puan = puan", "değişmedi"),
+                ("pencere", 'yazı "Puan: " + puan', 'yazı "Selam"', "puan görünmüyor"),
+                ("harika", "puan >= 5", "puan > 5", "Puan 5 oldu ama `Harika!` görünmüyor"),
+                ("harika", "puan >= 5", "puan >= 3", "Puan 3 iken `Harika!` görünüyor"),
+                ("harika", "            puan = 0", "            puan = 1", "Sıfırla"),
+                ("geri_sayim", "kalan = kalan - 1", "kalan = kalan - 2", "9 görünmeliydi; 8 göründü"),
+                ("geri_sayim", "eğer kalan = 0", "eğer kalan = -3", "eksiye düştü"),
+                ("geri_sayim", "çalışıyor = yanlış\npencere", "çalışıyor = doğru\npencere", "Başlat"),
+                ("oyun_ekran", "20, 20", "500, 480", "sol üst köşede değil"),
+                ("oyun", "top.y + 150", "top.y - 150", "yukarı gidiyor"),
+                ("oyun", "top.y = top.y + 150 * süre", "top.x = top.x + 1", "düşmüyor"),
+                ("oyun_tus", "400 * süre", "0 * süre", "kıpırdamadı"),
+                ("oyun_tus", "sepet.x - 400", "sepet.x + 400", "ters yöne"),
+                ("oyun_puan", "puan = puan + 1", "puan = puan + 2", "1. kez değdi"),
+                ("oyun_puan", "top.git(rastgele(20, 580), 0)", "top.git(100, 0)", "aynı yere"),
+                ("oyun_puan", "eğer top.çarpıştı_mı(sepet)", "eğer değil top.çarpıştı_mı(sepet)", "değmeden"),
+                ("oyun_uzaklik", "< 40", "< 400", "80 uzaktayken"),
+                ("oyun_uzaklik", "< 40", "> 40", "olmadı"),
+                ("oyun_uzaklik", "fare.git(500, 100)", "kedi.git(500, 100)", "kaçmalı"),
+                ("oyun_rekor", "puan > rekor", "puan < rekor", "rekor"),
+                ("oyun_rekor", "rekor = dosya.yükle", "puan = dosya.yükle", "7 olmadı"),
+                ("test", "iki_katı(3) = 6", "iki_katı(3) = 7", "Beklenen: 7")):
+            with self.subTest(f"{kimlik}: {yeni}"):
+                kod = ogrenme._gorev(kimlik)["cozum"]
+                self.assertIn(eski, kod)
+                r = ogrenme.denetle(kimlik, kod.replace(eski, yeni), kaydet=False)
+                self.assertFalse(r["basarili"], r)
+                self.assertIn(beklenen, " ".join(r["ayrinti"]))
+
+    def test_baska_yazilmis_dogru_cozumler_gecer(self):
+        for kimlik, kod in (
+                ("pencere", 'p = 3\npencere "Sayaç":\n    düğme "Artır":\n        tıklanınca:\n'
+                            '            p = p + 1\n    yazı "Sen {p} kez bastın"\n'),
+                ("geri_sayim", 'kalan = 3\nsayıyor = yanlış\npencere "Geri Sayım":\n'
+                               '    eğer kalan > 0:\n        yazı "Kalan: {kalan}"\n    değilse:\n'
+                               '        yazı "Bitti!"\n    düğme "Başlat":\n        tıklanınca:\n'
+                               '            kalan = 3\n            sayıyor = doğru\n'
+                               '    eğer sayıyor ve kalan > 0:\n        her 1 saniyede:\n'
+                               '            kalan = kalan - 1\n'),
+                ("oyun_tus", 'kullan oyun\noyun.ekran("S", genişlik: 600, yükseklik: 400)\n'
+                             'sepet = oyun.kare(300, 370)\nkomut yürüt(süre):\n'
+                             '    eğer oyun.tuş("sol") ve sepet.x > 0:\n        sepet.hareket_et(-400 * süre, 0)\n'
+                             '    değilse eğer oyun.tuş("sağ"):\n        sepet.hareket_et(400 * süre, 0)\n'
+                             'komut her_kare(süre):\n    yürüt(süre)\n'),
+                ("oyun", 'kullan oyun\noyun.ekran("D", genişlik: 400, yükseklik: 400)\nhız = 0\n'
+                         'top = oyun.daire(200, 0)\nkomut her_kare(süre):\n    hız = hız + 500 * süre\n'
+                         '    top.y = top.y + hız * süre\n    eğer top.y > 400:\n        top.git(200, 0)\n')):
+            with self.subTest(kimlik):
+                r = ogrenme.denetle(kimlik, kod, kaydet=False)
+                self.assertTrue(r["basarili"], r)
+                self.assertEqual(r["ayrinti"], [])
+
+    def test_soru_soran_gorev_baska_cevaplarla_denenir(self):
+        for kod, beklenen in (
+                ('ad = girdi("Adın ne? ")\nyaş = girdi("Yaş? ")\nyazdır "{ad} seneye {yaş + 1} yaşında olacak"\n',
+                 "91 yaşında"),
+                ('ad = girdi("Adın ne? ")\ny = girdi("Yaş? ")\nyazdır "Ece seneye 10 yaşında olacak"\n', '"Can"'),
+                ('ad = girdi("Adın ne? ")\nyazdır "Merhaba {ad}"\n', "Merhaba Ece")):
+            r = ogrenme.denetle("soru", kod, kaydet=False)
+            self.assertFalse(r["basarili"], kod)
+            self.assertIn(beklenen, " ".join(r["ayrinti"]))
+        r = ogrenme.denetle("soru", 'a = girdi("Ad: ")\nyazdır "Merhaba " + a\nb = sayıya(girdi("Yaş: ")) + 1\n'
+                                    'yazdır a, "seneye", b, "yaşında olacak"\n', kaydet=False)
+        self.assertTrue(r["basarili"], r)
+
+    @unittest.skipUnless(os.path.isfile(os.path.join(KOK, "turkod_backend.spec")), "paketleme dosyası yok")
+    def test_kitaplik_dosyalari_pakete_girer(self):
+        """Alt süreçte çalışan düz dosyalar EXE'ye tek tek eklenir; unutulursa kurulu programda bulunamaz."""
+        with open(os.path.join(KOK, "turkod_backend.spec"), encoding="utf-8") as f:
+            spec = f.read()
+        kitaplik = os.path.join(KOK, "turkod_ide", "tyd", "kitaplik")
+        for ad in os.listdir(kitaplik):
+            if os.path.isfile(os.path.join(kitaplik, ad)):
+                self.assertIn(f'"{ad}"', spec)
+
+    def test_denenemeyen_oyun_yanlis_sayilmaz(self):
+        g = ogrenme._gorev("oyun")
+        r = ogrenme.denetle("oyun", g["cozum"].replace('renk: "sarı"', 'renk: "sarı", fizik: "dinamik"'),
+                            kaydet=False)
+        self.assertTrue(r["basarili"], r)
+        self.assertIn("Önizlemede dene", r["ayrinti"][0])
 
     def test_yeni_kurallar_anlatilir(self):
         r = ogrenme.denetle("sabit", "GEÇME_NOTU = 50\npuan = 65\neğer puan >= GEÇME_NOTU:\n"

@@ -456,7 +456,8 @@ class TydDuzeltici(AkilliDuzeltici):
         # Satır artık anlaşıldığı için ortaya çıkan ad yanlışları olabilir; ama düzeltilen satırda anlam
         # yanlışı kalıyorsa (listeyi bölmek gibi) düzeltme büyük olasılıkla yanlıştır.
         degisen = {i + 1 for i, (a, b) in enumerate(zip(p.satirlar, y.satirlar)) if a != b}
-        if not d.kesin and any(x.satir in degisen and x.kod[3:5] in ("00", "03") for x in yeni):
+        if not d.kesin and any(x.satir in degisen and x.kod[3:5] in ("00", "03")
+                               and not any("sayıya(" in n for n in x.notlar) for x in yeni):  # girdi: sırası gelince
             return False
         # Altındaki bloğun hizasını bozan aday satırı düzeltmemiştir.
         alt = next((i + 1 for i in range(max(degisen, default=0), len(y.satirlar)) if y.satirlar[i].strip()), 0)

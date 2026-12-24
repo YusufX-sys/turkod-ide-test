@@ -417,6 +417,13 @@ class Model:
             satirlar.append(satir)
         return satirlar
 
+    def _ogret(self, *veri):
+        """scikit-learn'ün İngilizce uyarıları (ConvergenceWarning ...) ekrana dökülmesin."""
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            self._motor.fit(*veri)
+
     def öğren(self, veri, hedef=None):
         if not isinstance(veri, Tablo):
             raise YapayZekaHatasi("öğren bir tablo bekliyor: model.öğren(veri, hedef: \"sütun\").")
@@ -426,7 +433,7 @@ class Model:
             if hedef is not None:
                 raise YapayZekaHatasi("Kümeleyici hedefsiz öğrenir; \"hedef\" yazmayın.")
             ozellikler = veri.sütunlar()
-            self._motor.fit(self._x(veri, ozellikler))
+            self._ogret(self._x(veri, ozellikler))
         else:
             if hedef is None:
                 raise YapayZekaHatasi(f"{self.tur.capitalize()} neyi öğreneceğini bilmeli: "
@@ -437,7 +444,7 @@ class Model:
             if self.tur == "tahminci" and not all(_sayi_mi(v) for v in y):
                 raise YapayZekaHatasi(f"Tahminci sayı tahmin eder; \"{hedef}\" sütunu sayı değil. "
                                       "Sınıf tahmini için yz.sınıflandırıcı() kullanın.")
-            self._motor.fit(self._x(veri, ozellikler), y)
+            self._ogret(self._x(veri, ozellikler), y)
         self._ozellikler, self._hedef = ozellikler, hedef
         return self
 

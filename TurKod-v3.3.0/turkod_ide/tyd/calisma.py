@@ -1281,6 +1281,19 @@ const coz = (v) => {
   if (Array.isArray(v)) return v.map(coz);
   return v;
 };
+// yazdır: Python ve internetten gelen veriyle aynı biçim (kayıt(...), liste(...)).
+const yazi = (v, ic) => {
+  if (v === true) return "doğru";
+  if (v === false) return "yanlış";
+  if (v === null || v === undefined) return "yok";
+  if (typeof v === "string") return ic ? '"' + v + '"' : v;
+  if (typeof v === "number") return Number.isFinite(v) ? String(Number(v.toPrecision(12))) : "tanımsız";
+  if (Array.isArray(v)) return "liste(" + v.map((x) => yazi(x, true)).join(", ") + ")";
+  const p = typeof v === "object" ? Object.getPrototypeOf(v) : undefined;
+  if (p === null || p === Object.prototype)
+    return "kayıt(" + Object.entries(v).map(([k, x]) => k + ": " + yazi(x, true)).join(", ") + ")";
+  return typeof v === "function" ? "komut" : String(v);
+};
 const yolu_bul = (n, y) => {
   let ust = n, d = n;
   const p = y ? y.split(".") : [];
@@ -1331,7 +1344,7 @@ async function isle(m) {
       if (typeof d !== "function") throw new Error('"' + m.yol + '" bir komut değil');
       sonuc = son === null ? d(...coz(m.args)) : d.apply(ust, coz(m.args));
     } else if (m.op === "yeni") sonuc = new d(...coz(m.args));
-    else if (m.op === "yazi") sonuc = String(d);
+    else if (m.op === "yazi") sonuc = yazi(d);
     if (sonuc && typeof sonuc.then === "function") sonuc = await sonuc;
     yaz({ s: kodla(sonuc) });
   } catch (e) {

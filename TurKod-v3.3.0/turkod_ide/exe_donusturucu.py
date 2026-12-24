@@ -1168,6 +1168,12 @@ def exe_yap(dosya, ayar, yaz=print, kod=None, tyd=None):
         toplanan = sorted({t for p in paketler for t in _TOPLANACAK.get(p, ())})
         for t in toplanan:
             komut += ["--collect-all", t]
+        if tyd is None and os.path.isfile(os.path.join(kaynaklar, "_tyd_calisma.py")):
+            # Programın içe aktardığı .tyd dosyalarının çalışma kitaplığı
+            komut += ["--hidden-import", "_tyd_calisma", "--hidden-import", "_tyd_standart"]
+            if any("_tyd_alan('yapay_zekâ')" in open(os.path.join(kaynaklar, a), encoding="utf-8").read()
+                   for a in os.listdir(kaynaklar) if a.endswith(".py") and not a.startswith("_tyd_")):
+                komut += ["--hidden-import", "_tyd_yapay_zeka", "--hidden-import", "numpy"]
         if tyd is not None:
             for m in sorted(yerel or ()) + list(tyd.get("gizli", ())):
                 komut += ["--hidden-import", m]

@@ -430,6 +430,107 @@ static func islem(op: String, a, b):
 	return null
 
 
+# main.gd işlemleri bunlarla yapar: iki sayı doğrudan hesaplanır, gerisi (yazı, liste, yanlış tür,
+# 64 bite sığmayabilen sayı, sıfıra bölme) islem()'e kalır. Karşılaştırmalar kosul() gibi durmuş
+# oyunda yanlış verir; koşulda ayrıca kosul() gerekmez.
+const _KISA_TOPLAM := 1 << 61
+const _KISA_CARPIM := 1 << 30
+
+
+static func topla(a, b):
+	if a is float:
+		if b is float or b is int:
+			return a + b
+	elif a is int:
+		if b is float or (b is int and a < _KISA_TOPLAM and a > -_KISA_TOPLAM
+				and b < _KISA_TOPLAM and b > -_KISA_TOPLAM):
+			return a + b
+	return islem("+", a, b)
+
+
+static func cikar(a, b):
+	if a is float:
+		if b is float or b is int:
+			return a - b
+	elif a is int:
+		if b is float or (b is int and a < _KISA_TOPLAM and a > -_KISA_TOPLAM
+				and b < _KISA_TOPLAM and b > -_KISA_TOPLAM):
+			return a - b
+	return islem("-", a, b)
+
+
+static func carp(a, b):
+	if a is float:
+		if b is float or b is int:
+			return a * b
+	elif a is int:
+		if b is float or (b is int and a < _KISA_CARPIM and a > -_KISA_CARPIM
+				and b < _KISA_CARPIM and b > -_KISA_CARPIM):
+			return a * b
+	return islem("*", a, b)
+
+
+static func bol(a, b):
+	if (a is float or a is int) and (b is float or b is int) and b != 0:
+		var r := float(a) / float(b)
+		return int(r) if r == floor(r) and absf(r) < TAM_SINIR else r
+	return islem("/", a, b)
+
+
+static func kalan(a, b):
+	if a is int and b is int and b != 0:
+		return posmod(a, b)
+	return islem("%", a, b)
+
+
+static func az(a, b) -> bool:
+	if durdu or bekleyen != null:
+		return false
+	if (a is int or a is float) and (b is int or b is float):
+		return a < b
+	return islem("<", a, b)
+
+
+static func cok(a, b) -> bool:
+	if durdu or bekleyen != null:
+		return false
+	if (a is int or a is float) and (b is int or b is float):
+		return a > b
+	return islem(">", a, b)
+
+
+static func en_cok(a, b) -> bool:
+	if durdu or bekleyen != null:
+		return false
+	if (a is int or a is float) and (b is int or b is float):
+		return a <= b
+	return islem("<=", a, b)
+
+
+static func en_az(a, b) -> bool:
+	if durdu or bekleyen != null:
+		return false
+	if (a is int or a is float) and (b is int or b is float):
+		return a >= b
+	return islem(">=", a, b)
+
+
+static func ayni(a, b) -> bool:
+	if durdu or bekleyen != null:
+		return false
+	if (a is int and b is int) or (a is String and b is String):
+		return a == b
+	return esit(a, b)
+
+
+static func baska(a, b) -> bool:
+	if durdu or bekleyen != null:
+		return false
+	if (a is int and b is int) or (a is String and b is String):
+		return a != b
+	return not esit(a, b)
+
+
 # ------------------------------------------------------------------ yerleşikler
 static func yer(ad: String) -> Callable:
 	return Callable(load("res://tyd.gd"), "yer_bagli").bind(ad)
@@ -611,19 +712,82 @@ static func godot_cagir(nesne, yontem: String, a: Array):
 	if not nesne.has_method(yontem):
 		hata("Godot'taki nesnede \"%s\" diye bir yöntem yok." % yontem)
 		return null
-	return nesne.callv(yontem, a)
+	var turler = _yontem_turleri(nesne, yontem)
+	var verilen = []
+	for i in a.size():
+		verilen.append(_motora(a[i], turler[i], "%s komutunun %d. girdisi" % [yontem, i + 1]) if i < turler.size() else a[i])
+	if bekleyen != null:
+		return null
+	return _motordan(nesne.callv(yontem, verilen))
+
+
+# Yöntemin girdilerinin Godot türleri (sınıf başına bir kez bakılır).
+static var _yontem_bilgisi := {}
+
+
+static func _yontem_turleri(nesne, yontem: String) -> Array:
+	var anahtar = "%s.%s" % [nesne.get_class(), yontem]
+	if not _yontem_bilgisi.has(anahtar):
+		var turler = []
+		for m in nesne.get_method_list():
+			if m.name == yontem:
+				turler = m.args.map(func(g): return g.type)
+				break
+		_yontem_bilgisi[anahtar] = turler
+	return _yontem_bilgisi[anahtar]
+
+
+# TYD değeri → Godot'un beklediği tür: liste(5, 6) → Vector2. Uymayan değer Türkçe söylenir
+# (Godot yalnızca İngilizce bir satır yazıp komutu yok sayıyordu).
+static func _motora(v, tur: int, ne: String):
+	var sayi = typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT
+	var adet = {TYPE_VECTOR2: 2, TYPE_VECTOR2I: 2, TYPE_VECTOR3: 3, TYPE_VECTOR3I: 3}.get(tur, 0)
+	if adet > 0 and typeof(v) != tur:
+		if v is Array and v.size() == adet and v.all(func(s): return typeof(s) == TYPE_INT or typeof(s) == TYPE_FLOAT):
+			match tur:
+				TYPE_VECTOR2: return Vector2(v[0], v[1])
+				TYPE_VECTOR2I: return Vector2i(v[0], v[1])
+				TYPE_VECTOR3: return Vector3(v[0], v[1], v[2])
+				_: return Vector3i(v[0], v[1], v[2])
+		hata("%s %s olmalı; %s verildi." % [ne, "liste(x, y)" if adet == 2 else "liste(x, y, z)", ic_yazi(v)])
+	elif (tur == TYPE_INT or tur == TYPE_FLOAT) and not sayi:
+		hata("%s sayı olmalı; %s verildi." % [ne, ic_yazi(v)])
+	elif tur == TYPE_STRING and typeof(v) != TYPE_STRING:
+		hata("%s yazı olmalı; %s verildi." % [ne, ic_yazi(v)])
+	elif tur == TYPE_BOOL and typeof(v) != TYPE_BOOL:
+		hata("%s doğru ya da yanlış olmalı; %s verildi." % [ne, ic_yazi(v)])
+	return v
+
+
+# Godot'un verdiği konum ve benzeri değerler TYD'de listedir: konum.öğe(1) x'tir.
+static func _motordan(v):
+	match typeof(v):
+		TYPE_VECTOR2, TYPE_VECTOR2I: return [v.x, v.y]
+		TYPE_VECTOR3, TYPE_VECTOR3I: return [v.x, v.y, v.z]
+		TYPE_STRING_NAME, TYPE_NODE_PATH: return str(v)
+		TYPE_PACKED_STRING_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, \
+		TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY: return Array(v)
+	return v
 
 
 static func godot_al(nesne, ad: String):
 	if durdu or bekleyen != null or nesne == null or silinmis_mi(nesne):
 		return null
-	return nesne.get(ad)
+	if not ad in nesne:
+		hata("Godot'taki nesnede \"%s\" diye bir özellik yok." % ad)
+		return null
+	return _motordan(nesne.get(ad))
 
 
 static func godot_ata(nesne, ad: String, deger) -> void:
 	if durdu or bekleyen != null or nesne == null or silinmis_mi(nesne):
 		return
-	nesne.set(ad, deger)
+	if not ad in nesne:
+		hata("Godot'taki nesnede \"%s\" diye bir özellik yok." % ad)
+		return
+	var v = _motora(deger, typeof(nesne.get(ad)), "\"%s\" değeri" % ad)
+	if bekleyen == null:
+		nesne.set(ad, v)
 
 
 # ------------------------------------------------------------------ üyeler
@@ -635,10 +799,11 @@ static func silinmis_mi(nesne) -> bool:
 
 
 static func uye(nesne, ad: String):
-	if silinmis_mi(nesne):
-		return null
-	if _canli(nesne) and nesne.has_method("tyd_uye"):
-		return nesne.tyd_uye(ad)
+	if typeof(nesne) == TYPE_OBJECT:
+		if silinmis_mi(nesne):
+			return null
+		if nesne.has_method("tyd_uye"):
+			return nesne.tyd_uye(ad)
 	if nesne is Array or nesne is String:
 		hata("\"%s\" bir komut; parantezle çağrılır: %s(...)." % [ad, ad])
 		return null
@@ -647,19 +812,25 @@ static func uye(nesne, ad: String):
 
 
 static func ata(nesne, ad: String, deger) -> void:
-	if durdu or bekleyen != null or silinmis_mi(nesne):
+	if durdu or bekleyen != null:
 		return
-	if _canli(nesne) and nesne.has_method("tyd_ata"):
-		nesne.tyd_ata(ad, deger)
-		return
+	if typeof(nesne) == TYPE_OBJECT:
+		if silinmis_mi(nesne):
+			return
+		if nesne.has_method("tyd_ata"):
+			nesne.tyd_ata(ad, deger)
+			return
 	hata("Bu değere \"%s\" verilemez." % ad)
 
 
 static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
-	if durdu or bekleyen != null or silinmis_mi(nesne):
+	if durdu or bekleyen != null:
 		return null
-	if _canli(nesne) and nesne.has_method("tyd_cagir"):
-		return nesne.tyd_cagir(ad, a, n)
+	if typeof(nesne) == TYPE_OBJECT:
+		if silinmis_mi(nesne):
+			return null
+		if nesne.has_method("tyd_cagir"):
+			return nesne.tyd_cagir(ad, a, n)
 	if nesne is Dictionary:
 		return _sozluk_cagir(nesne, ad, a)
 	if nesne is Array:

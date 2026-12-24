@@ -105,6 +105,38 @@ def kodlar(k):
     return [x.kod for x in t + t2 if x.onem == "hata"]
 
 
+KISA_YOLLAR = '''extends SceneTree
+const T = preload("res://tyd.gd")
+func dene(islev: Callable) -> Array:
+	T.bekleyen = null
+	T.dene_derinligi = 1
+	var r = islev.call()
+	return [typeof(r), str(r), T.bekleyen]
+func _initialize():
+	var k := {"+": T.topla, "-": T.cikar, "*": T.carp, "/": T.bol, "%": T.kalan, "<": T.az, ">": T.cok,
+		"<=": T.en_cok, ">=": T.en_az, "=": T.ayni, "<>": T.baska}
+	var d := [0, 1, -3, 7, 0.0, 2.5, -0.5, 6.0, 1 << 30, 1 << 40, 1 << 61, 9223372036854775807,
+		-9223372036854775807 - 1, 1e19, 0.1 + 0.2, "a", "ç", "", true, null, [1, 2]]
+	var n := 0
+	for islem in k:
+		for a in d:
+			for b in d:
+				n += 1
+				var x := dene(func(): return T.islem(islem, a, b))
+				var y := dene(func(): return k[islem].call(a, b))
+				if x != y:
+					print(islem, " ", a, " ", b, " ", x, " ", y)
+	T.bekleyen = null
+	T.dene_derinligi = 0
+	T.durdu = true
+	for islem in ["<", ">", "<=", ">=", "=", "<>"]:
+		if k[islem].call(1, 1) or k[islem].call(1, 2) or k[islem].call(2, 1):
+			print("durmuş oyunda doğru: ", islem)
+	print(n, " karşılaştırma")
+	quit()
+'''
+
+
 class Denetim(unittest.TestCase):
     def test_oyun_hatalari(self):
         self.assertEqual(kodlar(OYUN), [])
@@ -190,11 +222,28 @@ class Uretim(unittest.TestCase):
         gd = gdscripte(a, b, "C:/oyun")
         self.assertIn("extends Node2D", gd)
         self.assertIn("v_oyun = O.Oyun.new(self)", gd)
-        self.assertIn('T.ata(v_top, "y", T.islem("+", T.uye(v_top, "y"), '
-                      'T.islem("*", 100, v_s_ufc_re)))', gd)
+        self.assertIn('T.ata(v_top, "y", T.topla(T.uye(v_top, "y"), '
+                      'T.carp(100, v_s_ufc_re)))', gd)
         self.assertIn("func _process(delta):", gd)
         self.assertIn("(T.tus_adi(olay))", gd)
         self.assertEqual(gd_kodla("tuşa_basılınca"), "tu_u15f_a_bas_u131_l_u131_nca")
+
+    def test_kosullar(self):
+        """Karşılaştırma koşulda T.kosul istemez; öbür koşullar ister."""
+        def satirlar(kosul):
+            a, t = cozumle("kullan oyun\ni = 1\nb = doğru\nl = liste(1)\ntop = oyun.daire(1, 2)\n"
+                           f"eğer {kosul}:\n    yazdır i\n")
+            b, t2 = denetle(a)
+            self.assertFalse([x for x in t + t2 if x.onem == "hata"])
+            return next(s.strip() for s in gdscripte(a, b, "").splitlines() if s.strip().startswith("if "))
+        for kosul, beklenen in (
+                ("i % 2 = 0", "if T.ayni(T.kalan(v_i, 2), 0):"),
+                ("(i <= 3)", "if T.en_cok(v_i, 3):"),
+                ("i <> 3 ve b", "if (T.baska(v_i, 3) and T.kosul(v_b)):"),
+                ("b", "if T.kosul(v_b):"),
+                ("değil i < 3", "if T.kosul(T.degil(T.az(v_i, 3))):"),
+                ("l.içerir(1)", 'if T.kosul(T.uye_cagir(v_l, "içerir", [1], {})):')):
+            self.assertEqual(satirlar(kosul), beklenen)
 
     def test_proje_kurulur(self):
         hedef = tempfile.mkdtemp(prefix="tyd_oyun_")
@@ -293,6 +342,24 @@ class GodotEsligi(unittest.TestCase):
             satirlar = [s for s in r.stdout.splitlines() if s and not s.startswith("Godot Engine")]
             self.assertEqual(satirlar, ["menü", "bölüm 2 6 doğru", "doğru doğru", "0 menü"],
                              r.stdout[-1500:] + r.stderr[-1500:])
+        finally:
+            shutil.rmtree(hedef, ignore_errors=True)
+
+    def test_kisa_yollar_islem_ile_ayni(self):
+        """main.gd'nin kullandığı kısa yollar her değer çiftinde T.islem ile aynı sonucu (ve türü),
+        yanlış türde aynı iletiyi verir; durmuş oyunda karşılaştırmalar yanlış döner."""
+        hedef = tempfile.mkdtemp(prefix="tyd_godot_")
+        try:
+            _py, hata = dil_bul("a.tyd").hazirla("kullan oyun\noyun.bitir()\n", hedef, hedef)
+            self.assertIsNone(hata)
+            with open(os.path.join(hedef, "oyun", "esitlik.gd"), "w", encoding="utf-8") as f:
+                f.write(KISA_YOLLAR)
+            r = subprocess.run([platform_katmani.godot_bul(), "--headless", "--path",
+                                os.path.join(hedef, "oyun"), "--script", "res://esitlik.gd"],
+                               capture_output=True, encoding="utf-8", errors="replace",
+                               timeout=120, **platform_katmani.gizli_surec_ayarlari())
+            satirlar = [s for s in r.stdout.splitlines() if s and not s.startswith("Godot Engine")]
+            self.assertEqual(satirlar, ["4851 karşılaştırma"], r.stderr[-1500:])
         finally:
             shutil.rmtree(hedef, ignore_errors=True)
 

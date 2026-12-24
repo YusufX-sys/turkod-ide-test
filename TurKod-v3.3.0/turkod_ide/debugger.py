@@ -68,9 +68,13 @@ for _yol in reversed(_AYAR.get("yollar") or []):
     if _yol not in sys.path:
         sys.path.insert(1, _yol)
 try:  # TYD programlarinin calisma kitapligi (yoksa etkisiz)
-    import _tyd_calisma  # noqa: F401
+    import _tyd_calisma
 except ImportError:
-    pass
+    _tyd_calisma = None
+# TYD programı: değerler TYD'deki gibi gösterilir; kaynağın son satırından sonraki Python
+# satırlarını TürKod eklemiştir (pencereyi açan kod), orada durulmaz.
+_TYD = _tyd_calisma if _AYAR.get("dil") == "tyd" else None
+_SON_SATIR = (_AYAR.get("satir_sayisi") or 0) if _TYD else 0
 
 _sock = socket.create_connection(("127.0.0.1", _PORT), timeout=15)
 _sock.settimeout(None)
@@ -100,13 +104,18 @@ TIP_ADLARI = {
 
 
 def _tip_adi(deger):
+    if _TYD:
+        return ("tür" if isinstance(deger, type) else "komut" if callable(deger)
+                else _TYD._tyd_tur_adi(deger))
     ad = type(deger).__name__
     return TIP_ADLARI.get(ad, ad)
 
 
 def _deger_metni(deger, sinir=300):
     try:
-        if isinstance(deger, (bool, type(None))):
+        if _TYD:
+            metin = _tip_adi(deger) if callable(deger) else _TYD._ic_yazi(deger)
+        elif isinstance(deger, (bool, type(None))):
             metin = _turkcelestir(deger)
         else:
             metin = _turkcelestir(repr(deger))
@@ -124,8 +133,9 @@ def _cocuklar(deger, sinir=100):
             return [{"ad": _deger_metni(k, 60), "tip": _tip_adi(v), "deger": _deger_metni(v)}
                     for k, v in list(deger.items())[:sinir]]
         if isinstance(deger, (list, tuple)):
+            # TYD'de listenin ilk öğesi 1. öğedir.
             return [{"ad": f"[{i}]", "tip": _tip_adi(v), "deger": _deger_metni(v)}
-                    for i, v in enumerate(deger[:sinir])]
+                    for i, v in enumerate(deger[:sinir], 1 if _TYD else 0)]
         if isinstance(deger, (set, frozenset)):
             return [{"ad": "•", "tip": _tip_adi(v), "deger": _deger_metni(v)}
                     for v in list(deger)[:sinir]]
@@ -156,6 +166,8 @@ def _degiskenler(ad_alani, kuresel_mi=False):
                 continue
         if isinstance(deger, types.ModuleType):
             continue
+        if _TYD and isinstance(deger, (type, types.FunctionType)) and deger.__name__ == ad:
+            continue        # programın kendi komutları ve türleri değer değildir
         if kuresel_mi and ad in _GIZLI_KURESELLER:
             continue
         oge = {"ad": ad, "tip": _tip_adi(deger), "deger": _deger_metni(deger)}
@@ -215,11 +227,20 @@ def _degisken_ata(ad, py, frame):
     return _deger_metni(deger), None
 
 
+def _fonksiyon_adi(frame):
+    ad = frame.f_code.co_name
+    if ad == "<module>":
+        return "ana program"
+    if _TYD and ad.startswith("_tyd_"):
+        return "olay" if ad.startswith("_tyd_olay_") else "pencere"
+    return ad
+
+
 class TurKodDebugger(bdb.Bdb):
     def __init__(self, dosya, calisabilir):
         super().__init__()
         self.dosya = self.canonic(dosya)
-        self.calisabilir = sorted(calisabilir)
+        self.calisabilir = sorted(s for s in calisabilir if not _SON_SATIR or s <= _SON_SATIR)
         self.ilk = True
         self.duraklat_istegi = False
         self.durdurma_istegi = False
@@ -333,8 +354,22 @@ class TurKodDebugger(bdb.Bdb):
         if self.durdurma_istegi:
             raise bdb.BdbQuit
         if not self._kullanici_dosyasi(frame):
+            if _TYD and frame.f_code.co_filename == _TYD.__file__:
+                # k.düş() çalışma kitaplığından geçer: durmadan, kullanıcının satırına kadar ilerle.
+                # Pencerenin olay döngüsüne dönüldüyse bir sonraki kesme noktasına kadar çalış.
+                f = frame
+                while f is not None and not self._kullanici_dosyasi(f):
+                    if f.f_code.co_name == "_tyd_arayuz_baslat":
+                        self.set_continue()
+                        return
+                    f = f.f_back
+                self.set_step()
+                return
             # Kütüphane kodunun içine girildi: çağıran kullanıcı satırına dön.
             self.set_return(frame)
+            return
+        if _SON_SATIR and frame.f_lineno > _SON_SATIR and self._yerel_modul(frame) is None:
+            self.set_continue()
             return
         neden = "adim"
         if self.ilk:
@@ -358,9 +393,8 @@ class TurKodDebugger(bdb.Bdb):
         f = frame
         while f is not None:
             if self._kullanici_dosyasi(f):
-                ad = f.f_code.co_name
                 cerceveler.append({
-                    "fonksiyon": "ana program" if ad == "<module>" else ad,
+                    "fonksiyon": _fonksiyon_adi(f),
                     "satir": f.f_lineno,
                     "indeks": len(self.cerceveler),
                     **self._konum(f),
@@ -390,7 +424,7 @@ class TurKodDebugger(bdb.Bdb):
             "tip": "durdu",
             "satir": frame.f_lineno,
             "neden": neden,
-            "fonksiyon": "ana program" if modul_seviyesi else frame.f_code.co_name,
+            "fonksiyon": _fonksiyon_adi(frame),
             "yerel": [] if modul_seviyesi else _degiskenler(frame.f_locals),
             "kuresel": _degiskenler(frame.f_globals, kuresel_mi=True),
             "yigin": self._yigin(frame),
@@ -596,7 +630,7 @@ class DebugOturumu:
     def __init__(self, python_exe, python_kodu, breakpointler, ilk_satirda_dur,
                  env=None, popen_ek=None, on_olay=None, gecici_dizin=None,
                  program_yolu=None, calisma_dizini=None, argumanlar=None,
-                 kosullar=None, izlenenler=None, kaynak_kod=None, isabetler=None):
+                 kosullar=None, izlenenler=None, kaynak_kod=None, isabetler=None, dil=None):
         """gecici_dizin: çevrilmiş yerel modüllerin yazıldığı (önceden
         oluşturulmuş) klasör; verilmezse yenisi açılır. calisma_dizini:
         programın çalışacağı (kayıtlı dosyanın) klasör. kosullar: {satır:
@@ -631,6 +665,8 @@ class DebugOturumu:
                 "program_yolu": program_yolu,
                 "yollar": [calisma_dizini] if calisma_dizini else [],
                 "argumanlar": list(argumanlar or []),
+                "dil": dil,
+                "satir_sayisi": len((kaynak_kod or "").splitlines()),
             }, f, ensure_ascii=False)
 
         self._sunucu = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

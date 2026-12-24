@@ -91,6 +91,22 @@ GOREVLER = [
                      "`yazdır alan`, sonra `kenar = 8`, sonra yine `yazdır alan`."],
         "cozum": "kenar = 5\nhesapla alan = kenar * kenar\nyazdır alan\nkenar = 8\nyazdır alan\n",
     },
+    {
+        "kimlik": "soru", "unite": "İlk adımlar", "baslik": "Soru sor",
+        "kitap": "TYD'nin hazır komutları",
+        "anlatim": "`girdi(\"Adın ne? \")` ekranda soru sorar, yazılan cevabı sana verir: "
+                   "`ad = girdi(\"Adın ne? \")`. Cevap hep yazıdır. Onunla hesap yapacaksan `sayıya` ile "
+                   "sayıya çevir: `yaş = sayıya(girdi(\"Kaç yaşındasın? \"))`.\n\n**Görev:** Önce adını, "
+                   "sonra yaşını sor. Cevaplar `Ece` ve `9` ise ekrana `Ece seneye 10 yaşında olacak` "
+                   "yazdır.",
+        "baslangic": "ad = girdi(\"Adın ne? \")\n",
+        "kurallar": {"cevaplar": [(("Ece", "9"), "Ece seneye 10 yaşında olacak"),
+                                  (("Can", "11"), "Can seneye 12 yaşında olacak")]},
+        "ipuclari": ["İkinci satırda yaşı sor: `yaş = sayıya(girdi(\"Kaç yaşındasın? \"))`",
+                     "Seneye bir yaş büyür: `yazdır \"{ad} seneye {yaş + 1} yaşında olacak\"`"],
+        "cozum": "ad = girdi(\"Adın ne? \")\nyaş = sayıya(girdi(\"Kaç yaşındasın? \"))\n"
+                 "yazdır \"{ad} seneye {yaş + 1} yaşında olacak\"\n",
+    },
     # ------------------------------------------------------------- Kararlar
     {
         "kimlik": "sicaklik", "unite": "Kararlar", "baslik": "Hava nasıl?",
@@ -184,7 +200,8 @@ GOREVLER = [
         "kimlik": "ciftler", "unite": "Döngüler", "baslik": "Çift sayılar",
         "kitap": "Tekrar tekrar",
         "anlatim": "`aralık(1, 10)` 1'den 10'a sayıların listesidir. `içindeki her ... için:` "
-                   "her birine sırayla bakar. `%` bölümden kalanı verir: `7 % 2` 1'dir.\n\n"
+                   "her birine sırayla bakar. `%` bölümden kalanı verir: `7 % 2` 1'dir. Kalan 0 mı "
+                   "diye `eğer` ile bakabilirsin: `eğer 9 % 3 = 0:`.\n\n"
                    "**Görev:** 1'den 10'a kadar çift sayıları alt alta yazdır.",
         "baslangic": "",
         "kurallar": {"cikti": ["2", "4", "6", "8", "10"], "kullanir": ["Her"],
@@ -459,7 +476,8 @@ GOREVLER = [
         "kitap": "Oyun yap",
         "anlatim": "`kullan oyun` ile oyun yaparsın. `oyun.ekran(...)` oyunun penceresini açar, "
                    "`oyun.yazı(\"Merhaba\", 20, 20)` ekrana yazı koyar. İlk sayı soldan, ikincisi "
-                   "yukarıdan uzaklıktır.\n\n**Görev:** Başlığı `Benim Oyunum`, arka planı `lacivert` olan "
+                   "yukarıdan uzaklıktır. Arka planın rengini başlıktan sonra `arka: \"mavi\"` diye "
+                   "söylersin.\n\n**Görev:** Başlığı `Benim Oyunum`, arka planı `lacivert` olan "
                    "bir oyun ekranı aç. Sol üst köşeye `Merhaba!` yazısı koy.",
         "baslangic": "kullan oyun\n",
         "kurallar": {"calistirma": False,
@@ -473,8 +491,10 @@ GOREVLER = [
     {
         "kimlik": "oyun", "unite": "Oyunlar", "baslik": "Düşen top",
         "kitap": "Oyun yap",
-        "anlatim": "`her_kare` komutu saniyede 60 kez kendiliğinden çalışır; `süre` iki kare arasında "
-                   "geçen zamandır.\n\n**Görev:** Bir `daire` (top) koy ve `her_kare` içinde topu aşağı "
+        "anlatim": "`top = oyun.daire(200, 0)` ekrana bir top koyar; topun yeri `top.x` ve `top.y`'dir. "
+                   "`komut her_kare(süre):` yazarsan içindekiler saniyede 60 kez kendiliğinden çalışır; "
+                   "`süre` iki kare arasında geçen zamandır. `y` büyüdükçe top aşağı iner: "
+                   "`top.y = top.y + 100 * süre`.\n\n**Görev:** Bir `daire` (top) koy ve `her_kare` içinde topu aşağı "
                    "düşür. Top, Canlı Önizleme'de sen yazdıkça düşmeye başlar; kendi penceresinde oynamak "
                    "için Çalıştır'a bas (Godot kurulu olmalı; denetlemek için gerekmez).",
         "baslangic": "kullan oyun\noyun.ekran(\"Düşen top\", genişlik: 400, yükseklik: 400)\n",
@@ -508,7 +528,9 @@ GOREVLER = [
         "kimlik": "oyun_puan", "unite": "Oyunlar", "baslik": "Puan topla",
         "kitap": "Oyun yap",
         "anlatim": "`top.çarpıştı_mı(sepet)` top sepete değiyorsa doğrudur. Bir yazının `metin`'ini "
-                   "değiştirirsen ekrandaki yazı da değişir.\n\n**Görev:** Top sepete değince puan 1 "
+                   "değiştirirsen ekrandaki yazı da değişir: `tablo.metin = \"Puan: {puan}\"`. "
+                   "`top.git(x, y)` topu oraya götürür, `rastgele(20, 580)` arada bir sayı seçer."
+                   "\n\n**Görev:** Top sepete değince puan 1 "
                    "artsın, yazı `Puan: 1` gibi güncellensin ve top yukarıda rastgele bir yere dönsün.",
         "baslangic": "kullan oyun\noyun.ekran(\"Topu Yakala\", genişlik: 600, yükseklik: 400)\n"
                      "sepet = oyun.kare(300, 370, genişlik: 100, yükseklik: 20, renk: \"turuncu\")\n"
@@ -577,7 +599,9 @@ GOREVLER = [
         "kimlik": "oyun_rekor", "unite": "Oyunlar", "baslik": "Rekoru sakla",
         "kitap": "Oyunda rekor",
         "anlatim": "Oyun kapanınca puan unutulur. Ama `kullan dosya` ile rekoru bir dosyaya saklarsan "
-                   "oyunu yeniden açtığında rekor seni bekler!\n\n**Görev:** İki yere kod ekle: 1) Oyun "
+                   "oyunu yeniden açtığında rekor seni bekler! `dosya.var_mı(\"rekor\")` dosya varsa "
+                   "doğrudur, `dosya.yükle(\"rekor\")` içindekini verir, `dosya.kaydet(\"rekor\", rekor)` "
+                   "saklar.\n\n**Görev:** İki yere kod ekle: 1) Oyun "
                    "başlarken `rekor` dosyası varsa rekoru `dosya.yükle` ile al. 2) `oyun_bitti` komutunda "
                    "puan rekordan büyükse rekoru güncelle ve `dosya.kaydet` ile sakla.",
         "baslangic": "kullan oyun\nkullan dosya\n"
@@ -973,6 +997,56 @@ def _calistir(kod, girdi="", uzanti=".tyd"):
         shutil.rmtree(dizin, ignore_errors=True)
 
 
+def _dene(kimlik, kod, agac, bilgi):
+    """Pencere / oyun görevini pencere açmadan dener (tyd/kitaplik/gorev_deneme.py): düğmelere
+    basılır, tuşlar basılı tutulur, kareler ilerletilir. "Testler" görevinde test blokları
+    çalışır. Bulunan sorun, sorun yoksa None, program denenemiyorsa ""."""
+    try:
+        from . import calistirici
+        from .diller import tyd_dili
+    except ImportError:  # pragma: no cover
+        import calistirici  # type: ignore
+        from diller import tyd_dili  # type: ignore
+    python_exe = calistirici.python_exe_bul()
+    if not python_exe:
+        return ""
+    testler = kimlik == "test"
+    dizin = tempfile.mkdtemp(prefix="turkod_ogrenme_")
+    try:
+        shutil.copyfile(tyd_dili._CALISMA, os.path.join(dizin, "_tyd_calisma.py"))
+        for kaynak, hedef in (("standart.py", "_tyd_standart.py"), ("gorev_deneme.py", "gorev_deneme.py")):
+            shutil.copyfile(os.path.join(tyd_dili._KITAPLIK, kaynak), os.path.join(dizin, hedef))
+        if testler:
+            python = "import _tyd_calisma\n" + tyd_dili._test_hazirla(kod, agac, bilgi, None, dizin)[0]
+        else:
+            python = tyd_dili._derle(kod, None, dizin, set(), [])
+        with open(os.path.join(dizin, "program.py"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(python)
+        komut = ["program.py"] if testler else ["gorev_deneme.py", kimlik]
+        ortam = calistirici._ortam()
+        if testler:
+            ortam["TYD_TEST"] = "1"
+        try:
+            r = subprocess.run([python_exe, "-X", "utf8", *komut], cwd=dizin, capture_output=True,
+                               stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace",
+                               timeout=_SURE, env=ortam, **platform_katmani.gizli_surec_ayarlari())
+        except subprocess.TimeoutExpired:
+            return ("Program çok uzun sürdü; bitmeyen bir döngü olabilir mi? "
+                    "(`iken` koşulu hiç yanlış olmuyor olabilir.)")
+        if testler:
+            if r.returncode == 0:
+                return None
+            satirlar = [s.strip(" │✗") for s in r.stdout.splitlines()]
+            neden = next((s for s in satirlar if "Beklenen" in s), "")
+            return f"Testini çalıştırdım, geçmedi. {neden}".strip()
+        sonuc = json.loads(r.stdout.strip().splitlines()[-1])
+        return "" if "denenemedi" in sonuc else sonuc["sorun"]
+    except Exception:  # noqa: BLE001 - deneme yapılamadıysa görev yalnızca yapısıyla denetlenir
+        return ""
+    finally:
+        shutil.rmtree(dizin, ignore_errors=True)
+
+
 def _hata_ozeti(satirlar):
     satir = aciklama = None
     for s in satirlar:
@@ -1035,13 +1109,23 @@ def denetle(kimlik, kod, kaydet=True):
             return hatali
     if eksik:
         eksik = _supheler(teshisler) + eksik
-    return _sonuclandir(kimlik, eksik, cikti, kaydet)
+    denenemedi = False
+    if not eksik and (kimlik == "test" or not k.get("calistirma", True)):
+        sorun = _dene(kimlik, kod, agac, bilgi)
+        denenemedi = sorun == ""
+        eksik = [sorun] if sorun else []
+    sonuc = _sonuclandir(kimlik, eksik, cikti, kaydet)
+    if denenemedi:
+        sonuc["ayrinti"] = ["Programının yapısı tamam ama onu buradan deneyemedim. Önizlemede dene: "
+                            "görevde istenen oluyor mu?"]
+    return sonuc
 
 
 def _supheler(teshisler):
-    """Program çalışsa da yanlışın asıl nedeni olabilecekler (ör. Sayı / sayı, ver unutulmuş)."""
+    """Program çalışsa da yanlışın asıl nedeni olabilecekler (ör. Sayı / sayı, ver ya da parantez
+    unutulmuş, sayıyla karşılaştırılan girdi, sonucu kullanılmayan hesap)."""
     return [f"{t.satir}. satır: {' '.join([t.ileti] + list(t.notlar))}" for t in teshisler
-            if t.kod in ("TYD0906", "TYD0907", "TYD0908")]
+            if t.kod in ("TYD0906", "TYD0907", "TYD0908", "TYD0910", "TYD0911", "TYD0912", "TYD0913")]
 
 
 _DOSYA_IZINLI = ("kaydet", "yükle", "var_mı", "oku", "yaz", "ekle", "satırlar")
@@ -1070,9 +1154,27 @@ def _dosya_sorunu(agac, bilgi):
     return None
 
 
+def _cevaplarla_dene(kod, cevaplar, eksik, uzanti):
+    """Soru soran görev: program sorulara verilen cevaplarla çalıştırılır."""
+    cikti = []
+    for girdiler, beklenen in cevaplar:
+        cikti, hata = _calistir(kod, "\n".join(girdiler) + "\n", uzanti)
+        ne = " ve ".join(f"\"{g}\"" for g in girdiler)
+        if hata:
+            return cikti, {"basarili": False, "ileti": "Program çalışırken bir sorun çıktı.",
+                           "ayrinti": [f"Sorulara {ne} diye cevap verdim. {hata}"], "cikti": cikti}
+        if not any(beklenen in s for s in cikti):
+            eksik.insert(0, f"Sorulara {ne} diye cevap verdim; `{beklenen}` yazmalıydı, ekranda "
+                            f"{_satirlar(cikti)} yazdı.")
+            break
+    return cikti, None
+
+
 def _calistir_ve_karsilastir(kod, k, eksik, uzanti):
     """Kodu çalıştırıp çıktıyı kurallarla karşılaştırır; farkları `eksik`e ekler.
     (çıktı, program hatayla biterse denetim sonucu ya da None)"""
+    if "cevaplar" in k:
+        return _cevaplarla_dene(kod, k["cevaplar"], eksik, uzanti)
     cikti, hata = _calistir(kod, uzanti=uzanti)
     if hata:
         return cikti, {"basarili": False, "ileti": "Program çalışırken bir sorun çıktı.",

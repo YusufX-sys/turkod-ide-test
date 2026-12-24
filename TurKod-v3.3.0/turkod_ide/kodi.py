@@ -129,6 +129,12 @@ için (`için i aralık(5):`, `için meyve içinde meyveler:`), fonksiyon ... d�
 __başlat__, içe_aktar, den ... içe_aktar, Doğru, Yanlış, Hiçlik, ve, veya, değil, kır, \
 devam_et, geç, dene / hata_yakala, uzunluk, tamsayı, metin, liste, sözlük, sona_ekle, \
 rastgele.tamsayı(1, 10), kaplumbağa (sonunda kaplumbağa.tamamla()).
+- İkinci dil TYD (Türkçe Yazılım Dili): dosyalar .tyd; pencereli program ve oyun da yapılır, canlı \
+önizlemesi vardır. Yazılışı farklıdır: `yazdır "Merhaba"`, `komut topla(a, b):` ... `ver a + b`, \
+`eğer a = 3:` / `değilse eğer` / `değilse`, `3 kez tekrarla:`, `l içindeki her x için:`, \
+`i < 3 iken:`, `l = liste(1, 2)`, `l.ekle(3)`, `l.öğe(1)`, `dene:` / `olmazsa:`, `pencere "Ad":`, \
+`kullan oyun`; not `--` ile yazılır. Etkin dosya .tyd ise yalnızca TYD ile konuş; ayrıntı için TYD \
+kılavuz bölümünü iste.
 """
 
 _TR_KUCUK = str.maketrans({"I": "ı", "İ": "i"})
@@ -180,7 +186,7 @@ satır bir JSON):
 {"eylem": "kilavuz", "bolum": "<KILAVUZ BAŞLIKLARI'ndan biri>"} (o konunun kılavuzunu sana \
 getirir; programla ilgili soruda emin değilsen önce bunu iste)
 {"eylem": "kod_yaz", "istek": "<ne yazılacak: kullanıcının istediği her özellik, ayrıntılı>", \
-"hedef": "yeni_sekme|imlec|degistir", "ad": "oyun.trpy"} (program ya da kod yazılması gerekince \
+"hedef": "yeni_sekme|imlec|degistir", "ad": "oyun.trpy"} (TYD istenirse "oyun.tyd"; program ya da kod yazılması gerekince \
 KODU KENDİN YAZMA: bu eylemi ver, "istek" alanına neyin yazılacağını ayrıntılı yaz. Kodu AI \
 Asistan yazar, program denetler, kullanıcı izin verince editöre yazılır. Sen kullanıcıya kısaca \
 ne yaptıracağını söyle; kod örneği koyma.)
@@ -318,6 +324,25 @@ def eylem_kurallari(baglam=None, kucuk=False, **_eski):
     return metin
 
 
+def tyd_dosyasi_mi(baglam):
+    """Etkin sekme TYD dosyası mı (sekme adının sonunda "*" gibi bir işaret olabilir)?"""
+    ad = str((baglam or {}).get("aktif_sekme") or "") if isinstance(baglam, dict) else ""
+    return bool(re.search(r"\.tyd\b", ad, re.I))
+
+
+def tyd_istegi_mi(eylem, mesaj, baglam):
+    """kod_yaz işi TYD ile mi yapılacak? Dili kullanıcının sözü, dosyanın uzantısı, sonra etkin
+    sekme söyler; etkin dosyaya yazılacaksa dosyanın dilidir."""
+    if eylem.get("hedef") in ("imlec", "degistir"):
+        return tyd_dosyasi_mi(baglam)
+    if re.search(r"\btyd\b", str(mesaj or ""), re.I):
+        return True
+    if re.search(r"\bt[üu]rkod\b|\bpython\b|\.trpy\b", str(mesaj or ""), re.I):
+        return False
+    ad = str(eylem.get("ad") or "").lower()
+    return ad.endswith(".tyd") or tyd_dosyasi_mi(baglam)
+
+
 def _durum_metni(baglam, soru="", kucuk=False):
     """DEĞİŞEN kısım: arayüzün şu anki hâli (sekmeler, kod, terminal, ayar
     değerleri, tarayıcı, son işler, yetkiler). Her istekte aynı yapıdadır;
@@ -344,14 +369,15 @@ def _durum_metni(baglam, soru="", kucuk=False):
     if dosyalar:
         satirlar.append("- Proje dosyaları: " + ", ".join(dosyalar))
     kod = str(baglam.get("aktif_kod") or "")
+    dil = "TYD" if tyd_dosyasi_mi(baglam) else "TürKod"
     if kod.strip():
         if len(kod) > kod_siniri:
-            kod = kod[:kod_siniri] + "\n# ... (devamı kesildi)"
-        satirlar.append("- Etkin dosyadaki TürKod kodu:\n```TürKod\n" + kod + "\n```")
+            kod = kod[:kod_siniri] + ("\n-- ... (devamı kesildi)" if dil == "TYD" else "\n# ... (devamı kesildi)")
+        satirlar.append(f"- Etkin dosyadaki {dil} kodu:\n```{dil}\n" + kod + "\n```")
     secim = str(baglam.get("secili_kod") or "")
     if secim.strip():
         satirlar.append("- Kullanıcının seçtiği kod (\"bunu\", \"seçtiğimi\" derse bu):\n"
-                        "```TürKod\n" + secim[:SECIM_SINIRI] + "\n```")
+                        f"```{dil}\n" + secim[:SECIM_SINIRI] + "\n```")
     sorunlar = [str(x) for x in (baglam.get("sorunlar") or [])][:10]
     if sorunlar:
         satirlar.append("- Editörün gördüğü sorunlar: " + "; ".join(sorunlar))
@@ -1154,7 +1180,7 @@ def kod_bloklari(metin, yalniz_program=False):
         if dil.startswith("eylem"):
             continue
         if yalniz_program and (
-                dil not in ("", "türkod", "turkod", "python", "py", "python3", "trpy")
+                dil not in ("", "türkod", "turkod", "python", "py", "python3", "trpy", "tyd")
                 or re.match(r"\s*(?:\$\s*)?(?:pip3?|python -m pip|paket_yöneticisi|turkod|cd|npm)\s",
                             m.group(2))):
             continue

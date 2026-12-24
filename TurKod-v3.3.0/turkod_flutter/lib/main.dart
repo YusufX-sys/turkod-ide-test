@@ -4098,26 +4098,31 @@ class AiProvider extends ChangeNotifier {
     await istek();
   }
 
-  Future<void> ask(String msg, {String? kod}) async {
+  // dosya: kodun geldiği sekmenin adı. Yapay zekâya kodun dili (TürKod / TYD)
+  // buna göre söylenir; TYD kodu TürKod çeviricisinden geçince bozuluyordu.
+  Future<void> ask(String msg, {String? kod, String? dosya}) async {
     if (msg.trim().isEmpty) return;
-    await _gonder(msg, 'ai_sor', {'mesaj': msg, if (kod != null) 'kod': kod});
+    await _gonder(
+        msg, 'ai_sor', {'mesaj': msg, if (kod != null) 'kod': kod, if (dosya != null) 'dosya': dosya});
   }
 
-  Future<void> explain(String kod) async {
+  Future<void> explain(String kod, {String? dosya}) async {
     if (kod.trim().isEmpty) return;
-    await _gonder('Bu kodu açıklar mısın?', 'ai_kodu_acikla', {'kod': kod});
+    await _gonder('Bu kodu açıklar mısın?', 'ai_kodu_acikla',
+        {'kod': kod, if (dosya != null) 'dosya': dosya});
   }
 
   /// Terminaldeki son çalışma hatasını yapay zekâya açıklatır.
-  Future<void> explainError(String kod, String hata) async {
+  Future<void> explainError(String kod, String hata, {String? dosya}) async {
     if (hata.trim().isEmpty) return;
     await _gonder('Bu hatayı açıklar mısın?\n```\n$hata\n```', 'ai_hata_acikla',
-        {'kod': kod, 'hata': hata});
+        {'kod': kod, 'hata': hata, if (dosya != null) 'dosya': dosya});
   }
 
-  Future<void> optimize(String kod) async {
+  Future<void> optimize(String kod, {String? dosya}) async {
     if (kod.trim().isEmpty) return;
-    await _gonder('Bu kodu optimize eder misin?', 'ai_kodu_optimize', {'kod': kod});
+    await _gonder('Bu kodu optimize eder misin?', 'ai_kodu_optimize',
+        {'kod': kod, if (dosya != null) 'dosya': dosya});
   }
 
   Future<void> clear() async {
@@ -13169,7 +13174,7 @@ class _CodeEditorState extends State<CodeEditor> {
     if (!sel.isValid || !sel.isCollapsed) return;
     final backend = _backend;
     if (backend == null || !backend.isConnected) return;
-    if (_dil.kimlik != 'turkod') return;
+    if (!kodAraclariDili(_dil.kimlik)) return;
     // Aynı anda tek istek: yerel model istekleri sıraya girer; yazma
     // sürerken biriken istekler yerine en son durum için bir istek gider.
     if (_hayaletSuruyor) {
@@ -15115,7 +15120,8 @@ class _TerminalPanelState extends State<TerminalPanel> {
                   final kod = term.sonKod.isNotEmpty
                       ? term.sonKod
                       : context.read<EditorProvider>().activeContent.value;
-                  context.read<AiProvider>().explainError(kod, term.sonHata!);
+                  context.read<AiProvider>().explainError(kod, term.sonHata!,
+                      dosya: context.read<EditorProvider>().activeTab?.name);
                 }
 
                 return genis
@@ -15301,7 +15307,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
 class AiChatBubble extends StatelessWidget {
   final AiMessage message;
   const AiChatBubble({super.key, required this.message});
-  Future<void> _applyCode(BuildContext context, String kod) async {
+  Future<void> _applyCode(BuildContext context, String kod, {String? dil}) async {
     final ed = context.read<EditorProvider>();
     final choice = await showDialog<String>(
       context: context,
@@ -15346,7 +15352,7 @@ class AiChatBubble extends StatelessWidget {
           kind: SnackKind.success);
     } else if (choice == 'tab') {
       ed.createUntitled(
-        name: 'ai_kod.trpy',
+        name: dil?.toLowerCase() == 'tyd' ? 'ai_kod.tyd' : 'ai_kod.trpy',
         content: kod,
         context: context,
       );
@@ -15443,7 +15449,7 @@ class AiChatBubble extends StatelessWidget {
                       MouseRegion(
                         cursor: SystemMouseCursors.click,
                         child: GestureDetector(
-                          onTap: () => _applyCode(context, part.content),
+                          onTap: () => _applyCode(context, part.content, dil: part.language),
                           child: const Icon(Icons.open_in_new, size: 12),
                         ),
                       ),
@@ -15477,7 +15483,7 @@ class AiChatBubble extends StatelessWidget {
                         visualDensity: VisualDensity.compact,
                         iconSize: 13,
                         icon: const Icon(Icons.open_in_new),
-                        onPressed: () => _applyCode(c, kod),
+                        onPressed: () => _applyCode(c, kod, dil: dil),
                       ),
             ),
           );
@@ -15652,6 +15658,7 @@ class _AiPanelState extends State<AiPanel> {
     final theme = Theme.of(context);
     _gerekirseAltaKaydir(ai.messages.length + (ai.loading ? 1 : 0));
     String currentCode() => context.read<EditorProvider>().activeContent.value;
+    String? currentFile() => context.read<EditorProvider>().activeTab?.name;
     return Container(
       color: theme.colorScheme.surfaceContainer,
       child: Column(children: [
@@ -15687,13 +15694,13 @@ class _AiPanelState extends State<AiPanel> {
               ikon: Icons.lightbulb_outline,
               ipucu: 'Kodu açıkla',
               onPressed:
-                  conn && !ai.loading ? () => ai.explain(currentCode()) : null,
+                  conn && !ai.loading ? () => ai.explain(currentCode(), dosya: currentFile()) : null,
             ),
             PanelDugmesi(
               ikon: Icons.bolt_rounded,
               ipucu: 'Kodu iyileştir (optimize et)',
               onPressed:
-                  conn && !ai.loading ? () => ai.optimize(currentCode()) : null,
+                  conn && !ai.loading ? () => ai.optimize(currentCode(), dosya: currentFile()) : null,
             ),
             PanelDugmesi(
               ikon: Icons.delete_sweep_outlined,
@@ -15795,13 +15802,13 @@ class _AiPanelState extends State<AiPanel> {
                               icon: Icons.lightbulb_outline,
                               label: 'Açıkla',
                               enabled: conn && !ai.loading,
-                              onTap: () => ai.explain(currentCode()),
+                              onTap: () => ai.explain(currentCode(), dosya: currentFile()),
                             ),
                             _AiHintChip(
                               icon: Icons.bolt,
                               label: 'Optimize et',
                               enabled: conn && !ai.loading,
-                              onTap: () => ai.optimize(currentCode()),
+                              onTap: () => ai.optimize(currentCode(), dosya: currentFile()),
                             ),
                             if (ozet == 'AI kapalı')
                               _AiHintChip(
@@ -15842,14 +15849,14 @@ class _AiPanelState extends State<AiPanel> {
                   const SingleActivator(LogicalKeyboardKey.enter): () {
                     final t = _input.text.trim();
                     if (t.isNotEmpty && conn && !ai.loading) {
-                      ai.ask(t, kod: currentCode());
+                      ai.ask(t, kod: currentCode(), dosya: currentFile());
                       _input.clear();
                     }
                   },
                   const SingleActivator(LogicalKeyboardKey.numpadEnter): () {
                     final t = _input.text.trim();
                     if (t.isNotEmpty && conn && !ai.loading) {
-                      ai.ask(t, kod: currentCode());
+                      ai.ask(t, kod: currentCode(), dosya: currentFile());
                       _input.clear();
                     }
                   },
@@ -15874,7 +15881,7 @@ class _AiPanelState extends State<AiPanel> {
                   ? () {
                       final t = _input.text.trim();
                       if (t.isNotEmpty) {
-                        ai.ask(t, kod: currentCode());
+                        ai.ask(t, kod: currentCode(), dosya: currentFile());
                         _input.clear();
                       }
                     }

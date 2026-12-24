@@ -64,6 +64,11 @@ export function yaziya(x) {
   if (x instanceof Kayit) return x.toString();
   if (x instanceof Yerlesik) return `komut ${x.ad}`;
   if (typeof x === "function") return "komut";
+  // Köprüden gelen JavaScript nesnesi: internetten gelen kayıt gibi yazılır.
+  const p = typeof x === "object" ? Object.getPrototypeOf(x) : undefined;
+  if (p === null || p === Object.prototype) {
+    return "kayıt(" + Object.entries(x).map(([k, v]) => `${k}: ${icYazi(v)}`).join(", ") + ")";
+  }
   return String(x);
 }
 

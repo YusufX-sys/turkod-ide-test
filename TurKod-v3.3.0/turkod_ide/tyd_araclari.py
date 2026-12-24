@@ -418,6 +418,17 @@ class Cozum:
             k = k.ust
         return ("p", ad)
 
+    def olasi_sahipler(self, ad):
+        """Türü bilinmeyen nesnenin (listeden, döngüden, komuttan gelen) .ad üyesi neyin olabilir:
+        kendi türlerin adları; hazır bir değer ya da dışarıdan gelen veri de olabiliyorsa None."""
+        sahipler = [t for t, d in self.bilgi.turler.items()
+                    if any(x.ad == ad for x in d.alanlar + d.komutlar)]
+        hazir = [*YONTEMLER.values(), *ALAN.TURLER.values()]
+        disaridan = any(d.tur == "Kullan" or d.tur == "KullanAlan" and
+                        (d.python is not None or d.alan_adi not in ALAN.OYUN_ALANLARI + ("matematik", "tarih"))
+                        for d in self.agac.deyimler)
+        return sahipler + ([None] if disaridan or any(ad in tablo for tablo in hazir) else [])
+
     def uye_anahtari(self, d):
         tip = self.den.tipler.get(id(d.nesne))
         if tip in self.bilgi.turler:
@@ -733,7 +744,9 @@ def uyeler(cozum, tip, alici=None):
     if tip in YONTEMLER:
         return [(a, "🔧") for a in YONTEMLER[tip]]
     if tip == H:
-        gorulen, sonuc = set(), []
+        # Türü bilinmiyor (listeden, döngüden gelen nesne): önce programın kendi türlerininkiler.
+        sonuc = list(dict.fromkeys(x for t in cozum.bilgi.turler for x in uyeler(cozum, t)))
+        gorulen = {a for a, _i in sonuc}
         for tablo in YONTEMLER.values():
             for a in tablo:
                 if a not in gorulen:
@@ -890,6 +903,15 @@ def _konum_anahtari(cozum, ad, satir, sutun):
     return None
 
 
+def _turunu_bul(cozum, anahtar):
+    """Türü bilinmeyen nesnenin üyesi (kedi.can) yalnızca bir türde varsa o türünkidir."""
+    if anahtar[:2] == ("ö", H):
+        sahipler = cozum.olasi_sahipler(anahtar[2])
+        if len(sahipler) == 1 and sahipler[0]:
+            return ("u", sahipler[0], anahtar[2])
+    return anahtar
+
+
 def _int(x):
     try:
         return int(x)
@@ -913,7 +935,7 @@ def tanim_bul(kod, ad, dosya=None, satir=None, sutun=None):
     if not ad or not ad_gecerli_mi(ad):
         return {"ok": False, "hata": "Geçerli bir ad seçilmedi."}
     r = _konum_anahtari(cozum, ad, satir, sutun)
-    anahtar = r[1] if r else cozum.ada_gore(ad)
+    anahtar = _turunu_bul(cozum, r[1]) if r else cozum.ada_gore(ad)
     if anahtar in cozum.tanimlar:
         b = cozum.tanimlar[anahtar][0]
         return {"ok": True, "satir": b.satir, "sutun": b.sutun, "yol": None}
@@ -960,7 +982,15 @@ def ad_degistir(kod, eski, yeni, satir=None, sutun=None):
     kod = kod or ""
     cozum = Cozum(kod)
     r = _konum_anahtari(cozum, eski, _int(satir), _int(sutun))
-    anahtar = r[1] if r else cozum.ada_gore(eski)
+    anahtar = _turunu_bul(cozum, r[1]) if r else cozum.ada_gore(eski)
+    # Listeden, döngüden ya da komuttan gelen nesnenin üyesi: kedi.can hangi türün?
+    belirsiz = [b for b, k, _t in cozum.refler if k == ("ö", H, eski)]
+    sahipler = cozum.olasi_sahipler(eski) if belirsiz else []
+    if len(sahipler) > 1 and (anahtar[0] == "u" or anahtar[:2] == ("ö", H)) and any(sahipler):
+        adlar = " ya da ".join(s or "hazır bir değer" for s in sahipler)
+        return {"ok": False, "hata": f"{belirsiz[0].satir}. satırdaki '{eski}' neyin adı, emin "
+                                     f"olamadım: {adlar}. Programın bozulmasın diye hiçbir şeyi "
+                                     "değiştirmedim; bu adı elle değiştir."}
     if anahtar not in cozum.tanimlar:
         if anahtar[0] == "m":
             return {"ok": False, "hata": f"'{eski}' başka bir dosyada tanımlı; adını o dosyada "
@@ -984,7 +1014,7 @@ def ad_degistir(kod, eski, yeni, satir=None, sutun=None):
         return {"ok": False, "hata": f"'{yeni}' adı zaten {b.satir}. satırda kullanılıyor."}
     yerler = {}
     for b, k, _t in cozum.refler:
-        if k == anahtar and b.metin == eski:
+        if _turunu_bul(cozum, k) == anahtar and b.metin == eski:
             yerler[(b.satir, b.sutun)] = b
     if not yerler:
         return {"ok": False, "hata": f"Kodda '{eski}' adı bulunamadı."}

@@ -1203,5 +1203,562 @@
    ]
   },
   "cikti": "6\n3628800\n"
+ },
+ "cikis": {
+  "ir": {
+   "tyd": 1,
+   "dosya": "",
+   "program": [
+    "hata",
+    "i",
+    "t"
+   ],
+   "govde": [
+    {
+     "t": "komut",
+     "s": 1,
+     "ad": "ara",
+     "girdiler": [
+      {
+       "ad": "l",
+       "varsayilan": null
+      },
+      {
+       "ad": "aranan",
+       "varsayilan": null
+      }
+     ],
+     "govde": [
+      {
+       "t": "her",
+       "s": 2,
+       "liste": {
+        "t": "ad",
+        "ad": "l",
+        "s": 2
+       },
+       "ad": "x",
+       "govde": [
+        {
+         "t": "dene",
+         "s": 3,
+         "govde": [
+          {
+           "t": "eğer",
+           "s": 4,
+           "kollar": [
+            [
+             {
+              "t": "ikili",
+              "op": "=",
+              "sol": {
+               "t": "ad",
+               "ad": "x",
+               "s": 4
+              },
+              "sag": {
+               "t": "ad",
+               "ad": "aranan",
+               "s": 4
+              }
+             },
+             [
+              {
+               "t": "ver",
+               "s": 5,
+               "deger": {
+                "t": "ikili",
+                "op": "+",
+                "sol": {
+                 "t": "yazı",
+                 "v": "bulundu "
+                },
+                "sag": {
+                 "t": "ad",
+                 "ad": "x",
+                 "s": 5
+                }
+               }
+              }
+             ]
+            ]
+           ]
+          },
+          {
+           "t": "eğer",
+           "s": 6,
+           "kollar": [
+            [
+             {
+              "t": "ikili",
+              "op": "=",
+              "sol": {
+               "t": "ad",
+               "ad": "x",
+               "s": 6
+              },
+              "sag": {
+               "t": "sayı",
+               "v": 0
+              }
+             },
+             [
+              {
+               "t": "ifade",
+               "s": 7,
+               "ifade": {
+                "t": "çağrı",
+                "hedef": {
+                 "t": "ad",
+                 "ad": "hata_ver",
+                 "s": 7
+                },
+                "arg": [
+                 {
+                  "t": "yazı",
+                  "v": "sıfır"
+                 }
+                ],
+                "s": 7
+               }
+              }
+             ]
+            ]
+           ]
+          }
+         ],
+         "olmazsa": [
+          {
+           "t": "ver",
+           "s": 9,
+           "deger": {
+            "t": "ikili",
+            "op": "+",
+            "sol": {
+             "t": "ad",
+             "ad": "hata",
+             "s": 9
+            },
+            "sag": {
+             "t": "yazı",
+             "v": "!"
+            }
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "t": "ver",
+       "s": 10,
+       "deger": {
+        "t": "yazı",
+        "v": "yok"
+       }
+      }
+     ]
+    },
+    {
+     "t": "yazdır",
+     "s": 11,
+     "degerler": [
+      {
+       "t": "çağrı",
+       "hedef": {
+        "t": "ad",
+        "ad": "ara",
+        "s": 11
+       },
+       "arg": [
+        {
+         "t": "çağrı",
+         "hedef": {
+          "t": "ad",
+          "ad": "liste",
+          "s": 11
+         },
+         "arg": [
+          {
+           "t": "sayı",
+           "v": 3
+          },
+          {
+           "t": "sayı",
+           "v": 1
+          },
+          {
+           "t": "sayı",
+           "v": 2
+          }
+         ],
+         "s": 11
+        },
+        {
+         "t": "sayı",
+         "v": 1
+        }
+       ],
+       "s": 11
+      },
+      {
+       "t": "çağrı",
+       "hedef": {
+        "t": "ad",
+        "ad": "ara",
+        "s": 11
+       },
+       "arg": [
+        {
+         "t": "çağrı",
+         "hedef": {
+          "t": "ad",
+          "ad": "liste",
+          "s": 11
+         },
+         "arg": [
+          {
+           "t": "sayı",
+           "v": 3
+          },
+          {
+           "t": "sayı",
+           "v": 0
+          },
+          {
+           "t": "sayı",
+           "v": 2
+          }
+         ],
+         "s": 11
+        },
+        {
+         "t": "sayı",
+         "v": 2
+        }
+       ],
+       "s": 11
+      },
+      {
+       "t": "çağrı",
+       "hedef": {
+        "t": "ad",
+        "ad": "ara",
+        "s": 11
+       },
+       "arg": [
+        {
+         "t": "çağrı",
+         "hedef": {
+          "t": "ad",
+          "ad": "liste",
+          "s": 11
+         },
+         "arg": [
+          {
+           "t": "sayı",
+           "v": 3
+          }
+         ],
+         "s": 11
+        },
+        {
+         "t": "sayı",
+         "v": 9
+        }
+       ],
+       "s": 11
+      }
+     ]
+    },
+    {
+     "t": "atama",
+     "s": 12,
+     "hedef": {
+      "t": "ad",
+      "ad": "t",
+      "s": 12
+     },
+     "deger": {
+      "t": "sayı",
+      "v": 0
+     }
+    },
+    {
+     "t": "her",
+     "s": 13,
+     "liste": {
+      "t": "çağrı",
+      "hedef": {
+       "t": "ad",
+       "ad": "aralık",
+       "s": 13
+      },
+      "arg": [
+       {
+        "t": "sayı",
+        "v": 1
+       },
+       {
+        "t": "sayı",
+        "v": 4
+       }
+      ],
+      "s": 13
+     },
+     "ad": "i",
+     "govde": [
+      {
+       "t": "tekrar",
+       "s": 14,
+       "sayi": {
+        "t": "sayı",
+        "v": 3
+       },
+       "govde": [
+        {
+         "t": "atama",
+         "s": 15,
+         "hedef": {
+          "t": "ad",
+          "ad": "t",
+          "s": 15
+         },
+         "deger": {
+          "t": "ikili",
+          "op": "+",
+          "sol": {
+           "t": "ad",
+           "ad": "t",
+           "s": 15
+          },
+          "sag": {
+           "t": "sayı",
+           "v": 1
+          }
+         }
+        },
+        {
+         "t": "dene",
+         "s": 16,
+         "govde": [
+          {
+           "t": "eğer",
+           "s": 17,
+           "kollar": [
+            [
+             {
+              "t": "ikili",
+              "op": "=",
+              "sol": {
+               "t": "ad",
+               "ad": "i",
+               "s": 17
+              },
+              "sag": {
+               "t": "sayı",
+               "v": 2
+              }
+             },
+             [
+              {
+               "t": "dur",
+               "s": 18
+              }
+             ]
+            ]
+           ]
+          },
+          {
+           "t": "eğer",
+           "s": 19,
+           "kollar": [
+            [
+             {
+              "t": "ikili",
+              "op": "=",
+              "sol": {
+               "t": "ad",
+               "ad": "i",
+               "s": 19
+              },
+              "sag": {
+               "t": "sayı",
+               "v": 3
+              }
+             },
+             [
+              {
+               "t": "sonraki",
+               "s": 20
+              }
+             ]
+            ]
+           ]
+          },
+          {
+           "t": "atama",
+           "s": 21,
+           "hedef": {
+            "t": "ad",
+            "ad": "t",
+            "s": 21
+           },
+           "deger": {
+            "t": "ikili",
+            "op": "+",
+            "sol": {
+             "t": "ad",
+             "ad": "t",
+             "s": 21
+            },
+            "sag": {
+             "t": "sayı",
+             "v": 10
+            }
+           }
+          }
+         ],
+         "olmazsa": [
+          {
+           "t": "atama",
+           "s": 23,
+           "hedef": {
+            "t": "ad",
+            "ad": "t",
+            "s": 23
+           },
+           "deger": {
+            "t": "ikili",
+            "op": "+",
+            "sol": {
+             "t": "ad",
+             "ad": "t",
+             "s": 23
+            },
+            "sag": {
+             "t": "sayı",
+             "v": 1000
+            }
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "t": "eğer",
+       "s": 24,
+       "kollar": [
+        [
+         {
+          "t": "ikili",
+          "op": "=",
+          "sol": {
+           "t": "ad",
+           "ad": "i",
+           "s": 24
+          },
+          "sag": {
+           "t": "sayı",
+           "v": 4
+          }
+         },
+         [
+          {
+           "t": "dur",
+           "s": 25
+          }
+         ]
+        ]
+       ]
+      },
+      {
+       "t": "atama",
+       "s": 26,
+       "hedef": {
+        "t": "ad",
+        "ad": "t",
+        "s": 26
+       },
+       "deger": {
+        "t": "ikili",
+        "op": "+",
+        "sol": {
+         "t": "ad",
+         "ad": "t",
+         "s": 26
+        },
+        "sag": {
+         "t": "sayı",
+         "v": 100
+        }
+       }
+      }
+     ]
+    },
+    {
+     "t": "yazdır",
+     "s": 27,
+     "degerler": [
+      {
+       "t": "ad",
+       "ad": "t",
+       "s": 27
+      }
+     ]
+    },
+    {
+     "t": "komut",
+     "s": 28,
+     "ad": "boş",
+     "girdiler": [],
+     "govde": [
+      {
+       "t": "tekrar",
+       "s": 29,
+       "sayi": {
+        "t": "sayı",
+        "v": 2
+       },
+       "govde": [
+        {
+         "t": "ver",
+         "s": 30,
+         "deger": null
+        }
+       ]
+      },
+      {
+       "t": "yazdır",
+       "s": 31,
+       "degerler": [
+        {
+         "t": "yazı",
+         "v": "buraya gelmez"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "yazdır",
+     "s": 32,
+     "degerler": [
+      {
+       "t": "çağrı",
+       "hedef": {
+        "t": "ad",
+        "ad": "boş",
+        "s": 32
+       },
+       "arg": [],
+       "s": 32
+      }
+     ]
+    }
+   ]
+  },
+  "cikti": "bulundu 1 sıfır! yok\n370\nyok\n"
  }
 }

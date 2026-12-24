@@ -4,6 +4,13 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tyd_oynatici/yorumlayici.dart';
 
+/// Programın her deyimini ve ifadesini "beklenen çağrı içeriyor" diye işaretler (ara_temsil.py'deki b).
+Object? _hepsiBekler(Object? x) => switch (x) {
+      Map m => {for (final e in m.entries) e.key: _hepsiBekler(e.value), if (m.containsKey('t')) 'b': true},
+      List l => [for (final e in l) _hepsiBekler(e)],
+      _ => x,
+    };
+
 /// ornekler.json: tests/tyd/test_ara_temsil.py üretir (Python hedefinin çıktısıyla).
 void main() {
   final ornekler =
@@ -14,6 +21,14 @@ void main() {
       final cikti = StringBuffer();
       Yorumlayici(ir['program'] as List, cikti: (s) => cikti.writeln(s))
           .calistir(ir['govde'] as List);
+      expect(cikti.toString(), e.value['cikti']);
+    });
+
+    test('bekleyen yoldan da aynı çıktı: ${e.key}', () async {
+      final ir = e.value['ir'] as Map;
+      final cikti = StringBuffer();
+      await Yorumlayici(ir['program'] as List, cikti: (s) => cikti.writeln(s))
+          .calistirB(_hepsiBekler(ir['govde']) as List);
       expect(cikti.toString(), e.value['cikti']);
     });
   }

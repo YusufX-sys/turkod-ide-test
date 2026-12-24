@@ -25,6 +25,9 @@ YOK = '"\\u0001tyd_yok"'
 # Oyunda da çalışan hazır kitaplıklar (kitaplik/oyun/tyd_hazir.gd): alan adı → GDScript sınıfı.
 # Dosyalar oyunun kendi kayıt klasöründe (Godot'un user:// klasörü) durur; ayrıntı tyd_hazir.gd.
 OYUN_HAZIR = {"dosya": "Dosya", "tarih": "Tarih"}
+# İşlem → tyd.gd'deki kısa yolu (iki sayıda T.islem'den 3-6 kat hızlı, sonuç aynı).
+_ISLEMLER = {"+": "topla", "-": "cikar", "*": "carp", "/": "bol", "%": "kalan"}
+_KARSILASTIRMALAR = {"<": "az", ">": "cok", "<=": "en_cok", ">=": "en_az", "=": "ayni", "<>": "baska"}
 _KODSUZ = ("Hesapla", "Islev", "TurTanim", "Test", "Dogrula")   # yerinde kod üretilmez
 
 
@@ -176,9 +179,9 @@ class GdUretici:
             return f"T.{'eksi' if d.op == '-' else 'degil'}({self.ifade(d.ic)})"
         if t == "Ikili":
             if d.op in ("ve", "veya"):
-                return (f"(T.kosul({self.ifade(d.sol)}) {'and' if d.op == 've' else 'or'} "
-                        f"T.kosul({self.ifade(d.sag)}))")
-            return f"T.islem({gd_yazi(d.op)}, {', '.join(self.degerler([d.sol, d.sag]))})"
+                return f"({self.kosul(d.sol)} {'and' if d.op == 've' else 'or'} {self.kosul(d.sag)})"
+            islev = _ISLEMLER.get(d.op) or _KARSILASTIRMALAR[d.op]
+            return f"T.{islev}({', '.join(self.degerler([d.sol, d.sag]))})"
         if t == "Cagri":
             return self.cagri(d)
         if t == "Uye":
@@ -190,6 +193,15 @@ class GdUretici:
                 return f"T.godot_al({nesne}, {gd_yazi(u.yabanci)})"
             return f"T.uye({self.ifade(d.nesne)}, {gd_yazi(d.ad)})"
         raise ValueError(f"Çevrilemeyen düğüm: {t}")
+
+    def kosul(self, d: Dugum) -> str:
+        """Koşul: değer doğru/yanlış mı, oyun durmuş mu? Karşılaştırmalar buna kendileri bakar."""
+        ic = d
+        while ic.tur == "Paren":
+            ic = ic.ic
+        metin = self.ifade(ic)
+        kendisi = ic.tur == "Ikili" and (ic.op in _KARSILASTIRMALAR or ic.op in ("ve", "veya"))
+        return metin if kendisi else f"T.kosul({metin})"
 
     def degerler(self, dugumler_) -> List[str]:
         """Yan yana hesaplanan değerler. GDScript değişkeni en son okur: yazdır s, artır() satırında
@@ -393,7 +405,7 @@ class GdUretici:
                 elif kosul is None:
                     sonuc.append(f"{i}else:")
                 else:
-                    sonuc.append(f"{i}{'if' if n == 0 else 'elif'} T.kosul({self.ifade(kosul)}):")
+                    sonuc.append(f"{i}{'if' if n == 0 else 'elif'} {self.kosul(kosul)}:")
                 sonuc += self.govde(govde.deyimler, g + 1)
             return sonuc
         if t == "Tekrar":
@@ -406,7 +418,7 @@ class GdUretici:
                      f"{i}\t{self.ad(d.degisken)} = {e}"]
                     + self.dongu_govdesi(d, g + 1))
         if t == "Iken":
-            return ([on, f"{i}while T.kosul({self.ifade(d.kosul)}):"]
+            return ([on, f"{i}while {self.kosul(d.kosul)}:"]
                     + self.dongu_govdesi(d, g + 1))
         raise ValueError(f"Oyunda kullanılamayan deyim: {t}")
 

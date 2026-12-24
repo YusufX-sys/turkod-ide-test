@@ -177,7 +177,7 @@ SAYFALAR = [
             ["Kitapta bir konuyu bulmak", "Kitabı o sayfada açarım: \"kitapta döngüler nerede?\""],
             ["Temayı, yazı boyutunu değiştirmek", "Hemen yaparım: \"temayı açık yap\", \"yazıyı büyüt\"."],
             ["Kod yazmak", "Kodu **AI Asistan**'a yazdırıp sorarım: **Yeni sekmede aç** mı, **İmlece ekle** "
-                           "mi? Sonra harf harf yazarım."],
+                           "mi? Sonra harf harf yazarım. TYD dosyasındaysan TYD ile yazdırırım."],
             ["Çalıştırmak, kaydetmek, düzeltmek", "Önce sorarım: **İzin ver** ya da **Vazgeç**."],
         ], [1.7, 3]),
         ("paragraf", "Yaptığım her işin altına küçük bir not düşerim (**Terminal açıldı** gibi). Yazdığım "
@@ -687,7 +687,7 @@ SAYFALAR = [
             ["`Tab`", "Önerinin tamamını kabul eder."],
             ["`Ctrl+→`", "Yalnızca bir kelimesini kabul eder."],
             ["`Esc`", "Öneriyi kapatır."],
-            ["`Ctrl+Shift+Space`", "Beklemeden hemen öneri ister."],
+            ["`Ctrl+Shift+Space`", "Beklemeden hemen öneri ister (TYD dosyasında da)."],
         ], [1.2, 3]),
         ("kutu", "bilgi", "Hayalet kod kelimenin ortasında çıkmaz; orası öneri listesinin işi. Satır bittiyse "
                           "öneri bir alt satırdan, doğru girintiyle başlar. Ne kadar bekleyeceği Ayarlar'dan 100-1500 "

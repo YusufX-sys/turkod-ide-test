@@ -78,6 +78,10 @@ SAYFALAR = [
         ("kutu", "bilgi", "`hesapla` sihirli bir kutudur: içindeki hesap her bakışında **yeniden yapılır**. "
                           "Yukarıda `iki_kat`, puan 0 iken tanımlandı ama puan 7 olunca kendiliğinden 14 oldu. "
                           "Hesaplanan bir değeri elle değiştiremezsin; TYD buna izin vermez."),
+        ("kutu", "bilgi", "**Büyükler için:** Virgüllü sayılarda bilgisayar gözle görülmeyecek kadar küçük bir "
+                          "artık bırakır; bu yüzden `0.1 + 0.2 = 0.3` yanlış çıkar. Karşılaştırmadan önce "
+                          "yuvarla: `yuvarla(0.1 + 0.2, 2) = 0.3`. 15 basamaktan uzun sayılar da önizlemede, "
+                          "EXE'de ve oyunda yaklaşık tutulur."),
         ("kutu", "gorev", "`kenar = 5` ve `hesapla alan = kenar * kenar` yaz. Alanı yazdır, sonra "
                           "`kenar = 8` deyip alanı yeniden yazdır. Ne oldu?"),
     ]),
@@ -106,6 +110,32 @@ SAYFALAR = [
         ], [1.1, 2.2, 2.0]),
         ("kutu", "dikkat", "TYD'de eşitlik için **tek** `=` yeter. Alışkanlıkla `==` yazarsan TYD seni nazikçe "
                            "uyarır: \"Eşitlik için tek = yeter\"."),
+    ]),
+    # ------------------------------------------------------------------ 4b
+    ("Soru sor: girdi", "Programın seninle konuşsun", [
+        ("paragraf", "Şimdiye kadar hep program konuştu. `girdi` ile sıra sana gelir: program soruyu yazar, "
+                     "bekler ve senin yazdığın cevabı alır."),
+        ("kod", "tahmin.tyd", [
+            "ad = girdi(\"Adın ne? \")",
+            "tuttuğum = 7",
+            "tahmin = sayıya(girdi(\"1 ile 10 arasında bir sayı söyle: \"))",
+            "eğer tahmin = tuttuğum:",
+            "    yazdır \"Bildin, {ad}!\"",
+            "değilse eğer tahmin < tuttuğum:",
+            "    yazdır \"Daha büyük bir sayıydı, {ad}.\"",
+            "değilse:",
+            "    yazdır \"Daha küçük bir sayıydı, {ad}.\"",
+        ]),
+        ("terminal", ["Adın ne? Ece", "1 ile 10 arasında bir sayı söyle: 4", "Daha büyük bir sayıydı, Ece."]),
+        ("paragraf", "`girdi` cevabı hep **yazı** olarak verir; sen 4 yazsan bile onun gözünde bu `\"4\"` "
+                     "yazısıdır. Onunla hesap yapacaksan ya da karşılaştıracaksan `sayıya(...)` içine al. Tırnağın "
+                     "içindeki `{ad}` ise adın değerini oraya koyar. Süslü parantezler Türkçe klavyede "
+                     "`AltGr+7` ve `AltGr+0` ile yazılır."),
+        ("kutu", "dikkat", "Sayı beklerken \"dört\" diye yazı yazılırsa program durur. Durmasın istersen "
+                           "**Dene, olmazsa** sayfasındaki `dene:` bloğunu kullan. Pencereli programda ise soru "
+                           "yerine yazı kutusu (`giriş`) olur."),
+        ("kutu", "gorev", "`tuttuğum = 7` yerine `tuttuğum = rastgele(1, 10)` yaz: artık cevabı sen de "
+                          "bilmiyorsun! Sonra `3 kez tekrarla:` ile üç tahmin hakkı ver."),
     ]),
     # ------------------------------------------------------------------ 5
     ("Tekrar tekrar", "Sıkıcı işleri bilgisayara bırak", [
@@ -233,8 +263,8 @@ SAYFALAR = [
             ["anahtarlar(), değerler()", "Bütün adlar / bütün değerler"],
         ], [2.2, 3.2]),
         ("paragraf", "Yazının içine **süslü parantezle** değer koyabilirsin: `\"{ad} {puanlar.al(ad)} puan aldı.\"` "
-                     "Artık `+` ile parça parça birleştirmen gerekmez. Süslü parantezin kendisini yazmak için "
-                     "`{{` ve `}}` yaz."),
+                     "Artık `+` ile parça parça birleştirmen gerekmez. Bu işaretler Türkçe klavyede `AltGr+7` ve "
+                     "`AltGr+0`'dır. Süslü parantezin kendisini yazmak için `{{` ve `}}` yaz."),
         ("kutu", "gorev", "Üç arkadaşının yaşını bir sözlüğe koy; her biri için "
                           "`\"{ad} {yaş} yaşında.\"` yazdır."),
     ]),
@@ -339,7 +369,8 @@ SAYFALAR = [
         ("terminal", ["80"]),
         ("paragraf", "`test \"ad\":` bloğu bir denemedir; içindeki `doğrula` satırları doğru olmalıdır. "
                      "Program çalışınca testler **çalışmaz**; onları terminalde `turkod test test.tyd` "
-                     "ile ya da Komut Paleti'nde **TYD: Testleri Çalıştır** ile çalıştırırsın:"),
+                     "ile ya da Komut Paleti'nde **TYD: Testleri Çalıştır** ile çalıştırırsın "
+                     "(`turkod test .` klasördeki hepsini dener):"),
         ("terminal", [
             "✓ ortalama",
             "✗ boş liste (10. satırdaki test) — Sıfıra bölünemez.",
@@ -376,6 +407,9 @@ SAYFALAR = [
         ], [1.6, 3.8]),
         ("paragraf", "Pencerede `girdi()` yazarsan yerine yazı kutusu kullanmanı söyler. `kullan \"hesap.tyd\"` "
                      "ile aldığın kitaplıktaki yanlışları ve kitaplıkta olmayan adları da hemen gösterir."),
+        ("paragraf", "Programın neden öyle yaptığını merak edersen **Hata Ayıkla**'ya (uğur böceği) bas: satır "
+                     "satır ilerler, değerleri görürsün. Pencerede de çalışır: kesme noktasını düğmenin içine "
+                     "koy, düğmeye basınca orada durur. Oyunda ise Canlı Önizleme'ye bak."),
         ("kutu", "ipucu", "Klavyende Türkçe harf yoksa `eger`, `yazdir` yazabilirsin; TYD anlar ve yalnızca "
                           "\"eger yerine eğer yazılır; ikisi de çalışır\" diye küçük bir bilgi verir."),
         ("kodi", "Hata yapmak öğrenmenin parçası. TYD kızmaz, ben de kızmam. Söylediğini oku, düzelt, devam!"),
@@ -415,10 +449,10 @@ SAYFALAR = [
                      "Her görev bu bölümdeki bir sayfaya bağlıdır."),
         ("maddeler", [
             "**Başla** ya da bir göreve bas: görevin dosyası editörde açılır, panel ne yapacağını anlatır.",
-            "Kodunu yaz ve **Denetle**'ye bas. TürKod programını çalıştırır ve çıktısına bakar; doğruysa "
-            "\"Harika, görev tamam!\" der ve görevin yanına yeşil bir işaret koyar.",
+            "Kodunu yaz ve **Denetle**'ye bas. TürKod programını çalıştırıp dener: çıktısına bakar, "
+            "penceredeki düğmelere basar, oyunda tuşları kullanır. Doğruysa \"Harika, görev tamam!\" der ve görevin yanına yeşil bir işaret koyar.",
             "Yanlışsa neyin eksik olduğunu söyler: \"Çıktıda ... yerine ... olmalı\", \"Kodda `*` işlemi "
-            "kullanılmalı\" gibi. Tek bir harf farklıysa hangisi olduğunu da gösterir. Bazı görevlerde programını başka değerlerle de dener; hile yapamazsın!",
+            "kullanılmalı\" gibi. Tek bir harf farklıysa hangisi olduğunu da gösterir. Programını başka değerlerle de dener; hile yapamazsın!",
             "Takılırsan **İpucu**'na bas. İpuçları birer birer açılır; hepsi bitince çözüm görünür.",
             "**Kodi'ye sor** beni çağırır: cevabı söylemem ama sana yol gösteririm. **Kitapta oku** bu "
             "kitabın ilgili sayfasını açar.",
@@ -465,6 +499,7 @@ SAYFALAR = [
             "**arka sarı**, **köşe 16**, **iç_boşluk 12**: düğmenin ve kutunun görünüşü",
             "**genişlik 200**, **yükseklik 80**, **genişle**: boyut; **hizala orta**, **boşluk 12**: diziliş",
             "**ipucu \"Adın?\"**, **gizli** (şifre gibi), **etiket \"Ad\"**: yazı kutusu için",
+            "**kaydır**: içindekiler sığmayınca kaydırılır; **etkin puan > 0**: koşul yanlışken basılamaz",
         ]),
         ("paragraf", "Renkler: kırmızı, turuncu, sarı, yeşil, turkuaz, mavi, lacivert, mor, pembe, kahverengi, "
                      "gri, siyah, beyaz ya da `\"#FF8800\"` gibi bir renk kodu."),
@@ -711,6 +746,8 @@ SAYFALAR = [
             "`yz.sınıflandırıcı()` öğrenir (`öğren`), `tahmin_et` ile tahmin eder, `başarı` ile kendini sınar.",
             "**Kendi verin:** `yz.veri_oku(\"notlar.csv\")` ile tabloyu okursun; `tahminci` sayı, "
             "`kümeleyici` benzer şeylerin grubunu bulur.",
+            "**Bir kez kur:** öğrenen modeller için terminale `pip yükle makine_öğrenme_araçları` yaz; `yz.sohbet` için "
+            "gerekmez.",
             "**Pencerede:** yapay zekâ pencereli programlarda da çalışır; çiçeğin ölçülerini yazınca türünü "
             "söyleyen bir pencere birkaç satırdır.",
         ]),
@@ -919,7 +956,8 @@ SAYFALAR = [
             "yazdır hesap.iki_katı(21), a.selam(\"Ece\")",
         ]),
         ("paragraf", "`kullan` başka bir dosyadaki komutları getirir. Bu dosya TYD de olabilir, TürKod da! "
-                     "Böylece eski TürKod programlarını TYD'den kullanabilirsin."),
+                     "Tersi de olur: TürKod programına `içe_aktar hesap` yazarsan yanındaki `hesap.tyd` "
+                     "dosyasının komutları gelir."),
         ("kutu", "bilgi", "**Büyükler için:** Pencereli TYD programları IDE'de TürKod'la gelen TYD "
                           "oynatıcısında çalışır (Flutter). EXE'ye dönüştürmek için bilgisayarda Flutter SDK "
                           "kurulu olmalıdır; yoksa program oynatıcıyla birlikte paylaşılabilir bir klasöre "

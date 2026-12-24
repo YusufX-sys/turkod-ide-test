@@ -4,6 +4,7 @@ Panelin yerine buradaki Panel geçer (aynı bağlantı dili: tyd_oyun_onizleme.d
 motorlu testler atlanır; motorsuz olanlar her yerde çalışır."""
 import json
 import os
+import re
 import shutil
 import socket
 import struct
@@ -223,7 +224,9 @@ class Motorlu(unittest.TestCase):
         kod = cls.panel.kapat()             # panel kapanınca motor kendisi kapanır, klasörü silinir
         assert kod == 0, (kod, b"".join(cls.panel.cikti)[-800:])
         assert not os.path.exists(klasor), klasor
-        assert b"ERROR" not in b"".join(cls.panel.cikti), b"".join(cls.panel.cikti)[-1500:]
+        # Ses kartı olmayan bilgisayarda (Linux deneme makinesi) motorun ses hatası beklenir.
+        hatalar = [h for h in re.findall(rb"ERROR: .*\n.*", b"".join(cls.panel.cikti)) if b"audio" not in h]
+        assert not hatalar, hatalar
 
     def test_goruntu_ve_olcu(self):
         p = self.panel
