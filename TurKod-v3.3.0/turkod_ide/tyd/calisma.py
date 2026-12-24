@@ -587,6 +587,17 @@ def _tyd_sayıya(x):
     raise ValueError(f"\"{_tyd_yazi(x)}\" bir sayıya çevrilemiyor.")
 
 
+def _tyd_bag(eski, yeni):
+    """giriş kutusuna yazılan: sayı tutan değer sayı kalır. Yazılan (boş, "-", "12a") sayı olarak
+    okunamıyorsa değer son sayısını korur; yazı tutan değer yazılanı olduğu gibi alır."""
+    if isinstance(eski, (int, float)) and not isinstance(eski, bool) and isinstance(yeni, str):
+        try:
+            return _tyd_sayıya(yeni)
+        except ValueError:
+            return eski
+    return yeni
+
+
 def _tyd_yazıya(x):
     return _tyd_yazi(x)
 
@@ -1971,9 +1982,29 @@ class _Kurucu:
     def __init__(self):
         self.kok = []
         self.yigin = [self.kok]
+        self.turlar = []            # içinde bulunulan ekran döngülerinin kaçıncı turda olduğu
+
+    def dongu(self, gezilen):
+        """Ekrandaki döngü (her / kez tekrarla): turun sırası öğelerin kimliğine girer."""
+        for i, x in enumerate(gezilen):
+            self.turlar.append(i)
+            yield x
+            self.turlar.pop()
 
     def oge(self, ad, deger, ayarlar, olaylar=None, bag=None, satir=0):
+        import sys
         o = _Oge(self, ad, deger, ayarlar, olaylar, bag, satir)
+        # Kimlik: öğeye gelinen satırlar (kendi öğesinin çağrıldığı yer dahil) ve döngü turları.
+        # Ekrandaki sırasına bakmaz; üstünde bir öğe belirip kaybolunca değişmez.
+        cerceve = sys._getframe(1)
+        o.degerler = cerceve.f_globals          # bağlanan değer öğenin yazıldığı dosyanındır
+        satirlar = []
+        while cerceve is not None:
+            satirlar.append(cerceve.f_lineno)
+            if cerceve.f_code.co_name == "_tyd_ekran":
+                break
+            cerceve = cerceve.f_back
+        o.kimlik = ".".join(map(str, satirlar[::-1])) + "".join(f"_{t}" for t in self.turlar)
         self.yigin[-1].append(o)
         return o
 
@@ -1985,6 +2016,7 @@ class _Kurucu:
             return None
         o = _Oge(self, "zamanlayıcı", None, {"her": her, "süre": sure}, None, None, satir)
         o.olaylar["çalışınca"] = islev
+        o.kimlik = f"z{satir}"
         self.yigin[-1].append(o)
         return o
 
@@ -2048,12 +2080,24 @@ def _tyd_arayuz_baslat(ekran, oynatici, dizin):
                 deger = deger is True
             elif o.ad != "resim" or deger is not None:
                 deger = "" if (o.ad == "giriş" and deger is None) else _tyd_yazi(deger)
-            return {"ad": o.ad, "deger": deger, "k": yol, "s": o.satir,
+            veri = {"ad": o.ad, "deger": deger, "k": yol, "s": o.satir,
                     "ayarlar": {a: _json_deger(v) for a, v in o.ayarlar.items()},
                     "olaylar": sorted(o.olaylar), "bag": o.bag is not None,
-                    "cocuklar": [cevir(c, f"{yol}.{i}") for i, c in enumerate(o.cocuklar)]}
+                    "cocuklar": hepsi(o.cocuklar, yol + "/")}
+            if o.bag is not None:
+                veri["bagAdi"] = o.bag
+                if isinstance(o.deger, (int, float)) and not isinstance(o.deger, bool):
+                    veri["sayı"] = True         # kutu sayı tutuyor (yazılanı _tyd_bag çevirir)
+            return veri
 
-        ogeler = [cevir(o, str(i)) for i, o in enumerate(k.kok)]
+        def hepsi(ogeler, ust):
+            sonuc, sayim = [], {}
+            for o in ogeler:
+                n = sayim[o.kimlik] = sayim.get(o.kimlik, 0) + 1     # içerik iki kez yazılmış olabilir
+                sonuc.append(cevir(o, ust + o.kimlik + (f"~{n}" if n > 1 else "")))
+            return sonuc
+
+        ogeler = hepsi(k.kok, "")
         _baslik, pencere = ekran.__defaults__[0]()
         tema_ad, tema_ayar = _EKRAN["tema"]
         return {"tema": {"ad": tema_ad, "ayarlar": {a: _json_deger(v) for a, v in
@@ -2152,7 +2196,7 @@ def _tyd_arayuz_baslat(ekran, oynatici, dizin):
             continue
         try:
             if "bag" in m and o.bag:
-                ekran.__globals__[o.bag] = m.get("deger")
+                o.degerler[o.bag] = _tyd_bag(o.degerler.get(o.bag), m.get("deger"))
             elif "olay" in m and m.get("ad") in o.olaylar:
                 o.olaylar[m["ad"]]()
         except Exception as e:      # olaydaki hata pencereyi kapatmaz

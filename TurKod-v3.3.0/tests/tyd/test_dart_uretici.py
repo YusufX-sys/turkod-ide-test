@@ -35,7 +35,7 @@ class DartUretici(unittest.TestCase):
         self.assertIn("Map<String, Object?> s_ba$15f$l$131$k() => "
                       "<String, Object?>{'boyut': 28, 'kalın': true};", d)
         self.assertIn("<String, Object?>{...s_ba$15f$l$131$k(), 'renk': 'sarı'}", d)
-        self.assertIn("bag: (v) { v_ad = v; }", d)
+        self.assertIn("bag: (v) { v_ad = tydBag(v_ad, v); }", d)
         self.assertIn("'tıklanınca': () {", d)
 
     @unittest.skipUnless(shutil.which("dart"), "Dart SDK yok")

@@ -800,6 +800,17 @@ Object? _uc(List<Object?> a, bool Function(int) daha) {
 /// sayıya("3,5"): bütün hedeflerde aynı biçim geçerlidir ("0x10", "NaN" sayı değildir).
 final RegExp _sayiBicimi = RegExp(r'^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?$');
 
+num? _sayiOku(Object? x) {
+  final m = yaziya(x).trim().replaceFirst(',', '.');
+  if (!_sayiBicimi.hasMatch(m)) return null;
+  return int.tryParse(m) ?? double.parse(m.endsWith('.') ? '${m}0' : m.replaceFirst('.e', '.0e'));
+}
+
+/// giriş kutusuna yazılan: sayı tutan değer sayı kalır. Yazılan (boş, "-", "12a") sayı olarak
+/// okunamıyorsa değer son sayısını korur; yazı tutan değer yazılanı olduğu gibi alır.
+Object? tydBag(Object? eski, Object? yeni) =>
+    eski is num && yeni is String ? _sayiOku(yeni) ?? eski : yeni;
+
 final Map<String, TydYerlesik> tydYerlesikler = {
   'uzunluk': _y('uzunluk', 1, 1, (a) {
     final x = a[0];
@@ -812,9 +823,7 @@ final Map<String, TydYerlesik> tydYerlesikler = {
   'sayıya': _y('sayıya', 1, 1, (a) {
     final x = a[0];
     if (x is num) return x;
-    final m = yaziya(x).trim().replaceFirst(',', '.');
-    if (!_sayiBicimi.hasMatch(m)) throw TydHata('"${yaziya(x)}" bir sayıya çevrilemiyor.');
-    return int.tryParse(m) ?? double.parse(m.endsWith('.') ? '${m}0' : m.replaceFirst('.e', '.0e'));
+    return _sayiOku(x) ?? (throw TydHata('"${yaziya(x)}" bir sayıya çevrilemiyor.'));
   }),
   'yazıya': _y('yazıya', 1, 1, (a) => yaziya(a[0])),
   'girdi': _y('girdi', 0, 1, (a) {

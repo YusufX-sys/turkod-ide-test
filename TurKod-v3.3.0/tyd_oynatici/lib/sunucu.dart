@@ -34,6 +34,12 @@ class UzakEkran implements EkranKaynagi {
   @override
   List<SanalOge> ogeler() => [for (final o in (veri['ogeler'] as List? ?? const [])) _oge(o as Map, 0)];
 
+  /// Kutunun tuttuğu sayı; Dart'ta başka görünecekse (çok büyük sayı) Python'un yazdığı kalır.
+  Object? _sayi(Object? metin) {
+    final n = num.tryParse('$metin');
+    return n != null && yaziya(n) == metin ? n : metin;
+  }
+
   SanalOge _oge(Map o, int sira) {
     final k = o['k'] as String;
     final olaylar = <String, void Function()>{
@@ -43,11 +49,13 @@ class UzakEkran implements EkranKaynagi {
     final cocuklar = (o['cocuklar'] as List? ?? const []);
     return SanalOge(
       o['ad'] as String,
-      o['deger'],
+      o['sayı'] == true ? _sayi(o['deger']) : o['deger'],
       _harita(o['ayarlar']),
       cocuklar: [for (var i = 0; i < cocuklar.length; i++) _oge(cocuklar[i] as Map, i)],
       olaylar: olaylar,
       bag: o['bag'] == true ? (v) => gonder({'bag': k, 'deger': v}) : null,
+      bagAdi: o['bagAdi'] as String?,
+      yol: k,
       satir: (o['s'] as int?) ?? 0,
       sira: sira,
     );

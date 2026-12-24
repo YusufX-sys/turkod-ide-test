@@ -393,7 +393,7 @@ class PythonSunucuKipi(unittest.TestCase):
 
     def test_hata_gosterilir_zamanlayici_durur(self):
         ns = self._modul(HATALI)
-        olay = json.dumps({"olay": "1", "ad": "çalışınca"}) + "\n"
+        olay = json.dumps({"olay": "z4", "ad": "çalışınca"}) + "\n"
         girdi = io.StringIO(olay * 3)
         cikti, hata = io.StringIO(), io.StringIO()
         with mock.patch.object(sys, "stdin", girdi), mock.patch.object(sys, "__stdout__", cikti), \

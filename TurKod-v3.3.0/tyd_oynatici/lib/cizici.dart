@@ -1,13 +1,16 @@
 // TYD çizicisi: ekran kaynağının (yorumlayıcı ya da Dart'a derlenmiş program) verdiği
 // sanal öğeleri her çizimde Flutter öğelerine çevirir. Program değerleri durumdur;
-// olaydan sonra setState ile ekran güncellenir, aynı yerdeki öğeleri Flutter korur
-// (yazı kutusu odağını kaybetmez).
+// olaydan sonra setState ile ekran güncellenir. Öğeler kimlikleriyle tanınır: üstünde bir
+// öğe belirip kaybolsa da yazı kutusu odağını, imlecini ve yazısını kaybetmez.
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals, precisionErrorTolerance;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 import 'yorumlayici.dart';
 
@@ -34,18 +37,69 @@ Color? renkCoz(Object? v) {
   throw TydHata('"$v" bir renk değil; renk adı ya da "#RRGGBB" yazın.');
 }
 
+/// İki rengin karşıtlığı: 1 (aynı) - 21 (siyah ile beyaz).
+double karsitlik(Color a, Color b) {
+  final x = a.computeLuminance(), y = b.computeLuminance();
+  return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+}
+
 /// Temanın belirteçleri (Canlı ya da Rahat okunur; rahat kipi her temaya eklenir).
 class Belirtecler {
   final bool canli, rahat, koyu;
   final Color vurgu;
   final double kose;
+  final Color yazi;
+
+  /// İçinde bulunulan kutunun kendi zemini (arka ayarı); yoksa temanınki.
+  final Color? zemin;
   Belirtecler({required this.canli, required this.rahat, required this.koyu,
-      required this.vurgu, required this.kose});
+      required this.vurgu, required this.kose, Color? yazi, this.zemin})
+      : yazi = yazi ?? (canli || koyu ? Colors.white : const Color(0xFF111111));
 
   double get yaziBoyu => rahat ? 22 : 16;
   double get dokunma => rahat ? 56 : 44;
-  Color get yazi => canli ? Colors.white : (koyu ? Colors.white : const Color(0xFF111111));
+
+  /// Zeminin üstündeki yazının rengi: istenen renk okunuyorsa o, okunmuyorsa koyu ya da
+  /// beyazdan daha iyi okunanı. Yalnızca programı yazanın renk seçmediği yazılar içindir.
+  Color okunan(Color zemin, Color istenen) {
+    final z = Color.alphaBlend(zemin, canli ? Color.lerp(gecis[0], gecis[1], 0.5)! : arka);
+    if (karsitlik(z, istenen) >= (rahat ? 4.5 : 3)) return istenen;
+    const koyuYazi = Color(0xFF111111);
+    return karsitlik(z, koyuYazi) > karsitlik(z, Colors.white) ? koyuYazi : Colors.white;
+  }
+
+  /// `renk mor`: adıyla seçilen renk, üstünde durduğu zeminde okunmuyorsa aynı rengin okunan en
+  /// yakın tonuna getirilir. Siyah, beyaz ve "#8E24AA" gibi renk kodları olduğu gibi kalır.
+  Color? tonu(Object? ad) {
+    final c = renkCoz(ad);
+    if (c == null || !renkler.containsKey(ad) || const {'siyah', 'beyaz', 'şeffaf'}.contains(ad)) return c;
+    final zeminler = zemin != null ? [zemin!] : canli ? gecis : [arka];
+    double okunma(Color x) => zeminler.map((z) => karsitlik(z, x)).reduce(math.min);
+    final en = rahat ? 4.5 : 3.0;
+    if (okunma(c) >= en) return c;
+    final h = HSLColor.fromColor(c);
+    for (var fark = 0.01; fark < 1; fark += 0.01) {
+      for (final a in [h.lightness + fark, h.lightness - fark]) {
+        if (a < 0.02 || a > 0.98) continue;
+        final x = h.withLightness(a).toColor();
+        if (okunma(x) >= en) return x;
+      }
+    }
+    return okunan(zemin ?? Colors.transparent, c);
+  }
+
+  /// Arka rengi verilmiş kutunun içi: temanın yazı rengi orada okunmuyorsa değişir.
+  Belirtecler zeminde(Color? zemin) => zemin == null
+      ? this
+      : Belirtecler(canli: canli, rahat: rahat, koyu: koyu, vurgu: vurgu, kose: kose,
+          yazi: okunan(zemin, yazi),
+          zemin: Color.alphaBlend(zemin, this.zemin ?? (canli ? Color.lerp(gecis[0], gecis[1], 0.5)! : arka)));
   Color get arka => koyu ? const Color(0xFF000000) : const Color(0xFFFFFDF8);
+
+  /// Canlı temada kutunun saydam zemini. Yazı beyazdır: rahat kipte zemin açılmaz, koyulaşır.
+  Color cam(double saydamlik) => rahat
+      ? Colors.black.withValues(alpha: 0.35)
+      : Colors.white.withValues(alpha: saydamlik);
   List<Color> get gecis {
     final h = HSLColor.fromColor(vurgu);
     // İkinci renk vurgunun tonundan 45° ileride; sarı-yeşil bölgeye (55°-160°)
@@ -59,6 +113,21 @@ class Belirtecler {
   }
 }
 
+/// Ekran kurulurken içinde bulunulan yer: kendi öğesinin çağrıldığı satırlar ve döngü turları.
+/// Yorumlayıcı da Dart'a derlenmiş program da ekranı kurarken buraya yazar (Python hedefinde
+/// calisma.py:_Kurucu); SanalOge kimliğini buradan alır.
+final List<int> ekranIzi = [];
+
+/// Ekrandaki döngü (her / kez tekrarla): turun sırası öğelerin kimliğine girer.
+Iterable<T> ekranDongusu<T>(Iterable<T> gezilen) sync* {
+  var i = 0;
+  for (final x in gezilen) {
+    ekranIzi.add(i++);
+    yield x;
+    ekranIzi.removeLast();
+  }
+}
+
 /// Ekranın sanal öğesi: yorumlayıcı da Dart'a derlenmiş program da ekranı bu
 /// biçimde verir; çizici ikisini de aynı biçimde çizer.
 class SanalOge {
@@ -68,12 +137,20 @@ class SanalOge {
   final List<SanalOge> cocuklar;
   final Map<String, void Function()> olaylar;
   final void Function(Object?)? bag;
+  final String? bagAdi;
   final int satir;
   final int sira;
+
+  /// Kimliği: ekrandaki sırasına değil, programda yazıldığı yere (ve döngü turuna) bağlıdır.
+  final String yol;
   SanalOge(this.ad, this.deger, this.ayarlar,
-      {this.cocuklar = const [], this.olaylar = const {}, this.bag, this.satir = 0,
-      this.sira = 0});
+      {this.cocuklar = const [], this.olaylar = const {}, this.bag, this.bagAdi, this.satir = 0,
+      this.sira = 0, String? yol})
+      : yol = yol ?? [...ekranIzi, satir].join('.');
 }
+
+/// Bir öğenin önceki çizimdeki yeri: kimliği ve Flutter'daki anahtarı.
+typedef _Yer = ({String kimlik, SanalOge oge, int anahtar});
 
 /// Zamanlayıcı (`her 1 saniyede:` / `3 saniye sonra:`) ekranda görünmez bir sanal öğedir:
 /// ayarları {her: doğru/yanlış, süre: saniye}, tek olayı süre dolunca çalışır. Yalnızca
@@ -120,9 +197,11 @@ class TydPencere extends StatefulWidget {
 }
 
 class _TydPencereState extends State<TydPencere> {
-  final Map<String, TextEditingController> _denetciler = {};
-  final Map<String, FocusNode> _odaklar = {};
   TydHata? _hata;
+
+  /// Kabın anahtarı (pencerenin kendisi: 0) → içindeki öğelerin son çizimdeki yerleri.
+  Map<int, List<_Yer>> _yerler = {}, _yeniYerler = {};
+  int _sonAnahtar = 0;
 
   Belirtecler _belirtecler() {
     final ayar = widget.kaynak.temaAyarlari();
@@ -250,10 +329,10 @@ class _TydPencereState extends State<TydPencere> {
       final ayar = widget.kaynak.pencereAyarlari();
       final ogeler = widget.kaynak.ogeler();
       _zamanlayicilariKur(ogeler);
-      final cocuklar = [
-        for (final s in ogeler)
-          if (s.ad != zamanlayiciOgesi) _oge(s, b, false)
-      ];
+      _yeniYerler = {};
+      final cocuklar = _ogeler(
+          [for (final s in ogeler) if (s.ad != zamanlayiciOgesi) s], 0, b, false, true);
+      _yerler = _yeniYerler;
       final bosluk = ((ayar['iç_boşluk'] as num?) ?? 24).toDouble();
       govde = Column(
         crossAxisAlignment: _capraz(ayar['hizala'] ?? 'orta'),
@@ -324,13 +403,49 @@ class _TydPencereState extends State<TydPencere> {
 
   TextStyle _yaziStili(Map<String, Object?> a, Belirtecler b, {Color? varsayilanRenk}) =>
       TextStyle(
-        fontSize: _sayi(a, 'boyut') ?? b.yaziBoyu,
+        // Rahat kipte boyutu verilmiş yazı da ayarsız yazı kadar büyür.
+        fontSize: (_sayi(a, 'boyut') ?? 16) + (b.yaziBoyu - 16),
         fontWeight: a['kalın'] == true ? FontWeight.bold : null,
         fontStyle: a['italik'] == true ? FontStyle.italic : null,
-        color: renkCoz(a['renk']) ?? varsayilanRenk ?? b.yazi,
+        color: varsayilanRenk ?? b.tonu(a['renk']) ?? b.yazi,
       );
 
-  Widget _oge(SanalOge s, Belirtecler b, bool satirda) {
+  /// Bir kabın öğeleri. Her öğe kimliğiyle tanınır ve anahtarını çizimden çizime taşır; bu
+  /// sırada başka öğeler gelip gitse de odağı ve imleci yerinde kalır. Yeni öğe, yerine
+  /// geldiği öğenin (eğer / değilse kolları) anahtarını devralır: geçiş yumuşak kalır.
+  List<Widget> _ogeler(List<SanalOge> ogeler, int kap, Belirtecler b, bool satirda, bool etkin) {
+    final eski = _yerler[kap] ?? const <_Yer>[];
+    final anahtarlar = {for (final y in eski) y.kimlik: y.anahtar};
+    final sayim = <String, int>{};
+    final kimlikler = [
+      for (final s in ogeler) '${s.yol}~${sayim[s.yol] = (sayim[s.yol] ?? 0) + 1}'
+    ];
+    final alinan = {for (final k in kimlikler) anahtarlar[k]};
+    int devral(int i) {
+      final s = ogeler[i];
+      for (final j in {i, eski.length - ogeler.length + i}) {
+        if (j < 0 || j >= eski.length) continue;
+        final y = eski[j];
+        if (y.oge.ad != s.ad || alinan.contains(y.anahtar)) continue;
+        if (s.ad == 'giriş' && (s.bagAdi == null || s.bagAdi != y.oge.bagAdi)) continue;
+        alinan.add(y.anahtar);
+        return y.anahtar;
+      }
+      return ++_sonAnahtar;
+    }
+
+    final yerler = _yeniYerler[kap] = [
+      for (final (i, s) in ogeler.indexed)
+        (kimlik: kimlikler[i], oge: s, anahtar: anahtarlar[kimlikler[i]] ?? devral(i))
+    ];
+    return [
+      for (final y in yerler)
+        KeyedSubtree(
+            key: ValueKey(y.anahtar), child: _oge(y.oge, y.anahtar, b, satirda, etkin))
+    ];
+  }
+
+  Widget _oge(SanalOge s, int anahtar, Belirtecler b, bool satirda, bool kapEtkin) {
     final ad = s.ad;
     final a = s.ayarlar;
     final deger = s.deger;
@@ -339,26 +454,29 @@ class _TydPencereState extends State<TydPencere> {
       return g == null ? null : () => _olay(g);
     }
 
-    final etkin = a['etkin'] != false;
+    final etkin = kapEtkin && a['etkin'] != false;     // etkin olmayan kabın içi de etkin değildir
+    // Tıklanan yazı / resim / kutu: klavyeyle de ulaşılır, Enter ve boşlukla da çalışır.
+    Widget tiklanan(Widget w, double kose) => s.olaylar['tıklanınca'] == null
+        ? w
+        : _Tiklanan(tik: etkin ? olay('tıklanınca') : null, renk: b.yazi, kose: kose, child: w);
     Widget w;
     switch (ad) {
       case 'yazı':
-        w = Text(yaziya(deger), style: _yaziStili(a, b),
+        final zemin = renkCoz(a['arka']);
+        w = Text(yaziya(deger), style: _yaziStili(a, b.zeminde(zemin)),
             textAlign: switch (a['hizala']) {
               'orta' => TextAlign.center, 'sağ' => TextAlign.right, _ => null });
-        if (a['arka'] != null) {
+        if (zemin != null) {
           w = Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                  color: renkCoz(a['arka']), borderRadius: BorderRadius.circular(8)),
+                  color: zemin, borderRadius: BorderRadius.circular(8)),
               child: w);
         }
-        final t = olay('tıklanınca');
-        if (t != null) w = GestureDetector(onTap: t, child: w);
       case 'düğme':
         final arka = renkCoz(a['arka']) ?? (b.canli ? Colors.white : b.vurgu);
         final on = renkCoz(a['renk']) ??
-            (b.canli && a['arka'] == null ? b.gecis.first : Colors.white);
+            b.okunan(arka, b.canli && a['arka'] == null ? b.gecis.first : Colors.white);
         w = FilledButton(
           onPressed: etkin ? (olay('tıklanınca') ?? () {}) : null,
           style: FilledButton.styleFrom(
@@ -375,12 +493,7 @@ class _TydPencereState extends State<TydPencere> {
         );
       case 'giriş':
         final bag = s.bag;
-        final metin = yaziya(deger);
-        final anahtar = '${s.satir}#${s.sira}';
-        final c = _denetciler.putIfAbsent(anahtar, () => TextEditingController(text: metin));
-        final odak = _odaklar.putIfAbsent(anahtar, FocusNode.new);
-        // Yazılırken dışarıdan (ör. Python'dan gecikmeli) gelen değer kutuyu ezmesin.
-        if (c.text != metin && !odak.hasFocus) c.text = metin;
+        final bk = b.zeminde(renkCoz(a['arka']));
         final kose = _sayi(a, 'köşe') ?? b.kose * 0.7;
         final cerceve = OutlineInputBorder(
           borderRadius: BorderRadius.circular(kose),
@@ -388,22 +501,23 @@ class _TydPencereState extends State<TydPencere> {
               ? BorderSide(color: Colors.white.withValues(alpha: 0.35))
               : BorderSide(color: b.yazi, width: 2),
         );
-        w = TextField(
+        w = _YaziKutusu(deger: deger, kur: (c, odak, yazildi) => TextField(
           controller: c,
           focusNode: odak,
           enabled: etkin,
           obscureText: a['gizli'] == true,
           maxLines: a['çok_satırlı'] == true ? null : 1,
-          style: _yaziStili(a, b),
-          cursorColor: b.canli ? Colors.white : b.vurgu,
+          style: _yaziStili(a, bk),
+          cursorColor: b.canli ? bk.yazi : b.vurgu,
           decoration: InputDecoration(
             hintText: a['ipucu'] == null ? null : yaziya(a['ipucu']),
             labelText: a['etiket'] == null ? null : yaziya(a['etiket']),
-            hintStyle: TextStyle(color: b.yazi.withValues(alpha: 0.6)),
-            labelStyle: TextStyle(color: b.yazi.withValues(alpha: 0.8)),
+            hintStyle: TextStyle(color: bk.yazi.withValues(alpha: 0.6)),
+            labelStyle: TextStyle(color: bk.yazi.withValues(alpha: 0.8)),
+            floatingLabelStyle: TextStyle(color: b.yazi.withValues(alpha: 0.8)),
             filled: true,
             fillColor: renkCoz(a['arka']) ??
-                (b.canli ? Colors.white.withValues(alpha: b.rahat ? 0.25 : 0.16) : b.arka),
+                (b.canli ? b.cam(0.16) : b.arka),
             border: cerceve,
             enabledBorder: cerceve,
             focusedBorder: cerceve.copyWith(
@@ -411,6 +525,7 @@ class _TydPencereState extends State<TydPencere> {
             contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: b.rahat ? 18 : 14),
           ),
           onChanged: (v) {
+            yazildi(v);
             bag?.call(v);
             final g = s.olaylar['değişince'];
             if (g != null) {
@@ -423,7 +538,7 @@ class _TydPencereState extends State<TydPencere> {
             final g = s.olaylar['gönderilince'];
             if (g != null) _olay(g);
           },
-        );
+        ));
         if (a['genişlik'] == null && !satirda) {
           w = ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: w);
         }
@@ -441,15 +556,17 @@ class _TydPencereState extends State<TydPencere> {
           }
         }
 
-        w = InkWell(
+        // Tek durak: sekme tuşu satırda bir kez durur, ekran okuyucu kutuyu adıyla okur.
+        w = MergeSemantics(child: InkWell(
           borderRadius: BorderRadius.circular(8),
-          onTap: () => degis(!secili),
+          focusColor: b.yazi.withValues(alpha: 0.25),
+          onTap: etkin ? () => degis(!secili) : null,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Transform.scale(
                 scale: b.rahat ? 1.4 : 1,
-                child: Checkbox(
+                child: ExcludeFocus(child: Checkbox(
                   value: secili,
                   onChanged: etkin ? degis : null,
                   side: BorderSide(color: b.yazi, width: 2),
@@ -458,12 +575,13 @@ class _TydPencereState extends State<TydPencere> {
                       s.contains(WidgetState.selected)
                           ? (renkCoz(a['renk']) ?? (b.canli ? Colors.white : b.vurgu))
                           : Colors.transparent),
-                ),
+                )),
               ),
-              if (a['etiket'] != null) Text(yaziya(a['etiket']), style: _yaziStili(a, b)),
+              if (a['etiket'] != null)
+                Flexible(child: Text(yaziya(a['etiket']), style: _yaziStili(a, b))),
             ]),
           ),
-        );
+        ));
       case 'resim':
         final kaynak = yaziya(deger);
         final g = _sayi(a, 'genişlik'), h = _sayi(a, 'yükseklik');
@@ -478,18 +596,23 @@ class _TydPencereState extends State<TydPencere> {
         if (a['köşe'] != null) {
           w = ClipRRect(borderRadius: BorderRadius.circular(_sayi(a, 'köşe')!), child: w);
         }
-        final t = olay('tıklanınca');
-        if (t != null) w = GestureDetector(onTap: t, child: w);
       case 'sütun':
       case 'satır':
       case 'kutu':
         final yatay = ad == 'satır';
-        final cocuklar = [for (final c in s.cocuklar) _oge(c, b, yatay)];
+        final kaydir = a['kaydır'] == true;
+        final ic = ad == 'kutu' ? b.zeminde(renkCoz(a['arka'])) : b;
+        final cocuklar = _ogeler(s.cocuklar, anahtar, ic, yatay && !kaydir, etkin);
         final bosluk = _sayi(a, 'boşluk') ?? 12;
         if (yatay) {
-          w = a['kaydır'] == true
+          w = kaydir
               ? Wrap(spacing: bosluk, runSpacing: bosluk, children: cocuklar)
-              : Row(
+              : _Satir(
+                  daralan: [
+                    for (final c in s.cocuklar)
+                      c.ayarlar['genişlik'] == null &&
+                          const {'yazı', 'onay', 'kutu', 'sütun', 'satır'}.contains(c.ad)
+                  ],
                   mainAxisSize: a['hizala'] == null ? MainAxisSize.min : MainAxisSize.max,
                   mainAxisAlignment: _ana(a['hizala']),
                   crossAxisAlignment: switch (a['dikey']) {
@@ -507,8 +630,11 @@ class _TydPencereState extends State<TydPencere> {
             spacing: bosluk,
             children: cocuklar,
           );
+          if (a['hizala'] == 'yay') w = _EnGenis(child: w);
+          // Verilen yüksekliğe sığmayan içerik kutunun içinde kayar.
+          if (kaydir) w = SingleChildScrollView(primary: false, child: w);
         }
-        if (ad == 'kutu') w = _kutu(w, a, b, olay('tıklanınca'));
+        if (ad == 'kutu') w = _kutu(w, a, b);
       default:
         throw TydHata('"$ad" diye bir ekran öğesi yok.', s.satir);
     }
@@ -524,6 +650,7 @@ class _TydPencereState extends State<TydPencere> {
         child: KeyedSubtree(key: ValueKey('$ad|${yaziya(deger)}|${a['renk']}|${a['boyut']}'), child: w),
       );
     }
+    w = tiklanan(w, ad == 'kutu' ? (_sayi(a, 'köşe') ?? b.kose) : _sayi(a, 'köşe') ?? 8);
     if ((g != null || h != null) && ad != 'resim') {
       w = canli
           ? AnimatedContainer(duration: sure, curve: Curves.easeOutCubic, width: g, height: h, child: w)
@@ -568,7 +695,7 @@ class _TydPencereState extends State<TydPencere> {
     return Duration(milliseconds: ms.clamp(0, 10000));
   }
 
-  Widget _kutu(Widget ic, Map<String, Object?> a, Belirtecler b, VoidCallback? tik) {
+  Widget _kutu(Widget ic, Map<String, Object?> a, Belirtecler b) {
     final kose = BorderRadius.circular(_sayi(a, 'köşe') ?? b.kose);
     final cam = a['cam'] ?? (b.canli && a['arka'] == null);
     final kenar = renkCoz(a['kenarlık']);
@@ -579,7 +706,7 @@ class _TydPencereState extends State<TydPencere> {
       decoration: BoxDecoration(
         color: renkCoz(a['arka']) ??
             (b.canli
-                ? Colors.white.withValues(alpha: b.rahat ? 0.24 : 0.14)
+                ? b.cam(0.14)
                 : (b.koyu ? const Color(0xFF111111) : Colors.white)),
         borderRadius: kose,
         border: Border.all(
@@ -599,22 +726,309 @@ class _TydPencereState extends State<TydPencere> {
         child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14), child: w),
       );
     }
-    if (tik != null) w = GestureDetector(onTap: tik, child: w);
     return w;
   }
 
   @override
   void dispose() {
-    for (final c in _denetciler.values) {
-      c.dispose();
-    }
-    for (final o in _odaklar.values) {
-      o.dispose();
-    }
     for (final z in _zamanlayicilar.values) {
       z.durdur();
     }
     _zamanlayicilar.clear();
     super.dispose();
+  }
+}
+
+/// Yazı kutusunun durumu: yazılan metin, imleç ve odak.
+class _YaziKutusu extends StatefulWidget {
+  final Object? deger;
+  final Widget Function(TextEditingController, FocusNode, void Function(String) yazildi) kur;
+  const _YaziKutusu({required this.deger, required this.kur});
+  @override
+  State<_YaziKutusu> createState() => _YaziKutusuState();
+}
+
+class _YaziKutusuState extends State<_YaziKutusu> {
+  late final _metin = TextEditingController(text: yaziya(widget.deger));
+  final _odak = FocusNode();
+
+  /// Sayı tutan kutuda son yazılandan sonra değerin olması gereken hâli. Değer buysa kutuda
+  /// yazılı olan ("3,50", "12a", boş) kalır; program değeri değiştirince kutu da değişir.
+  Object? _beklenen;
+
+  void _yazildi(String v) {
+    final d = widget.deger;
+    _beklenen = d is num ? tydBag(_beklenen ?? d, v) : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final metin = yaziya(widget.deger);
+    // Yazılırken dışarıdan (ör. Python'dan gecikmeli) gelen değer kutuyu ezmesin.
+    if (_metin.text != metin && !_odak.hasFocus &&
+        (_beklenen == null || yaziya(_beklenen) != metin)) {
+      _beklenen = null;
+      _metin.text = metin;
+    }
+    return widget.kur(_metin, _odak, _yazildi);
+  }
+
+  @override
+  void dispose() {
+    _metin.dispose();
+    _odak.dispose();
+    super.dispose();
+  }
+}
+
+/// Tıklanınca bloğu olan yazı, resim ya da kutu. Sekme tuşuyla ulaşılır, çevresinde halka
+/// görünür; Enter ya da boşluk tıklamak gibidir. tik yoksa (etkin yanlış) hiçbiri olmaz.
+class _Tiklanan extends StatefulWidget {
+  final VoidCallback? tik;
+  final Color renk;
+  final double kose;
+  final Widget child;
+  const _Tiklanan({required this.tik, required this.renk, required this.kose, required this.child});
+  @override
+  State<_Tiklanan> createState() => _TiklananState();
+}
+
+class _TiklananState extends State<_Tiklanan> {
+  late final _odak = FocusNode()..addListener(() => setState(() {}));
+
+  @override
+  void dispose() {
+    _odak.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _tus(FocusNode _, KeyEvent e) {
+    final tik = widget.tik;
+    // Odak içerideki bir öğedeyse (kutunun içindeki düğme, giriş) tuş onundur.
+    if (tik == null || !_odak.hasPrimaryFocus || e is! KeyDownEvent) return KeyEventResult.ignored;
+    if (e.logicalKey != LogicalKeyboardKey.enter &&
+        e.logicalKey != LogicalKeyboardKey.numpadEnter &&
+        e.logicalKey != LogicalKeyboardKey.space) {
+      return KeyEventResult.ignored;
+    }
+    tik();
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: widget.tik != null,
+      child: Focus(
+        focusNode: _odak,
+        canRequestFocus: widget.tik != null,
+        onKeyEvent: _tus,
+        child: CustomPaint(
+          foregroundPainter: _odak.hasPrimaryFocus ? _Halka(widget.renk, widget.kose) : null,
+          child: GestureDetector(onTap: widget.tik, child: widget.child),
+        ),
+      ),
+    );
+  }
+}
+
+/// Klavye odağının halkası: yan yana açık ve koyu iki çizgi, her zeminde görünür.
+class _Halka extends CustomPainter {
+  final Color renk;
+  final double kose;
+  _Halka(this.renk, this.kose);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final karsi = renk.computeLuminance() > 0.5 ? const Color(0xFF111111) : Colors.white;
+    for (final (uzaklik, r) in [(2.0, karsi), (4.0, renk)]) {
+      canvas.drawRRect(
+          RRect.fromRectAndRadius((Offset.zero & size).inflate(uzaklik), Radius.circular(kose + uzaklik)),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = r);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Halka eski) => eski.renk != renk || eski.kose != kose;
+}
+
+/// hizala yay, satırın içindeki kapta: satır öğelerini önce sınırsız ölçer; "bütün en" orada
+/// kabın en geniş öğesi kadardır.
+class _EnGenis extends SingleChildRenderObjectWidget {
+  const _EnGenis({super.child});
+  @override
+  RenderObject createRenderObject(BuildContext context) => _EnGenisCizimi();
+}
+
+class _EnGenisCizimi extends RenderProxyBox {
+  BoxConstraints _sinir(BoxConstraints c) =>
+      c.hasBoundedWidth ? c : c.tighten(width: child!.getMaxIntrinsicWidth(double.infinity));
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => child!.getDryLayout(_sinir(constraints));
+
+  @override
+  void performLayout() {
+    child!.layout(_sinir(constraints), parentUsesSize: true);
+    size = child!.size;
+  }
+}
+
+/// satır: öğeler sığıyorsa Row ile aynıdır. Sığmıyorsa önce yazılar ve kaplar daralır (yazı
+/// satırlara bölünür), o da yetmezse öğeler alt sıraya geçer; hiçbir öğe kenarda kesilmez.
+class _Satir extends Row {
+  /// Çocukların sırasıyla: daralabilir mi (genişliği verilmemiş yazı, onay ya da kap).
+  final List<bool> daralan;
+  const _Satir({required this.daralan, super.mainAxisSize, super.mainAxisAlignment,
+      super.crossAxisAlignment, super.spacing, super.children});
+
+  @override
+  RenderFlex createRenderObject(BuildContext context) => _SatirCizimi(
+      daralan: daralan,
+      mainAxisSize: mainAxisSize,
+      mainAxisAlignment: mainAxisAlignment,
+      crossAxisAlignment: crossAxisAlignment,
+      textDirection: getEffectiveTextDirection(context),
+      spacing: spacing);
+
+  @override
+  void updateRenderObject(BuildContext context, _SatirCizimi renderObject) {
+    super.updateRenderObject(context, renderObject);
+    renderObject.daralan = daralan;
+  }
+}
+
+class _SatirCizimi extends RenderFlex {
+  _SatirCizimi({required this._daralan, super.mainAxisSize, super.mainAxisAlignment,
+      super.crossAxisAlignment, super.textDirection, super.spacing});
+
+  List<bool> _daralan;
+  set daralan(List<bool> v) {
+    if (listEquals(_daralan, v)) return;
+    _daralan = v;
+    markNeedsLayout();
+  }
+
+  /// Yerini dolduran öğe (giriş, genişle) bundan dar kalıyorsa satır sığmıyor demektir.
+  static const _enDar = 44.0;
+
+  /// Daralan yazı ya da kap bundan dar olmaz; o zaman alt sıraya geçilir.
+  static const _okunurGenislik = 140.0;
+
+  bool _doldurur(RenderBox c) => ((c.parentData! as FlexParentData).flex ?? 0) > 0;
+
+  @override
+  void performLayout() {
+    final enCok = constraints.maxWidth;
+    final cocuklar = getChildrenAsList();
+    final serbest = BoxConstraints(maxHeight: constraints.maxHeight);
+    final aralar = spacing * math.max(0, cocuklar.length - 1);
+    if (enCok.isFinite) {
+      final dogal = [
+        for (final c in cocuklar)
+          _doldurur(c) ? _enDar : ChildLayoutHelper.layoutChild(c, serbest).width
+      ];
+      if (dogal.fold(aralar, (t, g) => t + g) > enCok + precisionErrorTolerance) {
+        _sigdir(cocuklar, dogal, enCok, aralar);
+        return;
+      }
+    } else if (cocuklar.any(_doldurur)) {
+      // Satırın içindeki satır önce sınırsız ölçülür: dolduracak bir yer yok, okunur genişlik yeter.
+      final dogal = [
+        for (final c in cocuklar)
+          _doldurur(c) ? _okunurGenislik : ChildLayoutHelper.layoutChild(c, serbest).width
+      ];
+      _sigdir(cocuklar, dogal, dogal.fold(aralar, (t, g) => t + g), aralar);
+      return;
+    }
+    super.performLayout();
+  }
+
+  void _sigdir(List<RenderBox> cocuklar, List<double> dogal, double enCok, double aralar) {
+    bool esner(int i) => _doldurur(cocuklar[i]) || _daralan[i];
+    double istek(int i) =>
+        constraints.hasBoundedWidth && _doldurur(cocuklar[i]) ? double.infinity : dogal[i];
+
+    // Tek sıra: esnemeyenlerden kalan yer eşit bölünür; payından azını isteyen istediğini alır.
+    var kalan = enCok - aralar;
+    final esneyenler = <int>[];
+    for (var i = 0; i < cocuklar.length; i++) {
+      esner(i) ? esneyenler.add(i) : kalan -= dogal[i];
+    }
+    esneyenler.sort((a, b) => istek(a).compareTo(istek(b)));
+    final pay = <int, double>{};
+    for (final (n, i) in esneyenler.indexed) {
+      pay[i] = math.min(istek(i), kalan / (esneyenler.length - n));
+      kalan -= pay[i]!;
+    }
+    final tekSira = esneyenler.isNotEmpty &&
+        pay.entries.every((e) => e.value >= math.min(istek(e.key), _okunurGenislik));
+
+    final siralar = <List<int>>[[]];
+    if (tekSira) {
+      siralar.first.addAll([for (var i = 0; i < cocuklar.length; i++) i]);
+    } else {
+      pay.clear();
+      var dolu = 0.0;
+      for (var i = 0; i < cocuklar.length; i++) {
+        final g = math.min(enCok, _doldurur(cocuklar[i]) ? _okunurGenislik : dogal[i]);
+        if (siralar.last.isNotEmpty && dolu + spacing + g > enCok + precisionErrorTolerance) {
+          siralar.add([]);
+        }
+        dolu = siralar.last.isEmpty ? g : dolu + spacing + g;
+        siralar.last.add(i);
+        pay[i] = g;
+      }
+      // Yerini dolduran öğeler sıralarında kalan yeri paylaşır.
+      for (final sira in siralar) {
+        final dolduran = [for (final i in sira) if (_doldurur(cocuklar[i])) i];
+        final bos = enCok - spacing * (sira.length - 1) - sira.fold(0.0, (t, i) => t + pay[i]!);
+        for (final i in dolduran) {
+          pay[i] = pay[i]! + bos / dolduran.length;
+        }
+      }
+    }
+
+    final boyutlar = [
+      for (var i = 0; i < cocuklar.length; i++)
+        ChildLayoutHelper.layoutChild(
+            cocuklar[i],
+            BoxConstraints(
+                minWidth: _doldurur(cocuklar[i]) ? pay[i]! : 0, maxWidth: pay[i] ?? dogal[i]))
+    ];
+    double genislik(List<int> sira) =>
+        sira.fold(spacing * (sira.length - 1), (t, i) => t + boyutlar[i].width);
+    final en = mainAxisSize == MainAxisSize.max
+        ? enCok
+        : siralar.map(genislik).fold(0.0, (a, b) => math.max(a, b));
+    var ust = 0.0;
+    for (final sira in siralar) {
+      final boy = sira.fold(0.0, (t, i) => math.max(t, boyutlar[i].height));
+      final bos = math.max(0.0, en - genislik(sira));
+      final yay = mainAxisAlignment == MainAxisAlignment.spaceBetween && sira.length > 1;
+      var sol = switch (mainAxisAlignment) {
+        MainAxisAlignment.center => bos / 2,
+        MainAxisAlignment.end => bos,
+        _ => 0.0,
+      };
+      for (final i in sira) {
+        final fark = boy - boyutlar[i].height;
+        (cocuklar[i].parentData! as FlexParentData).offset = Offset(
+            sol,
+            ust + switch (crossAxisAlignment) {
+              CrossAxisAlignment.start => 0,
+              CrossAxisAlignment.end => fark,
+              _ => fark / 2,
+            });
+        sol += boyutlar[i].width + spacing + (yay ? bos / (sira.length - 1) : 0);
+      }
+      ust += boy + spacing;
+    }
+    size = constraints.constrain(Size(en, ust - spacing));
   }
 }

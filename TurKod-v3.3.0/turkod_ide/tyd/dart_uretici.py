@@ -371,7 +371,9 @@ class DartUretici:
                     parcalar.append(self.ifade(adli[gi.ad]) if gi.ad in adli else "tydYok")
                 while parcalar[-1] == "tydYok":
                     parcalar.pop()
-                sonuc.append(f"{i}{liste}.addAll(o_{_kodla(d.ad)}({', '.join(parcalar)}));")
+                sonuc += [f"{i}ekranIzi.add({satir});",
+                          f"{i}{liste}.addAll(o_{_kodla(d.ad)}({', '.join(parcalar)}));",
+                          f"{i}ekranIzi.removeLast();"]
             elif t == "Icerik":
                 sonuc.append(f"{i}{liste}.addAll(icerik);")
             elif t == "EkranEger":
@@ -386,14 +388,14 @@ class DartUretici:
             elif t == "EkranHer":
                 self.yereller.append({d.degisken})
                 sonuc.append(f"{i}for (var v_{_kodla(d.degisken)} in "
-                             f"tydGez({self.ifade(d.liste)})) {{")
+                             f"ekranDongusu(tydGez({self.ifade(d.liste)}))) {{")
                 sonuc += self.ekran(d.govde.deyimler, liste, g + 1)
                 sonuc.append(f"{i}}}")
                 self.yereller.pop()
             elif t == "EkranTekrar":
                 s = self._yeni("_i")
-                sonuc.append(f"{i}for (var {s} = 0, {s}n = tydKez({self.ifade(d.sayi)}); "
-                             f"{s} < {s}n; {s}++) {{")
+                sonuc.append(f"{i}for (final {s} in "
+                             f"ekranDongusu(Iterable.generate(tydKez({self.ifade(d.sayi)})))) {{")
                 sonuc += self.ekran(d.govde.deyimler, liste, g + 1)
                 sonuc.append(f"{i}}}")
             elif t == "Zamanlayici":
@@ -447,7 +449,8 @@ class DartUretici:
                 parcalar.append(f"{dart_yazi(o.ad)}: {bas}\n" + "\n".join(govde) + f"\n{i}  }}")
             argumanlar.append("olaylar: {\n" + f"{i}  " + f",\n{i}  ".join(parcalar) + "\n" + i + "}")
         if d.deger is not None and d.deger.tur == "Ad" and d.deger.ad in self.b.baglar:
-            argumanlar.append(f"bag: (v) {{ {self.ad(d.deger.ad)} = v; }}")
+            v = self.ad(d.deger.ad)
+            argumanlar += [f"bag: (v) {{ {v} = tydBag({v}, v); }}", f"bagAdi: {dart_yazi(d.deger.ad)}"]
         argumanlar += [f"satir: {satir}", f"sira: {liste}.length"]
         sonuc.append(f"{i}{liste}.add(SanalOge({', '.join(argumanlar)}));")
         return sonuc
@@ -766,6 +769,7 @@ class DartUretici:
                f"  Map<String, Object?> pencereAyarlari() => {self.ayar_haritasi(pencere.ayarlar)};",
                "  @override",
                "  List<SanalOge> ogeler() {",
+               "    ekranIzi.clear();",
                "    final _c0 = <SanalOge>[];"]
         out += self.ekran(pencere.govde.deyimler, "_c0", 2)
         out += ["    return _c0;", "  }", "}", ""]

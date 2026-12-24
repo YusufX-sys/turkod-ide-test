@@ -402,7 +402,7 @@ class Pencere(Klasorlu):
 
         cerceveler = []
         cikti = io.StringIO()
-        olaylar = io.StringIO("".join(json.dumps({"olay": k, "ad": "tıklanınca"}) + "\n" for k in ("1", "2")))
+        olaylar = io.StringIO("".join(json.dumps({"olay": k, "ad": "tıklanınca"}) + "\n" for k in ("10_0", "10_1")))
         with mock.patch.object(sys, "__stdout__", cikti), mock.patch.object(sys, "stdin", olaylar), \
                 contextlib.redirect_stdout(cikti):
             calisma._tyd_arayuz_baslat(ns["_tyd_ekran"], "-", ".")

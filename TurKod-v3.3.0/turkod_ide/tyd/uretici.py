@@ -410,7 +410,7 @@ class Uretici:
                         or d.degisken in b.hesaplananlar or d.degisken in b.turler \
                         or any(d.degisken == m[0] for m in b.moduller + b.alanlar):
                     ad = f"_tyd_d{satir}_{d.degisken}"
-                self.yaz(satir, g, f"for {ad} in _tyd_gez({self.tazeyle(self.ifade(d.liste))}):")
+                self.yaz(satir, g, f"for {ad} in _e.dongu(_tyd_gez({self.tazeyle(self.ifade(d.liste))})):")
                 self.yereller.add(d.degisken)
                 self.ekran_adlari[d.degisken] = ad
                 self._dongu_adlari.append(d.degisken)
@@ -423,7 +423,7 @@ class Uretici:
                 else:
                     self.ekran_adlari[d.degisken] = eski_ad
             elif t == "EkranTekrar":
-                self.yaz(satir, g, f"for _tyd_e{g} in _tyd_kez({self.tazeyle(self.ifade(d.sayi))}):")
+                self.yaz(satir, g, f"for _tyd_e{g} in _e.dongu(_tyd_kez({self.tazeyle(self.ifade(d.sayi))})):")
                 self.ekran(d.govde.deyimler, g + 1)
             elif t == "Zamanlayici":
                 self.zamanlayici(d, g)
@@ -445,7 +445,7 @@ class Uretici:
     def oge(self, d: Dugum, g: int):
         satir = d.ilk().satir
         deger = self.ifade(d.deger) if d.deger is not None else "None"
-        bag = (d.deger.ad if d.deger is not None and d.deger.tur == "Ad"
+        bag = (py_ad(d.deger.ad) if d.deger is not None and d.deger.tur == "Ad"
                and d.deger.ad in self.b.baglar else None)
         govde = d.govde.deyimler if d.govde is not None else []
         olaylar = [c for c in govde if c.tur == "Olay"]

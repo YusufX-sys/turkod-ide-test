@@ -31,6 +31,7 @@ class YorumlayiciEkrani implements EkranKaynagi {
   @override
   List<SanalOge> ogeler() {
     tydAdim = 0;
+    ekranIzi.clear();
     return _liste(y.pencere!['govde'] as List, null);
   }
 
@@ -80,7 +81,7 @@ class YorumlayiciEkrani implements EkranKaynagi {
               }
             }
           case 'her':
-            for (final e in tydGez(y.ifade(d['liste'] as Map, o))) {
+            for (final e in ekranDongusu(tydGez(y.ifade(d['liste'] as Map, o)))) {
               final io = Ortam(o)..d[d['ad'] as String] = e;
               sonuc.addAll(_liste(d['govde'] as List, io));
             }
@@ -92,7 +93,7 @@ class YorumlayiciEkrani implements EkranKaynagi {
             if (yuva is _Yuva) sonuc.addAll(_liste(yuva.cocuklar, yuva.ortam));
           case 'tekrar':
             final n = tydKez(y.ifade(d['sayi'] as Map, o));
-            for (var i = 0; i < n; i++) {
+            for (final _ in ekranDongusu(Iterable.generate(n))) {
               sonuc.addAll(_liste(d['govde'] as List, o));
             }
           case 'zamanlayıcı':
@@ -145,7 +146,10 @@ class YorumlayiciEkrani implements EkranKaynagi {
       }
     }
     ortam.d[_yuva] = _Yuva((d['cocuklar'] as List?) ?? const [], o);
-    return _liste(t['govde'] as List, ortam);
+    ekranIzi.add((d['s'] as int?) ?? 0);
+    final sonuc = _liste(t['govde'] as List, ortam);
+    ekranIzi.removeLast();
+    return sonuc;
   }
 
   SanalOge _oge(Map d, Ortam? o, int sira) {
@@ -161,7 +165,8 @@ class YorumlayiciEkrani implements EkranKaynagi {
               ? () => y.olayB(e.value as List, Ortam(o)) // eşzamansız köprü komutunu bekliyor
               : () => y.olay(e.value as List, Ortam(o)),
       },
-      bag: bag == null ? null : (v) => y.program[bag] = v,
+      bag: bag == null ? null : (v) => y.program[bag] = tydBag(y.program[bag], v),
+      bagAdi: bag,
       satir: (d['s'] as int?) ?? 0,
       sira: sira,
     );
