@@ -114,6 +114,8 @@ class Oyun:
 	func _init(k: Node2D) -> void:
 		kok = k
 		T.yercekimi_ayarla(kok, 980.0)
+		if T.onizleme != null:
+			return                       # önizlemede pencere yok: başlık, simge ve öne gelme de yok
 		# Pencere simgesi: Windows .ico'yu project.godot'tan alır; diğerlerine PNG verilir.
 		if OS.get_name() != "Windows" and FileAccess.file_exists("res://simge.dat"):
 			var img := Image.new()
@@ -142,6 +144,14 @@ class Oyun:
 		if _kare >= 10:
 			kok.get_tree().process_frame.disconnect(_ilk_kareler)
 
+	func _onizleme_ekrani(n: Dictionary) -> void:
+		var b: Vector2i = T.onizleme.boyut_al()
+		T.onizleme.boyut_ver(Vector2i(int(T.ayar(n, "genişlik", b.x)), int(T.ayar(n, "yükseklik", b.y))))
+		if n.has("arka"):
+			RenderingServer.set_default_clear_color(T.renk(n["arka"]))
+		if n.has("simge") and Image.load_from_file(T.dosya_yolu(n["simge"])) == null:
+			T.hata("\"%s\" simgesini açamadım; simge bir .png resmi olmalı." % T.yazi(n["simge"]))
+
 	func _basligi_yaz() -> void:
 		if baslik != "":
 			DisplayServer.window_set_title(baslik)
@@ -156,6 +166,9 @@ class Oyun:
 	func tyd_cagir(ad: String, a: Array, n: Dictionary):
 		match ad:
 			"ekran":
+				if T.onizleme != null:
+					_onizleme_ekrani(n)
+					return null
 				var p := kok.get_window()
 				if a.size() > 0:
 					baslik = T.yazi(a[0])
@@ -215,8 +228,7 @@ class Oyun:
 			"yükseklik":
 				return kok.get_viewport_rect().size.y
 			"bitir":
-				kok.get_tree().quit()
-				T.durdu = true
+				T.bitir()
 				return null
 			"yerçekimi":
 				if not T.sayi_mi(a[0]):

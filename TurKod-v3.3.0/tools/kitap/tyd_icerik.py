@@ -555,6 +555,8 @@ SAYFALAR = [
             "Kodda hata varsa üstte kırmızı bir şerit hatayı söyler; önizleme son doğru hâlini göstermeye "
             "devam eder.",
             "`yazdır` ile yazılanlar önizlemenin altında görünür.",
+            "**Oyunlar da burada canlanır!** Kodu değiştirince oyun yeni hâliyle baştan başlar. Oynamak için "
+            "oyuna tıkla; yukarıdaki düğmelerle duraklat ya da sesini aç.",
             "Yapay zekâ ya da hazır kitaplık kullanan programlar (dosya silebilir, internete çıkabilir) "
             "yazarken kendiliğinden çalışmaz: **Önizlemede çalıştır** düğmesine basarsın. `matematik` "
             "ise hemen çalışır.",
@@ -736,7 +738,7 @@ SAYFALAR = [
             "        oyun.ses(\"para\")",
             "        top.git(rastgele(20, 580), 0)",
         ]),
-        ("resim", "tyd_oyun_yakala.png", "Topu Yakala: sepet bir topu yakaladı, puan 1 oldu", 112),
+        ("resim", "tyd_oyun_yakala.png", "Topu Yakala, Canlı Önizleme'de: sen yazdıkça oyun burada canlanır", 100),
         ("paragraf", "`her_kare` komutu saniyede 60 kez kendiliğinden çalışır; `süre` iki kare arasında "
                      "geçen zamandır. `200 * süre` \"saniyede 200 adım\" demektir. `oyun.tuş(\"sol\")` tuşa "
                      "basılı mı diye bakar, `çarpıştı_mı` iki nesne değiyor mu diye."),
@@ -746,8 +748,8 @@ SAYFALAR = [
             "**Ses:** `oyun.ses(\"zıplama\")` gibi hazır sesler ya da kendi `.wav` / `.ogg` dosyan; "
             "`oyun.müzik(...)` döngüde çalar.",
         ]),
-        ("kutu", "bilgi", "Oyunlar Godot oyun motorunda çalışır. Bir kez kurman yeter: TürKod Kabuğu'na "
-                          "`godot kur` yaz. Oyunu EXE'ye dönüştürmek için `godot şablon` da kurulabilir; "
+        ("kutu", "bilgi", "Oyunlar Godot oyun motorunda çalışır. Bir kez kurman yeter: Canlı Önizleme'deki "
+                          "**Oyun motorunu kur** düğmesine bas (ya da TürKod Kabuğu'na `godot kur` yaz). Oyunu EXE'ye dönüştürmek için `godot şablon` da kurulabilir; "
                           "`oyun.ekran(..., simge: \"kedi.png\")` yazarsan oyunun da EXE'nin de simgesi olur."),
     ]),
     # ------------------------------------------------------------------ 18b

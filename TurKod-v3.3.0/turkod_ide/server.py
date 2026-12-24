@@ -239,6 +239,15 @@ def _cmd_tyd_onizleme_hazirla(params):
     return onizleme_hazirla(kod if isinstance(kod, str) else "", params.get("dosya"))
 
 
+def _cmd_tyd_oyun_onizleme_hazirla(params):
+    """Oyunların canlı önizlemesi: görünmeden açılacak oyun motorunun komutu."""
+    try:
+        from .tyd_oyun_onizleme import motoru_hazirla
+    except ImportError:
+        from tyd_oyun_onizleme import motoru_hazirla
+    return motoru_hazirla(params.get("dosya"))
+
+
 def _cmd_tyd_python_karsiligi(params):
     """TYD programının okunaklı, öğretici Python karşılığı (Python'a geçiş paneli)."""
     try:
@@ -538,6 +547,7 @@ SYNC_COMMANDS = {
     "dil_listesi": _cmd_dil_listesi,
     "tyd_onizleme": _cmd_tyd_onizleme,
     "tyd_onizleme_hazirla": _cmd_tyd_onizleme_hazirla,
+    "tyd_oyun_onizleme_hazirla": _cmd_tyd_oyun_onizleme_hazirla,
     "tyd_python_karsiligi": _cmd_tyd_python_karsiligi,
     "ogrenme_listesi": _cmd_ogrenme_listesi,
     "ogrenme_gorev": _cmd_ogrenme_gorev,

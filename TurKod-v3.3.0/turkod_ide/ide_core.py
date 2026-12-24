@@ -5354,7 +5354,8 @@ class IDECore:
             self._hazirlananlar.pop(kimlik, None)
 
     # Çalıştırma / debug / Akıllı Düzelt denemelerinin %TEMP% klasörleri.
-    _GECICI_ONEKLERI = ("turkod_calisma_", "turkod_debug_", "turkod_kontrol_")
+    _GECICI_ONEKLERI = ("turkod_calisma_", "turkod_debug_", "turkod_kontrol_",
+                        "turkod_oyun_onizleme_")
     _SAHIP_DOSYASI = ".turkod_sahip"
 
     @classmethod

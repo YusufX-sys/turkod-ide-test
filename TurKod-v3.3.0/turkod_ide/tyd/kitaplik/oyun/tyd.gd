@@ -27,9 +27,38 @@ static func hata(mesaj: String) -> void:
 			bekleyen = mesaj
 		return
 	durdu = true
+	if onizleme != null:
+		onizleme.oyun_bitti(satir, mesaj)
+		return
 	printerr("Hata (%d. satır): %s" % [satir, mesaj])
 	if kok != null and kok.is_inside_tree():
 		kok.get_tree().quit(1)
+
+
+# Oyun TürKod'un önizleme panelinde çalışıyorsa oradaki sahne (tyd_onizleme.gd); yoksa null.
+static var onizleme = null
+
+
+static func bitir() -> void:
+	durdu = true
+	if onizleme != null:
+		onizleme.oyun_bitti(0, "")
+	elif kok != null:
+		kok.get_tree().quit()
+
+
+# Önizlemede yeni oyun aynı motorda başlar: öncekinden kalan değerler silinir.
+static func sifirla() -> void:
+	satir = 0
+	durdu = false
+	kok = null
+	dene_derinligi = 0
+	bekleyen = null
+	derinlik = 0
+	karakterler = []
+	_temaslar = {}
+	_dokular = {}
+	_ses_onbellek = {}
 
 
 # Kendini çağıran komutların derinliği (Godot 2048. çağrıda sessizce yanlış sonuç verirdi).
@@ -262,7 +291,10 @@ static func yazdir(degerler: Array) -> void:
 	var p := PackedStringArray()
 	for d in degerler:
 		p.append(yazi(d))
-	print(" ".join(p))
+	if onizleme != null:
+		onizleme.yazdir(" ".join(p))
+	else:
+		print(" ".join(p))
 
 
 static func esit(a, b) -> bool:

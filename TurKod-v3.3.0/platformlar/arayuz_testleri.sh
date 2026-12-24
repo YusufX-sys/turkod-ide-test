@@ -97,6 +97,19 @@ calistir turkce-ceviri turkce_ceviri_test.dart "$(yeni_profil turkod_ceviri_)"
 calistir yeni-ozellikler yeni_ozellikler_test.dart "$(yeni_profil turkod_yeni_)"
 calistir buyuk-dosya buyuk_dosya_test.dart "$(yeni_profil turkod_buyuk_)"
 calistir pdf-araclari pdf_araclari_test.dart "$(yeni_profil turkod_pdf_)"
+# Oyun önizlemesi CI'da gerçek motorla denenir: Godot'u TürKod'un kendi kurucusu indirir.
+# (Kurulamazsa test, "Oyun motorunu kur" düğmesinin göründüğünü dener.)
+if [ -n "${CI:-}" ]; then
+    PY=python3; command -v python3 >/dev/null || PY=python
+    (cd "$KOK" && $PY -X utf8 -c 'from turkod_ide import godot_yoneticisi as g; g.komut(["kur"])')
+    TYD_GODOT="$(cd "$KOK" && $PY -c 'from turkod_ide import platform_katmani as p; print(p.godot_bul() or "")' | tail -1 | tr -d '\r')"
+    export TYD_GODOT
+    echo "=== oyun-motoru (tests/tyd/test_oyun*.py, $CIHAZ)"
+    (cd "$KOK" && $PY -X utf8 -m unittest tests.tyd.test_oyun_onizleme tests.tyd.test_oyun \
+        tests.tyd.test_oyun_dene tests.tyd.test_oyun_kayit) 2>&1 | tee "$SONUC/oyun-motoru.log"
+    [ "${PIPESTATUS[0]}" -eq 0 ] || COKEN="$COKEN oyun-motoru"
+fi
+calistir oyun-onizleme oyun_onizleme_test.dart "$(yeni_profil turkod_oyunon_)"
 
 # --- Özet ------------------------------------------------------------------------
 {

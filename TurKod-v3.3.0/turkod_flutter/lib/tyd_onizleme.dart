@@ -8,6 +8,9 @@
 // Durum korunur: kod değişince program baştan çalışır, ama başlangıç değeri
 // değişmeyen program değerleri önizlemede ulaştıkları değerde kalır (ör. 5 kez
 // tıklanan sayaç, yazı rengini değiştirince sıfırlanmaz). "Baştan başlat" hepsini sıfırlar.
+//
+// Oyunlar (kullan oyun / oyun3b) gerçek oyun motorunda çalışır, görüntüsü bu panelde
+// durur (tyd_oyun_onizleme.dart); kod değişince oyun baştan başlar.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -21,6 +24,7 @@ import 'package:tyd_oynatici/sunucu.dart';
 import 'package:tyd_oynatici/yorumlayici.dart';
 
 import 'main.dart';
+import 'tyd_oyun_onizleme.dart';
 
 bool tydOnizlenebilir(String? yol) => yol != null && yol.toLowerCase().endsWith('.tyd');
 
@@ -59,9 +63,28 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
   bool _kodDegisti = false;
   bool _baslatiliyor = false;
 
+  // Oyun: gerçek motorda, görünmeden çalışır; panel görüntüsünü gösterir.
+  late final OyunMotoru _motor;
+  bool _oyunMu = false;
+  bool _motorYok = false;
+
+  // Motorun içine doğrudan ulaşan (köprülü) oyun yazarken kendiliğinden çalışmaz: düğmeyle
+  // ve her seferinde yeni açılan motorda çalıştırılır.
+  Map? _izinliOyun;
+
+  // Motor kurulurken arka uca arada sorulur (kurulum başka sekmeden de başlamış olabilir).
+  Timer? _kurulum;
+  DateTime? _kurulumIstendi;
+  bool _kuruluyor = false;
+
   @override
   void initState() {
     super.initState();
+    final arka = context.read<BackendService>();
+    _motor = OyunMotoru(
+        hazirla: () => arka.call('tyd_oyun_onizleme_hazirla',
+            {if (!widget.yol.startsWith('untitled:')) 'dosya': widget.yol}))
+      ..addListener(_motorDegisti);
     _ed = context.read<EditorProvider>();
     _ed.activeContent.addListener(_degisti);
     _yenile();
@@ -71,9 +94,46 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
   void dispose() {
     _surec?.kill();
     _zaman?.cancel();
+    _kurulum?.cancel();
+    _motor
+      ..removeListener(_motorDegisti)
+      ..dispose();
     _ed.activeContent.removeListener(_degisti);
     _cikti.dispose();
     super.dispose();
+  }
+
+  void _motorDegisti() {
+    if (mounted) setState(() {});
+  }
+
+  /// Oyun motorunu terminalde kurar; bitince önizleme kendiliğinden açılır.
+  void _motoruKur() {
+    context.read<UiProvider>().revealTerminal();
+    unawaited(context.read<TerminalProvider>().sendCommand('turkod godot kur'));
+    _kurulumIstendi = DateTime.now();
+    setState(() => _kurulumuIzle(true));
+  }
+
+  /// [suruyor]: arka uca göre kurulum sürüyor. Komut başlayana kadar biraz beklenir;
+  /// kurulum yarıda kaldıysa düğme yeniden açılır.
+  void _kurulumuIzle(bool suruyor) {
+    final i = _kurulumIstendi;
+    _kuruluyor = _motorYok &&
+        (suruyor || (i != null && DateTime.now().difference(i) < const Duration(seconds: 15)));
+    if (_kuruluyor) {
+      _kurulum ??= Timer.periodic(const Duration(seconds: 3), (_) => _yenile());
+    } else {
+      _kurulum?.cancel();
+      _kurulum = null;
+    }
+  }
+
+  void _izinliBaslat() {
+    _kodDegisti = false;
+    _motor
+      ..kapat()
+      ..goster(_izinliOyun!);
   }
 
   void _degisti() {
@@ -96,6 +156,35 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
     final hatalar = [for (final h in (r['hatalar'] as List? ?? const [])) h as Map];
     final ir = r['ir'];
     final bilgi = r['bilgi'];
+    final oyun = r['oyun'];
+    _motorYok = r['motor_yok'] == true;
+    if (oyun is Map || bilgi is String || ir is Map) _kurulumuIzle(r['kuruluyor'] == true);
+    if (oyun is Map) {
+      _pythonDurdur();
+      final izinli = oyun['izin'] == true;
+      if (_izinliOyun != null && !izinli) _motor.kapat();
+      _kodDegisti = izinli && _motor.durum != OyunDurumu.kapali;
+      setState(() {
+        _hatalar = hatalar;
+        _bilgi = null;
+        _calistirilabilir = false;
+        _ir = null;
+        _y = null;
+        _ekran = null;
+        _olayHatasi = null;
+        _calismaHatasi = null;
+        _oyunMu = true;
+        _izinliOyun = izinli ? oyun : null;
+      });
+      if (!izinli) _motor.goster(oyun);
+      return;
+    }
+    if (_oyunMu && (bilgi is String || ir is Map)) {
+      _oyunMu = false; // program artık oyun değil: motor kapanır
+      _izinliOyun = null;
+      _kodDegisti = false;
+      _motor.kapat();
+    }
     if (bilgi is String) {
       setState(() {
         _hatalar = hatalar;
@@ -257,7 +346,34 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
     final ekran = _ekran;
     Widget govde;
     final uzak = _uzakVeri;
-    if (_bilgi != null && uzak != null) {
+    if (_izinliOyun != null && _motor.durum == OyunDurumu.kapali) {
+      govde = _ileti(cs, Icons.play_circle_outline, 'Önizlemede çalıştır',
+          'Bu oyun oyun motorunun özel komutlarını kullanıyor; yazarken kendiliğinden çalıştırılmaz.',
+          dugme: FilledButton.icon(
+            key: const ValueKey('onizleme.oyunCalistir'),
+            icon: const Icon(Icons.play_arrow, size: 18),
+            label: const Text('Önizlemede çalıştır'),
+            onPressed: _izinliBaslat,
+          ));
+    } else if (_oyunMu) {
+      govde = _motor.durum == OyunDurumu.motorHatasi
+          ? _ileti(cs, Icons.error_outline, 'Oyun önizlenemedi', _motor.ileti ?? '')
+          : OyunGorunumu(
+              motor: _motor,
+              baskaYerde: context.watch<TerminalProvider?>()?.programCalisiyor ?? false,
+            );
+    } else if (_motorYok) {
+      govde = _ileti(cs, Icons.sports_esports_outlined, 'Oyun motoru kurulu değil', _bilgi ?? '',
+          dugme: FilledButton.icon(
+            key: const ValueKey('onizleme.motorKur'),
+            icon: !_kuruluyor
+                ? const Icon(Icons.download, size: 18)
+                : const SizedBox(
+                    width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+            label: Text(_kuruluyor ? 'Kuruluyor…' : 'Oyun motorunu kur'),
+            onPressed: _kuruluyor ? null : _motoruKur,
+          ));
+    } else if (_bilgi != null && uzak != null) {
       govde = ClipRect(
         child: TydPencere(
           kaynak: UzakEkran(uzak, _pythonaGonder),
@@ -337,11 +453,37 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
                 onPressed: () => setState(_pythonDurdur),
                 icon: const Icon(Icons.stop_circle_outlined),
               ),
+            if (_oyunMu) ...[
+              IconButton(
+                key: const ValueKey('onizleme.duraklat'),
+                tooltip: _motor.duraklatildi ? 'Oyunu sürdür' : 'Oyunu duraklat',
+                iconSize: 16,
+                visualDensity: VisualDensity.compact,
+                onPressed: _motor.durum == OyunDurumu.oynuyor
+                    ? () => _motor.duraklat(!_motor.duraklatildi)
+                    : null,
+                icon: Icon(_motor.duraklatildi ? Icons.play_arrow : Icons.pause),
+              ),
+              IconButton(
+                key: const ValueKey('onizleme.ses'),
+                tooltip: _motor.sesAcik ? 'Oyunun sesini kapat' : 'Oyunun sesini aç',
+                iconSize: 16,
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _motor.ses(!_motor.sesAcik),
+                icon: Icon(_motor.sesAcik ? Icons.volume_up : Icons.volume_off),
+              ),
+            ],
             IconButton(
               tooltip: 'Baştan başlat',
               iconSize: 16,
               visualDensity: VisualDensity.compact,
-              onPressed: _calistirilabilir
+              onPressed: _izinliOyun != null
+                  ? _izinliBaslat
+                  : _oyunMu
+                  ? _motor.bastan
+                  : _motorYok
+                  ? _yenile
+                  : _calistirilabilir
                   ? _pythonBaslat
                   : _ir == null
                       ? null
@@ -361,19 +503,23 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
           _serit(cs, cs.errorContainer, cs.onErrorContainer,
               '${_hatalar.first['satir']}. satır: ${_hatalar.first['mesaj']}'
               '${_hatalar.length > 1 ? '  (+${_hatalar.length - 1} hata)' : ''}'
-              '${_y != null ? '\nÖnizleme son doğru hâli gösteriyor.' : ''}'),
-        if (_kodDegisti && _surec != null)
+              '${_y != null || _oyunMu ? '\nÖnizleme son doğru hâli gösteriyor.' : ''}'),
+        if (_oyunMu &&
+            (_motor.durum == OyunDurumu.hata || _motor.durum == OyunDurumu.takildi) &&
+            _motor.ileti != null)
+          _serit(cs, cs.errorContainer, cs.onErrorContainer, _motor.ileti!),
+        if (_kodDegisti && (_surec != null || _izinliOyun != null))
           _serit(cs, cs.secondaryContainer, cs.onSecondaryContainer,
               'Kod değişti; yeni hâlini görmek için baştan başlat (↻).'),
         if (_olayHatasi != null)
           _serit(cs, cs.tertiaryContainer, cs.onTertiaryContainer, _olayHatasi!),
         Expanded(child: govde),
         ValueListenableBuilder<List<String>>(
-          valueListenable: _cikti,
+          valueListenable: _oyunMu ? _motor.cikti : _cikti,
           builder: (context, satirlar, _) => satirlar.isEmpty
               ? const SizedBox.shrink()
               : Container(
-                  constraints: BoxConstraints(maxHeight: ekran == null ? 400 : 110),
+                  constraints: BoxConstraints(maxHeight: ekran == null && !_oyunMu ? 400 : 110),
                   color: cs.surfaceContainerLowest,
                   child: ListView(
                     shrinkWrap: true,
@@ -397,7 +543,8 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
         child: Text(metin, style: TextStyle(color: yazi, fontSize: 12.5)),
       );
 
-  Widget _ileti(ColorScheme cs, IconData simge, String baslik, String metin) => Center(
+  Widget _ileti(ColorScheme cs, IconData simge, String baslik, String metin, {Widget? dugme}) =>
+      Center(
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -406,6 +553,7 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
             Text(baslik, style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             Text(metin, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+            if (dugme != null) ...[const SizedBox(height: 12), dugme],
           ]),
         ),
       );

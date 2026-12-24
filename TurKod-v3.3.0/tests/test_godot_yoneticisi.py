@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import threading
 import unittest
 import zipfile
@@ -96,6 +97,29 @@ class GodotYoneticisi(unittest.TestCase):
         self.assertEqual(gy.komut(["kur"], self.iletiler.append), 1)
         self.assertIn("güvensiz", self.iletiler[-1])
         self.assertFalse(os.path.exists(os.path.join(self.veri, "kacak.txt")))
+
+    def test_ayni_anda_iki_kurulum_olmaz(self):
+        self.paket_hazirla(self.godot_dosyalari())
+        self.assertFalse(gy.kuruluyor())
+        gorulen = []
+        self.assertEqual(gy.komut(["kur"], lambda m: gorulen.append(gy.kuruluyor())), 0)
+        self.assertTrue(gorulen[0])                        # önizleme paneli buna bakar
+        self.assertFalse(gy.kuruluyor())
+        gy.komut(["kaldır"], self.iletiler.append)
+        with open(gy._kilit_yolu(), "w") as f:
+            f.write(str(os.getpid()))
+        self.assertEqual(gy.komut(["kur"], self.iletiler.append), 1)
+        self.assertIn("zaten kuruluyor", self.iletiler[-1])
+        eski = time.time() - 2 * 3600                      # yarıda kalmış kurulumun kilidi
+        os.utime(gy._kilit_yolu(), (eski, eski))
+        self.assertEqual(gy.komut(["kur"], self.iletiler.append), 0, self.iletiler)
+
+    def test_motor_calisirken_kaldirma(self):
+        self.paket_hazirla(self.godot_dosyalari())
+        gy.komut(["kur"], self.iletiler.append)
+        with mock.patch.object(gy.shutil, "rmtree", side_effect=PermissionError("kullanımda")):
+            self.assertEqual(gy.komut(["kaldır"], self.iletiler.append), 1)
+        self.assertIn("şu anda çalışıyor", self.iletiler[-1])
 
     def test_internet_yoksa_turkce(self):
         with mock.patch.dict(os.environ, {"TYD_GODOT_ADRES": "http://127.0.0.1:9/{dosya}"}):

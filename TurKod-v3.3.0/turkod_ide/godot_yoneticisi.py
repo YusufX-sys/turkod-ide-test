@@ -14,6 +14,7 @@ import os
 import shutil
 import stat
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -34,6 +35,26 @@ class GodotHatasi(Exception):
 
 def klasor():
     return os.path.join(platform_katmani.veri_klasoru(), "godot")
+
+
+def _kilit_yolu():
+    return klasor() + ".kuruluyor"
+
+
+def kuruluyor():
+    """Motor şu anda (bu ya da başka bir TürKod'da) indirilip kuruluyor mu? Yarıda kalmış
+    kurulumun kilidi sayılmaz: süreci kapanmıştır ya da kilit bir saatten eskidir."""
+    try:
+        from .calistirici import _surec_yasiyor
+    except ImportError:
+        from calistirici import _surec_yasiyor
+    try:
+        if time.time() - os.path.getmtime(_kilit_yolu()) > 3600:
+            return False
+        with open(_kilit_yolu(), encoding="ascii") as f:
+            return bool(_surec_yasiyor(int(f.read().strip())))
+    except (OSError, ValueError):
+        return False
 
 
 def _adres(dosya):
@@ -217,8 +238,13 @@ def kur(yaz=print):
     if kurulu():
         yaz(f"[Godot] Zaten kurulu: {kurulu()}")
         return kurulu()
+    if kuruluyor():
+        raise GodotHatasi("Oyun motoru zaten kuruluyor; bitmesini bekle.")
     gecici = tempfile.mkdtemp(prefix="turkod_godot_")
     try:
+        os.makedirs(os.path.dirname(hedef), exist_ok=True)
+        with open(_kilit_yolu(), "w", encoding="ascii") as f:
+            f.write(str(os.getpid()))
         yaz(f"[Godot] Godot {SURUM} indiriliyor (yaklaşık 80 MB). Kaynak: godotengine (GitHub).")
         ozetler = os.path.join(gecici, OZETLER)
         _indir(_adres(OZETLER), ozetler)
@@ -236,6 +262,12 @@ def kur(yaz=print):
                 if not tam.startswith(os.path.realpath(acilan) + os.sep) and tam != os.path.realpath(acilan):
                     raise GodotHatasi("Paketin içinde güvensiz bir dosya yolu var; kurulmadı.")
             z.extractall(acilan)
+        if os.name != "nt":                        # yerine konmadan önce çalıştırılabilir olsun
+            for kok, _d, dosyalar in os.walk(acilan):
+                for d in dosyalar:
+                    p = os.path.join(kok, d)
+                    if os.path.basename(p).startswith("Godot") or kok.endswith("MacOS"):
+                        os.chmod(p, os.stat(p).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
         os.makedirs(hedef, exist_ok=True)
         for ad in os.listdir(hedef):               # eski motor silinir, şablon korunur
             if ad != "sablon":
@@ -246,17 +278,15 @@ def kur(yaz=print):
         yol = kurulu()
         if not yol:
             raise GodotHatasi("Paket açıldı ama Godot programı içinde bulunamadı.")
-        if os.name != "nt":
-            for kok, _d, dosyalar in os.walk(hedef):
-                for d in dosyalar:
-                    p = os.path.join(kok, d)
-                    if os.path.basename(p).startswith("Godot") or kok.endswith("MacOS"):
-                        os.chmod(p, os.stat(p).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
         yaz(f"[Godot] Kuruldu: {yol}")
-        yaz("[Godot] Artık TYD oyunlarını Çalıştır (F5) ile oynayabilirsin.")
+        yaz("[Godot] Artık TYD oyunlarını Canlı Önizleme'de ve Çalıştır (F5) ile oynayabilirsin.")
         return yol
     finally:
         shutil.rmtree(gecici, ignore_errors=True)
+        try:
+            os.remove(_kilit_yolu())
+        except OSError:
+            pass
 
 
 # ------------------------------------------------------------------ dışa aktarma şablonu
@@ -320,7 +350,11 @@ def kaldir(yaz=print):
     if not os.path.isdir(klasor()):
         yaz("[Godot] TürKod'un indirdiği bir Godot yok.")
         return
-    shutil.rmtree(klasor())
+    try:
+        shutil.rmtree(klasor())
+    except OSError:
+        raise GodotHatasi("Oyun motoru şu anda çalışıyor; açık oyunları ve oyun dosyalarının "
+                          "sekmelerini kapatıp yeniden dene.") from None
     yaz(f"[Godot] Kaldırıldı: {klasor()}")
 
 

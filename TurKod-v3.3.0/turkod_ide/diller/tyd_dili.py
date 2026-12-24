@@ -566,8 +566,12 @@ def onizleme(kod, dosya=None):
                for t in teshisler if t.onem == "hata"]
     ir = None
     if not hatalar and bilgi.oyun:
-        return {"ir": None, "hatalar": [], "pencereli": False,
-                "bilgi": "Oyunlar önizlemede çalışmaz; oynamak için Çalıştır'a (F5) basın."}
+        # Oyun önizlemede de gerçek motorda (Godot) çalışır: panel bu metni motora gönderir.
+        try:
+            from ..tyd_oyun_onizleme import oyun_metni
+        except ImportError:
+            from tyd_oyun_onizleme import oyun_metni  # type: ignore
+        return {"ir": None, "hatalar": [], "pencereli": False, **oyun_metni(agac, bilgi, dizin)}
     if not hatalar and _python_gerekir(agac, bilgi):
         # Python gerektirir: önizleme panelinde düğmeyle çalıştırılır (onizleme_hazirla).
         return {"ir": None, "hatalar": [], "pencereli": bool(bilgi.pencereler),

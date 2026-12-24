@@ -475,7 +475,8 @@ GOREVLER = [
         "kitap": "Oyun yap",
         "anlatim": "`her_kare` komutu saniyede 60 kez kendiliğinden çalışır; `süre` iki kare arasında "
                    "geçen zamandır.\n\n**Görev:** Bir `daire` (top) koy ve `her_kare` içinde topu aşağı "
-                   "düşür. Oynamak için Çalıştır'a bas (Godot kurulu olmalı; denetlemek için gerekmez).",
+                   "düşür. Top, Canlı Önizleme'de sen yazdıkça düşmeye başlar; kendi penceresinde oynamak "
+                   "için Çalıştır'a bas (Godot kurulu olmalı; denetlemek için gerekmez).",
         "baslangic": "kullan oyun\noyun.ekran(\"Düşen top\", genişlik: 400, yükseklik: 400)\n",
         "kurallar": {"calistirma": False,
                      "kullanir": ["alan:oyun", "uye:daire", "komut:her_kare"]},

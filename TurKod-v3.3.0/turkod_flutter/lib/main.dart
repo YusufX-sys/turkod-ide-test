@@ -3652,6 +3652,10 @@ class TerminalProvider extends ChangeNotifier {
   /// Bu sekmenin terminalinde program çalışıyor.
   bool get isRunning => _running && _sahip == _aktif;
 
+  /// Bu sekmenin terminalinde Çalıştır'la açılmış bir program var (açık duran
+  /// TürKod Kabuğu sayılmaz).
+  bool get programCalisiyor => isRunning && !_kabukModu;
+
   /// Program başka bir sekmenin terminalinde çalışıyor.
   bool get programBaskaSekmede => _running && _sahip != _aktif;
 

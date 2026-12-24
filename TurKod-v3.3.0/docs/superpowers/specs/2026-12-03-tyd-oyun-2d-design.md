@@ -159,3 +159,36 @@ hata ayıklayıcı köprüsü.
   başlık "Topu Yakala", simge TürKod'unki. Küçültülmüş evrede (~0,5 sn) görev çubuğu düğmesinde
   kısa süre Godot'un başlığı olabilir.
 
+
+## Canlı önizleme (2026-12-24)
+
+Oyunlar da Canlı Önizleme panelinde çalışır; F5'e basmadan, yazdıkça görünür ve oynanır.
+
+- **Gerçek motor, görünmeden.** Oyun önizlemede de Godot'ta çalışır (fizik, ses, 3D F5'tekiyle
+  aynı). Ayrı bir yorumlayıcı yazılmadı: iki motorun davranışı zamanla ayrılırdı. `--headless`
+  kullanılamaz (görüntü üretmez); pencere küçültülmüş ve odaksız açılır, Windows'ta ilk
+  göründüğü anda gizlenir (`tyd_oyun_onizleme.py` içindeki başlatıcı). Linux/macOS'ta motor
+  görev çubuğunda / Dock'ta küçültülmüş durabilir.
+- **Motor bir kez açılır.** Açılış ~3 sn; kod değişince yalnızca `main.gd` metni gönderilir ve
+  oyun kendi `SubViewport`'unda yeniden kurulur (1 saniyenin altında). `T.sifirla()` önceki oyunun
+  statik değerlerini siler.
+- **Bağlantı:** panel 127.0.0.1'de rastgele kapı açar, motora kapıyı ve tek kullanımlık anahtarı
+  ortam değişkeniyle verir. Motor → panel: JPEG kare ve JSON durum; panel → motor: satır satır
+  JSON (oyun, tuş, duraklat, ses, ölçü). Kare, önceki kare alınınca ve en çok 30/sn yollanır;
+  değişmeyen kare yollanmaz. Bağlantı kopunca motor kapanır.
+- **Yalnızca doğru kod gider.** Kodda hata varken son doğru oyun oynamaya devam eder. Yalnızca
+  boş satır / açıklama eklendiyse oyun baştan başlamaz.
+- **Yazarken rahatsız etmez:** ses kapalı başlar (düğmeyle açılır), klavye ancak oyuna
+  tıklanınca oyuna geçer, rekor dosyaları asıl oyununkinden ayrı klasördedir.
+- **Hatalar:** çalışma hatası satırıyla şeritte görünür, motor açık kalır. 6 sn kare çizilemezse
+  bitmeyen döngü sayılır: satır söylenir, motor kapanır, kod değişince yeniden açılır.
+- **Bekleme:** duraklatınca, TürKod simge durumundayken ve oyun F5 ile kendi penceresinde
+  oynanırken önizleme durur.
+- Godot kurulu değilse panelde **Oyun motorunu kur** düğmesi vardır (`turkod godot kur`).
+  Kurulum sürerken `<veri>/godot.kuruluyor` kilidi durur: ikinci kurulum başlamaz, hangi
+  sekmeden bakılırsa bakılsın "Kuruluyor…" görünür, yarıda kalırsa düğme geri gelir.
+- **`godot` köprüsü kullanan oyun kendiliğinden çalışmaz.** Köprü motorun kendi komutlarını
+  çağırabilir (ör. `OS.shell_open`): Python gerektiren programlar gibi **Önizlemede çalıştır**
+  düğmesiyle, her seferinde yeni açılan motorda çalışır.
+- Ölçüm (4 çekirdek, Radeon R5 M430): oynarken bir çekirdeğin ~%29'u, dururken ~%4'ü; ~190 MB.
+- Oyun değişince baştan başlar; pencereli programlardaki gibi değer koruma yoktur.
