@@ -32,6 +32,23 @@ static func hata(mesaj: String) -> void:
 		kok.get_tree().quit(1)
 
 
+# Kendini çağıran komutların derinliği (Godot 2048. çağrıda sessizce yanlış sonuç verirdi).
+static var derinlik := 0
+
+
+static func cok_derin() -> bool:
+	if derinlik >= 1900:
+		hata("Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.")
+		return true
+	derinlik += 1
+	return false
+
+
+# Değişkenin şu anki değeri (yanındaki çağrı onu değiştirmeden önce okunur).
+static func deger(x):
+	return x
+
+
 # olmazsa: yakalanan hatanın iletisi; bekleyen hata temizlenir.
 static func hata_al() -> String:
 	var m: String = bekleyen
@@ -59,6 +76,15 @@ static func _sira_karisik(degerler: Array) -> bool:
 	return false
 
 
+# Silinmiş nesne "x is Object" ile sorulursa Godot hata verir: önce türüne bakılır.
+static func silinmis(x) -> bool:
+	return typeof(x) == TYPE_OBJECT and not is_instance_valid(x)
+
+
+static func _canli(x) -> bool:
+	return typeof(x) == TYPE_OBJECT and is_instance_valid(x)
+
+
 static func tur_adi(x) -> String:
 	if x is bool:
 		return "doğru/yanlış"
@@ -72,7 +98,9 @@ static func tur_adi(x) -> String:
 		return "sözlük"
 	if x == null:
 		return "yok"
-	if x is Object and x.has_method("tyd_tur_adi"):
+	if x is Callable:
+		return "komut"
+	if _canli(x) and x.has_method("tyd_tur_adi"):
 		return x.tyd_tur_adi()
 	return "nesne"
 
@@ -97,20 +125,107 @@ static func _g12(x: float) -> String:
 			m = m.rstrip("0").rstrip(".")
 		return "%se%s%02d" % [m, "-" if ust < 0 else "+", absi(ust)]
 	var s := String.num(x, maxi(0, 11 - ust))
+	if s.contains("."):                    # 110.00000000000001 → "110.0" → "110"
+		s = s.rstrip("0").rstrip(".")
 	if absf(s.to_float()) >= 1e12:          # 999999999999.96 yuvarlanınca bir basamak büyür
 		return "-1e+12" if x < 0.0 else "1e+12"
 	return s
 
 
+# Ondalık sayının tam sayı gibi yazıldığı sınır (2 üzeri 53: bundan sonrası kesin değildir).
+const TAM_SINIR := 9007199254740992.0
+
+
+# Tam değerli ondalık sayı (2.0) tam sayı olur: sıra ve adet olarak kullanılabilsin.
+static func sade(x):
+	return int(x) if x is float and x == floor(x) and absf(x) < TAM_SINIR else x
+
+
+# Yazılar Türk alfabesiyle sıralanır (a b c ç d ... ı i ...): Python, Dart ve JS ile aynı.
+const ALFABE := "aâbcçdefgğhıiîjklmnoöpqrsştuüûvwxyz"
+static var _harf_siralari := {}
+
+
+# Her harf, sırasını veren başka bir harfe çevrilir: Godot'un kendi (hızlı) < karşılaştırması yeter.
+static func _sira_anahtari(s: String) -> String:
+	var sonuc := ""
+	for h in kucuk(s):
+		var y = _harf_siralari.get(h)
+		if y == null:
+			var i := ALFABE.find(h)
+			var k := h.unicode_at(0)
+			y = String.chr(1000 + i) if i >= 0 else (h if k < 128 else String.chr(mini(0x20000 + k, 0x10ffff)))
+			_harf_siralari[h] = y
+		sonuc += y
+	return sonuc
+
+
+static func yazi_karsilastir(a: String, b: String) -> int:
+	var x := _sira_anahtari(a)
+	var y := _sira_anahtari(b)
+	if x != y:
+		return -1 if x < y else 1
+	return -1 if a < b else (1 if a > b else 0)
+
+
+# Sıralanmış yerler: [2, 0, 1] → önce 3., sonra 1., sonra 2. öğe (eşitler yerini korur).
+static func _sirala(anahtarlar: Array) -> Array:
+	var yazilar := true
+	var tamlar := true
+	var ondaliklar := true
+	for x in anahtarlar:
+		yazilar = yazilar and x is String
+		tamlar = tamlar and x is int
+		ondaliklar = ondaliklar and x is float
+	var ciftler := []
+	for i in anahtarlar.size():
+		var x = anahtarlar[i]
+		ciftler.append([_sira_anahtari(x), x, i] if yazilar else [x, i])
+	if yazilar or tamlar or ondaliklar:
+		ciftler.sort()                  # Godot dizileri öğe öğe kendisi karşılaştırır (hızlı)
+	else:
+		ciftler.sort_custom(func(p, q):
+			var c := sira_karsilastir(p[0], q[0])
+			return c < 0 or (c == 0 and p[1] < q[1]))
+	return ciftler.map(func(c): return c[-1])
+
+
+# Tarihler (tyd_hazir.gd) zaman sırasına göre karşılaştırılır.
+static func _sirali_mi(a, b) -> bool:
+	return _canli(a) and _canli(b) and a.has_method("tyd_sira") and b.has_method("tyd_sira")
+
+
+# sırala() için sıra (bütün hedeflerde aynı): sayılar sayı, yazılar alfabe, yanlış doğru'dan
+# önce, listeler öğe öğe, tarihler zaman sırasıyla; türleri ayrı olanlar yazılışlarıyla.
+static func sira_karsilastir(a, b) -> int:
+	if (sayi_mi(a) and sayi_mi(b)) or (a is bool and b is bool):
+		return int(a > b) - int(a < b)
+	if a is String and b is String:
+		return yazi_karsilastir(a, b)
+	if a is Array and b is Array:
+		for i in mini(a.size(), b.size()):
+			var c := sira_karsilastir(a[i], b[i])
+			if c != 0:
+				return c
+		return a.size() - b.size()
+	if _sirali_mi(a, b):
+		return int(a.tyd_sira() > b.tyd_sira()) - int(a.tyd_sira() < b.tyd_sira())
+	return yazi_karsilastir(yazi(a), yazi(b))
+
+
 static func yazi(x) -> String:
 	if x is bool:
 		return "doğru" if x else "yanlış"
+	if silinmis(x):
+		return "silinmiş nesne"
 	if x == null:
 		return "yok"
+	if x is Callable:
+		return "komut"
 	if x is float:
 		if is_nan(x) or is_inf(x):
 			return "tanımsız"
-		if x == floor(x) and absf(x) < 1e15:
+		if x == floor(x) and absf(x) < TAM_SINIR:
 			return str(int(x))
 		return _g12(x)
 	if x is Array:
@@ -123,7 +238,7 @@ static func yazi(x) -> String:
 		for k in x:
 			p.append(ic_yazi(k) + ": " + ic_yazi(x[k]))
 		return "sözlük(" + ", ".join(p) + ")"
-	if x is Object and x.has_method("tyd_yazi"):
+	if _canli(x) and x.has_method("tyd_yazi"):
 		return x.tyd_yazi()
 	return str(x)
 
@@ -165,7 +280,7 @@ static func esit(a, b) -> bool:
 			if not b.has(k) or not esit(a[k], b[k]):
 				return false
 		return true
-	if a is Object and b is Object and a.has_method("tyd_esit"):
+	if _canli(a) and _canli(b) and a.has_method("tyd_esit"):
 		return a.tyd_esit(b)
 	if sayi_mi(a) and sayi_mi(b):
 		return a == b
@@ -219,6 +334,11 @@ static func gez(x) -> Array:
 	return []
 
 
+# Tam sayı 64 bite sığmıyorsa ondalık sonuç kullanılır (yoksa eksi bir sayıya dönerdi).
+static func _tasmasiz(tam, ondalik: float):
+	return ondalik if tam is int and absf(ondalik) >= 9.2e18 else tam
+
+
 static func islem(op: String, a, b):
 	match op:
 		"=":
@@ -226,7 +346,13 @@ static func islem(op: String, a, b):
 		"<>":
 			return not esit(a, b)
 		"<", ">", "<=", ">=":
-			if not ((sayi_mi(a) and sayi_mi(b)) or (a is String and b is String)):
+			if a is String and b is String:
+				a = yazi_karsilastir(a, b)
+				b = 0
+			elif _sirali_mi(a, b):
+				a = a.tyd_sira()
+				b = b.tyd_sira()
+			elif not (sayi_mi(a) and sayi_mi(b)):
 				hata("%s ile %s karşılaştırılamaz." % [tur_adi(a), tur_adi(b)])
 				return false
 			match op:
@@ -243,7 +369,7 @@ static func islem(op: String, a, b):
 				hata("doğru/yanlış değerleriyle toplama yapılamaz.")
 				return 0
 			if sayi_mi(a) and sayi_mi(b):
-				return a + b
+				return _tasmasiz(a + b, float(a) + float(b))
 			hata("%s ile %s arasında toplama yapamam." % [tur_adi(a), tur_adi(b)])
 			return 0
 	if not (sayi_mi(a) and sayi_mi(b)):
@@ -252,15 +378,15 @@ static func islem(op: String, a, b):
 		return 0
 	match op:
 		"-":
-			return a - b
+			return _tasmasiz(a - b, float(a) - float(b))
 		"*":
-			return a * b
+			return _tasmasiz(a * b, float(a) * float(b))
 		"/":
 			if b == 0:
 				hata("Sıfıra bölünemez.")
 				return 0
 			var r := float(a) / float(b)
-			return int(r) if r == floor(r) and absf(r) < 1e15 else r
+			return sade(r)
 		"%":
 			if b == 0:
 				hata("Sıfıra bölünemez.")
@@ -279,15 +405,23 @@ static func yer(ad: String) -> Callable:
 
 # aralık(a, b, adım: n): b dahil; adım eksi olabilir, 0 olamaz.
 static func aralik_adim(a: Array, adim) -> Array:
-	var x := 1
-	var y := int(_sayi(a[0], "aralık"))
+	var x = 1
+	var y = sade(_sayi(a[0], "aralık"))
 	if a.size() == 2:
 		x = y
-		y = int(_sayi(a[1], "aralık"))
-	var s := int(_sayi(adim, "aralık"))
+		y = sade(_sayi(a[1], "aralık"))
+	var s = sade(_sayi(adim, "aralık"))
 	if s == 0:
 		hata("aralık'ın adımı 0 olamaz.")
 		return []
+	if x is float or y is float or s is float:
+		# aralık(0, 1, adım: 0.25): 0, 0.25, 0.5, 0.75, 1 (küçük yuvarlama artıkları temizlenir)
+		var l := []
+		var n: float = (y - x) / float(s)
+		if n >= 0.0:
+			for i in int(n + 1e-9) + 1:
+				l.append(sade(String.num(x + i * s, 10).to_float()))
+		return l
 	return range(x, y + (1 if s > 0 else -1), s)
 
 
@@ -314,6 +448,7 @@ static func _sayi(x, ad: String) -> float:
 	return float(x)
 
 
+# Python'un round()'u gibi (tyd_hazir.gd: tarih hesapları).
 static func _yarim_cift(x: float) -> float:
 	var t: float = floor(x)
 	var f: float = x - t
@@ -324,6 +459,21 @@ static func _yarim_cift(x: float) -> float:
 	return t if fmod(t, 2.0) == 0.0 else t + 1
 
 
+# Okuldaki gibi yuvarlar: yarım yukarı gider (2.5 → 3, 2.675 → 2.68, -2.5 → -3).
+static func _yuvarla(x, basamak: int):
+	if (x is int and basamak >= 0) or (x is float and (is_nan(x) or is_inf(x))):
+		return x
+	var kat := pow(10.0, basamak)
+	var k: float = absf(x) * kat
+	if k >= TAM_SINIR / 2.0:
+		return sade(x)                  # yuvarlanacak basamağı kalmamış
+	# 2.675 * 100 = 267.49999999999994 aslında 267.5'tir: 15. basamaktaki artık yarıma sayılır.
+	var b := floorf(k)
+	if k - b >= 0.5 - maxf(k, 1.0) * 1e-15:
+		b += 1.0
+	return 0 if b == 0.0 else sade(-(b / kat) if x < 0 else b / kat)
+
+
 static func _uc(args: Array, buyuk_mu: bool):
 	var l: Array = args[0] if args.size() == 1 and args[0] is Array else args
 	if l.is_empty():
@@ -331,10 +481,10 @@ static func _uc(args: Array, buyuk_mu: bool):
 		return null
 	var en = l[0]
 	for x in l.slice(1):
-		if not ((sayi_mi(x) and sayi_mi(en)) or (x is String and en is String)):
+		if not ((sayi_mi(x) and sayi_mi(en)) or (x is String and en is String) or _sirali_mi(x, en)):
 			hata("%s ile %s karşılaştırılamaz." % [tur_adi(x), tur_adi(en)])
 			return null
-		if (x > en) == buyuk_mu and x != en:
+		if islem(">" if buyuk_mu else "<", x, en):
 			en = x
 	return en
 
@@ -366,15 +516,15 @@ static func yer_cagir(ad: String, a: Array):
 			hata("Oyunda girdi kullanılamaz; tuşları oyun.tuş(...) ile okuyun.")
 			return ""
 		"rastgele":
-			return randi_range(int(_sayi(a[0], ad)), int(_sayi(a[1], ad)))
+			var p := int(_sayi(a[0], ad))
+			var q := int(_sayi(a[1], ad))
+			return randi_range(mini(p, q), maxi(p, q))      # rastgele(6, 1) de olur
 		"aralık":
 			return aralik_adim(a, 1)
 		"yuvarla":
 			var b := int(_sayi(a[1], ad)) if a.size() > 1 else 0
-			if b == 0:
-				return int(_yarim_cift(_sayi(a[0], ad)))
-			var k := pow(10.0, b)
-			return _yarim_cift(_sayi(a[0], ad) * k) / k
+			_sayi(a[0], ad)
+			return _yuvarla(a[0], b) if sayi_mi(a[0]) else 0
 		"mutlak":
 			return absf(_sayi(a[0], ad)) if a[0] is float else absi(int(_sayi(a[0], ad)))
 		"en_büyük":
@@ -382,9 +532,13 @@ static func yer_cagir(ad: String, a: Array):
 		"en_küçük":
 			return _uc(a, false)
 		"toplam":
+			if not a[0] is Array:
+				hata("toplam bir liste bekliyor.")
+				return 0
 			var t = 0
 			for x in a[0]:
-				t += _sayi(x, ad) if x is float else int(_sayi(x, ad))
+				_sayi(x, ad)
+				t = islem("+", t, x if sayi_mi(x) else 0)
 			return t
 		"hata_ver":
 			hata(yazi(a[0]))
@@ -442,7 +596,7 @@ static func godot_ata(nesne, ad: String, deger) -> void:
 
 # ------------------------------------------------------------------ üyeler
 static func silinmis_mi(nesne) -> bool:
-	if nesne is Object and not is_instance_valid(nesne):
+	if silinmis(nesne):
 		hata("Bu nesne artık yok (silindi ya da sahne değişti).")
 		return true
 	return false
@@ -451,7 +605,7 @@ static func silinmis_mi(nesne) -> bool:
 static func uye(nesne, ad: String):
 	if silinmis_mi(nesne):
 		return null
-	if nesne is Object and nesne.has_method("tyd_uye"):
+	if _canli(nesne) and nesne.has_method("tyd_uye"):
 		return nesne.tyd_uye(ad)
 	if nesne is Array or nesne is String:
 		hata("\"%s\" bir komut; parantezle çağrılır: %s(...)." % [ad, ad])
@@ -463,7 +617,7 @@ static func uye(nesne, ad: String):
 static func ata(nesne, ad: String, deger) -> void:
 	if durdu or bekleyen != null or silinmis_mi(nesne):
 		return
-	if nesne is Object and nesne.has_method("tyd_ata"):
+	if _canli(nesne) and nesne.has_method("tyd_ata"):
 		nesne.tyd_ata(ad, deger)
 		return
 	hata("Bu değere \"%s\" verilemez." % ad)
@@ -472,7 +626,7 @@ static func ata(nesne, ad: String, deger) -> void:
 static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 	if durdu or bekleyen != null or silinmis_mi(nesne):
 		return null
-	if nesne is Object and nesne.has_method("tyd_cagir"):
+	if _canli(nesne) and nesne.has_method("tyd_cagir"):
 		return nesne.tyd_cagir(ad, a, n)
 	if nesne is Dictionary:
 		return _sozluk_cagir(nesne, ad, a)
@@ -494,27 +648,15 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 						return true
 				return false
 			"sırala":
-				var once = func(x, y): return x < y if sayi_mi(x) and sayi_mi(y) else yazi(x) < yazi(y)
-				if n.has("göre"):
-					# Kararlı sıralama (eşit anahtarlar yerini korur): ekleyerek sıralama.
-					var anahtar := []
-					for e in nesne:
-						anahtar.append(_f(n["göre"], e))
-					if _sira_karisik(anahtar):
-						return null
-					var sira := []
-					for k in nesne.size():
-						var yer := sira.size()
-						while yer > 0 and once.call(anahtar[k], anahtar[sira[yer - 1]]):
-							yer -= 1
-						sira.insert(yer, k)
-					var eski: Array = nesne.duplicate()
-					for k in sira.size():
-						nesne[k] = eski[sira[k]]
+				var eski: Array = nesne.duplicate()
+				var anahtar := []
+				for e in eski:
+					anahtar.append(_f(n["göre"], e) if n.has("göre") else e)
+				if _sira_karisik(anahtar):
 					return null
-				if _sira_karisik(nesne):
-					return null
-				nesne.sort_custom(once)
+				var sira := _sirala(anahtar)
+				for k in sira.size():
+					nesne[k] = eski[sira[k]]
 				return null
 			"süz":
 				var l := []
@@ -562,13 +704,13 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 				nesne.reverse()
 				return null
 			"öğe":
-				var s = a[0]
+				var s = sade(a[0])
 				if not s is int or s < 1 or s > nesne.size():
 					hata("Listede %s. öğe yok, listede %d öğe var." % [yazi(s), nesne.size()])
 					return null
 				return nesne[s - 1]
 			"koy":
-				var s = a[0]
+				var s = sade(a[0])
 				if not s is int or s < 1 or s > nesne.size():
 					hata("Listede %s. öğe yok, listede %d öğe var." % [yazi(s), nesne.size()])
 					return null
@@ -585,8 +727,11 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 			"kırp":
 				return nesne.strip_edges()
 			"içerir":
-				return nesne.contains(yazi(a[0]))
+				return yazi(a[0]).is_empty() or nesne.contains(yazi(a[0]))
 			"değiştir":
+				if yazi(a[0]) == "":            # Python gibi: her harfin arasına ve iki uca konur
+					var ara := yazi(a[1])
+					return ara + ara.join(nesne.split("")) + ara if nesne != "" else ara
 				return nesne.replace(yazi(a[0]), yazi(a[1]))
 			"başlıyor_mu":
 				return nesne.begins_with(yazi(a[0]))
@@ -607,6 +752,8 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 			"böl":
 				if a.is_empty():
 					return Array(nesne.split(" ", false))
+				if yazi(a[0]) == "":
+					return Array(nesne.split("")) if nesne != "" else []
 				return Array(nesne.split(yazi(a[0])))
 		hata("yazı türünde \"%s\" diye bir şey yok." % ad)
 		return null
@@ -618,7 +765,7 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 # Sözlüğün anahtarı yazı ya da sayıdır; tam değerli ondalık sayılar tam sayı olarak saklanır
 # (Godot'ta 1 ile 1.0 ayrı anahtardır, TYD'de aynı sayı).
 static func _anahtar(k):
-	if k is float and k == floor(k) and absf(k) < 1e15:
+	if k is float and k == floor(k) and absf(k) < TAM_SINIR:
 		return int(k)
 	if k is String or k is int or k is float:
 		return k

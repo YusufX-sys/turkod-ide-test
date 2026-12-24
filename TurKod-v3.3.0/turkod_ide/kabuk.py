@@ -145,7 +145,7 @@ KOMUTLAR = [
     ("pyçevir", "<Python kodu>", "Python satırını TürKod'a çevirir"),
     ("çalıştır", "<dosya.trpy> [arg]", "Programı çalıştırır"),
     ("kontrol", "<dosya.trpy>", "Sözdizimi denetimi yapar"),
-    ("düzelt", "<dosya.trpy> [--yaz]", "Akıllı Düzelt (--yaz: dosyaya kaydeder)"),
+    ("düzelt", "<dosya> [--yaz]", "Akıllı Düzelt: .trpy, .tyd (--yaz: dosyaya kaydeder)"),
     ("biçimlendir", "<dosya.trpy> [--yaz]", "Kodu düzenli biçime sokar"),
     ("pythona", "<dosya.trpy>", "Dosyanın Python karşılığını yazar"),
     ("exe_yap", "<dosya.trpy> [--seçenekler]", "Programı EXE yapar (exe_yap --yardim)"),
@@ -514,7 +514,7 @@ class TurKodKabugu:
             calistirici.dosya_kontrol(yol, self.yaz)
 
     def _k_duzelt(self, arg):
-        yol, ek = self._dosya_arg(arg, "düzelt <dosya.trpy> [--yaz]")
+        yol, ek = self._dosya_arg(arg, "düzelt <dosya> [--yaz]")
         if yol:
             calistirici.dosya_duzelt(yol, "--yaz" in ek, self.yaz)
 

@@ -139,6 +139,14 @@ ifade       := Pratt; öncelik (düşükten yükseğe):
 - **Yerleşik işlevler:** `uzunluk(x)`, `liste(...)`, `sayıya(x)`, `yazıya(x)`,
   `girdi(soru)`, `rastgele(a, b)` (tam sayı, uçlar dahil), `aralık(a, b)` (a..b dahil),
   `yuvarla(x, basamak=0)`, `mutlak(x)`, `en_büyük(...)`, `en_küçük(...)`, `toplam(liste)`.
+  (2026-12-23) `yuvarla` okuldaki gibidir: yarım yukarı (2.5 → 3, 2.675 → 2.68); `aralık`
+  ondalıklı adım alır; tam çıkan bölme (`6 / 2`) tam sayıdır, sıra ve adet olarak kullanılır;
+  tam sayı 64 bite sığmazsa EXE, önizleme ve oyunda ondalık sonuca geçilir (Python'da kesin kalır).
+- **Karşılaştırma ve sıralama** (2026-12-23): yazılar Türk alfabesine göre (a b c ç d ... ı i ...,
+  büyük/küçük harf ayrımı yalnızca eşitlikte), tarihler zaman sırasına göre; `doğru = 1` yanlıştır.
+  `eğer` / `iken` / `ve` / `veya` yalnızca doğru/yanlış alır (her hedefte aynı ileti).
+- **Döngü** (2026-12-23): `liste içindeki her x için:` listenin o anki kopyasında gezer; gövdede
+  ekleme/çıkarma gezintiyi bozmaz. Komutun varsayılan değeri her çağrıda yeniden hesaplanır.
 - **Liste yöntemleri:** `.ekle(x)`, `.çıkar(x)`, `.içerir(x)`, `.sırala()`, `.ters()`;
   `liste.öğe(i)` 1'den başlar (1-tabanlı; insanlar böyle sayar) — sınır dışı → "Listede
   5. öğe yok, listede 3 öğe var".
@@ -269,3 +277,16 @@ turkod_ide/diller/tyd_dili.py   Dil("tyd", "TYD", (".tyd",), "--", True, ...)
 bulundu. Yerine: **`komut`** (TürKod kitabındaki "kendi komutunu yap" anlatımıyla aynı),
 **`ver`** (sonucu ver), ve **dönüş türü yazılmaz** (dil kendisi çıkarır). Girdi türleri
 (`ad: yazı`) isteğe bağlı olarak kalır; örneklerde ve kitapta türsüz biçim gösterilir.
+
+## 11. Akıllı Düzelt TYD'de (2026-12-24)
+- `turkod_ide/tyd_duzeltici.py` (motor) ve `turkod_ide/tyd/duzeltmeler.py` (öneri üreticileri).
+  `ide_core.duzelt_kod` dosyanın diline göre TürKod ya da TYD düzelticisini seçer.
+- **Kural: her öneri denenir.** Üretici programın düzeltilmiş hâlinin tamamını verir; motor onu yeniden
+  çözümleyip denetler, yanlış azalmıyorsa atar. Sonunda konsol programı kısaca çalıştırılır
+  (`girdi` yerine hazır cevaplar, 2,5 sn sınır).
+- **Emin değilse dokunmaz.** Birden çok anlamlı düzeltme varsa (hesap parantezi, iç içe liste, belirsiz ad)
+  kod değişmez, ne yapılacağı `anlat()` ile söylenir. Yeni bir üretici eklerken "başka ne kastedilmiş
+  olabilir?" sorusunun cevabı varsa üretici susmalıdır.
+- Pencereli programlar, oyunlar ve yapay zekâ / internet kullananlar çalıştırılmaz; dosya yazanlar için izin sorulur.
+- Sınama: `tests/tyd/duzeltme_vakalari.py` (yanlış → doğru örnekleri, hiç dokunulmaması gerekenler) ve
+  `tests/tyd/test_akilli_duzelt.py`. Testlerde `duzeltmeler.SIKI = True`: üreticideki iç yanlış gizlenmez.

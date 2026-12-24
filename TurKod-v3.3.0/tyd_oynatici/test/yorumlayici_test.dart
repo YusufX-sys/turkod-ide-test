@@ -18,6 +18,20 @@ void main() {
     });
   }
 
+  test('olay bloğunda ver bloğu bitirir (hata olarak görünmez)', () {
+    final cikti = <String>[];
+    final y = Yorumlayici([], cikti: cikti.add);
+    Map yazdir(String s) => {'t': 'yazdır', 's': 1, 'degerler': [{'t': 'yazı', 'v': s}]};
+    y.olay([yazdir('önce'), {'t': 'ver', 's': 2}, yazdir('sonra')], Ortam());
+    expect(cikti, ['önce']);
+  });
+
+  test('taşan tam sayı eksiye dönmez; yazılar Türk alfabesiyle sıralanır', () {
+    expect(yaziya(tydIslem('*', 9000000000000000000, 10)), '9e+19');
+    expect(tydIslem('%', 7, -3), -2);
+    expect(tydYaziKarsilastir('ç', 'd') < 0 && tydYaziKarsilastir('Z', 'a') > 0, true);
+  });
+
   test('adım sınırı bitmeyen döngüyü durdurur', () {
     tydAdimSiniri = 1000;
     tydAdim = 0;

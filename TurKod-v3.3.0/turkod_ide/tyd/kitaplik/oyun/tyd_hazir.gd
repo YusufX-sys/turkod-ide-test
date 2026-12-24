@@ -54,6 +54,8 @@ const SOZLUK_ISARETI = "(sözlük)"
 
 # standart.py _json_e (kaydet: işaretli): TYD değeri → JSON'a yazılabilecek değer.
 static func json_e(x):
+	if T.silinmis_mi(x):
+		return null
 	if x is Kayit:
 		var o := {}
 		for k in x.d:
@@ -523,6 +525,10 @@ class Zaman:
 				var carpanlar := {"gün": 86400, "hafta": 604800, "saat": 3600, "dakika": 60, "saniye": 1}
 				var tam := 0
 				var ondalik := 0.0
+				for k in n:
+					if not carpanlar.has(k):
+						T.hata("\"ekle\" komutunun \"%s\" diye bir girdisi yok." % k)
+						return null
 				for k in carpanlar:
 					var v = H._sayi(n.get(k, 0), k)
 					if v == null:
@@ -560,6 +566,9 @@ class Zaman:
 
 	func tyd_esit(b) -> bool:
 		return b is Zaman and b.us == us
+
+	func tyd_sira() -> int:               # t1 < t2 ve liste.sırala()
+		return us
 
 	func tyd_yazi() -> String:
 		var t := alanlar()

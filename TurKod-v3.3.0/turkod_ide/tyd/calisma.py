@@ -7,12 +7,44 @@ TYD'den üretilen Python kodu bunları doğrudan çağırır.
 """
 import builtins
 import importlib
+import math
 import os
 import random
 import sys
 
 _KUCUGE = str.maketrans({"I": "ı", "İ": "i"})
 _BUYUGE = str.maketrans({"i": "İ", "ı": "I"})
+
+
+# Ondalık sayının tam sayı gibi yazıldığı sınır (2 üzeri 53: bundan sonrası kesin değildir).
+_TAM_SINIR = 2 ** 53
+
+
+def _sade(x):
+    """Tam değerli ondalık sayı (8 / 2 = 4.0) tam sayı olur: 4. sırada ya da adette kullanılabilsin."""
+    return int(x) if isinstance(x, float) and x.is_integer() and abs(x) < _TAM_SINIR else x
+
+
+# Yazılar Türk alfabesiyle sıralanır (a b c ç d ... ı i ...): Dart, JS ve Godot hedefleriyle aynı.
+class _Alfabe(dict):
+    """str.translate tablosu: her harf, sırasını veren başka bir harfe çevrilir (hızlı sıralama)."""
+
+    def __missing__(self, k):
+        h = chr(k).translate(_KUCUGE).lower()
+        self[k] = y = "".join(chr(1000 + _HARFLER.index(c)) if c in _HARFLER else
+                              c if ord(c) < 128 else chr(min(0x20000 + ord(c), 0x10ffff)) for c in h)
+        return y
+
+
+_HARFLER = "aâbcçdefgğhıiîjklmnoöpqrsştuüûvwxyz"
+_ALFABE = _Alfabe()
+
+
+def _siralama_anahtari(s):
+    return s.translate(_ALFABE), s
+
+
+_KOMUT_TURLERI = (type(lambda: 0), type(len))     # komut, hazır komut
 
 
 def _tyd_yazi(x):
@@ -27,7 +59,7 @@ def _tyd_yazi(x):
     if isinstance(x, float):
         if x != x or x in (float("inf"), float("-inf")):
             return "tanımsız"
-        if x == int(x) and abs(x) < 1e15:
+        if x == int(x) and abs(x) < _TAM_SINIR:
             return str(int(x))
         return "%.12g" % x
     if isinstance(x, list):
@@ -36,6 +68,8 @@ def _tyd_yazi(x):
         return "sözlük(" + ", ".join(f"{_ic_yazi(k)}: {_ic_yazi(v)}" for k, v in x.items()) + ")"
     if isinstance(x, _TydTur):
         return x._tyd_yazi()
+    if type(x) in _KOMUT_TURLERI:
+        return "komut"                     # parantezi unutulmuş komut: <function ... at 0x...> değil
     return str(x)
 
 
@@ -107,7 +141,9 @@ def _tyd_turu(x):
 def _komut_adi(ad):
     """"Öğrenci.puan_ekle" → "puan_ekle" (Python'un iletisindeki işlev adı)."""
     ad = ad.rsplit(".", 1)[-1]
-    return ad[:-1] if ad.endswith("_") else ad
+    if ad.startswith("_tyd_"):
+        return ad[5:]
+    return "bu komut" if ad == "<lambda>" else ad[:-1] if ad.endswith("_") else ad
 
 
 def _turkce_mi(metin):
@@ -137,6 +173,10 @@ def _tyd_hata_cevir(h):
             return k
         return f"Sözlükte {_ic_yazi(k)} yok."
     metin = str(h)
+    if isinstance(h, NameError):             # değeri yalnızca çalışmayan bir eğer'de verilen ad
+        m = re.search(r"variable '([^']+)'|name '([^']+)' is not defined", metin)
+        if m:
+            return f"\"{_komut_adi(m.group(1) or m.group(2))}\" henüz bir değer almadı."
     if isinstance(h, OSError) and getattr(h, "filename", None) and not _turkce_mi(metin):
         for tur, neden in ((FileNotFoundError, "böyle bir dosya ya da klasör yok"),
                            (PermissionError, "izin yok"), (IsADirectoryError, "bu bir klasör"),
@@ -212,7 +252,10 @@ def _tyd_hata_cevir(h):
 
 def _tyd_hata_metni(h):
     """olmazsa bloğundaki "hata": olan yanlışın Türkçe iletisi (tanınmayan bir Python
-    yanlışında Dart'taki gibi "Beklenmedik bir sorun: ..." ve Python'un iletisi)."""
+    yanlışında Dart'taki gibi "Beklenmedik bir sorun: ..." ve Python'un iletisi). Blokta hata'ya
+    başka bir değer verildiyse o değer."""
+    if not isinstance(h, BaseException):
+        return h
     tr = _tyd_hata_cevir(h)
     if tr is not None:
         return tr
@@ -233,7 +276,7 @@ def _sozluk_al(s):
     _yok = object()
 
     def al(anahtar, varsayilan=_yok):
-        if anahtar in s:
+        if anahtar in s and not isinstance(anahtar, bool):
             return s[anahtar]
         if varsayilan is not _yok:
             return varsayilan
@@ -251,7 +294,7 @@ def _sozluk_koy(s):
 
 def _sozluk_cikar(s):
     def cikar(anahtar):
-        if anahtar not in s:
+        if anahtar not in s or isinstance(anahtar, bool):
             raise KeyError(f"Sözlükte {_ic_yazi(anahtar)} yok; çıkarılamadı.")
         del s[anahtar]
     return cikar
@@ -259,7 +302,7 @@ def _sozluk_cikar(s):
 
 _SOZLUK = {
     "al": _sozluk_al, "koy": _sozluk_koy, "çıkar": _sozluk_cikar,
-    "içerir": lambda s: (lambda anahtar: anahtar in s),
+    "içerir": lambda s: (lambda anahtar: anahtar in s and not isinstance(anahtar, bool)),
     "anahtarlar": lambda s: (lambda: list(s.keys())),
     "değerler": lambda s: (lambda: list(s.values())),
 }
@@ -267,10 +310,11 @@ _SOZLUK = {
 
 class _TydAlanTanimi:
     """tür içindeki alan: varsayılanı her nesne için yeniden hesaplanır (None: zorunlu)."""
-    __slots__ = ("varsayilan",)
+    __slots__ = ("varsayilan", "ad")
 
-    def __init__(self, varsayilan):
+    def __init__(self, varsayilan, ad=None):
         self.varsayilan = varsayilan
+        self.ad = ad                    # alanın adı Python'un sözcüğüyse (as, in): as_ = ...(..., "as")
 
 
 class _TydTur:
@@ -279,10 +323,10 @@ class _TydTur:
 
     def __init_subclass__(cls, **kw):
         super().__init_subclass__(**kw)
-        cls._tyd_alanlar = tuple((a, v.varsayilan) for a, v in cls.__dict__.items()
+        cls._tyd_alanlar = tuple((v.ad or a, v.varsayilan) for a, v in cls.__dict__.items()
                                  if isinstance(v, _TydAlanTanimi))
 
-    def __init__(self, *girdiler, **adli):
+    def __init__(self, /, *girdiler, **adli):       # "/": alanın adı self de olabilir
         tur = type(self).__name__
         adlar = [a for a, _v in self._tyd_alanlar]
         if len(girdiler) > len(adlar):
@@ -310,7 +354,7 @@ class _TydTur:
 
     def __eq__(self, diger):
         return type(self) is type(diger) and all(
-            getattr(self, a) == getattr(diger, a) for a, _v in self._tyd_alanlar)
+            _tyd_esit(getattr(self, a), getattr(diger, a)) for a, _v in self._tyd_alanlar)
 
     __hash__ = object.__hash__
 
@@ -341,7 +385,7 @@ def _tyd_dogrula(kosul, satir):
 
 
 def _tyd_dogrula_esit(bulunan, beklenen, satir):
-    if not bulunan == beklenen:
+    if not _tyd_esit(bulunan, beklenen):
         raise _TydDogrulamaHatasi(
             f"{satir}. satır: Beklenen: {_ic_yazi(beklenen)}, bulunan: {_ic_yazi(bulunan)}")
 
@@ -372,6 +416,79 @@ def _tyd_testleri_calistir(testler):
         raise SystemExit(1)
 
 
+def _tyd_kosul(x):
+    """eğer / iken / ve / veya: yalnızca doğru ya da yanlış olabilir (Python'un "3 de doğru
+    sayılır" kuralı TYD'de yoktur; Dart, JS ve Godot'ta da aynı ileti)."""
+    if x is True or x is False:
+        return x
+    if _mantik_degil(x):
+        raise TypeError(f"Koşul doğru ya da yanlış olmalı; burada {_tyd_turu(x)} var.")
+    return bool(x)                       # köprüden gelen değer (ör. numpy.bool_)
+
+
+def _mantik_degil(x):
+    """Sayı, yazı, liste, komut, tür, tarih ...: doğru/yanlış yerine geçemez."""
+    return isinstance(x, (int, float, str, list, dict, _TydTur)) or not hasattr(type(x), "__bool__") \
+        and not hasattr(type(x), "__len__") or x is None
+
+
+def _tyd_degil(x):
+    if x is True or x is False:
+        return not x
+    if _mantik_degil(x):
+        raise TypeError("değil yalnızca doğru/yanlış ile kullanılır.")
+    return not x
+
+
+def _tyd_esit(a, b):
+    """=: Python'da True == 1'dir, TYD'de doğru ile 1 aynı şey değildir (listelerin içinde de)."""
+    if type(a) is type(b):
+        if type(a) is list:
+            return a is b or len(a) == len(b) and all(map(_tyd_esit, a, b))
+        if type(a) is dict:
+            return len(a) == len(b) and all(k in b and _tyd_esit(v, b[k]) for k, v in a.items())
+        return a == b
+    if isinstance(a, bool) is not isinstance(b, bool) and isinstance(a, (int, float)) \
+            and isinstance(b, (int, float)):
+        return False
+    return a == b
+
+
+def _yalin(x):
+    """Python'un == karşılaştırması TYD'ninkiyle aynı mı (0, 1, doğru, yanlış, liste ... değilse)?"""
+    return type(x) is str or type(x) in (int, float) and x != 0 and x != 1
+
+
+def _liste_yeri(liste, x):
+    """x'in 0'dan sayılan yeri, yoksa -1."""
+    if _yalin(x):
+        return liste.index(x) if x in liste else -1
+    return next((i for i, y in enumerate(liste) if _tyd_esit(y, x)), -1)
+
+
+def _tyd_kars(op, a, b):
+    """<, >, <=, >=: yazılar Türk alfabesindeki sıraya göre karşılaştırılır."""
+    if type(a) is int and type(b) is int:
+        pass
+    elif isinstance(a, str) and isinstance(b, str):
+        a, b = _siralama_anahtari(a), _siralama_anahtari(b)
+    elif isinstance(a, (bool, str, list, dict)) or isinstance(b, (bool, str, list, dict)):
+        raise TypeError(f"{_tyd_turu(a)} ile {_tyd_turu(b)} karşılaştırılamaz.")
+    return a < b if op == "<" else a > b if op == ">" else a <= b if op == "<=" else a >= b
+
+
+class _TydTaze:
+    """Komut girdisinin her çağrıda yeniden hesaplanan varsayılanı: komut f(l = liste())."""
+    __slots__ = ("hesapla",)
+
+    def __init__(self, hesapla):
+        self.hesapla = hesapla
+
+
+def _tyd_taze(x):
+    return x.hesapla() if type(x) is _TydTaze else x
+
+
 def _tyd_topla(a, b):
     if isinstance(a, str) or isinstance(b, str):
         return _tyd_yazi(a) + _tyd_yazi(b)
@@ -382,13 +499,45 @@ def _tyd_topla(a, b):
     return a + b
 
 
+_SAYILAR = {int, float}
+
+
+def _hesaplanabilir(a, b, islem):
+    """Python'un "ab" * 2 ya da True - 1 hesapları TYD'de yanlıştır (öteki hedeflerle aynı ileti)."""
+    for x in (a, b):
+        if x is None or isinstance(x, (bool, str, list, dict, _TydTur)):
+            raise TypeError(f"{_tyd_turu(a)} ile {_tyd_turu(b)} arasında {islem} yapamam.")
+
+
+def _tyd_cikar(a, b):
+    if type(a) not in _SAYILAR or type(b) not in _SAYILAR:
+        _hesaplanabilir(a, b, "çıkarma")
+    return a - b
+
+
+def _tyd_carp(a, b):
+    if type(a) not in _SAYILAR or type(b) not in _SAYILAR:
+        _hesaplanabilir(a, b, "çarpma")
+    return a * b
+
+
+def _tyd_eksi(a):
+    if a is None or isinstance(a, (bool, str, list, dict, _TydTur)):
+        raise TypeError(f"{_tyd_turu(a)} eksi yapılamaz.")
+    return -a
+
+
 def _tyd_bol(a, b):
+    if type(a) not in _SAYILAR or type(b) not in _SAYILAR:
+        _hesaplanabilir(a, b, "bölme")
     if b == 0:
         raise ZeroDivisionError("Sıfıra bölünemez.")
-    return a / b
+    return _sade(a / b)
 
 
 def _tyd_mod(a, b):
+    if type(a) not in _SAYILAR or type(b) not in _SAYILAR:
+        _hesaplanabilir(a, b, "kalan")
     if b == 0:
         raise ZeroDivisionError("Sıfıra bölünemez.")
     return a % b
@@ -403,13 +552,20 @@ def _tyd_kez(n):
 def _tyd_gez(x):
     if x is None or isinstance(x, (int, float, _TydTur)):
         raise TypeError(f"Bir {_tyd_turu(x)} içinde gezilemez; liste ya da yazı olmalı.")
-    if isinstance(x, dict):
-        return list(x.keys())
+    if isinstance(x, (dict, list)):
+        return list(x)                     # döngüde liste değişirse gezinti bozulmasın
     return x
 
 
 def _tyd_liste(*ogeler):
     return list(ogeler)
+
+
+def _sayi_iste(x, ad):
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        if x is None or isinstance(x, (bool, str, list, dict, _TydTur)):
+            raise TypeError(f"\"{ad}\" bir sayı bekliyor; burada {_tyd_turu(x)} var.")
+    return x
 
 
 def _tyd_uzunluk(x):
@@ -421,14 +577,14 @@ def _tyd_uzunluk(x):
 def _tyd_sayıya(x):
     if isinstance(x, (int, float)) and not isinstance(x, bool):
         return x
-    metin = str(x).strip().replace(",", ".")
-    try:
+    import re
+    metin = _tyd_yazi(x).strip()
+    # "1_000", "inf", "٣" Python'da sayıdır ama öteki hedeflerde değil: tek biçim geçerlidir.
+    if re.fullmatch(r"[+-]?[0-9]+", metin):
         return int(metin)
-    except ValueError:
-        try:
-            return float(metin)
-        except ValueError:
-            raise ValueError(f"\"{x}\" bir sayıya çevrilemiyor.") from None
+    if re.fullmatch(r"[+-]?([0-9]+[.,]?[0-9]*|[.,][0-9]+)([eE][+-]?[0-9]+)?", metin):
+        return float(metin.replace(",", "."))
+    raise ValueError(f"\"{_tyd_yazi(x)}\" bir sayıya çevrilemiyor.")
 
 
 def _tyd_yazıya(x):
@@ -447,25 +603,40 @@ def _tyd_girdi(soru=""):
 
 
 def _tyd_rastgele(a, b):
-    return random.randint(int(a), int(b))
+    a, b = int(_sayi_iste(a, "rastgele")), int(_sayi_iste(b, "rastgele"))
+    return random.randint(min(a, b), max(a, b))      # rastgele(6, 1) de olur
 
 
 def _tyd_aralık(a, b=None, adım=1):
     if b is None:
         a, b = 1, a
-    adım = int(adım)
+    a, b, adım = (_sade(_sayi_iste(x, "aralık")) for x in (a, b, adım))
     if adım == 0:
         raise ValueError("aralık'ın adımı 0 olamaz.")
-    return list(range(int(a), int(b) + (1 if adım > 0 else -1), adım))
+    if not any(isinstance(x, float) for x in (a, b, adım)):
+        return list(range(a, b + (1 if adım > 0 else -1), adım))
+    # aralık(0, 1, adım: 0.25): 0, 0.25, 0.5, 0.75, 1 (küçük yuvarlama artıkları temizlenir)
+    return [_sade(float("%.10f" % (a + i * adım))) for i in range(int((b - a) / adım + 1e-9) + 1)] \
+        if (b - a) / adım >= 0 else []
 
 
 def _tyd_yuvarla(x, basamak=0):
-    sonuc = round(x, int(basamak))
-    return int(sonuc) if int(basamak) == 0 else sonuc
+    """Okuldaki gibi yuvarlar: yarım yukarı gider (2.5 → 3, 2.675 → 2.68, -2.5 → -3)."""
+    x, basamak = _sayi_iste(x, "yuvarla"), int(_sayi_iste(basamak, "yuvarla"))
+    if isinstance(x, int) and basamak >= 0:
+        return x
+    if isinstance(x, float) and (x != x or abs(x) == float("inf")):
+        return x
+    kat = 10.0 ** basamak
+    if abs(x) * kat >= _TAM_SINIR / 2:
+        return _sade(x)                    # yuvarlanacak basamağı kalmamış
+    # Önce 15 basamağa: 2.675 * 100 = 267.49999999999994 aslında 267.5'tir.
+    buyukluk = math.floor(float("%.15g" % (abs(x) * kat)) + 0.5)
+    return _sade(math.copysign(buyukluk / kat, x)) if buyukluk else 0
 
 
 def _tyd_mutlak(x):
-    return abs(x)
+    return abs(_sayi_iste(x, "mutlak"))
 
 
 def _uc_hatasi(l):
@@ -490,10 +661,21 @@ def _uc_listesi(degerler):
     return degerler
 
 
+def _hepsi_yazi(l):
+    return isinstance(l, (list, tuple)) and bool(l) and all(isinstance(x, str) for x in l)
+
+
+def _uc_denetle(l):
+    if isinstance(l, (list, tuple)) and len(l) > 1 \
+            and any(x is None or isinstance(x, (bool, list, dict, _TydTur)) for x in l):
+        raise TypeError                       # Python doğru > 0 ve liste(1) < liste(2) der; TYD demez
+
+
 def _tyd_en_büyük(*degerler):
     l = _uc_listesi(degerler)
     try:
-        return max(l)
+        _uc_denetle(l)
+        return max(l, key=_siralama_anahtari) if _hepsi_yazi(l) else max(l)
     except (TypeError, ValueError):
         raise _uc_hatasi(l) from None
 
@@ -501,7 +683,8 @@ def _tyd_en_büyük(*degerler):
 def _tyd_en_küçük(*degerler):
     l = _uc_listesi(degerler)
     try:
-        return min(l)
+        _uc_denetle(l)
+        return min(l, key=_siralama_anahtari) if _hepsi_yazi(l) else min(l)
     except (TypeError, ValueError):
         raise _uc_hatasi(l) from None
 
@@ -510,15 +693,17 @@ def _tyd_toplam(liste):
     if liste is None or isinstance(liste, (str, dict, int, float, _TydTur)) or \
             not hasattr(type(liste), "__iter__"):
         raise TypeError("toplam bir liste bekliyor.")
-    liste = list(liste)
+    t = 0                                  # sum() ondalıkları başka türlü toplar; öteki hedefler böyle
     for x in liste:
-        if isinstance(x, bool) or not isinstance(x, (int, float)):
+        if type(x) not in _SAYILAR and (isinstance(x, bool) or not isinstance(x, (int, float))):
             raise TypeError(f"\"toplam\" bir sayı bekliyor; burada {_tyd_turu(x)} var.")
-    return sum(liste)
+        t = t + x
+    return t
 
 
 def _liste_oge(liste):
     def oge(sira):
+        sira = _sade(sira)
         if not isinstance(sira, int) or isinstance(sira, bool) or not 1 <= sira <= len(liste):
             raise IndexError(f"Listede {_tyd_yazi(sira)}. öğe yok, listede {len(liste)} öğe var.")
         return liste[sira - 1]
@@ -528,6 +713,7 @@ def _liste_oge(liste):
 def _liste_koy(liste):
     """liste.koy(sıra, değer): o sıradaki öğeyi değiştirir (1'den sayılır)."""
     def koy(sira, deger):
+        sira = _sade(sira)
         if not isinstance(sira, int) or isinstance(sira, bool) or not 1 <= sira <= len(liste):
             raise IndexError(f"Listede {_tyd_yazi(sira)}. öğe yok, listede {len(liste)} öğe var.")
         liste[sira - 1] = deger
@@ -536,9 +722,10 @@ def _liste_koy(liste):
 
 def _liste_cikar(liste):
     def cikar(x):
-        if x not in liste:
+        i = _liste_yeri(liste, x)
+        if i < 0:
             raise ValueError(f"{_tyd_yazi(x)} listede yok; çıkarılamadı.")
-        liste.remove(x)
+        del liste[i]
     return cikar
 
 
@@ -559,10 +746,19 @@ def _sira_denetle(degerler):
 
 
 def _sira_karsilastir(x, y):
-    """Python'un karşılaştıramadığı değerler (Dart'taki gibi): sayılar sayı, ötekiler yazı olarak."""
-    if all(isinstance(d, (int, float)) for d in (x, y)):
+    """sırala() için sıra (bütün hedeflerde aynı): sayılar sayı, yazılar alfabe, yanlış doğru'dan
+    önce, listeler öğe öğe, tarihler zaman sırasıyla; türleri ayrı olanlar yazılışlarıyla."""
+    if isinstance(x, (int, float)) and isinstance(y, (int, float)) and isinstance(x, bool) is isinstance(y, bool):
         return (x > y) - (x < y)
-    a, b = _tyd_yazi(x), _tyd_yazi(y)
+    if isinstance(x, list) and isinstance(y, list):
+        for p, q in zip(x, y):
+            s = _sira_karsilastir(p, q)
+            if s:
+                return s
+        return (len(x) > len(y)) - (len(x) < len(y))
+    if type(x) is type(y) and type(x).__lt__ is not object.__lt__ and not isinstance(x, (str, dict)):
+        return (y < x) - (x < y)
+    a, b = _siralama_anahtari(_tyd_yazi(x)), _siralama_anahtari(_tyd_yazi(y))
     return (a > b) - (a < b)
 
 
@@ -571,12 +767,11 @@ def _liste_sirala(l):
         import functools
         anahtarlar = list(l) if göre is None else [göre(x) for x in l]
         _sira_denetle(anahtarlar)
-        sira = list(range(len(l)))
-        try:
-            sira.sort(key=anahtarlar.__getitem__)
-        except TypeError:
-            kars = functools.cmp_to_key(_sira_karsilastir)
-            sira = sorted(range(len(l)), key=lambda i: kars(anahtarlar[i]))
+        if _hepsi_yazi(anahtarlar):
+            anahtarlar = [_siralama_anahtari(a) for a in anahtarlar]
+        elif not all(type(a) in _SAYILAR for a in anahtarlar):
+            anahtarlar = [functools.cmp_to_key(_sira_karsilastir)(a) for a in anahtarlar]
+        sira = sorted(range(len(l)), key=anahtarlar.__getitem__)
         l[:] = [l[i] for i in sira]
     return sirala
 
@@ -589,7 +784,7 @@ def _liste_bul(l):
 
 def _parca_araligi(n, bas, son):
     """parça(baş, son): 1'den sayılır, iki uç da dahil; liste dışına taşan uçlar kırpılır."""
-    bas, son = int(bas), int(son)
+    bas, son = int(_sayi_iste(bas, "parça")), int(_sayi_iste(son, "parça"))
     return max(bas, 1) - 1, max(min(son, n), 0)
 
 
@@ -610,14 +805,14 @@ def _liste_uc(l, ilk):
 
 def _liste_sira(l):
     def sira(x):
-        return l.index(x) + 1 if x in l else 0
+        return _liste_yeri(l, x) + 1
     return sira
 
 
 _LISTE = {
     "ekle": lambda l: l.append,
     "çıkar": _liste_cikar,
-    "içerir": lambda l: (lambda x: x in l),
+    "içerir": lambda l: (lambda x: _liste_yeri(l, x) >= 0),
     "sırala": _liste_sirala,
     "ters": lambda l: l.reverse,
     "öğe": _liste_oge,
@@ -645,14 +840,15 @@ def _yazi_parca(s):
 _YAZI = {
     "büyük": lambda s: (lambda: s.translate(_BUYUGE).upper()),
     "küçük": lambda s: (lambda: s.translate(_KUCUGE).lower()),
-    "böl": lambda s: (lambda ayrac=None: s.split(ayrac)),
+    "böl": lambda s: (lambda ayrac=None: s.split() if ayrac is None else
+                      s.split(_tyd_yazi(ayrac)) if _tyd_yazi(ayrac) else list(s)),
     "içerir": lambda s: (lambda x: _tyd_yazi(x) in s),
     "değiştir": lambda s: (lambda eski, yeni: s.replace(_tyd_yazi(eski), _tyd_yazi(yeni))),
     "kırp": lambda s: s.strip,
     "başlıyor_mu": lambda s: (lambda x: s.startswith(_tyd_yazi(x))),
     "bitiyor_mu": lambda s: (lambda x: s.endswith(_tyd_yazi(x))),
     "parça": _yazi_parca,
-    "tekrar": lambda s: (lambda n: s * max(0, int(n))),
+    "tekrar": lambda s: (lambda n: s * max(0, int(_sayi_iste(n, "tekrar")))),
     "harfler": lambda s: (lambda: list(s)),
     "boş_mu": lambda s: (lambda: len(s) == 0),
 }
@@ -695,6 +891,8 @@ def _tyd_uye(nesne, ad):
         try:
             return getattr(nesne, ad)
         except AttributeError:
+            if hasattr(nesne, ad + "_"):       # komutun adı Python'un sözcüğü: in → in_
+                return getattr(nesne, ad + "_")
             raise AttributeError(f"{type(nesne).__name__} türünde \"{ad}\" diye bir şey yok.") from None
     tablo = _LISTE if isinstance(nesne, list) else _YAZI if isinstance(nesne, str) else None
     if tablo is not None:
@@ -1952,6 +2150,9 @@ def _tyd_arayuz_baslat(ekran, oynatici, dizin):
     bitir()
 
 
+# Python'un 1000 çağrılık sınırı topla(1000) gibi doğru programlara yetmez (öteki hedefler yapar).
+sys.setrecursionlimit(max(sys.getrecursionlimit(), 6000 if sys.version_info >= (3, 11) else 2000))
+
 for _ad, _deger in list(globals().items()):
-    if _ad.startswith("_tyd_") or _ad in ("_TydTur", "_TydAlanTanimi"):
+    if _ad.startswith("_tyd_") or _ad in ("_TydTur", "_TydAlanTanimi", "_TydTaze"):
         setattr(builtins, _ad, _deger)

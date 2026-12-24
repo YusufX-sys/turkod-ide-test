@@ -142,6 +142,8 @@ class _Birlestirici:
             kopru_dugumleri={kimlik(k): v for k, v in bilgi.kopru_dugumleri.items()})
         deyimler: List[Dugum] = []
         kitapliklar: Dict[str, Set[str]] = {}       # takma ad → kitaplığın dışarıya açık adları
+        yuklenen: Dict[str, str] = {}               # dosya → ilk takma adı
+        self.ayni = {}                              # ikinci takma ad → ilk takma ad
         for d in agac.deyimler:
             if d.tur != "Kullan":
                 deyimler.append(d)
@@ -169,6 +171,13 @@ class _Birlestirici:
             else:
                 raise BirlestirmeHatasi(f"{self._yer(d)}\"{d.dosya}\" yalnızca Python'la "
                                         f"kullanılabilir; {self._hedef_adi()} çalışmaz.")
+            if yol in yuklenen:
+                # Aynı dosya ikinci kez (başka adla) alınmış: Python'daki gibi tek kopyadır,
+                # değerleri ortaktır.
+                self.ayni[takma] = yuklenen[yol]
+                kitapliklar[takma] = kitapliklar[yuklenen[yol]]
+                continue
+            yuklenen[yol] = takma
             try:
                 k_agac, k_bilgi = self._yukle(yol)
             except BirlestirmeHatasi as e:
@@ -179,7 +188,7 @@ class _Birlestirici:
             kitapliklar[takma] = adlar
             deyimler += k_agac.deyimler
         agac.alan["deyimler"] = deyimler
-        self._kullanimlari_cevir(deyimler, kitapliklar, yeni)
+        self._kullanimlari_cevir(deyimler, kitapliklar, yeni, self.ayni)
         yeni.birlesik_agaclar = getattr(bilgi, "birlesik_agaclar", []) + self.agaclar
         return agac, yeni
 
@@ -270,7 +279,7 @@ class _Birlestirici:
         self.agaclar += getattr(k_bilgi, "birlesik_agaclar", [])
         return ust
 
-    def _kullanimlari_cevir(self, deyimler, kitapliklar, yeni):
+    def _kullanimlari_cevir(self, deyimler, kitapliklar, yeni, ayni):
         """Programda `kitaplık.ad` → `kitaplık.ad` adlı tek ad (yerel bir adla gölgelenmemişse)."""
         if not kitapliklar:
             return
@@ -282,15 +291,20 @@ class _Birlestirici:
                 if d.ad not in kitapliklar[takma]:
                     raise BirlestirmeHatasi(f"{self._yer(d)}\"{takma}\" kitaplığında \"{d.ad}\" "
                                             f"diye bir şey yok.")
-                _ad_dugumu(d, f"{takma}.{d.ad}")
+                _ad_dugumu(d, f"{ayni.get(takma, takma)}.{d.ad}")
                 return
+            for tur, alan in (("OgeCagri", "ad"), ("Ayar", "sabit")):      # a2.Kart, stil a2.başlık
+                deger = d.alan.get(alan) if d.tur == tur else None
+                if isinstance(deger, str) and deger.split(".")[0] in ayni:
+                    on, _, son = deger.partition(".")
+                    d.alan = dict(d.alan, **{alan: f"{ayni[on]}.{son}"})
             if d.tur == "Ad" and d.ad in kitapliklar and d.ad not in yereller:
                 raise BirlestirmeHatasi(f"{self._yer(d)}\"{d.ad}\" kitaplığı tek başına "
                                         f"kullanılamaz; {d.ad}.ad biçiminde kullanın.")
             if d.tur == "Atama" and islev is not None and d.hedef.tur == "Uye" \
                     and d.hedef.nesne.tur == "Ad" and d.hedef.nesne.ad in kitapliklar:
                 g = yeni.islev_globalleri.setdefault(id(islev), [])
-                ad = f"{d.hedef.nesne.ad}.{d.hedef.ad}"
+                ad = f"{ayni.get(d.hedef.nesne.ad, d.hedef.nesne.ad)}.{d.hedef.ad}"
                 if ad not in g:
                     g.append(ad)
             for c in _cocuk_dugumler(d):

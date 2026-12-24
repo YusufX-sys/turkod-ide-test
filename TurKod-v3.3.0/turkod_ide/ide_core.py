@@ -36,6 +36,7 @@ try:
     from .cikti_cevirici import SatirCevirici
     from .debugger import DebugHatasi, DebugOturumu
     from .akilli_duzeltici import AkilliDuzeltici, tanimsiz_adlar
+    from . import tyd_duzeltici
     from .settings import AyarlarYoneticisi
     from .signing import DijitalImza
     from .tokenizer import TokenTuru, TokenizerHatasi, tokenize
@@ -65,6 +66,7 @@ except ImportError:
     from cikti_cevirici import SatirCevirici
     from debugger import DebugHatasi, DebugOturumu
     from akilli_duzeltici import AkilliDuzeltici, tanimsiz_adlar
+    import tyd_duzeltici
     from settings import AyarlarYoneticisi
     from signing import DijitalImza
     from tokenizer import TokenTuru, TokenizerHatasi, tokenize
@@ -4679,7 +4681,11 @@ class IDECore:
 
     def calistirma_riskleri(self, kod, dosya=None, dil=None):
         """TürKod kodu için _python_riskleri; çevrilemeyen kod çalıştırılamaz."""
-        if dil_bul(dosya, dil).kimlik != "turkod":
+        kimlik = dil_bul(dosya, dil).kimlik
+        if kimlik == "tyd":
+            dizin = os.path.dirname(dosya) if dosya and os.path.isabs(dosya) else None
+            return tyd_duzeltici.tyd_riskleri(kod, dizin)
+        if kimlik != "turkod":
             return []
         try:
             python_kodu = turkce_kodu_donustur(kod or "")
@@ -4814,16 +4820,20 @@ class IDECore:
         """calistirma_izni: True = kod (riskli olsa da) denenebilir; False = hiç
         çalıştırılmaz; None = yalnızca risk içermeyen kod çalıştırılır."""
         kod = kod or ""
-        if dil_bul(dosya, dil).kimlik != "turkod":
-            return {"ok": False, "hata": "Akıllı Düzelt yalnızca TürKod dosyalarında çalışır."}
+        kimlik = dil_bul(dosya, dil).kimlik
+        if kimlik not in ("turkod", "tyd"):
+            return {"ok": False, "hata": "Akıllı Düzelt yalnızca TürKod ve TYD dosyalarında çalışır."}
 
         if not kod.strip():
             return {"ok": False, "hata": "Düzeltilecek kod bulunamadı."}
 
         if calistirma_izni is None:
-            calistir = not self.calistirma_riskleri(kod)
+            calistir = not self.calistirma_riskleri(kod, dosya, dil)
         else:
             calistir = bool(calistirma_izni)
+
+        if kimlik == "tyd":
+            return tyd_duzeltici.duzelt(self, kod, progress_callback, calistir, dosya)
 
         # Akıllı düzeltme motoru (akilli_duzeltici.py). Beklenmedik bir iç
         # hata olursa eski gelişmiş düzeltmeye geri düşülür; kullanıcı yine

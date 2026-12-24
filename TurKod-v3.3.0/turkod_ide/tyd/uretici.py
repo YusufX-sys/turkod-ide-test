@@ -20,6 +20,32 @@ def py_ad(ad: str) -> str:
     return ad
 
 
+def _sabit_mi(d: Dugum) -> bool:
+    """Her hesaplanışta aynı, değiştirilemeyen değer mi (5, -1, "a", doğru)?"""
+    if d.tur in ("Paren", "Tekli"):
+        return _sabit_mi(d.ic)
+    return d.tur in ("Sayi", "Yazi", "Sabit")
+
+
+def _mantik_mi(d: Dugum) -> bool:
+    """Sonucu kesinlikle doğru/yanlış olan ifade (koşul denetimi gerekmez)."""
+    if d.tur == "Paren":
+        return _mantik_mi(d.ic)
+    if d.tur == "Sabit":
+        return isinstance(d.deger, bool)
+    if d.tur == "Tekli":
+        return d.op != "-"
+    return d.tur == "Ikili" and (d.op in _KARSILASTIRMA or d.op in ("ve", "veya"))
+
+
+def _sayi_mi(d: Dugum) -> bool:
+    """Sonucu kesinlikle sayı olan ifade (karşılaştırması denetimsiz, hızlı yazılır)."""
+    while d.tur == "Paren":
+        d = d.ic
+    return d.tur == "Sayi" or (d.tur == "Tekli" and d.op == "-") or (
+        d.tur == "Ikili" and d.op in ("-", "*", "/", "%"))
+
+
 class Uretici:
     def __init__(self, agac: Dugum, bilgi: Bilgi):
         self.agac = agac
@@ -27,13 +53,15 @@ class Uretici:
         self.satirlar: Dict[int, str] = {}
         self.yereller: Optional[Set[str]] = None     # işlev içindeyken yerel adlar
         self.hata_yigini: List[str] = []             # olmazsa bloklarının yakalanan hata adları
+        self.tazeler: List[str] = []                 # gövdenin ilk satırında hesaplanacak girdiler
+        self.ekran_adlari: Dict[str, str] = {}       # pencere döngüsünün adı → Python'daki adı
 
     # ----------------------------------------------------------- ifadeler
     def ad(self, ad: str) -> str:
         if ad == "hata" and self.hata_yigini:
             return f"_tyd_hata_metni({self.hata_yigini[-1]})"
         if self.yereller is not None and ad in self.yereller:
-            return py_ad(ad)
+            return self.ekran_adlari.get(ad) or py_ad(ad)
         if ad in self.b.hesaplananlar:
             return f"_h_{ad}()"
         kullanici = ad in self.b.program_degerleri or ad in self.b.islevler or ad in self.b.turler or any(
@@ -62,7 +90,9 @@ class Uretici:
             return f"({self.ifade(d.ic)})"
         if t == "Tekli":
             ic = self.ifade(d.ic)
-            return f"(-{ic})" if d.op == "-" else f"(not {ic})"
+            if d.op == "-":
+                return f"(-{ic})" if _sayi_mi(d.ic) else f"_tyd_eksi({ic})"
+            return f"(not {ic})" if _mantik_mi(d.ic) else f"_tyd_degil({ic})"
         if t == "Ikili":
             sol, sag, op = self.ifade(d.sol), self.ifade(d.sag), d.op
             if op == "+":
@@ -72,7 +102,16 @@ class Uretici:
             if op == "%":
                 return f"_tyd_mod({sol}, {sag})"
             if op in ("ve", "veya"):
-                return f"({sol} {'and' if op == 've' else 'or'} {sag})"
+                return f"({self.kosul(d.sol)} {'and' if op == 've' else 'or'} {self.kosul(d.sag)})"
+            if op in ("=", "<>") and not (_sayi_mi(d.sol) and _sayi_mi(d.sag)) and not any(
+                    x.tur in ("Yazi", "Bicimli") or (x.tur == "Sayi" and x.deger not in (0, 1))
+                    for x in (d.sol, d.sag)):
+                # doğru ile 1, yanlış ile 0 Python'da eşittir; TYD'de değil
+                return f"{'' if op == '=' else '(not '}_tyd_esit({sol}, {sag}){'' if op == '=' else ')'}"
+            if op in ("-", "*") and not (_sayi_mi(d.sol) and _sayi_mi(d.sag)):
+                return f"_tyd_{'cikar' if op == '-' else 'carp'}({sol}, {sag})"
+            if op in ("<", ">", "<=", ">=") and not (_sayi_mi(d.sol) and _sayi_mi(d.sag)):
+                return f"_tyd_kars({op!r}, {sol}, {sag})"
             return f"({sol} {_KARSILASTIRMA.get(op, op)} {sag})"
         if t == "Cagri":
             parcalar = [self.ifade(a) for a in d.argumanlar]
@@ -81,6 +120,38 @@ class Uretici:
         if t == "Uye":
             return f"_tyd_uye({self.ifade(d.nesne)}, {d.ad!r})"
         raise ValueError(f"Üretilemeyen düğüm: {t}")
+
+    def kosul(self, d: Dugum) -> str:
+        """eğer / iken / ve / veya koşulu: doğru/yanlış olduğu bilinmiyorsa çalışırken denetlenir."""
+        return self.ifade(d) if _mantik_mi(d) else f"_tyd_kosul({self.ifade(d)})"
+
+    # ------------------------------------------------- her çağrıda taze varsayılanlar
+    # komut f(l = liste()): Python varsayılanı bir kez hesaplar ve her çağrıda aynı listeyi
+    # verir; TYD'de (öteki hedeflerde de) her çağrının kendi listesi olur. Varsayılan
+    # _TydTaze(lambda: ...) yazılır; değeri gövdenin ilk deyiminin başında hesaplanır
+    # (ayrı satır eklenmez, satır numaraları korunur).
+    def girdi_metni(self, gi: Dugum) -> str:
+        metin = py_ad(gi.ad)
+        if gi.varsayilan is None:
+            return metin
+        if _sabit_mi(gi.varsayilan):
+            return f"{metin}={self.ifade(gi.varsayilan)}"
+        self.tazeler.append(metin)
+        return f"{metin}=_TydTaze(lambda: {self.ifade(gi.varsayilan)})"
+
+    def tazele(self, satir: int, girinti: int):
+        """Basit deyimin önüne: l = _tyd_taze(l); deyim"""
+        for ad in self.tazeler:
+            self.yaz(satir, girinti, f"{ad} = _tyd_taze({ad})")
+        self.tazeler = []
+
+    def tazeyle(self, ifade: str) -> str:
+        """Bloklu deyimin (eğer, her, iken ...) başlığındaki ifadenin içine."""
+        if not self.tazeler:
+            return ifade
+        on = ", ".join(f"({ad} := _tyd_taze({ad}))" for ad in self.tazeler)
+        self.tazeler = []
+        return f"({on}, {ifade})[-1]"
 
     # ----------------------------------------------------------- deyimler
     def yaz(self, satir: int, girinti: int, metin: str):
@@ -93,6 +164,8 @@ class Uretici:
 
     def hedef_ad(self, ad: str) -> str:
         """Değer verilen ad: komutun içinde program değeriyse modülün değerine yazılır."""
+        if ad == "hata" and self.hata_yigini:
+            return self.hata_yigini[-1]          # olmazsa bloğunun hata'sı
         if self.yereller is not None and ad not in self.yereller:
             return f"_tyd_ns(globals()).{py_ad(ad)}"
         return py_ad(ad)
@@ -100,8 +173,13 @@ class Uretici:
     def deyim(self, d: Dugum, g: int):
         t = d.tur
         satir = d.ilk().satir
+        if self.tazeler and t not in ("Eger", "Tekrar", "Her", "Iken", "Dene"):
+            self.tazele(satir, g)
         if t == "Atama":
             h = d.hedef
+            if h.tur == "Uye" and keyword.iskeyword(h.ad):
+                self.yaz(satir, g, f"setattr({self.ifade(h.nesne)}, {h.ad!r}, {self.ifade(d.deger)})")
+                return
             hedef = f"{self.ifade(h.nesne)}.{h.ad}" if h.tur == "Uye" else self.hedef_ad(h.ad)
             self.yaz(satir, g, f"{hedef} = {self.ifade(d.deger)}")
         elif t == "Hesapla":
@@ -144,13 +222,14 @@ class Uretici:
         elif t == "Eger":
             self.eger(d, g)
         elif t == "Tekrar":
-            self.yaz(satir, g, f"for _tyd_s{g} in _tyd_kez({self.ifade(d.sayi)}):")
+            self.yaz(satir, g, f"for _tyd_s{g} in _tyd_kez({self.tazeyle(self.ifade(d.sayi))}):")
             self.govde(d.govde.deyimler, g + 1)
         elif t == "Her":
-            self.yaz(satir, g, f"for {self.hedef_ad(d.degisken)} in _tyd_gez({self.ifade(d.liste)}):")
+            self.yaz(satir, g, f"for {self.hedef_ad(d.degisken)} in "
+                               f"_tyd_gez({self.tazeyle(self.ifade(d.liste))}):")
             self.govde(d.govde.deyimler, g + 1)
         elif t == "Iken":
-            self.yaz(satir, g, f"while {self.ifade(d.kosul)}:")
+            self.yaz(satir, g, f"while {self.tazeyle(self.kosul(d.kosul))}:")
             self.govde(d.govde.deyimler, g + 1)
         elif t == "Islev":
             self.islev(d, g)
@@ -192,7 +271,7 @@ class Uretici:
             if kosul is None:
                 self.yaz(satir, g, "else:")
             else:
-                self.yaz(satir, g, f"{'if' if i == 0 else 'elif'} {self.ifade(kosul)}:")
+                self.yaz(satir, g, f"{'if' if i == 0 else 'elif'} {self.tazeyle(self.kosul(kosul))}:")
             self.govde(govde.deyimler, g + 1)
             kol += 1
 
@@ -201,7 +280,7 @@ class Uretici:
         self.yaz(d.ilk().satir, g, f"class {py_ad(d.ad)}(_TydTur):")
         for a in d.alanlar:
             v = "None" if a.varsayilan is None else f"lambda: {self.ifade(a.varsayilan)}"
-            self.yaz(a.ilk().satir, g + 1, f"{a.ad} = _TydAlanTanimi({v})")
+            self.yaz(a.ilk().satir, g + 1, f"{py_ad(a.ad)} = _TydAlanTanimi({v}{f', {a.ad!r}' if py_ad(a.ad) != a.ad else ''})")
         for k in d.komutlar:
             self.islev(k, g + 1, bu=True)
 
@@ -224,16 +303,14 @@ class Uretici:
         yereller = {"bu"} if bu else set()
         for gi in d.girdiler:
             yereller.add(gi.ad)
-            metin = py_ad(gi.ad)
-            if gi.varsayilan is not None:
-                metin += f"={self.ifade(gi.varsayilan)}"
-            girdiler.append(metin)
+            girdiler.append(self.girdi_metni(gi))
         yereller |= _yerel_atamalar(d.govde, set(globaller))
         self.yaz(d.ilk().satir, g, f"def {py_ad(d.ad)}({', '.join(girdiler)}):")
         eski = self.yereller
         self.yereller = yereller
         bas = len(self.satirlar)
         self.govde(d.govde.deyimler, g + 1)
+        self.tazeler = []
         self.yereller = eski
 
     # ----------------------------------------------------------- ekran (sunucu kipi)
@@ -268,7 +345,7 @@ class Uretici:
         self.yereller = set()
         self.yaz(d.ilk().satir, g,
                  f"def _tyd_ekran(_e, _p=lambda: ({baslik}, {self.ayar_sozlugu(d.ayarlar)})):")
-        self._dongu_adlari = []
+        self._dongu_adlari, self._oge_girdileri = [], []
         self.ekran(d.govde.deyimler, g + 1)
         self.yereller = eski
 
@@ -276,16 +353,14 @@ class Uretici:
         """öğe Ad(girdiler): → def _tyd_oge_Ad(_e, girdiler, _icerik=()): ekran bloğu."""
         girdiler = []
         for gi in d.girdiler:
-            metin = py_ad(gi.ad)
-            if gi.varsayilan is not None:
-                metin += f"={self.ifade(gi.varsayilan)}"
-            girdiler.append(metin)
+            girdiler.append(self.girdi_metni(gi))
         eski = self.yereller
         self.yereller = {gi.ad for gi in d.girdiler}
-        self._dongu_adlari = []
+        self._dongu_adlari, self._oge_girdileri = [], [gi.ad for gi in d.girdiler]
         self.yaz(d.ilk().satir, g,
                  f"def _tyd_oge_{py_ad(d.ad)}(_e, {''.join(x + ', ' for x in girdiler)}_icerik=()):")
         self.ekran(d.govde.deyimler, g + 1)
+        self.tazeler = []
         self.yereller = eski
 
     def ekran(self, ogeler, g: int):
@@ -304,12 +379,14 @@ class Uretici:
                 parcalar += [f"{py_ad(ab.metin)}={self.ifade(a)}" for ab, a in (d.cagri.adli or [])]
                 arg = "".join(", " + p for p in parcalar)
                 if d.govde is None:
+                    self.tazele(satir, g)
                     self.yaz(satir, g, f"{islev}(_e{arg})")
                 else:
                     # Alt öğeler önce toplanır, blok kapanınca öğeye "içerik" olarak verilir.
-                    self.yaz(satir, g, f"with _e.icerikli({islev}{arg}):")
+                    self.yaz(satir, g, f"with {self.tazeyle(f'_e.icerikli({islev}{arg})')}:")
                     self.ekran(d.govde.deyimler, g + 1)
             elif t == "Icerik":
+                self.tazele(satir, g)
                 self.yaz(satir, g, "_e.icerik_ekle(_icerik)")
             elif t == "EkranEger":
                 degilse = [c.satir for c in d.cocuklar
@@ -319,17 +396,34 @@ class Uretici:
                     if kosul is None:
                         self.yaz(s, g, "else:")
                     else:
-                        self.yaz(s, g, f"{'if' if i == 0 else 'elif'} {self.ifade(kosul)}:")
+                        self.yaz(s, g, f"{'if' if i == 0 else 'elif'} "
+                                       f"{self.tazeyle(self.kosul(kosul))}:")
                     self.ekran(govde.deyimler, g + 1)
             elif t == "EkranHer":
+                # Döngünün adı yalnızca döngüde geçerlidir. Program değeriyle (ya da öğenin girdisiyle)
+                # aynıysa Python'da başka adla yazılır; yoksa döngüden sonra (ve önce) o ad bozulurdu.
+                eski_ad = self.ekran_adlari.get(d.degisken)
+                yeni_mi = d.degisken not in self.yereller
                 ad = py_ad(d.degisken)
-                self.yaz(satir, g, f"for {ad} in _tyd_gez({self.ifade(d.liste)}):")
+                b = self.b
+                if not yeni_mi or d.degisken in b.program_degerleri or d.degisken in b.islevler \
+                        or d.degisken in b.hesaplananlar or d.degisken in b.turler \
+                        or any(d.degisken == m[0] for m in b.moduller + b.alanlar):
+                    ad = f"_tyd_d{satir}_{d.degisken}"
+                self.yaz(satir, g, f"for {ad} in _tyd_gez({self.tazeyle(self.ifade(d.liste))}):")
                 self.yereller.add(d.degisken)
+                self.ekran_adlari[d.degisken] = ad
                 self._dongu_adlari.append(d.degisken)
                 self.ekran(d.govde.deyimler, g + 1)
                 self._dongu_adlari.pop()
+                if yeni_mi:
+                    self.yereller.discard(d.degisken)
+                if eski_ad is None:
+                    del self.ekran_adlari[d.degisken]
+                else:
+                    self.ekran_adlari[d.degisken] = eski_ad
             elif t == "EkranTekrar":
-                self.yaz(satir, g, f"for _tyd_e{g} in _tyd_kez({self.ifade(d.sayi)}):")
+                self.yaz(satir, g, f"for _tyd_e{g} in _tyd_kez({self.tazeyle(self.ifade(d.sayi))}):")
                 self.ekran(d.govde.deyimler, g + 1)
             elif t == "Zamanlayici":
                 self.zamanlayici(d, g)
@@ -360,21 +454,25 @@ class Uretici:
         cagri = (f"_e.oge({d.ad!r}, {deger}, {self.ayar_sozlugu(d.ayarlar)}, "
                  f"olaylar={adlar!r}, bag={bag!r}, satir={satir})")
         if not govde:
+            self.tazele(satir, g)
             self.yaz(satir, g, cagri)
             return
-        self.yaz(satir, g, f"with {cagri}:")
+        self.yaz(satir, g, f"with {self.tazeyle(cagri)}:")
         for o in olaylar:
             self.olay(o, adlar[o.ad], g + 1)
         self.ekran(cocuklar, g + 1)
 
     def olay(self, d: Dugum, ad: str, g: int):
-        globaller = self.b.islev_globalleri.get(id(d), [])
-        varsayilanlar = ", ".join(f"{py_ad(a)}={py_ad(a)}" for a in self._dongu_adlari)
+        # Döngünün adları ve öğenin girdileri: olay çalışınca o anki değerleriyle, yerel olarak.
+        dis = list(dict.fromkeys(self._oge_girdileri + self._dongu_adlari))
+        globaller = [a for a in self.b.islev_globalleri.get(id(d), []) if a not in dis]
+        varsayilanlar = ", ".join(f"{py_ad(a)}={self.ekran_adlari.get(a) or py_ad(a)}" for a in dis)
         self.yaz(d.ilk().satir, g, f"def {ad}({varsayilanlar}):")
-        eski = self.yereller
-        self.yereller = set(self._dongu_adlari) | _yerel_atamalar(d.govde, set(globaller))
+        eski, eski_adlar = self.yereller, self.ekran_adlari
+        self.yereller = set(dis) | _yerel_atamalar(d.govde, set(globaller))
+        self.ekran_adlari = {}
         self.govde(d.govde.deyimler, g + 1)
-        self.yereller = eski
+        self.yereller, self.ekran_adlari = eski, eski_adlar
 
     def uret(self) -> str:
         self.govde(self.agac.deyimler, 0)
@@ -382,6 +480,23 @@ class Uretici:
         sb = self.agac.cocuklar[-1] if self.agac.cocuklar else None
         toplam = (sb.satir - (1 if sb.sutun == 1 else 0)) if sb is not None else son
         return "\n".join(self.satirlar.get(i, "") for i in range(1, max(son, toplam) + 1)) + "\n"
+
+
+def dugumler(d):
+    """Düğüm ve altındaki bütün düğümler (yazının içindeki {değer}ler de)."""
+    yigin = [d]
+    while yigin:
+        x = yigin.pop()
+        if isinstance(x, Dugum):
+            yield x
+            yigin += [c for c in (x.parcalar if x.tur == "Bicimli" else x.cocuklar) if isinstance(c, Dugum)]
+
+
+def girdiye_bakar(d: Dugum, varsayilan: Dugum) -> bool:
+    """komut alan(en, boy = en): varsayılandaki en programın değeridir, ilk girdi değil. Girdiyle
+    aynı adı kullanan varsayılan öteki hedeflerde komutun dışındaki bir işlevde hesaplanır."""
+    adlar = {g.ad for g in d.girdiler}
+    return any(x.tur == "Ad" and x.ad in adlar for x in dugumler(varsayilan))
 
 
 def _yerel_atamalar(govde: Dugum, globaller: Set[str]) -> Set[str]:

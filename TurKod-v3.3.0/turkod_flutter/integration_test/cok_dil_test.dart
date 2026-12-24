@@ -125,5 +125,21 @@ void main() {
             sn: 30),
         isTrue,
         reason: '.tyd çıktısı gelmedi: ${terminal.output}');
+
+    // Akıllı Düzelt .tyd dosyasında: birkaç yanlış bir arada, raporda Uygula.
+    final tyd3 = p.join(proje.path, 'bozuk.tyd');
+    File(tyd3).writeAsStringSync('puan = 5\nEger puan => 3\n    yazdir "Geçtin!\nyazdır pun\n');
+    await ed.openFile(tyd3);
+    await _bekle(t, const Duration(seconds: 2));
+    await t.tap(find.text('Araçlar').first);
+    expect(await _kosulBekle(t, () => find.text('Düzelt').evaluate().isNotEmpty, sn: 10), isTrue,
+        reason: 'Araçlar menüsünde Düzelt yok');
+    await t.tap(find.text('Düzelt').last);
+    expect(await _kosulBekle(t, () => find.text('Uygula').evaluate().isNotEmpty, sn: 60), isTrue,
+        reason: 'Akıllı Düzelt raporu .tyd için açılmadı');
+    await t.tap(find.text('Uygula').last);
+    await _bekle(t, const Duration(seconds: 2));
+    expect(ed.activeContent.value.trimRight(),
+        'puan = 5\neğer puan >= 3:\n    yazdır "Geçtin!"\nyazdır puan');
   });
 }

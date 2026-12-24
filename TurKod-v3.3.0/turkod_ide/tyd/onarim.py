@@ -9,7 +9,9 @@ Hiçbiri gidermezse çözümleyicinin kendi iletisi kalır.
 Onarılan metin yalnızca teşhis içindir; kullanıcının kodu ancak öneriye basınca değişir.
 """
 import re
-from dataclasses import dataclass, field
+from collections import OrderedDict
+from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from typing import Dict, List, Optional, Tuple
 
 from . import arayuz_sozluk as AS
@@ -253,7 +255,7 @@ def _python_satiri(s: _Satir, govde):
         if dogru:
             def isaretler(p):
                 p = p.replace("==", "=").replace("!=", "<>")
-                return re.sub(r"\band\b", "ve", re.sub(r"\bor\b", "veya", p))
+                return re.sub(r"(?<![\w.])and\b", "ve", re.sub(r"(?<![\w.])or\b", "veya", p))
             dogru = _yazi_disi(dogru, isaretler)
     if dogru:
         yield dogru
@@ -274,9 +276,9 @@ def _sozcukler(s: _Satir):
     """(sütun aralığı, doğrusu, kod, değerler): yanlış yazılmış ya da başka dilden gelen sözcükler."""
     if s.b[0].metin == "ve":                                    # ve sonuç  →  ver sonuç
         yield (s.b[0].sutun, s.bitis(s.b[0])), "ver", "TYD0141", {"yazilan": "ve", "dogru": "ver"}
-    for t in s.b[:16]:
-        if t.tur != AD or t.metin in _BILINEN and t.metin not in ESANLAM:
-            continue
+    for i, t in enumerate(s.b[:16]):
+        if t.tur != AD or t.metin in _BILINEN and t.metin not in ESANLAM or i and s.b[i - 1].metin == ".":
+            continue                                            # d.vur(): noktadan sonraki ad TYD sözcüğü değildir
         yer = (t.sutun, s.bitis(t))
         es = ESANLAM.get(t.metin) or ESANLAM.get(kucuk(t.metin))
         if es:
@@ -647,12 +649,44 @@ def _bilinmeyen_sayisi(satir, bilinen) -> int:
     return sayi
 
 
+@lru_cache(maxsize=8192)
+def _satir_adlari(satir) -> frozenset:
+    return frozenset(t.metin for t in belirtecle(satir)[0] if t.tur == AD)
+
+
 def _adlar(satirlar, haric) -> set:
-    metin = "\n".join(s for i, s in enumerate(satirlar) if i != haric)
-    return _BILINEN | {t.metin for t in belirtecle(metin)[0] if t.tur == AD}
+    return _BILINEN.union(*(_satir_adlari(s) for i, s in enumerate(satirlar) if i != haric))
+
+
+_TANIM = re.compile(r"\s*(komut|def|tür|öğe|kullan)\b|\s*[^\W\d]\w*\s*=")      # öteki satırların bir düzeltmeyi etkileyen kısmı
+_onceki: "OrderedDict[tuple, tuple]" = OrderedDict()      # son bulunan düzeltmeler
+_AZAMI_ONCEKI = 200
 
 
 def _en_iyi(satirlar, n, kalan_is: List[int]) -> Optional[Aday]:
+    """_en_iyi_ara'nın sonucu. Yazarken ve Akıllı Düzelt'te aynı yanlış satır defalarca sorulur; çevresi ve
+    programdaki adlar aynıysa önceki cevap verilir."""
+    bas, son = _pencere(satirlar, n)
+    anahtar = (n - bas, tuple(satirlar[bas:son]), frozenset(_adlar(satirlar, -1)),
+               tuple(s for i, s in enumerate(satirlar) if not bas <= i < son and _TANIM.match(s)))
+    v = _onceki.get(anahtar)
+    if v is None:
+        eldeki = kalan_is[0]
+        a = _en_iyi_ara(satirlar, n, kalan_is)
+        if kalan_is[0] > 0:
+            _onceki[anahtar] = (a and replace(a, satir=a.satir - bas), eldeki - kalan_is[0])
+            while len(_onceki) > _AZAMI_ONCEKI:
+                try:
+                    _onceki.popitem(last=False)
+                except KeyError:            # başka bir iş parçacığı boşaltmış
+                    break
+        return a
+    a, bedel = v
+    kalan_is[0] -= bedel                    # sonuç önceki çağrılara göre değişmesin
+    return a and replace(a, satir=a.satir + bas)
+
+
+def _en_iyi_ara(satirlar, n, kalan_is: List[int]) -> Optional[Aday]:
     """`kalan_is[0]`: denetimin tamamında daha çözümlenebilecek harf sayısı."""
     bas, son = _pencere(satirlar, n)
     once = _hatalar("\n".join(satirlar[bas:son]))

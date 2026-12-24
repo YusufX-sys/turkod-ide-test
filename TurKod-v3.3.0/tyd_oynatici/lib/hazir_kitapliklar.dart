@@ -139,8 +139,8 @@ class _Dosya extends TydNesne {
         return _y(ad, 1, 1, (a) {
           final s = _oku(yaziya(a[0]));
           if (s.isEmpty) return <Object?>[];
-          final l = s.split('\n');
-          if (l.last.isEmpty) l.removeLast();
+          final l = List<Object?>.of(s.split('\n'));
+          if (l.last == '') l.removeLast();
           return l;
         });
       case 'yaz':
@@ -226,7 +226,7 @@ String _iki(int n) => n.toString().padLeft(2, '0');
 
 /// Bir gün ve saat (saat dilimsiz: Python'daki gibi yaz saati kayması olmadan hesaplanır;
 /// bu yüzden alanlar DateTime.utc içinde tutulur).
-class Zaman extends TydNesne {
+class Zaman extends TydSirali {
   final DateTime d;
   Zaman(this.d);
 
@@ -291,6 +291,9 @@ class Zaman extends TydNesne {
   @override
   void ata(String ad, Object? deger) => throw TydHata('Bir tarihin "$ad" değeri değiştirilemez; '
       'yenisi için ekle(...) ya da tarih.oluştur(...) kullan.');
+
+  @override
+  int compareTo(Object? diger) => d.compareTo((diger as Zaman).d);
 
   @override
   bool operator ==(Object other) => other is Zaman && other.d == d;

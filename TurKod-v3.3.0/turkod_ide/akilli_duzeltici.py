@@ -828,8 +828,7 @@ class AkilliDuzeltici:
             # Yapay zekâ dosya silme / ağ / komut çalıştırma gibi yeni bir işlem
             # eklediyse öneri hiç çalıştırılmadan reddedilir.
             try:
-                yeni_riskler = (set(self.core.calistirma_riskleri(aday))
-                                - set(self.core.calistirma_riskleri(kod)))
+                yeni_riskler = set(self._riskler(aday)) - set(self._riskler(kod))
             except Exception:  # noqa: BLE001
                 yeni_riskler = {"risk denetimi yapılamadı"}
             if yeni_riskler:
@@ -868,6 +867,9 @@ class AkilliDuzeltici:
                        "hatayı bildirip yeniden istiyorum.", bekle=False)
             deneme_kodu, hata = aday, yeni_hata or hata
         return kod
+
+    def _riskler(self, kod):
+        return self.core.calistirma_riskleri(kod)
 
     @staticmethod
     def _ai_istemi(kod, hata):

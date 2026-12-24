@@ -43,7 +43,7 @@ def _yazi(x):
         return "yanlış"
     if x is None:
         return "yok"
-    if isinstance(x, float) and x == int(x) and abs(x) < 1e15:
+    if isinstance(x, float) and x == int(x) and abs(x) < 2 ** 53:
         return str(int(x))
     if isinstance(x, list):
         return "liste(" + ", ".join(_tirnakli(e) for e in x) + ")"
@@ -280,6 +280,19 @@ class Zaman:
 
     def __eq__(self, o):
         return isinstance(o, Zaman) and o._d == self._d
+
+    # t1 < t2 (önce mi?) ve liste.sırala(): tarihler zaman sırasına göre
+    def __lt__(self, o):
+        return self._d < o._d if isinstance(o, Zaman) else NotImplemented
+
+    def __gt__(self, o):
+        return self._d > o._d if isinstance(o, Zaman) else NotImplemented
+
+    def __le__(self, o):
+        return self._d <= o._d if isinstance(o, Zaman) else NotImplemented
+
+    def __ge__(self, o):
+        return self._d >= o._d if isinstance(o, Zaman) else NotImplemented
 
     def __hash__(self):
         return hash(self._d)
@@ -530,7 +543,7 @@ def _m_sade(x):
         return x
     if x != x or x in (float("inf"), float("-inf")):
         raise MatematikHatasi("Sonuç çok büyük; hesaplanamıyor.")
-    return int(x) if x == int(x) and abs(x) < 1e15 else x
+    return int(x) if x == int(x) and abs(x) < 2 ** 53 else x
 
 
 def _m_yuv12(x):

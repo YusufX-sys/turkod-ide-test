@@ -86,7 +86,7 @@ class TydDili(unittest.TestCase):
     def test_ifade_cevir(self):
         d = dil_bul("a.tyd")
         self.assertEqual(d.ifade_cevir("puan * 2 + 1", "puan = 3\n"),
-                         "_tyd_topla((puan * 2), 1)")
+                         "_tyd_topla(_tyd_carp(puan, 2), 1)")
         self.assertEqual(d.ifade_cevir("uzunluk(l) = 2", "l = liste()\n"),
                          "(_tyd_uzunluk(l) == 2)")
 

@@ -72,9 +72,81 @@ abstract class TydNesne {
   void ata(String ad, Object? deger) => throw TydHata('Bu değere "$ad" verilemez.');
 }
 
+/// Sırası olan TYD değeri (tarih): t1 < t2 ve liste.sırala() ile karşılaştırılır.
+abstract class TydSirali extends TydNesne implements Comparable<Object?> {}
+
 // ------------------------------------------------------------------ değerler
 String kucuk(String s) => s.replaceAll('I', 'ı').replaceAll('İ', 'i').toLowerCase();
 String buyuk(String s) => s.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
+
+/// Ondalık sayının tam sayı gibi yazıldığı sınır (2 üzeri 53: bundan sonrası kesin değildir).
+const double tydTamSinir = 9007199254740992;
+
+/// Tam değerli ondalık sayı (2.0) tam sayı olur: sıra ve adet olarak kullanılabilsin.
+Object? tydSade(Object? x) =>
+    x is double && x.isFinite && x == x.truncateToDouble() && x.abs() < tydTamSinir ? x.toInt() : x;
+
+// Yazılar Türk alfabesiyle sıralanır (a b c ç d ... ı i ...): Python, JS ve Godot ile aynı.
+final Map<int, int> _alfabe = {
+  for (final (i, h) in 'aâbcçdefgğhıiîjklmnoöpqrsştuüûvwxyz'.runes.indexed) h: 1000 + i,
+};
+
+int tydYaziKarsilastir(String a, String b) {
+  final x = _siraAnahtari(a), y = _siraAnahtari(b);
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    if (x[i] != y[i]) return x[i] - y[i];
+  }
+  return x.length != y.length ? x.length - y.length : a.compareTo(b);
+}
+
+/// Yazının harflerinin alfabedeki sıraları. sırala() sürerken her yazınınki bir kez hesaplanır.
+Map<String, List<int>>? _siraAnahtarlari;
+
+List<int> _siraAnahtari(String s) => _siraAnahtarlari?[s] ?? _siraAnahtariBul(s);
+
+List<int> _siraAnahtariBul(String s) {
+  final l = [for (final h in kucuk(s).runes) _alfabe[h] ?? (h < 128 ? h : 0x20000 + h)];
+  _siraAnahtarlari?[s] = l;
+  return l;
+}
+
+/// Yazının harfleri: 😀 tek harftir (UTF-16'da iki birim). Aynı yazıda harf harf ilerleyen
+/// döngüler (uzunluk + parça) yavaşlamasın diye son yazı akılda tutulur.
+String _sonYazi = '';
+List<int>? _sonHarfler;          // null: bütün harfler tek birim, yazının kendisi kullanılır
+
+List<int>? _harfler(String s) {
+  if (!identical(s, _sonYazi)) {
+    _sonYazi = s;
+    _sonHarfler = null;
+    for (var i = 0; i < s.length; i++) {
+      if (s.codeUnitAt(i) & 0xF800 == 0xD800) {
+        _sonHarfler = s.runes.toList(growable: false);
+        break;
+      }
+    }
+  }
+  return _sonHarfler;
+}
+
+int tydHarfSayisi(String s) => _harfler(s)?.length ?? s.length;
+
+/// sırala() için sıra (bütün hedeflerde aynı): sayılar sayı, yazılar alfabe, yanlış doğru'dan
+/// önce, listeler öğe öğe, tarihler zaman sırasıyla; türleri ayrı olanlar yazılışlarıyla.
+int tydSiraKarsilastir(Object? x, Object? y) {
+  if (x is num && y is num) return x.compareTo(y);
+  if (x is String && y is String) return tydYaziKarsilastir(x, y);
+  if (x is bool && y is bool) return (x ? 1 : 0) - (y ? 1 : 0);
+  if (x is List && y is List) {
+    for (var i = 0; i < x.length && i < y.length; i++) {
+      final c = tydSiraKarsilastir(x[i], y[i]);
+      if (c != 0) return c;
+    }
+    return x.length - y.length;
+  }
+  if (x is TydSirali && y is TydSirali && x.runtimeType == y.runtimeType) return x.compareTo(y);
+  return tydYaziKarsilastir(yaziya(x), yaziya(y));
+}
 
 String yaziya(Object? x) {
   if (x == true) return 'doğru';
@@ -82,7 +154,7 @@ String yaziya(Object? x) {
   if (x == null) return 'yok';
   if (x is double) {
     if (x.isNaN || x.isInfinite) return 'tanımsız';
-    if (x == x.truncateToDouble() && x.abs() < 1e15) return x.toInt().toString();
+    if (x == x.truncateToDouble() && x.abs() < tydTamSinir) return x.toInt().toString();
     return _g12(x);
   }
   if (x is List) {
@@ -94,9 +166,7 @@ String yaziya(Object? x) {
   if (x is TydKayit) {
     return '${x.tur.ad}(${x.tur.alanlar.map((a) => '$a: ${_icYazi(x.d[a])}').join(', ')})';
   }
-  if (x is TydKomut) return 'komut ${x.ad}';
-  if (x is TydYerlesik) return 'komut ${x.ad}';
-  if (x is Function) return 'komut';
+  if (x is TydKomut || x is TydYerlesik || x is Function) return 'komut';
   return x.toString();
 }
 
@@ -122,6 +192,9 @@ Map<Object?, Object?> tydSozluk(List<Object?> ogeler) {
 /// olmazsa bloğundaki "hata": olan yanlışın Türkçe iletisi (satır öneki olmadan).
 String tydHataMetni(Object e) {
   if (e is TydHata) return e.mesaj;
+  if (e is NoSuchMethodError && '$e'.contains('mismatched arguments')) {
+    return 'Komuta verilen girdi sayısı yanlış.';
+  }
   if (e is StackOverflowError) return 'Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.';
   return 'Beklenmedik bir sorun: $e';
 }
@@ -280,9 +353,12 @@ int tydKez(Object? n) {
 Iterable<Object?> tydGez(Object? l) {
   if (l is List) return List.of(l);
   if (l is Map) return List.of(l.keys);
-  if (l is String) return l.split('');
+  if (l is String) return [for (final h in l.runes) String.fromCharCode(h)];
   throw TydHata('Bir ${turAdi(l)} içinde gezilemez; liste ya da yazı olmalı.');
 }
+
+/// Tam sayı 64 bite sığmıyorsa ondalık sonuç kullanılır (yoksa eksi bir sayıya dönerdi).
+num _tasmasiz(num tam, num ondalik) => tam is int && ondalik.abs() >= 9.2e18 ? ondalik : tam;
 
 /// İkili işlem (ve/veya dışında; onlar kısa devre için ayrı yazılır).
 Object? tydIslem(String op, Object? a, Object? b) {
@@ -299,6 +375,8 @@ Object? tydIslem(String op, Object? a, Object? b) {
       if (a is num && b is num) {
         c = a.compareTo(b);
       } else if (a is String && b is String) {
+        c = tydYaziKarsilastir(a, b);
+      } else if (a is TydSirali && b is TydSirali && a.runtimeType == b.runtimeType) {
         c = a.compareTo(b);
       } else {
         throw TydHata('${turAdi(a)} ile ${turAdi(b)} karşılaştırılamaz.');
@@ -310,7 +388,7 @@ Object? tydIslem(String op, Object? a, Object? b) {
       if (a is bool || b is bool) {
         throw TydHata('doğru/yanlış değerleriyle toplama yapılamaz.');
       }
-      if (a is num && b is num) return a + b;
+      if (a is num && b is num) return _tasmasiz(a + b, a.toDouble() + b.toDouble());
       throw TydHata('${turAdi(a)} ile ${turAdi(b)} arasında toplama yapamam.');
   }
   if (a is! num || b is! num) {
@@ -319,16 +397,17 @@ Object? tydIslem(String op, Object? a, Object? b) {
   }
   switch (op) {
     case '-':
-      return a - b;
+      return _tasmasiz(a - b, a.toDouble() - b.toDouble());
     case '*':
-      return a * b;
+      return _tasmasiz(a * b, a.toDouble() * b.toDouble());
     case '/':
       if (b == 0) throw TydHata('Sıfıra bölünemez.');
       final r = a / b;
-      return r == r.truncateToDouble() && r.abs() < 1e15 ? r.toInt() : r;
+      return tydSade(r);
     case '%':
       if (b == 0) throw TydHata('Sıfıra bölünemez.');
-      return a % b;
+      final k = a % b;                 // Python'daki gibi: sonuç bölenin işaretini alır
+      return k != 0 && b < 0 ? k + b : k;
   }
   throw TydHata('Bilinmeyen işlem: $op');
 }
@@ -412,7 +491,7 @@ class TydMatematik extends TydNesne {
   static num _sade(num x) {
     if (x is int) return x;
     if (x.isNaN || x.isInfinite) throw TydHata('Sonuç çok büyük; hesaplanamıyor.');
-    return x == x.truncateToDouble() && x.abs() < 1e15 ? x.toInt() : x;
+    return tydSade(x) as num;
   }
 
   static double _yuv12(double x) {
@@ -538,22 +617,18 @@ Object? tydUye(Object? nesne, String ad) {
       case 'sırala':
         return _y(ad, 0, 1, (a) {
           final gore = a.isNotEmpty && !identical(a[0], tydYok) ? a[0] : null;
-          int kars(Object? x, Object? y) =>
-              x is num && y is num ? x.compareTo(y) : yaziya(x).compareTo(yaziya(y));
-          if (gore == null) {
-            _siraDenetle(nesne);
-            nesne.sort(kars);
-            return null;
-          }
           // Kararlı sıralama: anahtar bir kez hesaplanır, eşitlerde eski sıra korunur.
           final ciftler = [
-            for (var i = 0; i < nesne.length; i++) (i, tydCagir(gore, [nesne[i]]), nesne[i])
+            for (var i = 0; i < nesne.length; i++)
+              (i, gore == null ? nesne[i] : tydCagir(gore, [nesne[i]]), nesne[i])
           ];
           _siraDenetle(ciftler.map((c) => c.$2));
+          _siraAnahtarlari = {};
           ciftler.sort((p, q) {
-            final c = kars(p.$2, q.$2);
+            final c = tydSiraKarsilastir(p.$2, q.$2);
             return c != 0 ? c : p.$1.compareTo(q.$1);
           });
+          _siraAnahtarlari = null;
           nesne
             ..clear()
             ..addAll(ciftler.map((c) => c.$3));
@@ -561,9 +636,9 @@ Object? tydUye(Object? nesne, String ad) {
         }, adlar: const ['göre']);
       case 'süz':
         return _y(ad, 1, 1,
-            (a) => [for (final x in List.of(nesne)) if (tydCagir(a[0], [x]) == true) x]);
+            (a) => <Object?>[for (final x in List.of(nesne)) if (tydCagir(a[0], [x]) == true) x]);
       case 'dönüştür':
-        return _y(ad, 1, 1, (a) => [for (final x in List.of(nesne)) tydCagir(a[0], [x])]);
+        return _y(ad, 1, 1, (a) => <Object?>[for (final x in List.of(nesne)) tydCagir(a[0], [x])]);
       case 'bul':
         return _y(ad, 1, 1, (a) {
           for (final x in List.of(nesne)) {
@@ -574,7 +649,7 @@ Object? tydUye(Object? nesne, String ad) {
       case 'parça':
         return _y(ad, 2, 2, (a) {
           final r = _parcaAraligi(nesne.length, a[0], a[1]);
-          return r == null ? <Object?>[] : nesne.sublist(r.$1, r.$2);
+          return r == null ? <Object?>[] : List<Object?>.of(nesne.getRange(r.$1, r.$2));
         });
       case 'ilk':
         return _y(ad, 0, 0, (a) {
@@ -607,7 +682,7 @@ Object? tydUye(Object? nesne, String ad) {
         });
       case 'öğe':
         return _y(ad, 1, 1, (a) {
-          final s = a[0];
+          final s = tydSade(a[0]);
           if (s is! int || s < 1 || s > nesne.length) {
             throw TydHata('Listede ${yaziya(s)}. öğe yok, listede ${nesne.length} öğe var.');
           }
@@ -615,7 +690,7 @@ Object? tydUye(Object? nesne, String ad) {
         });
       case 'koy':
         return _y(ad, 2, 2, (a) {
-          final s = a[0];
+          final s = tydSade(a[0]);
           if (s is! int || s < 1 || s > nesne.length) {
             throw TydHata('Listede ${yaziya(s)}. öğe yok, listede ${nesne.length} öğe var.');
           }
@@ -633,8 +708,10 @@ Object? tydUye(Object? nesne, String ad) {
         return _y(ad, 0, 0, (a) => kucuk(nesne));
       case 'böl':
         return _y(ad, 0, 1, (a) => a.isEmpty
-            ? nesne.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList()
-            : nesne.split(yaziya(a[0])));
+            ? List<Object?>.of(nesne.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty))
+            : yaziya(a[0]).isEmpty
+                ? <Object?>[for (final h in nesne.runes) String.fromCharCode(h)]
+                : List<Object?>.of(nesne.split(yaziya(a[0]))));
       case 'içerir':
         return _y(ad, 1, 1, (a) => nesne.contains(yaziya(a[0])));
       case 'değiştir':
@@ -647,8 +724,10 @@ Object? tydUye(Object? nesne, String ad) {
         return _y(ad, 1, 1, (a) => nesne.endsWith(yaziya(a[0])));
       case 'parça':
         return _y(ad, 2, 2, (a) {
-          final r = _parcaAraligi(nesne.length, a[0], a[1]);
-          return r == null ? '' : nesne.substring(r.$1, r.$2);
+          final h = _harfler(nesne);
+          final r = _parcaAraligi(h?.length ?? nesne.length, a[0], a[1]);
+          if (r == null) return '';
+          return h == null ? nesne.substring(r.$1, r.$2) : String.fromCharCodes(h, r.$1, r.$2);
         });
       case 'tekrar':
         return _y(ad, 1, 1, (a) {
@@ -690,13 +769,15 @@ num _sayi(Object? x, String ad) {
   throw TydHata('"$ad" bir sayı bekliyor; burada ${turAdi(x)} var.');
 }
 
-/// Python'un round() gibi: yarımlar çifte yuvarlanır.
-double _yarimCift(num x) {
-  final t = x.floorToDouble();
-  final f = x - t;
-  if (f > 0.5) return t + 1;
-  if (f < 0.5) return t;
-  return t % 2 == 0 ? t : t + 1;
+/// Okuldaki gibi yuvarlar: yarım yukarı gider (2.5 → 3, 2.675 → 2.68, -2.5 → -3).
+Object? _yuvarla(num x, int basamak) {
+  if (x is int && basamak >= 0) return x;
+  if (!x.isFinite) return x;
+  final kat = math.pow(10.0, basamak);
+  if (x.abs() * kat >= tydTamSinir / 2) return tydSade(x); // yuvarlanacak basamağı kalmamış
+  // Önce 15 basamağa: 2.675 * 100 = 267.49999999999994 aslında 267.5'tir.
+  final b = (double.parse((x.abs() * kat).toStringAsPrecision(15)) + 0.5).floorToDouble();
+  return b == 0 ? 0 : tydSade(x < 0 ? -(b / kat) : b / kat);
 }
 
 Object? _uc(List<Object?> a, bool Function(int) daha) {
@@ -707,6 +788,8 @@ Object? _uc(List<Object?> a, bool Function(int) daha) {
     final c = x is num && en is num
         ? x.compareTo(en)
         : x is String && en is String
+            ? tydYaziKarsilastir(x, en)
+            : x is TydSirali && en is TydSirali && x.runtimeType == en.runtimeType
             ? x.compareTo(en)
             : throw TydHata('${turAdi(x)} ile ${turAdi(en)} karşılaştırılamaz.');
     if (daha(c)) en = x;
@@ -714,22 +797,24 @@ Object? _uc(List<Object?> a, bool Function(int) daha) {
   return en;
 }
 
+/// sayıya("3,5"): bütün hedeflerde aynı biçim geçerlidir ("0x10", "NaN" sayı değildir).
+final RegExp _sayiBicimi = RegExp(r'^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?$');
+
 final Map<String, TydYerlesik> tydYerlesikler = {
   'uzunluk': _y('uzunluk', 1, 1, (a) {
     final x = a[0];
     if (x is List) return x.length;
     if (x is Map) return x.length;
-    if (x is String) return x.length;
+    if (x is String) return tydHarfSayisi(x);
     throw TydHata('${turAdi(x)} türünün uzunluğu olmaz.');
   }),
   'liste': _y('liste', 0, null, (a) => List<Object?>.of(a)),
   'sayıya': _y('sayıya', 1, 1, (a) {
     final x = a[0];
     if (x is num) return x;
-    final m = yaziya(x).trim().replaceAll(',', '.');
-    return int.tryParse(m) ??
-        double.tryParse(m) ??
-        (throw TydHata('"${yaziya(x)}" bir sayıya çevrilemiyor.'));
+    final m = yaziya(x).trim().replaceFirst(',', '.');
+    if (!_sayiBicimi.hasMatch(m)) throw TydHata('"${yaziya(x)}" bir sayıya çevrilemiyor.');
+    return int.tryParse(m) ?? double.parse(m.endsWith('.') ? '${m}0' : m.replaceFirst('.e', '.0e'));
   }),
   'yazıya': _y('yazıya', 1, 1, (a) => yaziya(a[0])),
   'girdi': _y('girdi', 0, 1, (a) {
@@ -741,26 +826,34 @@ final Map<String, TydYerlesik> tydYerlesikler = {
   }),
   'rastgele': _y('rastgele', 2, 2, (a) {
     final x = _sayi(a[0], 'rastgele').toInt(), y = _sayi(a[1], 'rastgele').toInt();
-    return x + _rastgele.nextInt(y - x + 1);
+    return math.min(x, y) + _rastgele.nextInt((y - x).abs() + 1);      // rastgele(6, 1) de olur
   }),
   'aralık': _y('aralık', 1, 3, (a) {
-    var x = 1, y = _sayi(a[0], 'aralık').toInt();
+    num al(int i) => tydSade(_sayi(a[i], 'aralık')) as num;
+    num x = 1, y = al(0);
     if (a.length >= 2 && !identical(a[1], tydYok)) {
       x = y;
-      y = _sayi(a[1], 'aralık').toInt();
+      y = al(1);
     }
-    final adim = a.length >= 3 && !identical(a[2], tydYok) ? _sayi(a[2], 'aralık').toInt() : 1;
+    final adim = a.length >= 3 && !identical(a[2], tydYok) ? al(2) : 1;
     if (adim == 0) throw TydHata("aralık'ın adımı 0 olamaz.");
-    return adim > 0
-        ? [for (var i = x; i <= y; i += adim) i]
-        : [for (var i = x; i >= y; i += adim) i];
+    if (x is int && y is int && adim is int) {
+      return adim > 0
+          ? <Object?>[for (var i = x; i <= y; i += adim) i]
+          : <Object?>[for (var i = x; i >= y; i += adim) i];
+    }
+    // aralık(0, 1, adım: 0.25): 0, 0.25, 0.5, 0.75, 1 (küçük yuvarlama artıkları temizlenir)
+    final n = (y - x) / adim;
+    return <Object?>[
+      if (n >= 0)
+        for (var i = 0; i <= (n + 1e-9).floor(); i++)
+          tydSade(double.parse((x + i * adim).toStringAsFixed(10))),
+    ];
   }, adlar: const ['başlangıç', 'bitiş', 'adım']),
   'yuvarla': _y('yuvarla', 1, 2, (a) {
     final x = _sayi(a[0], 'yuvarla');
     final b = a.length > 1 ? _sayi(a[1], 'yuvarla').toInt() : 0;
-    if (b == 0) return _yarimCift(x.toDouble()).toInt();
-    final k = math.pow(10, b);
-    return _yarimCift(x * k) / k;
+    return _yuvarla(x, b);
   }),
   'mutlak': _y('mutlak', 1, 1, (a) => _sayi(a[0], 'mutlak').abs()),
   'en_büyük': _y('en_büyük', 1, null, (a) => _uc(a, (c) => c > 0)),
@@ -771,7 +864,7 @@ final Map<String, TydYerlesik> tydYerlesikler = {
     if (l is! List) throw TydHata('toplam bir liste bekliyor.');
     num t = 0;
     for (final x in l) {
-      t += _sayi(x, 'toplam');
+      t = tydIslem('+', t, _sayi(x, 'toplam')) as num;
     }
     return t;
   }),
@@ -821,6 +914,26 @@ class Yorumlayici {
   void blok(List govde, Ortam? o) {
     for (final d in govde) {
       deyim(d as Map, o);
+    }
+  }
+
+  /// Olay bloğu (tıklanınca, zamanlayıcı ...): `ver` bloğu bitirir.
+  void olay(List govde, Ortam o) {
+    tydAdim = 0;
+    try {
+      blok(govde, o);
+    } on _Ver {
+      return;
+    }
+  }
+
+  /// Eşzamansız köprü komutunu bekleyen olay bloğu.
+  Future<void> olayB(List govde, Ortam o) async {
+    tydAdim = 0;
+    try {
+      await blokB(govde, o);
+    } on _Ver {
+      return;
     }
   }
 
@@ -916,8 +1029,12 @@ class Yorumlayici {
         try {
           blok(d['govde'] as List, o);
         } on TydHata catch (h) {
-          ata('hata', h.mesaj, o);
-          blok(d['olmazsa'] as List, o);
+          final geri = _hataAc(h.mesaj, o);
+          try {
+            blok(d['olmazsa'] as List, o);
+          } finally {
+            geri();
+          }
         }
       case 'tema':
         tema = d;
@@ -978,6 +1095,15 @@ class Yorumlayici {
     } else {
       o.d[ad] = deger;
     }
+  }
+
+  /// olmazsa bloğunun hata'sı yalnızca o blokta geçerlidir: eski değeri geri koyan işlevi döndürür
+  /// (iç içe olmazsa dıştakinin iletisini, programın kendi hata değerini bozmaz).
+  void Function() _hataAc(String mesaj, Ortam? o) {
+    final yer = o == null ? program : o.bulan('hata')?.d ?? (programAdlari.contains('hata') ? program : o.d);
+    final vardi = yer.containsKey('hata'), eski = yer['hata'];
+    yer['hata'] = mesaj;
+    return () => vardi ? yer['hata'] = eski : yer.remove('hata');
   }
 
   bool kosul(Map k, Ortam? o) => tydKosul(ifade(k, o));
@@ -1164,8 +1290,12 @@ class Yorumlayici {
         try {
           await blokB(d['govde'] as List, o);
         } on TydHata catch (h) {
-          ata('hata', h.mesaj, o);
-          await blokB(d['olmazsa'] as List, o);
+          final geri = _hataAc(h.mesaj, o);
+          try {
+            await blokB(d['olmazsa'] as List, o);
+          } finally {
+            geri();
+          }
         }
       default:
         _deyim(d, o);

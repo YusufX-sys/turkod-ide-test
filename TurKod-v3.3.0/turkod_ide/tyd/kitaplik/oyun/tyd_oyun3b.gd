@@ -80,6 +80,8 @@ class Oyun3B:
 				kamera3.look_at_from_position(yer, bak)
 				return null
 			"kamera_izle":
+				if T.silinmis_mi(a[0]):
+					return null
 				if not a[0] is Nesne3B:
 					T.hata("kamera_izle bir 3D nesne bekliyor: oyun.kamera_izle(oyuncu).")
 					return null
@@ -144,7 +146,7 @@ class Nesne3B:
 
 	func _sade(x: float):
 		x = snappedf(x, 0.01)
-		return int(x) if x == floor(x) and absf(x) < 1e15 else x
+		return int(x) if x == floor(x) and absf(x) < 9007199254740992.0 else x
 
 	func _sayi(v, ad: String) -> float:
 		if not T.sayi_mi(v):
@@ -195,6 +197,8 @@ class Nesne3B:
 				rotation_degrees += Vector3(_sayi(a[0], "x"), _sayi(a[1], "y"), _sayi(a[2], "z"))
 				return null
 			"çarpıştı_mı":
+				if T.silinmis(a[0]):
+					return false          # silinen nesneye çarpılmaz
 				if not a[0] is Nesne3B:
 					T.hata("çarpıştı_mı bir 3D nesne bekliyor.")
 					return false

@@ -848,7 +848,7 @@ SAYFALAR = [
         ("tablo", ["Komut", "Ne yapar?"], [
             ["`turkod dosya.trpy`", "Bir TürKod dosyasını çalıştırır."],
             ["`turkod --kontrol dosya.trpy`", "Yazım hatası var mı diye bakar."],
-            ["`turkod --duzelt dosya.trpy`", "Akıllı Düzelt uygular (`--yaz` eklersen dosyaya kaydeder)."],
+            ["`turkod --duzelt dosya.trpy`", "Akıllı Düzelt uygular, `.tyd` de olur (`--yaz` eklersen dosyaya kaydeder)."],
             ["`turkod --bicimlendir dosya.trpy`", "Kodu toparlar (`--yaz` ile kaydeder)."],
             ["`turkod --python dosya.trpy`", "Kodun Python hâlini gösterir."],
             ["`turkod --turkod dosya.py`", "Python dosyasını TürKod'a çevirir."],
@@ -1043,6 +1043,8 @@ SAYFALAR = [
             "Kendisi dokunmadığı şüpheli yerleri söyler: çıkışı olmayan `döngü Doğru`, sıfıra bölme, hiç "
                 "kullanılmayan kutu gibi.",
         ]),
+        ("paragraf", "TYD dosyalarında da çalışır; orada neler yaptığını Bölüm 22'deki \"Akıllı Düzelt TYD'de\" "
+                     "sayfası anlatıyor."),
         ("baslik", "Önce izin ister"),
         ("paragraf", "Kodun dosya silme, internete bağlanma gibi riskli işler yapıyorsa düzeltici önce sorar: "
                      "\"Kod çalıştırılsın mı?\" **Çalıştırarak düzelt** ya da **Çalıştırmadan düzelt**'i seçersin."),

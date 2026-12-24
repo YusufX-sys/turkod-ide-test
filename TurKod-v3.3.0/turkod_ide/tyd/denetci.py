@@ -751,7 +751,7 @@ class Denetci:
             if kapsam.islev is None and not self.disarida_kalmis("ver", kapsam):
                 self.tesh("TYD0203", d.cocuklar[0], ad="ver")
             tip = self.ifade(d.deger, kapsam) if d.deger is not None else "yok"
-            beklenen = kapsam.islev.donus if kapsam.islev is not None else None
+            beklenen = kapsam.islev.alan.get("donus") if kapsam.islev is not None else None
             if beklenen and beklenen in TURLER and beklenen != H and tip != H and tip != beklenen:
                 self.tesh("TYD0304", d.deger or d.cocuklar[0], beklenen=beklenen, verilen=tip)
         elif tur in ("Dur", "Sonraki"):

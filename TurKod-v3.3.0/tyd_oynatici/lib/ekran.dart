@@ -41,7 +41,7 @@ class YorumlayiciEkrani implements EkranKaynagi {
       final m = a as Map;
       if (m['ad'] == 'stil') {
         final st = y.stiller[m['sabit']];
-        if (st != null && derinlik < 10) sonuc.addAll(this.ayarlar(st, o, derinlik + 1));
+        if (st != null && derinlik < 10) sonuc.addAll(this.ayarlar(st, null, derinlik + 1));
       }
     }
     for (final a in ayarlar) {
@@ -104,14 +104,8 @@ class YorumlayiciEkrani implements EkranKaynagi {
               {'her': d['her'] == true, 'süre': y.ifade(d['sure'] as Map, o)},
               olaylar: {
                 zamanlayiciOlayi: govde.any((x) => (x as Map)['b'] == true)
-                    ? () async {
-                        tydAdim = 0;                 // eşzamansız köprü komutunu bekliyor
-                        await y.blokB(govde, Ortam(o));
-                      }
-                    : () {
-                        tydAdim = 0;
-                        y.blok(govde, Ortam(o));
-                      },
+                    ? () => y.olayB(govde, Ortam(o)) // eşzamansız köprü komutunu bekliyor
+                    : () => y.olay(govde, Ortam(o)),
               },
               satir: (d['s'] as int?) ?? 0,
               sira: sonuc.length,
@@ -164,14 +158,8 @@ class YorumlayiciEkrani implements EkranKaynagi {
       olaylar: {
         for (final e in ((d['olaylar'] as Map?) ?? const {}).entries)
           e.key as String: (e.value as List).any((x) => (x as Map)['b'] == true)
-              ? () async {
-                  tydAdim = 0;                       // eşzamansız köprü komutunu bekliyor
-                  await y.blokB(e.value as List, Ortam(o));
-                }
-              : () {
-                  tydAdim = 0;
-                  y.blok(e.value as List, Ortam(o));
-                },
+              ? () => y.olayB(e.value as List, Ortam(o)) // eşzamansız köprü komutunu bekliyor
+              : () => y.olay(e.value as List, Ortam(o)),
       },
       bag: bag == null ? null : (v) => y.program[bag] = v,
       satir: (d['s'] as int?) ?? 0,

@@ -15,7 +15,7 @@ from .agac import Dugum
 from .denetci import YERLESIKLER, Bilgi
 from .dart_uretici import _kodla
 from .eszamansiz import coz as eszamansiz_coz
-from .uretici import _yerel_atamalar
+from .uretici import _yerel_atamalar, girdiye_bakar
 
 
 def _katla(ad: str) -> str:
@@ -48,6 +48,7 @@ class JsUretici:
         self.b = bilgi
         self.yereller: List[Set[str]] = []
         self.sayac = 0
+        self.hata_yigini = []             # iç içe olmazsa bloklarının hata değişkenleri
         # javascript karşılığı olan köprüler: takma ad → Kopru (npm paketine bağlanır)
         self.kopruler = {}
         for d in agac.deyimler:
@@ -72,6 +73,8 @@ class JsUretici:
         return any(ad in k for k in self.yereller)
 
     def ad(self, ad: str) -> str:
+        if ad == "hata" and self.hata_yigini:
+            return self.hata_yigini[-1]
         if self.yerel_mi(ad):
             return "v_" + _kodla(ad)
         if ad in self.kopruler:
@@ -193,10 +196,13 @@ class JsUretici:
         if t in ("Hesapla", "Islev", "TurTanim", "Test"):
             return []                             # test blokları yalnızca turkod test ile çalışır
         if t == "Dene":
-            h = self._yeni("_h")
-            return ([f"{i}try {{"] + self.govde(d.govde.deyimler, g + 1)
-                    + [f"{i}}} catch ({h}) {{", f"{i}  {self.ad('hata')} = T.hataMetni({h});"]
-                    + self.govde(d.hata_govde.deyimler, g + 1) + [f"{i}}}"])
+            h, m = self._yeni("_h"), self._yeni("_hata")
+            sonuc = ([f"{i}try {{"] + self.govde(d.govde.deyimler, g + 1)
+                     + [f"{i}}} catch ({h}) {{", f"{i}  let {m} = T.hataMetni({h});"])
+            self.hata_yigini.append(m)            # hata yalnızca bu bloğun içinde geçerlidir
+            sonuc += self.govde(d.hata_govde.deyimler, g + 1) + [f"{i}}}"]
+            self.hata_yigini.pop()
+            return sonuc
         if t == "Kullan" and id(d) in self.b.kopru_dugumleri:
             k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
             if (d.takma or k.ad) in self.kopruler:
@@ -268,7 +274,11 @@ class JsUretici:
         for g in d.girdiler:
             v = f"v_{_kodla(g.ad)}"
             if g.varsayilan is not None:
-                satirlar.append(f"  if ({v} === T.YOK) {v} = {self.ifade(g.varsayilan)};")
+                deger = self.ifade(g.varsayilan)
+                if girdiye_bakar(d, g.varsayilan) and not self.es.icerir(g.varsayilan):
+                    satirlar.insert(0, f"const d_{ad}_{_kodla(g.ad)} = () => {deger};")
+                    deger = f"d_{ad}_{_kodla(g.ad)}()"
+                satirlar.append(f"  if ({v} === T.YOK) {v} = {deger};")
             elif g.tip in _TUR_DENETIMI:
                 satirlar.append(f"  T.turDenetle({js_yazi(d.ad)}, {js_yazi(g.ad)}, {v}, "
                                 f"{js_yazi(g.tip)});")

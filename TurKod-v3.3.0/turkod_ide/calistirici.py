@@ -419,7 +419,7 @@ Kullanım:
 
 Kod araçları:
   turkod --kontrol <dosya.trpy>             Sözdizimi denetimi (hata varsa çıkış kodu 1)
-  turkod --duzelt <dosya.trpy> [--yaz]      Akıllı Düzelt; --yaz düzeltmeyi dosyaya kaydeder
+  turkod --duzelt <dosya> [--yaz]           Akıllı Düzelt (.trpy, .tyd); --yaz düzeltmeyi dosyaya kaydeder
   turkod --bicimlendir <dosya.trpy> [--yaz] Kodu biçimlendirir
   turkod --python <dosya.trpy>              Python karşılığını yazdırır
   turkod --turkod <dosya.py>                Python dosyasını TürKod'a çevirip yazdırır
@@ -585,7 +585,7 @@ def dosya_duzelt(yol, kaydet=False, yaz=_yazdir):
     cekirdek = _cekirdek()
     yaz(f"Akıllı Düzelt: {os.path.basename(yol)} …")
     # Komut satırında riskli kod (dosya/ağ/süreç) izinsiz çalıştırılmaz.
-    sonuc = cekirdek.duzelt_kod(kod, lambda m: yaz(f"  {m}"), None)
+    sonuc = cekirdek.duzelt_kod(kod, lambda m: yaz(f"  {m}"), None, dosya=os.path.abspath(yol))
     if not sonuc.get("ok", True) and sonuc.get("hata"):
         yaz(f"✗ {sonuc['hata']}")
         return 1

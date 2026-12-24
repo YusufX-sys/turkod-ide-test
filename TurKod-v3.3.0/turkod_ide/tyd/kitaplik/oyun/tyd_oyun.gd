@@ -40,7 +40,7 @@ class Matematik:
 		if is_nan(x) or is_inf(x):
 			T.hata("Sonuç çok büyük; hesaplanamıyor.")
 			return null
-		return int(x) if x == floor(x) and absf(x) < 1e15 else x
+		return int(x) if x == floor(x) and absf(x) < 9007199254740992.0 else x
 
 	static func _yuv12(x: float) -> float:
 		var k: float = floor(absf(x) * 1e12 + 0.5) / 1e12
@@ -568,7 +568,7 @@ class Nesne:
 	func _sade(x: float):
 		# Godot'un konum/hız değerleri 32 bitliktir (163.333328247 gibi): 0.01'e yuvarlanır.
 		x = snappedf(x, 0.01)
-		return int(x) if x == floor(x) and absf(x) < 1e15 else x
+		return int(x) if x == floor(x) and absf(x) < 9007199254740992.0 else x
 
 	func _hiz() -> Vector2:
 		if govde is RigidBody2D:
@@ -650,6 +650,8 @@ class Nesne:
 					return false
 				return govde.is_on_floor()
 			"çarpıştı_mı":
+				if T.silinmis(a[0]):
+					return false          # silinen nesneye çarpılmaz
 				if not a[0] is Nesne:
 					T.hata("çarpıştı_mı bir oyun nesnesi bekliyor.")
 					return false

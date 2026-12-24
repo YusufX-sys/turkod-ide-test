@@ -152,7 +152,8 @@ SAYFALAR = [
         ("kutu", "bilgi", "TYD'de listeler **1'den** sayılır, tıpkı senin gibi! İlk öğe `notlar.öğe(1)`'dir. "
                           "Olmayan bir öğe istersen TYD söyler: \"Listede 5. öğe yok, listede 2 öğe var.\""),
         ("kutu", "bilgi", "TYD Türkçe harfleri bilir: `\"ırmak\".büyük()` doğru biçimde `IRMAK` olur, "
-                          "`\"İZMİR\".küçük()` de `izmir`. Başka dillerde bu çoğu zaman yanlış çıkar."),
+                          "`\"İZMİR\".küçük()` de `izmir`. Başka dillerde bu çoğu zaman yanlış çıkar. Sıralarken de "
+                          "Türk alfabesine uyar: çilek, ceviz'den sonra, dut'tan önce gelir."),
     ]),
     # ------------------------------------------------------------------ 7
     ("TYD'nin hazır komutları", "Alet çantandaki her şey", [
@@ -160,12 +161,13 @@ SAYFALAR = [
             ["uzunluk(x)", "Listenin ya da yazının uzunluğu", "uzunluk(\"kedi\") → 4"],
             ["liste(...)", "Yeni bir liste", "liste(1, 2, 3)"],
             ["aralık(a, b)", "a'dan b'ye sayılar (b dahil)", "aralık(1, 3) → liste(1, 2, 3)"],
-            ["aralık(.., adım: n)", "n'er n'er sayar", "aralık(1, 7, adım: 3) → liste(1, 4, 7)"],
+            ["aralık(.., adım: n)", "n'er n'er sayar (0.5 de olur)", "aralık(1, 7, adım: 3) → liste(1, 4, 7)"],
             ["sayıya(x)", "Yazıyı sayıya çevirir", "sayıya(\"3,5\") → 3.5"],
             ["yazıya(x)", "Sayıyı yazıya çevirir", "yazıya(12) → \"12\""],
             ["girdi(soru)", "Kullanıcıya soru sorar", "ad = girdi(\"Adın? \")"],
             ["rastgele(a, b)", "a ile b arası rastgele tam sayı", "rastgele(1, 6) → zar!"],
-            ["yuvarla(x, b)", "Yuvarlar (b: virgülden sonra)", "yuvarla(3.14159, 2) → 3.14"],
+            ["yuvarla(x)", "Okuldaki gibi yuvarlar", "yuvarla(2.5) → 3"],
+            ["yuvarla(x, b)", "Virgülden sonra b basamak bırakır", "yuvarla(3.14159, 2) → 3.14"],
             ["mutlak(x)", "Eksi işaretini atar", "mutlak(-4) → 4"],
             ["en_büyük, en_küçük", "En büyük / en küçük", "en_küçük(4, 2, 8) → 2"],
             ["toplam(liste)", "Sayıların toplamı", "toplam(liste(1, 2)) → 3"],
@@ -377,6 +379,31 @@ SAYFALAR = [
         ("kutu", "ipucu", "Klavyende Türkçe harf yoksa `eger`, `yazdir` yazabilirsin; TYD anlar ve yalnızca "
                           "\"eger yerine eğer yazılır; ikisi de çalışır\" diye küçük bir bilgi verir."),
         ("kodi", "Hata yapmak öğrenmenin parçası. TYD kızmaz, ben de kızmam. Söylediğini oku, düzelt, devam!"),
+    ]),
+    # ------------------------------------------------------------------ 9a
+    ("Akıllı Düzelt TYD'de", "Hepsini birden düzelten sihirli değnek", [
+        ("paragraf", "Programda birkaç yanlış varsa tek tek uğraşma: araç çubuğundaki sihirli değneğe, yani **Düzelt** "
+                     "düğmesine bas. Akıllı Düzelt programın tamamına bakar, her düzeltmeyi **deneyerek** yapar ve sonunda "
+                     "neyi neden değiştirdiğini anlatan bir rapor verir. Beğenirsen **Uygula** dersin."),
+        ("tablo", ["Sen yazmışsın", "Düzelt şöyle yapar"], [
+            ["Eger puan => 3", "eğer puan >= 3:"],
+            ["yaş = girdi(\"Yaşın? \") ve sonra: eğer yaş > 10:", "yaş = sayıya(girdi(\"Yaşın? \"))"],
+            ["puann = 0 ama her yerde puan", "puan = 0"],
+            ["print(len(l)) ya da for i in range(3):", "yazdır uzunluk(l), aralık(0, 2) içindeki her i için:"],
+            ["l[0]", "l.öğe(1)"],
+            ["pencere \"Sayaç", "pencere \"Sayaç\":"],
+            ["değeri hiç değişmeyen bir iken döngüsü", "sonuna i = i + 1 ekler"],
+        ], [2.6, 2.8]),
+        ("baslik", "Emin değilse dokunmaz"),
+        ("paragraf", "`yazdır (2 + 3 * 4` satırında parantez nerede kapanacaktı? `(2 + 3) * 4` 20 eder, "
+                     "`(2 + 3 * 4)` ise 14. Bunu senden başka kimse bilemez. Böyle yerlerde kodunu değiştirmez; "
+                     "ne yapacağını örnekle anlatır."),
+        ("paragraf", "Düzelttikten sonra programı bir köşede kısaca çalıştırır da: sıfıra bölme ya da bitmeyen döngü "
+                     "varsa satırını söyler. Program dosya yazıyor ya da internete bağlanıyorsa çalıştırmadan önce "
+                     "sana sorar. Pencereli programları ve oyunları yalnızca inceler, açmaz."),
+        ("kutu", "gorev", "Bir programını boz: iki noktayı sil, bir adı yanlış yaz, tırnağın birini unut. "
+                          "Sonra **Düzelt**'e bas ve raporu oku. Hepsini buldu mu?"),
+        ("kodi", "Ben düzeltirim ama raporu okumadan geçme! Yanlışını anlayan, onu bir daha yapmaz."),
     ]),
     # ------------------------------------------------------------------ 9b
     ("Öğrenme kipi", "TürKod sana görev versin", [

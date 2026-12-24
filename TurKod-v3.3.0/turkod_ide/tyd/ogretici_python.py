@@ -21,6 +21,7 @@ from .cozumleyici import cozumle
 from .denetci import YERLESIKLER, Denetci
 from .sozcuk import ANAHTAR, CIKINTI, GIRINTI, SATIR
 from .teshis import Teshis, ileti
+from .uretici import _yerel_atamalar, girdiye_bakar
 
 H = "herhangi"
 
@@ -74,6 +75,17 @@ NOTLAR = {
            "__repr__ adında bir komut yazılır.",
     "test": "test blokları Python'da adı test_ ile başlayan komutlar oldu; doğrula yerine assert "
             "yazılır. Python'da testler pytest ile çalıştırılır: pytest dosya_adı.py",
+    "taze": "Python komutun varsayılan listesini bir kez yapar ve her çağrıda aynı listeyi verir. "
+            "Her çağrının kendi listesi olsun diye varsayılan None yazıldı, liste komutun içinde "
+            "yapılıyor. TYD bunu kendiliğinden yapar.",
+    "gezerken": "Python'da bir listede gezerken o listeye ekleme ya da çıkarma yapmak öğe atlatır, "
+                "hatta döngü hiç bitmeyebilir. Bu yüzden list(...) ile listenin kopyasında gezilir; "
+                "TYD bunu kendiliğinden yapar.",
+    "yuvarla": "TYD okuldaki gibi yuvarlar: 2.5 → 3. Python'un round komutu tam ortadaki sayıları "
+               "çift sayıya yuvarlar: round(2.5) 2 olur.",
+    "sirala": "Python yazıları Türk alfabesine göre değil, harflerin bilgisayardaki sırasına göre "
+              "dizer: büyük harfler öne, ç, ı, ö, ş, ü sona gider. TYD Türk alfabesini kullanır. "
+              "Sayılarda fark yoktur.",
     "hata": "Python'un hata iletileri TYD'ninkinden farklıdır (çoğu İngilizcedir); olmazsa "
             "bloğunda yazdırılan ileti bu yüzden değişebilir.",
     "pencere": "Pencereler, düğmeler, öğeler ve stiller TYD'ye özgü; Python'a doğrudan "
@@ -213,7 +225,10 @@ class _Cevirmen:
         self.kod_sayisi = 0
         self.yereller: set = set()
         self.tur_ici = False
-        self.olmazsa = 0
+        self.hata_adlari: List[str] = []         # iç içe olmazsa bloklarında hatanın adı
+        self.dis_adlar: set = set()              # girdiyle aynı adı taşıyan program değerleri (varsayılanda)
+        self.kendi_hatasi = self._kendi_hatasi_var_mi(agac)
+        self.kendi_yazisi: set = set()
         self.bekleyen_yorum: List[str] = []
         self.son_ust_tanim = False
         self.satir_notlari = self._satir_notlarini_bul()
@@ -244,7 +259,28 @@ class _Cevirmen:
         """Yazı listesi olduğu kesin adlar (birleştir için) ve bölme sonucu taşıyan adlar."""
         yazi_mi: Dict[str, bool] = {}
         bolum = set()
+        verilenler = []                          # (ad, ona verilen ifade): ondalıklı değer addan ada geçer
+        self.sayi_anahtarli = self.sozluk_var = self.ic_liste = False
+        self.icindekiler: Dict[str, set] = {}    # listenin adı → öğelerinin türleri
         for d in _dugumler(self.agac):
+            if d.tur == "Sozluk":
+                self.sozluk_var = True
+                self.sayi_anahtarli |= any(self.tip(k) == "sayı" for k, _v in d.ciftler)
+            elif d.tur == "Her" and d.liste.tur == "Cagri" and d.liste.hedef.tur == "Ad" \
+                    and d.liste.hedef.ad == "aralık":
+                verilenler += [(d.degisken, a) for _ab, a in (d.liste.adli or [])]
+            elif d.tur == "Cagri":
+                f = self.b.islevler.get(d.hedef.ad) if d.hedef.tur == "Ad" else None
+                if f is not None:
+                    adla = {ab.metin: a for ab, a in (d.adli or [])}
+                    verilenler += [(g.ad, a) for g, a in zip(f.girdiler, d.argumanlar)] + list(adla.items())
+                elif d.hedef.tur == "Uye" and d.hedef.ad == "koy" and d.argumanlar \
+                        and self.tip(d.hedef.nesne) == "sözlük":
+                    self.sayi_anahtarli |= self.tip(d.argumanlar[0]) == "sayı"
+                if d.hedef.tur == "Ad" and d.hedef.ad == "liste" or d.hedef.tur == "Uye" and d.hedef.ad == "ekle":
+                    self.ic_liste |= any(self.tip(a) == "liste" for a in d.argumanlar)
+                if d.hedef.tur == "Uye" and d.hedef.ad == "ekle" and d.hedef.nesne.tur == "Ad":
+                    self.icindekiler.setdefault(d.hedef.nesne.ad, set()).update(map(self.tip, d.argumanlar))
             if d.tur == "Atama" and d.hedef.tur == "Ad":
                 v = d.deger
                 yazi = (v.tur == "Cagri" and v.hedef.tur == "Ad" and v.hedef.ad == "liste"
@@ -252,6 +288,9 @@ class _Cevirmen:
                     v.tur == "Cagri" and v.hedef.tur == "Uye" and v.hedef.ad in ("böl", "harfler")
                     and self.tip(v.hedef.nesne) == "yazı")
                 yazi_mi[d.hedef.ad] = yazi_mi.get(d.hedef.ad, True) and bool(yazi)
+                verilenler.append((d.hedef.ad, v))
+                if v.tur == "Cagri" and v.hedef.tur == "Ad" and v.hedef.ad == "liste":
+                    self.icindekiler.setdefault(d.hedef.ad, set()).update(map(self.tip, v.argumanlar))
                 if any(x.tur == "Ikili" and x.op == "/" for x in _dugumler(v)):
                     bolum.add(d.hedef.ad)
             elif d.tur == "Islev":
@@ -259,7 +298,44 @@ class _Cevirmen:
                     if x.tur == "Dondur" and x.deger is not None and any(
                             y.tur == "Ikili" and y.op == "/" for y in _dugumler(x.deger)):
                         bolum.add(d.ad)
+        degisti = True
+        while degisti:
+            degisti = False
+            for ad, v in verilenler:
+                if ad not in bolum and self._ondalikli(v, bolum):
+                    bolum.add(ad)
+                    degisti = True
         return {a for a, v in yazi_mi.items() if v}, bolum
+
+    @staticmethod
+    def _ondalikli(d, bolum) -> bool:
+        """İfadenin sonucu Python'da 3.0 gibi ondalıklı olabilir mi?"""
+        while d.tur == "Paren":
+            d = d.ic
+        if d.tur in ("Yazi", "Bicimli", "Sozluk", "Sabit"):
+            return False
+        if d.tur == "Cagri" and (d.hedef.tur == "Uye" or d.hedef.ad not in bolum) and not (
+                d.hedef.tur == "Ad" and d.hedef.ad in ("mutlak", "en_büyük", "en_küçük", "toplam")):
+            return False
+        if d.tur == "Uye" or d.tur == "Ikili" and d.op not in ("+", "-", "*", "/", "%"):
+            return False
+        return (d.tur == "Ikili" and d.op == "/") or (d.tur == "Sayi" and isinstance(d.deger, float)) or (
+            d.tur == "Ad" and d.ad in bolum) or d.tur == "Cagri" and d.hedef.tur == "Ad" and d.hedef.ad in bolum \
+            or any(_Cevirmen._ondalikli(x, bolum) for x in d.cocuklar if isinstance(x, Dugum))
+
+    @staticmethod
+    def _kendi_hatasi_var_mi(agac) -> bool:
+        """Program "hata" adını kendi değeri için de kullanıyor mu (olmazsa bloğunun dışında)?"""
+        yigin = [agac]
+        while yigin:
+            d = yigin.pop()
+            if d.tur == "Atama" and d.hedef.tur == "Ad" and d.hedef.ad == "hata" \
+                    or d.tur == "Her" and d.degisken == "hata" \
+                    or d.tur == "Islev" and any(g.ad == "hata" for g in d.girdiler):
+                return True
+            yigin += [c for c in d.cocuklar if isinstance(c, Dugum)
+                      and not (d.tur == "Dene" and c is d.alan.get("hata_govde"))]
+        return False
 
     # ------------------------------------------------------------------ yardımcılar
     def tip(self, d) -> str:
@@ -477,7 +553,7 @@ class _Cevirmen:
         if h.tur == "Uye":
             hedef = f"{self.atom(self.ifade(h.nesne))}.{self.uye_adi(h)}"
         else:
-            hedef = self.ad(h.ad)
+            hedef = self.hata_adlari[-1] if h.ad == "hata" and self.hata_adlari else self.ad(h.ad)
         metin = f"{hedef} = {self.ifade(d.deger).m}"
         if d.alan.get("sabit"):
             self.bekleyen_yorum.insert(0, "sabit: değeri değişmez")
@@ -612,8 +688,14 @@ class _Cevirmen:
         self.parca(d.ilk().satir, son, n, n)
         self.son_tyd = max(self.son_tyd, son)
 
+    def _bolmeli(self, d) -> bool:
+        """Sonucu Python'da 3.0 gibi ondalıklı olabilen ifade (range ve [sıra] bunu almaz)."""
+        return any((x.tur == "Ikili" and x.op == "/") or (x.tur == "Sayi" and isinstance(x.deger, float))
+                   or (x.tur == "Ad" and x.ad in self.bolum_adlari) for x in _dugumler(d))
+
     def d_Tekrar(self, d, g):
-        self._dongu_basi(d, g, f"for _ in range({self.ifade(d.sayi).m}):")
+        sayi = self.ifade(d.sayi).m
+        self._dongu_basi(d, g, f"for _ in range({f'int({sayi})' if self._bolmeli(d.sayi) else sayi}):")
         self.govde(d.govde.deyimler, g + 1)
 
     def d_Her(self, d, g):
@@ -623,9 +705,26 @@ class _Cevirmen:
             kaynak = self.aralik(liste, dongu=True).m
         else:
             kaynak = self.ifade(liste).m
+            yol = self._yol(liste)
+            if yol and any(
+                    x.tur == "Cagri" and x.hedef.tur == "Uye" and self._yol(x.hedef.nesne) == yol
+                    and x.hedef.ad in ("ekle", "çıkar", "ekle_başa", "ters", "sırala", "koy")
+                    and (x.hedef.ad != "koy" or self.tip(liste) == "sözlük")
+                    for x in _dugumler(d.govde)):
+                self.notla("gezerken")
+                kaynak = f"list({kaynak})"
+        if liste.tur == "Cagri" and liste.hedef.tur == "Ad" and liste.hedef.ad == "aralık":
+            self.param_tip = {**self.param_tip, d.degisken: "sayı"}
         self.yereller = self.yereller | {d.degisken}
         self._dongu_basi(d, g, f"for {self.ad(d.degisken)} in {kaynak}:")
         self.govde(d.govde.deyimler, g + 1)
+
+    def _yol(self, d) -> str:
+        """Ad ya da ad.alan.alan: aynı listeyi gösteren iki yazılış aynı yolu verir."""
+        if d.tur == "Ad":
+            return d.ad
+        ust = self._yol(d.nesne) if d.tur == "Uye" else ""
+        return f"{ust}.{d.ad}" if ust else ""
 
     def d_Iken(self, d, g):
         self._dongu_basi(d, g, f"while {self.ifade(d.kosul).m}:")
@@ -633,24 +732,40 @@ class _Cevirmen:
 
     def d_Islev(self, d, g, yontem=False):
         girdiler = ["self"] if yontem else []
+        tazeler = []
         for gi in d.girdiler:
             metin = self.ad(gi.ad)
-            if gi.varsayilan is not None:
-                metin += f"={self.ifade(gi.varsayilan).m}"
+            v = gi.varsayilan
+            if v is not None and (v.tur in ("Sayi", "Yazi", "Sabit") or _sabit_sayi(v) is not None):
+                metin += f"={self.ifade(v).m}"
+            elif v is not None:
+                # liste() gibi değişebilen varsayılan her çağrıda yeniden yapılır.
+                if not girdiye_bakar(d, v):
+                    self.notla("taze")
+                    deger = self.ifade(v).m
+                else:                     # komut f(puan, ek = puan): varsayılandaki puan programın değeri
+                    self.dis_adlar = {x.ad for x in d.girdiler}
+                    deger = self.ifade(v).m
+                    self.dis_adlar = set()
+                tazeler += [f"if {metin} is None:", f"    {metin} = {deger}"]
+                metin += "=None"
             girdiler.append(metin)
         son = _iki_nokta_satiri(d)
         n = self.baslik(f"def {self.ad(d.ad)}({', '.join(girdiler)}):", g)
         self._sonuna_yorum(n, son)
         bitis = n
-        globaller = self.b.islev_globalleri.get(id(d), [])
+        girdi_adlari = {gi.ad for gi in d.girdiler}
+        globaller = [a for a in self.b.islev_globalleri.get(id(d), []) if a not in girdi_adlari]
         if globaller:
             self.notla("global")
             bitis = self.yaz("global " + ", ".join(self.ad(a) for a in globaller), g + 1)
             self.son_baslik = bitis
+        for metin in tazeler:
+            bitis = self.yaz(metin, g + 1)
         self.parca(d.ilk().satir, son, n, bitis)
         self.son_tyd = max(self.son_tyd, son)
         eski = (self.yereller, self.tur_ici, self.param_tip)
-        self.yereller = {gi.ad for gi in d.girdiler} | ({"bu"} if yontem else set())
+        self.yereller = girdi_adlari | _yerel_atamalar(d.govde, set(globaller)) | ({"bu"} if yontem else set())
         self.tur_ici = yontem
         self.param_tip = self.param_tipleri.get(id(d), {})
         self.govde(d.govde.deyimler, g + 1)
@@ -740,21 +855,24 @@ class _Cevirmen:
             return
         self._arasi(olmazsa.satir, g)
         hata_var = any(x.tur == "Ad" and x.ad == "hata" for x in _dugumler(d.hata_govde))
+        # Python except'in adını blok bitince siler: içteki olmazsa ve programın kendi hata'sı bozulmasın.
+        n = len(self.hata_adlari) + 1 + self.kendi_hatasi
+        ad = "hata" if n == 1 else f"hata{n}"
         if hata_var:
             self.notla("hata")
-        n = self.baslik("except Exception as hata:" if hata_var else "except Exception:", g)
+        n = self.baslik(f"except Exception as {ad}:" if hata_var else "except Exception:", g)
         self._sonuna_yorum(n, olmazsa.satir)
         self.parca(olmazsa.satir, olmazsa.satir, n, n)
         self.son_tyd = max(self.son_tyd, olmazsa.satir)
-        self.olmazsa += 1
+        self.hata_adlari.append(ad)
         self.govde(d.hata_govde.deyimler, g + 1)
-        self.olmazsa -= 1
+        self.hata_adlari.pop()
 
     # ------------------------------------------------------------------ ifadeler
     def hata_adi(self, x) -> Optional[str]:
         """olmazsa bloğunda yazdırılan / yazıya konan `hata`: Python'da hata nesnesinin kendisi."""
-        if self.olmazsa and x.tur == "Ad" and x.ad == "hata" and "hata" not in self.yereller:
-            return "hata"
+        if self.hata_adlari and x.tur == "Ad" and x.ad == "hata":
+            return self.hata_adlari[-1]
         return None
 
     def _gosterim_riskli(self, d) -> bool:
@@ -829,8 +947,10 @@ class _Cevirmen:
         ad = d.ad
         if ad == "bu" and self.tur_ici:
             return _I("self")
-        if ad == "hata" and self.olmazsa and "hata" not in self.yereller:
-            return _I("str(hata)")
+        if ad == "hata" and self.hata_adlari:
+            return _I(f"str({self.hata_adlari[-1]})")
+        if ad in self.dis_adlar:
+            return _I(f'globals()["{self.ad(ad)}"]')
         if ad in self.b.hesaplananlar and ad not in self.yereller:
             return _I(f"{self.ad(ad)}()")
         if self.yerlesik_mi(ad):
@@ -880,8 +1000,18 @@ class _Cevirmen:
             return self.yazisal(d.ic)
         if d.tur == "Ikili" and d.op == "+":
             return self.yazisal(d.sol) or self.yazisal(d.sag)
-        if d.tur == "Ad" and d.ad == "hata" and self.olmazsa and "hata" not in self.yereller:
+        if d.tur == "Ad" and d.ad == "hata" and self.hata_adlari:
             return True
+        if d.tur == "Cagri" and d.hedef.tur == "Ad" and self.tip(d) == H and d.hedef.ad in self.b.islevler:
+            # Kendi komutun en az bir yerde kesin yazı veriyorsa sonucu yazıdır.
+            if d.hedef.ad in self.kendi_yazisi:
+                return False                      # komut kendini çağırıyor: öteki ver'lere bakılır
+            self.kendi_yazisi.add(d.hedef.ad)
+            try:
+                return any(x.tur == "Dondur" and x.deger is not None and self.yazisal(x.deger)
+                           for x in _dugumler(self.b.islevler[d.hedef.ad].govde))
+            finally:
+                self.kendi_yazisi.discard(d.hedef.ad)
         return self.tip(d) == "yazı"
 
     def bicimli(self, d) -> _I:
@@ -934,6 +1064,15 @@ class _Cevirmen:
         if adim is not None:
             s = _sabit_sayi(adim)
             isaret = -1 if (s is not None and s < 0) else 1
+        if any(self._bolmeli(x) for x in list(a) + ([adim] if adim is not None else [])) and (
+                adim is not None and self._bolmeli(adim)):
+            # range ondalıklı adım almaz: sayılar tek tek hesaplanır
+            b = self.ifade(a[0]) if len(a) > 1 else _I("1")
+            s, x = self.ifade(a[-1]), self.ifade(adim)
+            i = self._degisken(b.m, s.m, x.m)
+            adet = (f"int(({s.m} - {self.sar(b, b.p <= _TOPLA)}) / {self.sar(x, x.p <= _CARP)} + 1e-9) + 1")
+            return _I(f"[round({self.sar(b, b.p < _TOPLA)} + {i} * {self.sar(x, x.p <= _CARP)}, 10) "
+                      f"for {i} in range({adet})]")
         bas, son = ("1", a[0]) if len(a) == 1 else (self.ifade(a[0]).m, a[1])
         s = _sabit_sayi(son)
         if s is not None:
@@ -944,6 +1083,10 @@ class _Cevirmen:
         else:
             x = self.ifade(son)
             son_m = f"{self.sar(x, x.p < _TOPLA)} {'+' if isaret > 0 else '-'} 1"
+        if self._bolmeli(son):
+            son_m = f"int({self.ifade(son).m}) {'+' if isaret > 0 else '-'} 1"
+        if len(a) > 1 and self._bolmeli(a[0]):
+            bas = f"int({bas})"
         parcalar = [bas, son_m]
         if adim is not None:
             parcalar.append(self.ifade(adim).m)
@@ -979,6 +1122,8 @@ class _Cevirmen:
             return _I(f"random.randint({', '.join(x.m for x in a)})")
         py = {"uzunluk": "len", "girdi": "input", "yuvarla": "round", "mutlak": "abs",
               "en_büyük": "max", "en_küçük": "min", "toplam": "sum"}.get(ad, ad)
+        if ad == "yuvarla":
+            self.notla("yuvarla")
         return _I(f"{py}({self.arg_listesi(d)})")
 
     def yontem_cagri(self, d, deyim=False):
@@ -998,6 +1143,14 @@ class _Cevirmen:
         if tip == H and ad not in self.tur_komutlari:
             if ad in _LISTEYE_OZGU or ad in ("içerir", "parça", "boş_mu", "çıkar"):
                 return self.hazir_yontem(d, "liste", deyim)
+            sira = self.tip(d.argumanlar[0]) if d.argumanlar else ""
+            kok = nesne.hedef.nesne if nesne.tur == "Cagri" and nesne.hedef.tur == "Uye" else None
+            ic = self.icindekiler.get(kok.ad) if kok is not None and kok.tur == "Ad" else None
+            if ad == "koy" and ic in ({"liste"}, {"sözlük"}):
+                return self.hazir_yontem(d, next(iter(ic)), deyim)
+            if ad == "koy" and (sira == "sayı" and (self.ic_liste or not self.sayi_anahtarli)
+                                or sira == H and not self.sozluk_var):
+                return self.hazir_yontem(d, "liste", deyim)      # tahta.öğe(1).koy(2, "x")
             if ad in _YAZIYA_OZGU:
                 return self.hazir_yontem(d, "yazı", deyim)
             if ad in _SOZLUGE_OZGU:
@@ -1022,10 +1175,16 @@ class _Cevirmen:
         s = _sabit_sayi(x)
         if s is not None:
             return str(s - 1)
+        if self._bolmeli(x):
+            return f"int({self.ifade(x).m}) - 1"          # Python'da sıra 3.0 olamaz
         if x.tur == "Ikili" and x.op == "+" and _sabit_sayi(x.sag) == 1:
             return self.ifade(x.sol).m
         i = self.ifade(x)
         return f"{self.sar(i, i.p < _TOPLA)} - 1"
+
+    def _tam(self, x: Dugum) -> str:
+        """Python'un tam sayı istediği yerdeki ifade (6 / 2 orada 3.0 olamaz)."""
+        return f"int({self.ifade(x).m})" if self._bolmeli(x) else self.ifade(x).m
 
     def hazir_yontem(self, d, tur, deyim=False):
         h = d.hedef
@@ -1048,13 +1207,14 @@ class _Cevirmen:
             return _I(f"len({self.ifade(h.nesne).m}) == 0", _KARS)
         if ad == "parça" and len(args) == 2:
             self.notla("sira")
-            return _I(f"{n}[{self._sira(args[0])}:{self.ifade(args[1]).m}]")
+            return _I(f"{n}[{self._sira(args[0])}:{self._tam(args[1])}]")
         if tur == "liste":
             if ad == "ekle":
                 return _I(f"{n}.append({a[0].m})")
             if ad == "çıkar":
                 return _I(f"{n}.remove({a[0].m})")
             if ad == "sırala":
+                self.notla("sirala")
                 gore = self.adli(d).get("göre")
                 return _I(f"{n}.sort(key={self.ifade(gore).m})" if gore is not None else f"{n}.sort()")
             if ad == "ters":
@@ -1082,6 +1242,8 @@ class _Cevirmen:
             if ad == "birleştir":
                 ayrac = a[0] if a else _I('""')
                 ayrac_m = self.atom(ayrac)
+                if a and not self.yazisal(args[0]):
+                    ayrac_m = f"str({ayrac.m})"
                 nesne = h.nesne
                 if nesne.tur == "Ad" and nesne.ad in self.yazi_listeleri or (
                         nesne.tur == "Cagri" and nesne.hedef.tur == "Ad" and nesne.hedef.ad == "liste"
@@ -1100,6 +1262,8 @@ class _Cevirmen:
             if ad in ("büyük", "küçük"):
                 self.notla("buyuk")
                 return _I(f"{n}.{'upper' if ad == 'büyük' else 'lower'}()")
+            if ad == "böl" and args and args[0].tur == "Yazi" and args[0].deger == "":
+                return _I(f"list({self.ifade(h.nesne).m})")
             if ad == "böl":
                 return _I(f"{n}.split({a[0].m if a else ''})")
             if ad == "değiştir" and len(a) == 2:
@@ -1111,7 +1275,7 @@ class _Cevirmen:
             if ad == "bitiyor_mu" and a:
                 return _I(f"{n}.endswith({a[0].m})")
             if ad == "tekrar" and a:
-                return _I(f"{n} * {arg(0)}", _CARP)
+                return _I(f"{n} * {self._tam(args[0]) if self._bolmeli(args[0]) else arg(0)}", _CARP)
             if ad == "harfler":
                 return _I(f"list({self.ifade(h.nesne).m})")
         if tur == "sözlük":

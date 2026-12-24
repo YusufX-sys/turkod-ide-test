@@ -19,7 +19,7 @@ from typing import List, Set
 
 from .agac import Dugum
 from .denetci import YERLESIKLER, Bilgi
-from .uretici import _yerel_atamalar
+from .uretici import _yerel_atamalar, dugumler, girdiye_bakar
 
 YOK = '"\\u0001tyd_yok"'
 # Oyunda da çalışan hazır kitaplıklar (kitaplik/oyun/tyd_hazir.gd): alan adı → GDScript sınıfı.
@@ -57,6 +57,8 @@ def gd_yazi(metin: str) -> str:
 
 
 def _sayi(deger) -> str:
+    if isinstance(deger, int) and abs(deger) >= 2 ** 63:
+        deger = float(deger)              # 64 bite sığmayan sayı ondalık yazılır: 1e+19
     if isinstance(deger, float):
         r = repr(deger)
         return r if ("." in r or "e" in r) else r + ".0"
@@ -70,6 +72,7 @@ class GdUretici:
         self.dizin = dizin
         self.yereller: List[Set[str]] = []
         self.sayac = 0
+        self.cagrilar = None              # komut -> çağırdığı adlar (ozyineli)
         # godot karşılığı olan köprüler: takma ad → Kopru (Godot sınıfına/tekiline bağlanır)
         self.kopruler = {}
         for d in agac.deyimler:
@@ -159,10 +162,10 @@ class GdUretici:
             return gd_yazi(d.deger)
         if t == "Bicimli":
             return "T.bicim([" + ", ".join(
-                gd_yazi(p) if isinstance(p, str) else self.ifade(p) for p in d.parcalar) + "])"
+                self.degerler(d.parcalar)) + "])"
         if t == "Sozluk":
             return "T.sozluk_yap([" + ", ".join(
-                f"{self.ifade(k)}, {self.ifade(v)}" for k, v in d.ciftler) + "])"
+                self.degerler([x for cift in d.ciftler for x in cift])) + "])"
         if t == "Sabit":
             return {True: "true", False: "false", None: "null"}[d.deger]
         if t == "Ad":
@@ -175,7 +178,7 @@ class GdUretici:
             if d.op in ("ve", "veya"):
                 return (f"(T.kosul({self.ifade(d.sol)}) {'and' if d.op == 've' else 'or'} "
                         f"T.kosul({self.ifade(d.sag)}))")
-            return f"T.islem({gd_yazi(d.op)}, {self.ifade(d.sol)}, {self.ifade(d.sag)})"
+            return f"T.islem({gd_yazi(d.op)}, {', '.join(self.degerler([d.sol, d.sag]))})"
         if t == "Cagri":
             return self.cagri(d)
         if t == "Uye":
@@ -188,9 +191,63 @@ class GdUretici:
             return f"T.uye({self.ifade(d.nesne)}, {gd_yazi(d.ad)})"
         raise ValueError(f"Çevrilemeyen düğüm: {t}")
 
+    def degerler(self, dugumler_) -> List[str]:
+        """Yan yana hesaplanan değerler. GDScript değişkeni en son okur: yazdır s, artır() satırında
+        s'nin artmadan önceki değeri T.deger ile alınır (öteki hedefler soldan sağa hesaplar)."""
+        sonuc, cagri_var = [], False
+        for x in reversed(dugumler_):
+            if isinstance(x, str):
+                sonuc.append(gd_yazi(x))
+                continue
+            metin = self.ifade(x)
+            ic = x
+            while ic.tur == "Paren":
+                ic = ic.ic
+            if cagri_var and ic.tur == "Ad" and not self.yerel_mi(ic.ad) and ic.ad in self.b.program_degerleri:
+                metin = f"T.deger({metin})"
+            cagri_var = cagri_var or any(y.tur == "Cagri" for y in dugumler(x))
+            sonuc.append(metin)
+        return sonuc[::-1]
+
+    def ozyineli(self, d: Dugum) -> bool:
+        """Komut kendini (araya başka komutlar girse de) çağırabilir mi?"""
+        if self.cagrilar is None:
+            self.cagrilar = {}
+            for x in self.agac.deyimler:
+                for k in [x] if x.tur == "Islev" else x.komutlar if x.tur == "TurTanim" else []:
+                    self.cagrilar.setdefault(k.ad, set()).update(
+                        y.hedef.ad for y in dugumler(k) if y.tur == "Cagri" and y.hedef.tur in ("Ad", "Uye"))
+        bakilan, sira = set(), [d.ad]
+        while sira:
+            for ad in self.cagrilar.get(sira.pop(), ()):
+                if ad == d.ad:
+                    return True
+                if ad not in bakilan:
+                    bakilan.add(ad)
+                    sira.append(ad)
+        return False
+
+    @staticmethod
+    def derinlik_say(satirlar: List[str]) -> List[str]:
+        """Kendini çağıran komut: girişte derinlik artar, her dönüşte azalır. Godot 2048. çağrıda
+        Türkçe bir ileti vermeden yanlış sonuçla devam ederdi."""
+        sonuc = ["\tif T.cok_derin(): return null"]
+        for n, s in enumerate(satirlar):
+            i, govde = s[:len(s) - len(s.lstrip("\t"))], s.strip()
+            on, _, deger = govde.rpartition(": return null") if govde.endswith(": return null") else ("", "", "")
+            if on:                                   # if T.bekleyen != null: return null
+                sonuc += [f"{i}{on}:", f"{i}\tT.derinlik -= 1", f"{i}\treturn null"]
+            elif govde == "return null" or govde == "return":
+                sonuc += [f"{i}T.derinlik -= 1", s]
+            elif govde.startswith("return "):
+                sonuc += [f"{i}var _rd{n} = {govde[7:]}", f"{i}T.derinlik -= 1", f"{i}return _rd{n}"]
+            else:
+                sonuc.append(s)
+        return sonuc
+
     def cagri(self, d: Dugum) -> str:
         h = d.hedef
-        konumlu = [self.ifade(a) for a in d.argumanlar]
+        konumlu = self.degerler(d.argumanlar)
         adli = {ab.metin: a for ab, a in (d.adli or [])}
         ku = self.kopru(h)
         if ku is not None:
@@ -313,7 +370,7 @@ class GdUretici:
             sinif = "O3.Oyun3B" if d.alan_adi == "oyun3b" else "O.Oyun"
             return [on, f"{i}v_{gd_kodla(ad)} = {sinif}.new(self)"]
         if t == "Yazdir":
-            return [on, f"{i}T.yazdir([{', '.join(self.ifade(x) for x in d.degerler)}])"]
+            return [on, f"{i}T.yazdir([{', '.join(self.degerler(d.degerler))}])"]
         if t == "Dondur":
             deger = self.ifade(d.deger) if d.deger is not None else "null"
             dd = self._derinlik_geri("komut") if self.dene_kipi else None
@@ -395,18 +452,21 @@ class GdUretici:
             satirlar.append("\tif T.bekleyen != null: return null")
         for g in d.girdiler:
             if g.varsayilan is not None:
-                p = f"v_{gd_kodla(g.ad)}"
-                satirlar.append(f"\tif typeof({p}) == TYPE_STRING and {p} == {YOK}: "
-                                f"{p} = {self.ifade(g.varsayilan)}")
+                p, deger = f"v_{gd_kodla(g.ad)}", self.ifade(g.varsayilan)
+                if girdiye_bakar(d, g.varsayilan):
+                    islev = f"d_{ad or 'k_' + gd_kodla(d.ad)}_{gd_kodla(g.ad)}"
+                    satirlar[:0] = [f"func {islev}():", f"\treturn {deger}", ""]
+                    deger = f"{islev}()"
+                satirlar.append(f"\tif typeof({p}) == TYPE_STRING and {p} == {YOK}: {p} = {deger}")
         for y in sorted(yereller):
             satirlar.append(f"\tvar v_{gd_kodla(y)} = null")
         self.yereller.append(girdi_adlari | yereller)
         eski, self.baglam = self.baglam, [("komut", None)]
-        satirlar += self.govde(d.govde.deyimler, 1)
+        govde = self.govde(d.govde.deyimler, 1) + ["\treturn null"]
+        satirlar += self.derinlik_say(govde) if self.ozyineli(d) else govde
         self.baglam = eski
         self.yereller.pop()
-        satirlar += ["\treturn null", ""]
-        return satirlar
+        return satirlar + [""]
 
     def uret(self) -> str:
         out = ["# TürKod tarafından TYD programından üretildi; elle değiştirmeyin.",

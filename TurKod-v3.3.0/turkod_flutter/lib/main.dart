@@ -4898,7 +4898,7 @@ class FixProvider extends ChangeNotifier {
   }
   /// [calistirmaIzni]: true = kod (riskli olsa da) denenmek için çalıştırılabilir,
   /// false = hiç çalıştırılmaz, null = backend yalnızca risksiz kodu çalıştırır.
-  Future<void> runFix(String kod, {bool? calistirmaIzni}) async {
+  Future<void> runFix(String kod, {bool? calistirmaIzni, String? dosya}) async {
     if (fixing) return;
     fixing = true;
     progress = 'Başlatıldı...';
@@ -4910,6 +4910,7 @@ class FixProvider extends ChangeNotifier {
     try {
       final r = await _backend.call('duzelt', {
         'kod': kod,
+        if (dosya != null) 'dosya': dosya,
         if (calistirmaIzni != null) 'calistirma_izni': calistirmaIzni,
       });
       final code = r['kod']?.toString() ?? kod;
@@ -5320,11 +5321,14 @@ Future<void> _runFix(BuildContext context) async {
     showAppSnackbar(context, 'Kod boş', kind: SnackKind.error);
     return;
   }
-  final sekmeYolu = ed.activeTab?.path ?? '';
-  if (dilBul(sekmeYolu).kimlik != 'turkod') {
-    showAppSnackbar(context, 'Akıllı Düzelt yalnızca TürKod dosyalarında çalışır.', kind: SnackKind.error);
+  // Kaydedilmemiş sekmede dil adından anlaşılır (adsız.tyd).
+  final sekmeYolu = ed.activeTab?.path ?? ed.activeTab?.name ?? '';
+  final dil = dilBul(sekmeYolu).kimlik;
+  if (dil != 'turkod' && dil != 'tyd') {
+    showAppSnackbar(context, 'Akıllı Düzelt yalnızca TürKod ve TYD dosyalarında çalışır.', kind: SnackKind.error);
     return;
   }
+  final yeniSekmeAdi = dil == 'tyd' ? 'duzeltilmis.tyd' : 'duzeltilmis.trpy';
   if (fix.fixing) return;
   // Akıllı Düzeltme kodu denemek için çalıştırır. Kod dosya silme, ağ erişimi,
   // başka program çalıştırma gibi riskli işler içeriyorsa önce kullanıcıya sorulur.
@@ -5348,7 +5352,7 @@ Future<void> _runFix(BuildContext context) async {
     if (!context.mounted || secim == null) return;
     calistirmaIzni = secim == 'calistir';
   }
-  final fixFuture = fix.runFix(kod, calistirmaIzni: calistirmaIzni);
+  final fixFuture = fix.runFix(kod, calistirmaIzni: calistirmaIzni, dosya: sekmeYolu);
   // Pencerenin kendi rotası kapatılır; araya başka bir pencere (ör. komut
   // paleti) girerse eskiden yanlış pencere kapanıyordu.
   Route<dynamic>? ilerlemeRotasi;
@@ -5383,7 +5387,7 @@ Future<void> _runFix(BuildContext context) async {
       } else {
         // Kaynak sekme bu arada kapatıldı: sonuç kaybolmasın.
         ed.createUntitled(
-          name: 'duzeltilmis.trpy',
+          name: yeniSekmeAdi,
           content: result.code,
           dirty: true,
           context: context,
@@ -5393,7 +5397,7 @@ Future<void> _runFix(BuildContext context) async {
       }
     } else if (choice == 'tab') {
       ed.createUntitled(
-        name: 'duzeltilmis.trpy',
+        name: yeniSekmeAdi,
         content: result.code,
         dirty: true,
         context: context,

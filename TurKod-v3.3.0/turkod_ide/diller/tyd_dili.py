@@ -38,7 +38,8 @@ def _python_gerekir(agac, bilgi, hedef="ara"):
     return python_gerekir(agac, bilgi, hedef)
 
 
-def _cozumle_denetle(kod, dizin=None):
+def _cozumle_denetle(kod, dizin=None, birlestir=True):
+    """birlestir: aynı satırdaki yazım ve ad yanlışı tek öneride verilsin mi (editör için)"""
     try:
         agac, teshisler = cozumle(kod or "")
     except RecursionError:          # son çare: çözümleyici sınırı zaten koruyor
@@ -53,7 +54,7 @@ def _cozumle_denetle(kod, dizin=None):
             satirlar = {t.satir for t in bulunan}
             agac2, t2 = cozumle(onarilan)
             ek2 = denetle(agac2, dizin, tam=not t2)[1]
-            if not t2:              # hâlâ anlaşılmayan satır varsa ad orada tanımlanmış olabilir
+            if birlestir and not t2:      # hâlâ anlaşılmayan satır varsa ad orada tanımlanmış olabilir
                 _birlestir(bulunan, ek2, (kod or "").split("\n"), onarilan.split("\n"))
             teshisler, ek = bulunan, [t for t in t2 + ek2 if t.satir not in satirlar]
     teshisler = teshisler + ek
@@ -276,6 +277,9 @@ boot_splash/bg_color=Color(0.043, 0.082, 0.188, 1)
 boot_splash/minimum_display_time=0
 config/use_custom_user_dir=true
 config/custom_user_dir_name="KAYIT_KLASORU"
+
+[debug]
+settings/gdscript/max_call_stack=4096
 
 [display]
 window/size/viewport_width=GENISLIK

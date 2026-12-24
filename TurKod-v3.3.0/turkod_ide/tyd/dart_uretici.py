@@ -15,7 +15,7 @@ from . import arayuz_sozluk as AS
 from .agac import Dugum
 from .denetci import YERLESIKLER, Bilgi
 from .eszamansiz import coz as eszamansiz_coz
-from .uretici import _yerel_atamalar
+from .uretici import _yerel_atamalar, girdiye_bakar
 
 
 def _kodla(ad: str) -> str:
@@ -29,6 +29,8 @@ def dart_yazi(metin: str) -> str:
 
 
 def _sayi(deger) -> str:
+    if isinstance(deger, int) and abs(deger) >= 2 ** 63:
+        deger = float(deger)              # 64 bite sığmayan sayı ondalık yazılır: 1e+19
     if isinstance(deger, float):
         r = repr(deger)
         return r if ("." in r or "e" in r) else r + ".0"
@@ -41,6 +43,7 @@ class DartUretici:
         self.b = bilgi
         self.yereller: List[Set[str]] = []   # iç içe yerel ad kümeleri
         self.sayac = 0
+        self.hata_yigini = []             # iç içe olmazsa bloklarının hata değişkenleri
         # dart karşılığı olan köprüler (yalnızca Dart paketi): takma ad → Kopru
         self.kopruler = {}
         # c karşılığı olan köprüler (C kitaplığı, dart:ffi ile): takma ad → Kopru
@@ -86,6 +89,8 @@ class DartUretici:
         return any(ad in k for k in self.yereller)
 
     def ad(self, ad: str) -> str:
+        if ad == "hata" and self.hata_yigini:
+            return self.hata_yigini[-1]
         if self.yerel_mi(ad):
             return "v_" + _kodla(ad)
         if ad in self.kopruler or ad in self.c_kopruler:
@@ -244,12 +249,15 @@ class DartUretici:
             return ([on, f"{i}while ({self.kosul(d.kosul)}) {{"]
                     + self.govde(d.govde.deyimler, g + 1, olayda) + [f"{i}}}"])
         if t == "Dene":
-            h = self._yeni("_h")
-            return ([on, f"{i}Object? {h};", f"{i}try {{"]
-                    + self.govde(d.govde.deyimler, g + 1, olayda)
-                    + [f"{i}}} catch (e) {{", f"{i}  {h} = e;", f"{i}}}",
-                       f"{i}if ({h} != null) {{", f"{i}  {self.ad('hata')} = tydHataMetni({h});"]
-                    + self.govde(d.hata_govde.deyimler, g + 1, olayda) + [f"{i}}}"])
+            h, m = self._yeni("_h"), self._yeni("_hata")
+            sonuc = ([on, f"{i}Object? {h};", f"{i}try {{"]
+                     + self.govde(d.govde.deyimler, g + 1, olayda)
+                     + [f"{i}}} catch (e) {{", f"{i}  {h} = e;", f"{i}}}",
+                        f"{i}if ({h} != null) {{", f"{i}  Object? {m} = tydHataMetni({h});"])
+            self.hata_yigini.append(m)            # hata yalnızca bu bloğun içinde geçerlidir
+            sonuc += self.govde(d.hata_govde.deyimler, g + 1, olayda) + [f"{i}}}"]
+            self.hata_yigini.pop()
+            return sonuc
         if t == "Kullan" and id(d) in self.b.kopru_dugumleri:
             k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
             if (d.takma or k.ad) in self.kopruler or (d.takma or k.ad) in self.c_kopruler:
@@ -285,6 +293,15 @@ class DartUretici:
         out += komutlar + ["});", ""]
         return out
 
+    def varsayilan(self, d: Dugum, g: Dugum, ad: str, satirlar: List[str]) -> str:
+        """Girdinin varsayılanı; girdilerden biriyle aynı adı kullanıyorsa dışarıda hesaplanır."""
+        deger = self.ifade(g.varsayilan)
+        if not girdiye_bakar(d, g.varsayilan) or self.es.icerir(g.varsayilan):
+            return deger
+        islev = f"d_{ad}_{_kodla(g.ad)}"
+        satirlar.insert(0, f"Object? {islev}() => {deger};")
+        return f"{islev}()"
+
     def komut(self, d: Dugum, ad: Optional[str] = None) -> List[str]:
         globaller = set(self.b.islev_globalleri.get(id(d), []))
         zorunlu = [g for g in d.girdiler if g.varsayilan is None]
@@ -302,7 +319,7 @@ class DartUretici:
             satirlar = [f"Object? {ad or 'k_' + _kodla(d.ad)}({parametreler}) {{"]
         for g in secimli:
             satirlar.append(f"  if (identical(v_{_kodla(g.ad)}, tydYok)) "
-                            f"v_{_kodla(g.ad)} = {self.ifade(g.varsayilan)};")
+                            f"v_{_kodla(g.ad)} = {self.varsayilan(d, g, ad or 'k_' + _kodla(d.ad), satirlar)};")
         for y in sorted(yereller):
             satirlar.append(f"  Object? v_{_kodla(y)};")
         self.yereller.append(girdi_adlari | yereller)
@@ -446,7 +463,7 @@ class DartUretici:
         out = [f"List<SanalOge> o_{_kodla(d.ad)}({', '.join(params)}) {{"]
         for g in secimli:
             out.append(f"  if (identical(v_{_kodla(g.ad)}, tydYok)) "
-                       f"v_{_kodla(g.ad)} = {self.ifade(g.varsayilan)};")
+                       f"v_{_kodla(g.ad)} = {self.varsayilan(d, g, 'o_' + _kodla(d.ad), out)};")
         out.append("  final _c0 = <SanalOge>[];")
         self.yereller.append({g.ad for g in d.girdiler})
         out += self.ekran(d.govde.deyimler, "_c0", 1)

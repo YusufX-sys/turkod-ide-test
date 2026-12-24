@@ -32,7 +32,7 @@ export const buyuk = (s) => s.replaceAll("i", "İ").replaceAll("ı", "I").toUppe
 
 function g12(x) {
   // Python'daki "%.12g" ile aynı biçim.
-  let s = x.toPrecision(12);
+  let s = x !== 0 && Math.abs(x) < 1e-4 ? x.toExponential(11) : x.toPrecision(12);
   if (s.includes("e")) {
     let [m, e] = s.split("e");
     if (m.includes(".")) m = m.replace(/\.?0+$/, "");
@@ -49,7 +49,7 @@ export function yaziya(x) {
   if (x === null || x === undefined) return "yok";
   if (typeof x === "number") {
     if (!Number.isFinite(x)) return "tanımsız";
-    if (Number.isInteger(x) && Math.abs(x) < 1e15) return String(x);
+    if (Number.isInteger(x) && Math.abs(x) < 2 ** 53) return String(x);
     return g12(x);
   }
   if (Array.isArray(x)) {
@@ -245,7 +245,30 @@ export function gez(l) {
   throw new TydHata(`Bir ${turAdi(l)} içinde gezilemez; liste ya da yazı olmalı.`);
 }
 
-const karsilastir = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+// Yazılar Türk alfabesiyle sıralanır (a b c ç d ... ı i ...): Python, Dart ve Godot ile aynı.
+const ALFABE = new Map([..."aâbcçdefgğhıiîjklmnoöpqrsştuüûvwxyz"].map((h, i) => [h, 1000 + i]));
+const harfSirasi = (h) => ALFABE.get(h) ?? (h.codePointAt(0) < 128 ? h.codePointAt(0) : 0x20000 + h.codePointAt(0));
+
+// Yazının harflerinin alfabedeki sıraları. sırala() sürerken her yazınınki bir kez hesaplanır.
+let siraAnahtarlari = null;
+function siraAnahtari(s) {
+  let l = siraAnahtarlari?.get(s);
+  if (!l) {
+    l = [...kucuk(s)].map(harfSirasi);
+    siraAnahtarlari?.set(s, l);
+  }
+  return l;
+}
+
+function karsilastir(a, b) {
+  if (typeof a === "string" && typeof b === "string") {
+    const x = siraAnahtari(a);
+    const z = siraAnahtari(b);
+    for (let i = 0; i < x.length && i < z.length; i++) if (x[i] !== z[i]) return x[i] - z[i];
+    if (x.length !== z.length) return x.length - z.length;
+  }
+  return a < b ? -1 : a > b ? 1 : 0;
+}
 
 export function islem(op, a, b) {
   switch (op) {
@@ -392,9 +415,30 @@ function parcaAraligi(n, bas, son) {
   return [Math.max(b, 1) - 1, Math.max(Math.min(s, n), 0)];
 }
 
+/** sırala() için sıra (bütün hedeflerde aynı): sayılar sayı, yazılar alfabe, yanlış doğru'dan
+ * önce, listeler öğe öğe; türleri ayrı olanlar yazılışlarıyla. */
 function siraKarsilastir(p, q) {
-  return typeof p === "number" && typeof q === "number"
-    ? karsilastir(p, q) : karsilastir(yaziya(p), yaziya(q));
+  if (typeof p === typeof q && ["number", "string", "boolean"].includes(typeof p)) return karsilastir(p, q);
+  if (Array.isArray(p) && Array.isArray(q)) {
+    for (let i = 0; i < Math.min(p.length, q.length); i++) {
+      const c = siraKarsilastir(p[i], q[i]);
+      if (c !== 0) return c;
+    }
+    return p.length - q.length;
+  }
+  return karsilastir(yaziya(p), yaziya(q));
+}
+
+/** Yazının harfleri (😀 tek harftir). Aynı yazıda harf harf ilerleyen döngüler (uzunluk + parça)
+ * yavaşlamasın diye son yazı akılda tutulur. */
+let sonYazi = "";
+let sonHarfler = [];
+function harfler(s) {
+  if (s !== sonYazi) {
+    sonYazi = s;
+    sonHarfler = /[\ud800-\udfff]/.test(s) ? [...s] : null;    // null: yazının kendisi kullanılır
+  }
+  return sonHarfler;
 }
 
 /** sırala: sayılar ve yazılar karışıksa sıralanamaz (Python, Dart ve Godot'ta da aynı ileti). */
@@ -553,15 +597,12 @@ export function uye(nesne, ad) {
       case "sırala":
         return y(ad, 0, 0, (a) => {
           const gore = a.adli && a.adli["göre"];
-          if (gore === undefined) {
-            siraDenetle(nesne);
-            nesne.sort(siraKarsilastir);
-          } else {
-            const ciftler = nesne.map((x, i) => [birle(gore, x), i, x]);
-            siraDenetle(ciftler.map((c) => c[0]));
-            ciftler.sort((p, q) => siraKarsilastir(p[0], q[0]) || p[1] - q[1]);
-            ciftler.forEach((c, i) => { nesne[i] = c[2]; });
-          }
+          const ciftler = nesne.map((x, i) => [gore === undefined ? x : birle(gore, x), i, x]);
+          siraDenetle(ciftler.map((c) => c[0]));
+          siraAnahtarlari = new Map();
+          ciftler.sort((p, q) => siraKarsilastir(p[0], q[0]) || p[1] - q[1]);
+          siraAnahtarlari = null;
+          ciftler.forEach((c, i) => { nesne[i] = c[2]; });
           return null;
         });
       case "süz":
@@ -623,11 +664,11 @@ export function uye(nesne, ad) {
       case "böl":
         return y(ad, 0, 1, (a) => (a.length === 0
           ? nesne.trim().split(/\s+/).filter((e) => e)
-          : nesne.split(yaziya(a[0]))));
+          : yaziya(a[0]) === "" ? [...nesne] : nesne.split(yaziya(a[0]))));
       case "içerir":
         return y(ad, 1, 1, (a) => nesne.includes(yaziya(a[0])));
       case "değiştir":
-        return y(ad, 2, 2, (a) => nesne.replaceAll(yaziya(a[0]), yaziya(a[1])));
+        return y(ad, 2, 2, (a) => nesne.replaceAll(yaziya(a[0]), () => yaziya(a[1])));
       case "kırp":
         return y(ad, 0, 0, () => nesne.trim());
       case "başlıyor_mu":
@@ -636,9 +677,9 @@ export function uye(nesne, ad) {
         return y(ad, 1, 1, (a) => nesne.endsWith(yaziya(a[0])));
       case "parça":
         return y(ad, 2, 2, (a) => {
-          const h = [...nesne];
-          const [i, j] = parcaAraligi(h.length, a[0], a[1]);
-          return h.slice(i, j).join("");
+          const h = harfler(nesne);
+          const [i, j] = parcaAraligi((h ?? nesne).length, a[0], a[1]);
+          return h ? h.slice(i, j).join("") : nesne.slice(i, j);
         });
       case "tekrar":
         return y(ad, 1, 1, (a) => nesne.repeat(Math.max(0, Math.trunc(sayi(a[0], "tekrar")))));
@@ -657,13 +698,14 @@ function sayi(x, ad) {
   throw new TydHata(`"${ad}" bir sayı bekliyor; burada ${turAdi(x)} var.`);
 }
 
-function yarimCift(x) {
-  // Python'un round() gibi: yarımlar çifte yuvarlanır.
-  const t = Math.floor(x);
-  const f = x - t;
-  if (f > 0.5) return t + 1;
-  if (f < 0.5) return t;
-  return t % 2 === 0 ? t : t + 1;
+/** Okuldaki gibi yuvarlar: yarım yukarı gider (2.5 → 3, 2.675 → 2.68, -2.5 → -3). */
+function yuvarla(x, basamak) {
+  if (!Number.isFinite(x) || (Number.isInteger(x) && basamak >= 0)) return x;
+  const kat = 10 ** basamak;
+  if (Math.abs(x) * kat >= 2 ** 52) return x;             // yuvarlanacak basamağı kalmamış
+  // Önce 15 basamağa: 2.675 * 100 = 267.49999999999994 aslında 267.5'tir.
+  const b = Math.floor(Number((Math.abs(x) * kat).toPrecision(15)) + 0.5) / kat;
+  return b === 0 ? 0 : x < 0 ? -b : b;
 }
 
 function uc(a, daha) {
@@ -958,7 +1000,7 @@ export const yerlesikler = {
     const x = a[0];
     if (Array.isArray(x)) return x.length;
     if (x instanceof Map) return x.size;
-    if (typeof x === "string") return [...x].length;
+    if (typeof x === "string") return (harfler(x) ?? x).length;
     throw new TydHata(`${turAdi(x)} türünün uzunluğu olmaz.`);
   }),
   "liste": y("liste", 0, null, (a) => [...a]),
@@ -967,7 +1009,8 @@ export const yerlesikler = {
     if (typeof x === "number") return x;
     const m = yaziya(x).trim().replace(",", ".");
     const n = Number(m);
-    if (m === "" || Number.isNaN(n)) throw new TydHata(`"${yaziya(x)}" bir sayıya çevrilemiyor.`);
+    // "0x10", "NaN" sayı değildir: bütün hedeflerde aynı biçim geçerlidir
+    if (!/^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?$/.test(m)) throw new TydHata(`"${yaziya(x)}" bir sayıya çevrilemiyor.`);
     return n;
   }),
   "yazıya": y("yazıya", 1, 1, (a) => yaziya(a[0])),
@@ -977,18 +1020,24 @@ export const yerlesikler = {
   "rastgele": y("rastgele", 2, 2, (a) => {
     const p = Math.trunc(sayi(a[0], "rastgele"));
     const q = Math.trunc(sayi(a[1], "rastgele"));
-    return p + Math.floor(Math.random() * (q - p + 1));
+    return Math.min(p, q) + Math.floor(Math.random() * (Math.abs(q - p) + 1));   // rastgele(6, 1) de olur
   }),
   "aralık": y("aralık", 1, 2, (a) => {
     let p = 1;
-    let q = Math.trunc(sayi(a[0], "aralık"));
+    let q = sayi(a[0], "aralık");
     if (a.length === 2) {
       p = q;
-      q = Math.trunc(sayi(a[1], "aralık"));
+      q = sayi(a[1], "aralık");
     }
-    const adim = a.adli && a.adli["adım"] !== undefined ? Math.trunc(sayi(a.adli["adım"], "aralık")) : 1;
+    const adim = a.adli && a.adli["adım"] !== undefined ? sayi(a.adli["adım"], "aralık") : 1;
     if (adim === 0) throw new TydHata("aralık'ın adımı 0 olamaz.");
     const l = [];
+    if (![p, q, adim].every(Number.isInteger)) {
+      // aralık(0, 1, adım: 0.25): 0, 0.25, 0.5, 0.75, 1 (küçük yuvarlama artıkları temizlenir)
+      const n = (q - p) / adim;
+      for (let i = 0; n >= 0 && i <= Math.floor(n + 1e-9); i++) l.push(Number((p + i * adim).toFixed(10)));
+      return l;
+    }
     if (adim > 0) for (let i = p; i <= q; i += adim) l.push(i);
     else for (let i = p; i >= q; i += adim) l.push(i);
     return l;
@@ -996,9 +1045,7 @@ export const yerlesikler = {
   "yuvarla": y("yuvarla", 1, 2, (a) => {
     const x = sayi(a[0], "yuvarla");
     const b = a.length > 1 ? Math.trunc(sayi(a[1], "yuvarla")) : 0;
-    if (b === 0) return yarimCift(x);
-    const k = 10 ** b;
-    return yarimCift(x * k) / k;
+    return yuvarla(x, b);
   }),
   "mutlak": y("mutlak", 1, 1, (a) => Math.abs(sayi(a[0], "mutlak"))),
   "en_büyük": y("en_büyük", 1, null, (a) => uc(a, (c) => c > 0)),
