@@ -59,10 +59,13 @@ class Belirtecler {
   double get yaziBoyu => rahat ? 22 : 16;
   double get dokunma => rahat ? 56 : 44;
 
+  Color _ustunde(Color zemin) => Color.alphaBlend(
+      zemin, this.zemin ?? (canli ? Color.lerp(gecis[0], gecis[1], 0.5)! : arka));
+
   /// Zeminin üstündeki yazının rengi: istenen renk okunuyorsa o, okunmuyorsa koyu ya da
   /// beyazdan daha iyi okunanı. Yalnızca programı yazanın renk seçmediği yazılar içindir.
   Color okunan(Color zemin, Color istenen) {
-    final z = Color.alphaBlend(zemin, canli ? Color.lerp(gecis[0], gecis[1], 0.5)! : arka);
+    final z = _ustunde(zemin);
     if (karsitlik(z, istenen) >= (rahat ? 4.5 : 3)) return istenen;
     const koyuYazi = Color(0xFF111111);
     return karsitlik(z, koyuYazi) > karsitlik(z, Colors.white) ? koyuYazi : Colors.white;
@@ -88,13 +91,21 @@ class Belirtecler {
     return okunan(zemin ?? Colors.transparent, c);
   }
 
-  /// Arka rengi verilmiş kutunun içi: temanın yazı rengi orada okunmuyorsa değişir.
+  /// Zemini dolu kutunun içi: temanın yazı rengi orada okunmuyorsa değişir.
   Belirtecler zeminde(Color? zemin) => zemin == null
       ? this
       : Belirtecler(canli: canli, rahat: rahat, koyu: koyu, vurgu: vurgu, kose: kose,
-          yazi: okunan(zemin, yazi),
-          zemin: Color.alphaBlend(zemin, this.zemin ?? (canli ? Color.lerp(gecis[0], gecis[1], 0.5)! : arka)));
+          yazi: okunan(zemin, yazi), zemin: _ustunde(zemin));
   Color get arka => koyu ? const Color(0xFF000000) : const Color(0xFFFFFDF8);
+
+  /// Arka rengi verilmemiş kutunun ve girişin zemini.
+  Color get kutuZemini =>
+      canli ? cam(0.14) : (koyu ? const Color(0xFF111111) : Colors.white);
+  Color get girisZemini => canli ? cam(0.16) : arka;
+
+  /// Arka rengi verilmemiş kutunun ve girişin içi. Cam, altındaki zemini az değiştirir: yazının
+  /// rengi aynı kalır. Yalnızca rahat kipin koyu camı renkli bir kutunun içinde değiştirebilir.
+  Belirtecler icinde(Color yeni) => canli && (zemin == null || !rahat) ? this : zeminde(yeni);
 
   /// Canlı temada kutunun saydam zemini. Yazı beyazdır: rahat kipte zemin açılmaz, koyulaşır.
   Color cam(double saydamlik) => rahat
@@ -456,7 +467,8 @@ class _TydPencereState extends State<TydPencere> {
 
     final etkin = kapEtkin && a['etkin'] != false;     // etkin olmayan kabın içi de etkin değildir
     // Tıklanan yazı / resim / kutu: klavyeyle de ulaşılır, Enter ve boşlukla da çalışır.
-    Widget tiklanan(Widget w, double kose) => s.olaylar['tıklanınca'] == null
+    // Düğme bunları kendisi yapar.
+    Widget tiklanan(Widget w, double kose) => ad == 'düğme' || s.olaylar['tıklanınca'] == null
         ? w
         : _Tiklanan(tik: etkin ? olay('tıklanınca') : null, renk: b.yazi, kose: kose, child: w);
     Widget w;
@@ -493,7 +505,8 @@ class _TydPencereState extends State<TydPencere> {
         );
       case 'giriş':
         final bag = s.bag;
-        final bk = b.zeminde(renkCoz(a['arka']));
+        final zemin = renkCoz(a['arka']);
+        final bk = zemin == null ? b.icinde(b.girisZemini) : b.zeminde(zemin);
         final kose = _sayi(a, 'köşe') ?? b.kose * 0.7;
         final cerceve = OutlineInputBorder(
           borderRadius: BorderRadius.circular(kose),
@@ -516,8 +529,7 @@ class _TydPencereState extends State<TydPencere> {
             labelStyle: TextStyle(color: bk.yazi.withValues(alpha: 0.8)),
             floatingLabelStyle: TextStyle(color: b.yazi.withValues(alpha: 0.8)),
             filled: true,
-            fillColor: renkCoz(a['arka']) ??
-                (b.canli ? b.cam(0.16) : b.arka),
+            fillColor: zemin ?? b.girisZemini,
             border: cerceve,
             enabledBorder: cerceve,
             focusedBorder: cerceve.copyWith(
@@ -602,7 +614,8 @@ class _TydPencereState extends State<TydPencere> {
       case 'kutu':
         final yatay = ad == 'satır';
         final kaydir = a['kaydır'] == true;
-        final ic = ad == 'kutu' ? b.zeminde(renkCoz(a['arka'])) : b;
+        final zemin = renkCoz(a['arka']);
+        final ic = ad != 'kutu' ? b : zemin == null ? b.icinde(b.kutuZemini) : b.zeminde(zemin);
         final cocuklar = _ogeler(s.cocuklar, anahtar, ic, yatay && !kaydir, etkin);
         final bosluk = _sayi(a, 'boşluk') ?? 12;
         if (yatay) {
@@ -705,10 +718,7 @@ class _TydPencereState extends State<TydPencere> {
       curve: Curves.easeOutCubic,
       padding: EdgeInsets.all(_sayi(a, 'iç_boşluk') ?? (b.rahat ? 20 : 16)),
       decoration: BoxDecoration(
-        color: renkCoz(a['arka']) ??
-            (b.canli
-                ? b.cam(0.14)
-                : (b.koyu ? const Color(0xFF111111) : Colors.white)),
+        color: renkCoz(a['arka']) ?? b.kutuZemini,
         borderRadius: kose,
         border: Border.all(
             color: kenar ??

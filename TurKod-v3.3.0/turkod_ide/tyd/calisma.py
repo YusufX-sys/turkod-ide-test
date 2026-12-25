@@ -2013,17 +2013,16 @@ class _Kurucu:
     def oge(self, ad, deger, ayarlar, olaylar=None, bag=None, satir=0):
         import sys
         o = _Oge(self, ad, deger, ayarlar, olaylar, bag, satir)
-        # Kimlik: öğeye gelinen satırlar (kendi öğesinin çağrıldığı yer dahil) ve döngü turları.
+        # Kimlik: öğenin satırı, kendi öğesinin içindeyse onun çağrıldığı yerler ve döngü turları.
         # Ekrandaki sırasına bakmaz; üstünde bir öğe belirip kaybolunca değişmez.
         cerceve = sys._getframe(1)
         o.degerler = cerceve.f_globals          # bağlanan değer öğenin yazıldığı dosyanındır
-        satirlar = []
-        while cerceve is not None:
-            satirlar.append(cerceve.f_lineno)
-            if cerceve.f_code.co_name == "_tyd_ekran":
-                break
+        yerler = [satir]
+        while cerceve is not None and cerceve.f_code.co_name != "_tyd_ekran":
             cerceve = cerceve.f_back
-        o.kimlik = ".".join(map(str, satirlar[::-1])) + "".join(f"_{t}" for t in self.turlar)
+            if cerceve is not None:
+                yerler.append(cerceve.f_lasti)  # f_lineno uzun pencerede çok yavaş
+        o.kimlik = ".".join(map(str, yerler[::-1])) + "".join(f"_{t}" for t in self.turlar)
         self.yigin[-1].append(o)
         return o
 

@@ -395,7 +395,42 @@ void main() {
     });
   }
 
+  for (final ad in ['ic_zemin', 'ic_zemin_rahat', 'ic_zemin_koyu', 'ic_zemin_canli_rahat']) {
+    testWidgets('renkli kutunun içi: her yazı kendi zemininde okunur ($ad)', (t) async {
+      await _ac(t, ad);
+      final renkli = Color(switch (ad) {
+        'ic_zemin_koyu' => 0xFFFDD835, 'ic_zemin_canli_rahat' => 0xFF1E88E5, _ => 0xFF283593 });
+      // Girişin ve iç kutunun kendi zemini: canlı temada renkli kutunun üstünde cam.
+      Color ust(Color c) => Color.alphaBlend(c, renkli);
+      final giris = t.widget<TextField>(find.byType(TextField));
+      final kutu = t
+          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+          .map((k) => (k.decoration! as BoxDecoration).color!)
+          .elementAt(2);
+      for (final (ne, yazi, zemin) in [
+        ('saydam', _renk(t, 'saydam'), Colors.white),
+        ('yazı', _renk(t, 'yazı'), Colors.white),
+        ('koyuda', _renk(t, 'koyuda'), renkli),
+        ('giriş', giris.style!.color!, ust(giris.decoration!.fillColor!)),
+        ('iç kutu', _renk(t, 'iç kutu'), ust(kutu)),
+      ]) {
+        expect(_karsitlik(yazi, zemin), greaterThan(4.5), reason: ne);
+      }
+    });
+  }
+
   group('klavye', () {
+    testWidgets('düğmede ve onayda da sekme bir kez durur', (t) async {
+      final y = await _ac(t, 'dugme_sekme');
+      for (final beklenen in [(1, 0, false), (1, 1, false), (1, 1, true), (1, 11, true), (2, 11, true)]) {
+        await _tus(t, LogicalKeyboardKey.tab);
+        await _tus(t, beklenen.$3 && !(y.program['k'] as bool)
+            ? LogicalKeyboardKey.space
+            : LogicalKeyboardKey.enter);
+        expect((y.program['a'], y.program['b'], y.program['k']), beklenen);
+      }
+    });
+
     testWidgets('sekme her öğede bir kez durur; Enter ve boşluk tıklar', (t) async {
       final y = await _ac(t, 'klavye');
       await _tus(t, LogicalKeyboardKey.tab);

@@ -86,6 +86,14 @@ PROGRAMLAR = {
                '    düğme "yeşil" ile arka yeşil\n    yazı "zeminli" ile arka sarı\n'
                '    kutu ile arka beyaz:\n        yazı "içeride"\n        yazı "pembe" ile renk pembe\n'
                '    yazı "dışarıda"\n',
+    # Renkli kutunun içindeki saydam öğeler, kendi zemini olan giriş ve kutu.
+    "ic_zemin": 'ad = "Ece"\npencere "Zemin":\n    kutu ile arka beyaz:\n        düğme "saydam" ile arka şeffaf\n'
+                '        yazı "yazı" ile arka şeffaf\n    kutu ile arka lacivert:\n        yazı "koyuda"\n'
+                '        giriş ad\n        kutu:\n            yazı "iç kutu"\n',
+    "dugme_sekme": 'a = 0\nb = 0\nk = yanlış\npencere "Sekme":\n    kutu:\n        tıklanınca:\n'
+                   '            a = a + 1\n        düğme "İç":\n            tıklanınca:\n'
+                   '                b = b + 1\n        onay k ile etiket "Onay"\n    düğme "Son":\n'
+                   '        tıklanınca:\n            b = b + 10\n',
     "klavye": 'm = 0\nk = yanlış\nad = ""\npencere "P":\n    onay k ile etiket "Onay"\n'
               '    yazı "Tıklanan yazı":\n        tıklanınca:\n            m = m + 1\n'
               '    kutu:\n        tıklanınca:\n            m = m + 10\n        yazı "Kutum"\n        giriş ad\n'
@@ -102,6 +110,10 @@ PROGRAMLAR["tonlar_acik"] = "tema rahat\n" + _TONLAR
 PROGRAMLAR["yay"] = ('ad = ""\npencere "Y":\n    satır:\n        kutu ile hizala yay:\n            düğme "Uzun bir düğme"\n'
                      '            düğme "Kısa"\n            giriş ad\n        sütun ile hizala yay:\n            sütun ile hizala yay:\n'
                      '                düğme "Sağdaki uzun"\n                düğme "Az"\n    kutu ile hizala yay:\n        düğme "Bütün en"\n')
+PROGRAMLAR["ic_zemin_rahat"] = "tema rahat\n" + PROGRAMLAR["ic_zemin"]
+PROGRAMLAR["ic_zemin_canli_rahat"] = ("tema canlı ile rahat\n"
+                                      + PROGRAMLAR["ic_zemin"].replace("lacivert", "mavi"))
+PROGRAMLAR["ic_zemin_koyu"] = "tema rahat ile koyu\n" + PROGRAMLAR["ic_zemin"].replace("lacivert", "sarı")
 PROGRAMLAR["duz"] = PROGRAMLAR["rahat"].replace("tema canlı ile rahat\n", "")
 
 
