@@ -11338,6 +11338,15 @@ TextEditingValue? blokAcanSatirdaYeniSatir(String t, int pos, int birim,
   );
 }
 
+/// Görünen satırları yeniden çizdirir. Metin az önce değiştiyse (sekme kapandı, dosya kısaldı) çizici
+/// yeni satır sayısını ancak sıradaki karede öğrenir; hemen çizmek olmayan satırı okurdu.
+void editoruYenidenCiz(re.CodeLineEditingController denetleyici, [bool Function()? acikMi]) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (acikMi?.call() ?? true) denetleyici.forceRepaint();
+  });
+  WidgetsBinding.instance.scheduleFrame();
+}
+
 class CodeEditor extends StatefulWidget {
   const CodeEditor({super.key, this.sekmeYolu});
 
@@ -11904,7 +11913,7 @@ class _CodeEditorState extends State<CodeEditor> {
     _lastSyncedFindOpen = ui.findOpen;
     _lastSyncedFindOptions = ui.findOptionsVersion;
     if (!mounted) return;
-    _reCtrl.forceRepaint();
+    editoruYenidenCiz(_reCtrl, () => mounted);
     // Bul kutusu kapanınca (Esc / X) klavye odağı editöre geri döner.
     if (closed) _focus.requestFocus();
   }
@@ -13868,7 +13877,7 @@ class _CodeEditorState extends State<CodeEditor> {
     if (listEquals(liste, _sorunlar)) return;
     _sorunlar = liste;
     // Eski çizgiler silinsin, yenileri hemen görünsün.
-    if (mounted) _reCtrl.forceRepaint();
+    if (mounted) editoruYenidenCiz(_reCtrl, () => mounted);
   }
 
   /// Görünüm satırındaki sorun aralıklarına dalgalı alt çizgi ekler.
