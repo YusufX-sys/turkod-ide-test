@@ -4,6 +4,7 @@ Modeller TYD'yi tanımaz; Python ya da uydurma sözcük yazarlar. Bu yüzden dil
 verilir, yazılan program da TYD denetçisinden geçirilir (ide_core._ai_asistana_tyd_yazdir)."""
 import difflib
 import re
+import textwrap
 
 # Buradaki üç programın yanlışsız olduğu tests/test_tyd_yapay_zeka.py ile sınanır.
 ORNEK_KONSOL = '''kullan dosya
@@ -170,6 +171,84 @@ def oneri_gecerli_mi(once, oneri, sonra):
     if any(bas <= h.satir <= bas + ek.count("\n") for h in yeni):
         return False
     return len(yeni) <= len(tyd_dili.dogrula(once + (sonra or "")).hatalar)
+
+
+def _girinti(satir):
+    return len(satir) - len(satir.lstrip())
+
+
+def imlec_cevresi(kod, satir, en_cok=4000):
+    """Modele gösterilecek kod: uzun dosyada imlecin çevresi."""
+    if len(kod) <= en_cok:
+        return kod
+    satirlar = kod.split("\n")
+    bas = son = max(0, min((satir or len(satirlar)) - 1, len(satirlar) - 1))
+    uzunluk = len(satirlar[bas])
+    while uzunluk < en_cok and (bas or son < len(satirlar) - 1):
+        if bas:
+            bas -= 1
+            uzunluk += len(satirlar[bas]) + 1
+        if son < len(satirlar) - 1:
+            son += 1
+            uzunluk += len(satirlar[son]) + 1
+    return "\n".join(satirlar[bas:son + 1])
+
+
+def _hatalar(kod):
+    try:
+        from .diller import tyd_dili
+    except ImportError:  # pragma: no cover
+        from diller import tyd_dili  # type: ignore
+    return tyd_dili.dogrula(kod).hatalar
+
+
+def _yer_girintileri(satirlar, no):
+    """no. satırdaki imlece eklenecek kod için olası girintiler: önce satırın kendi yeri (`:` ile
+    bitiyorsa içi), sonra onu saran bloklarınki."""
+    sonuc = [] if satirlar[no].strip() else [_girinti(satirlar[no])]
+    en_az = None
+    for s in reversed(satirlar[:no + 1]):
+        if not s.strip() or s.strip().startswith("--"):
+            continue
+        g = _girinti(s)
+        if en_az is None and s.rstrip().endswith(":"):
+            sonuc.append(g + 4)
+        if en_az is None or g < en_az:
+            sonuc.append(g)
+            en_az = g
+    return list(dict.fromkeys(sonuc or [0]))
+
+
+def imlece_yerlestir(mevcut, satir, kod, en_cok=4):
+    """Kodu dosyada imlecin satırına (1'den başlar; None: dosyanın sonu) koyup denetler. Yalnızca
+    eklenen satırlardaki yanlışlar ve dosyada yeni çıkanlar sayılır; dosyada önceden olan yanlış
+    eklenen kodun suçu değildir. (girinti, "") ya da (None, yanlışlar) döner."""
+    kod = textwrap.dedent(kod.expandtabs(4)).strip("\n").split("\n")
+    satirlar = mevcut.expandtabs(4).split("\n")
+    no = max(0, min((satir or len(satirlar)) - 1, len(satirlar) - 1))
+    onceki = _hatalar("\n".join(satirlar))
+    dosyalar = [(satirlar, len(onceki))]
+    if onceki:
+        # Yarım kalmış satır ("eğer x >") altındakini de yanlış gösterir: o satırlar yokmuş gibi de bakılır.
+        bozuk = {h.satir - 1 for h in onceki}
+        temiz = ["" if i in bozuk else s for i, s in enumerate(satirlar)]
+        dosyalar.append((temiz, len(_hatalar("\n".join(temiz)))))
+    ilk = ""
+    for girinti in _yer_girintileri(satirlar, no):
+        ek = [" " * girinti + s if s.strip() else "" for s in kod]
+        for metin, eski in dosyalar:
+            # Boş satırın yerine, dolu satırın altına konur (kodi.dart: kodiTydYerlestir).
+            bas = no + bool(satirlar[no].strip())
+            yeni = _hatalar("\n".join(metin[:bas] + ek + metin[no + 1:]))
+            icinde = [h for h in yeni if bas < h.satir <= bas + len(ek)]
+            if not icinde and len(yeni) <= eski:
+                return girinti, ""
+            if not ilk:
+                eskiler = {h.mesaj for h in onceki}
+                disinda = [h for h in yeni if h not in icinde and h.mesaj not in eskiler]
+                ilk = "\n".join([f"- satır {h.satir - bas}: {h.mesaj}" for h in icinde[:en_cok]] or
+                                [f"- bu kod eklenince dosyada: {h.mesaj}" for h in (disinda or yeni)[:en_cok]])
+    return None, ilk
 
 
 def onar(core, kod, dizin=None):

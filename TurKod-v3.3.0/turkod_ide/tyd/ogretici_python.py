@@ -1538,7 +1538,12 @@ def python_karsiligi(kod: str, klasor: str = "") -> dict:
         hatalar = sorted([t for t in teshisler + ek if t.onem == "hata"],
                          key=lambda t: (t.satir, t.sutun))
         if hatalar:
-            return _hata_sonucu(hatalar[0].metin())
+            try:                                                # editörün gösterdiği (açıklanmış) ileti
+                from ..diller.tyd_dili import _cozumle_denetle
+            except ImportError:
+                from diller.tyd_dili import _cozumle_denetle  # type: ignore
+            aciklanan = [t for t in _cozumle_denetle(kod, dizin)[2] if t.onem == "hata"]
+            return _hata_sonucu((aciklanan or hatalar)[0].metin())
         # İki geçiş: ilkinde hazır kitaplıkların (dosya, tarih ...) hangi import'ları gerektirdiği
         # toplanır; ikincisinde bunlar `kullan` satırının yerine yazılır.
         on = _Cevirmen(agac, bilgi, den, kod)

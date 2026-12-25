@@ -4397,12 +4397,17 @@ Future<void> kodiEylemUygula(BuildContext context, KodiEylemi e, {String? hedef}
               final c = ed.uiController;
               if (!kodiKodSekmesiVar(context) || c == null) throw 'Açık bir kod dosyası yok';
               final yer = _kodYeri(ed, c);
+              // TYD'de girinti önemlidir: kod imlecin olduğu bloğa göre içeriden yazılır.
+              final tyd = (ed.activeTab?.name ?? '').toLowerCase().endsWith('.tyd');
+              final m = tyd
+                  ? kodiTydYerlestir(yer.once, yer.sonra, kod, e.veri['girinti'])
+                  : (once: yer.once, kod: kod, sonra: yer.sonra);
               if (yer.gorunumTam) {
-                await _koduCanliYaz(ed, c, yer.once, yer.sonra, kod);
+                await _koduCanliYaz(ed, c, m.once, m.sonra, m.kod);
               } else {
                 // Görünüm dosyayla eşleşmedi: kod doğrudan dosya metnine
                 // (katlı kod korunarak) bir kerede yazılır.
-                ed.replaceActiveContent(yer.once + kod + yer.sonra);
+                ed.replaceActiveContent(m.once + m.kod + m.sonra);
               }
               e.sonuc = 'Kod imlecin olduğu yere eklendi';
             case 'degistir':
@@ -4491,6 +4496,29 @@ int kodiModelOfseti(String metin, int satir, int sutun) {
   );
 }
 
+/// TYD kodunun imlece eklenirken yazılacağı yer ve hâli: boş satırdaysa o
+/// satıra, dolu satırdaysa altına, her satırı [girinti] kadar içeriden.
+/// Girintiyi arka uç denetlerken bulur (tyd_yapay_zeka.imlece_yerlestir);
+/// gelmediyse imlecin satırınınki kullanılır.
+({String once, String kod, String sonra}) kodiTydYerlestir(
+    String once, String sonra, String kod, Object? girinti) {
+  final bas = once.lastIndexOf('\n') + 1;
+  final nl = sonra.indexOf('\n');
+  final son = nl < 0 ? sonra.length : nl;
+  final satir = once.substring(bas) + sonra.substring(0, son);
+  final bos = satir.trim().isEmpty;
+  final bosluk =
+      girinti is int ? ' ' * girinti : satir.substring(0, satir.length - satir.trimLeft().length);
+  final icerik = [
+    for (final s in kod.split('\n')) s.trim().isEmpty ? '' : bosluk + s,
+  ].join('\n');
+  return (
+    once: bos ? once.substring(0, bas) : '${once.substring(0, bas)}$satir\n',
+    kod: icerik,
+    sonra: sonra.substring(son),
+  );
+}
+
 /// Kodi'nin yazdığı kodu editöre canlı yazar: [once] ile [sonra] arasına,
 /// parça parça (en çok ~2,5 sn; uzun kodda bir karede daha çok harf), imleç
 /// ve görünüm yazılan yeri izler. Ardışık değişiklikler editörün geri alma
@@ -4548,11 +4576,16 @@ Map<String, dynamic> kodiBaglami(BuildContext context) {
 
     if (kok != null) gez(kok, '', 0);
     var kod = '';
+    String? kodTam;
     var secim = '';
     int? imlecSatir;
     if (aktif != null && !ozelSekmeMi(aktif.path) && !aktif.isPdf) {
       kod = ed.activeContent.value;
-      if (kod.length > 2400) kod = kod.substring(0, 2400);
+      if (kod.length > 2400) {
+        // TYD'de imlece eklenecek kod dosyadaki yerinde denetlenir: tamamı gerekir.
+        if (aktif.name.toLowerCase().endsWith('.tyd')) kodTam = kod;
+        kod = kod.substring(0, 2400);
+      }
       final c = ed.uiController;
       if (c != null && c.selection.isValid && !c.selection.isCollapsed) {
         secim = c.selection.textInside(c.text);
@@ -4571,6 +4604,7 @@ Map<String, dynamic> kodiBaglami(BuildContext context) {
       ],
       'aktif_sekme': aktif?.path == kSettingsPath ? 'Ayarlar' : aktif?.name,
       'aktif_kod': kod,
+      if (kodTam != null) 'aktif_kod_tam': kodTam,
       'kod_sekmesi': kodiKodSekmesiVar(context),
       if (secim.trim().isNotEmpty) 'secili_kod': secim,
       if (imlecSatir != null) 'imlec_satir': imlecSatir,

@@ -1662,6 +1662,23 @@ def dotnet_koprusu(kaynak: str) -> str:
 
 
 # ------------------------------------------------------------------ komut
+def _yedekle(yol, yeni) -> Optional[str]:
+    """Var olan köprü dosyası (elle düzeltilmiş olabilir) değişecekse önce kopyası saklanır; kopyanın yolu."""
+    if not os.path.exists(yol):
+        return None
+    with open(yol, "rb") as f:
+        eski = f.read()
+    if eski.replace(b"\r\n", b"\n") == yeni.encode("utf-8"):
+        return None
+    kok, uzanti = os.path.splitext(yol)
+    n = 1
+    while os.path.exists(yedek := f"{kok}.yedek{n if n > 1 else ''}{uzanti}"):
+        n += 1
+    with open(yedek, "xb") as f:
+        f.write(eski)
+    return yedek
+
+
 def kopru_komutu(argv, yaz=print) -> int:
     """turkod köprü python <modül> | dts <dosya.d.ts> [--paket AD] | c <başlık.h> [--kitaplık AD]
     [--çıktı DOSYA]"""
@@ -1719,10 +1736,18 @@ def kopru_komutu(argv, yaz=print) -> int:
     from .kopru import coz
     k, hatalar = coz(metin)
     cikti = ayar.get("cikti") or f"{k.ad or 'kopru'}.tydk"
-    with open(cikti, "w", encoding="utf-8", newline="\n") as f:
-        f.write(metin)
+    try:
+        yedek = _yedekle(cikti, metin)
+        with open(cikti, "w", encoding="utf-8", newline="\n") as f:
+            f.write(metin)
+    except OSError as e:
+        yaz(f"[HATA] Köprü dosyası yazılamadı: {e}")
+        return 1
     cevrilmeyen = metin.count("-- Türkçesi yok")
     yaz(f"[KÖPRÜ] {os.path.abspath(cikti)}")
+    if yedek:
+        yaz(f"  Bu adda bir dosya zaten vardı; eskisini sakladım: {os.path.basename(yedek)}")
+        yaz("  İçinde elle düzelttiğin satırlar varsa oradan yeni dosyaya geçir.")
     yaz(f"  {len(k.uyeler)} komut/değer, {len(k.turler)} tür; "
         + (f"{cevrilmeyen} adın Türkçesi bulunamadı (dosyada işaretli)." if cevrilmeyen
            else "bütün adlar Türkçe."))

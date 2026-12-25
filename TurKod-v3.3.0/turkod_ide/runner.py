@@ -836,6 +836,12 @@ def _hata_yazdir(e, tb, dosya_adi):
     # Tanınan mesajlar baştan Türkçe yazılır; kalanlarda bilinen parçalar
     # (büyük/küçük harf duyarsız) ve "'str' object" gibi tür adları çevrilir.
     hata_detay = _hata_detayi(e)
+    if os.path.exists(os.path.join(os.path.dirname(dosya_adi), "_tyd_program.tydmod")):
+        hata_adi_tr = "Program burada durdu"      # TYD: tür adı yerine tek, sade başlık; iletisi zaten Türkçe
+        try:
+            hata_detay += sys.modules["_tyd_calisma"]._tyd_care(hata_detay)
+        except (KeyError, AttributeError):
+            pass
 
     print("=" * 50)
     print(f"[HATA]: {hata_adi_tr}")

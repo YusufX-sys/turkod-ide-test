@@ -421,7 +421,7 @@ Kod araçları:
   turkod --kontrol <dosya.trpy>             Sözdizimi denetimi (hata varsa çıkış kodu 1)
   turkod --duzelt <dosya> [--yaz]           Akıllı Düzelt (.trpy, .tyd); --yaz düzeltmeyi dosyaya kaydeder
   turkod --bicimlendir <dosya.trpy> [--yaz] Kodu biçimlendirir
-  turkod --python <dosya.trpy>              Python karşılığını yazdırır
+  turkod --python <dosya>                   Python karşılığını yazdırır (.trpy, .tyd)
   turkod --turkod <dosya.py>                Python dosyasını TürKod'a çevirip yazdırır
   turkod --cevir "<TürKod kodu>"            Tek satırı Python'a çevirir
   turkod --anlam <kelime>                   Kelimenin ne işe yaradığını anlatır
@@ -661,7 +661,27 @@ def dosya_bicimlendir(yol, kaydet=False, yaz=_yazdir):
 
 
 def dosya_pythona(yol, yaz=_yazdir):
+    if yol.lower().endswith(".tyd"):
+        return _tyd_pythona(yol, yaz)
     yaz(_converter().turkce_kodu_donustur(_dosya_oku(yol)))
+    return 0
+
+
+def _tyd_pythona(yol, yaz):
+    """TYD programının IDE'deki "Python karşılığı" panelinde görünen hâli."""
+    def yukle():
+        try:
+            from .tyd.ogretici_python import python_karsiligi
+        except ImportError:
+            from tyd.ogretici_python import python_karsiligi  # type: ignore
+        return python_karsiligi
+    sonuc = _sessiz(yukle)(_dosya_oku(yol), os.path.dirname(os.path.abspath(yol)))
+    if not sonuc["basarili"]:
+        yaz(f"✗ Python karşılığı için önce şunu düzelt. {sonuc['hata']}")
+        return 1
+    yaz(sonuc["python"].rstrip("\n"))
+    for n in sonuc["notlar"]:
+        yaz(f"\n# Not: {n}")
     return 0
 
 

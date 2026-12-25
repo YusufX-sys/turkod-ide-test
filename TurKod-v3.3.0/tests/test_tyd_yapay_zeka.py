@@ -11,7 +11,7 @@ if KOK not in sys.path:
 
 from turkod_ide import kodi, tyd_yapay_zeka as z  # noqa: E402
 from turkod_ide.diller import tyd_dili  # noqa: E402
-from turkod_ide.ide_core import IDECore  # noqa: E402
+from turkod_ide.ide_core import AIHatasi, IDECore  # noqa: E402
 
 KOD = 'k = liste(70, 95)\nk içindeki her p için:\n    yazdır p\n'
 DOGRU = 'komut selam(ad):\n    ver "Merhaba " + ad\nyazdır selam("Ece")'
@@ -110,6 +110,61 @@ class TydYapayZeka(unittest.TestCase):
         self.assertFalse(kodi.tyd_istegi_mi({"hedef": "degistir"}, "tyd", {"aktif_sekme": "a.trpy"}))
         self.assertFalse(kodi.tyd_istegi_mi({"hedef": "yeni_sekme"}, "python programı yaz", b))
         self.assertTrue(kodi.tyd_istegi_mi({"hedef": "yeni_sekme"}, "bir oyun yaz", b))
+
+    def imlece(self, dosya, satir, *cevaplar):
+        """Modelin bu cevaplarıyla imlece kod yazdırır: (kod_yaz eylemi ya da None, istek sayısı)."""
+        self.cagri(*[f"```tyd\n{c}\n```" for c in cevaplar])
+        e = self.yazdir({"istek": "şunu ekle", "hedef": "imlec"}, "buraya ekle",
+                        {"aktif_sekme": "a.tyd", "aktif_kod": dosya, "imlec_satir": satir})
+        return e, len(self.gonderilen)
+
+    def test_imlece_eklenen_kod_yerinde_denetlenir(self):
+        pencere = 'puan = 0\npencere "A":\n    yazı puan\n'
+        dugme = 'düğme "Sıfırla":\n    tıklanınca:\n        puan = 0'
+        dongu = "aralık(1, 5) içindeki her i için:\n    yazdır i\n"
+        for dosya, satir, kod, girinti in (
+                (pencere, 3, dugme, 4), (pencere, 4, dugme, 4), (pencere, 2, dugme, 4), (pencere, None, dugme, 4),
+                (pencere + "    \n", 4, dugme, 4),
+                (dongu, 2, "eğer i = 3:\n    dur", 4), (dongu, 1, "eğer i = 3:\n    dur", 4),
+                (dongu, 3, 'yazdır "Bitti"', 0), (pencere, 1, "can = 3", 0),
+                ("x = 3\neğer x >\n", 3, 'yazdır "Merhaba"', 0), ("x = 3\neğer x >\n", 2, "yazdır x", 0)):
+            with self.subTest(f"{satir}. satır: {kod}"):
+                e, istek = self.imlece(dosya, satir, kod)
+                self.assertEqual((e["kod"], e.get("girinti", 0), istek), (kod, girinti, 1))
+
+    def test_imlece_eklenen_yanlis_kod_duzelttirilir(self):
+        e, istek = self.imlece("x = 3\neğer x >\n", 3, "yazdır y", "yazdır x")
+        self.assertEqual((e["kod"], istek), ("yazdır x", 2))
+        self.assertIn("satır 1", self.gonderilen[1][0])      # modelin kendi satırı; dosyadaki yanlış söylenmez
+        self.assertNotIn("satır 2", self.gonderilen[1][0])
+        # İkinci pencere dosyayı bozar: yanlış eklenen satırda olmasa da kabul edilmez.
+        e, istek = self.imlece('pencere "A":\n    yazı 1\n', 3, *['pencere "B":\n    yazı 2'] * 3)
+        self.assertEqual((e, istek), (None, 3))
+
+    def test_uzun_dosyada_imlecin_yeri_bilinir(self):
+        dosya = "".join(f"değer_{i} = {i}\n" for i in range(400)) + 'pencere "A":\n    yazı değer_399\n'
+        self.cagri('```tyd\ndüğme "B"\n```')
+        e = self.yazdir({"istek": "düğme", "hedef": "imlec"}, "ekle",
+                        {"aktif_sekme": "a.tyd", "aktif_kod": dosya[:2400], "aktif_kod_tam": dosya, "imlec_satir": 402})
+        self.assertEqual((e["kod"], e["girinti"]), ('düğme "B"', 4))
+        self.assertIn("yazı değer_399", self.gonderilen[0][0])
+        self.assertLess(len(self.gonderilen[0][0]), 5000)
+
+    def test_verilemeyen_kodda_neden_dogru_soylenir(self):
+        eylem = {"eylem": "kod_yaz", "hedef": "yeni_sekme", "istek": "bir şey", "ad": "a.tyd"}
+        self.cagri(*["```tyd\nprint(f((1)))\n```"] * 3)
+        r = self.core._kodi_cevabi("", [dict(eylem)], None, "kodi", "yaz", None)
+        self.assertIn("yanlış kaldı", r["cevap"])
+        self.assertNotIn("ulaşamadım", r["cevap"])
+        with mock.patch.object(self.core, "_ai_api_cagri", side_effect=AIHatasi("bağlantı yok")):
+            r = self.core._kodi_cevabi("", [dict(eylem)], None, "kodi", "yaz", None)
+        self.assertIn("ulaşamadım", r["cevap"])
+
+    def test_turkod_kodu_tyd_dosyasinda_acilmaz(self):
+        for mesaj in ("TürKod'da bir oyun yap", "TürKod programını açtım, bana bir program yaz"):
+            self.cagri("```python\nprint(1)\n```")
+            e = self.yazdir({"istek": "oyun", "ad": "oyun.tyd"}, mesaj, {"aktif_sekme": "a.tyd"})
+            self.assertEqual((e["ad"], e["kod"]), ("oyun.trpy", "yazdır(1)"))
 
     # ------------------------------------------------ yazarken gelen soluk öneriler
     def oner(self, cevap, once, sonra="", dosya="a.tyd"):

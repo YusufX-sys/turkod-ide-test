@@ -839,6 +839,9 @@ class Cozumleyici:
             # puan = puan + 1: düğmenin içine doğrudan yazılmış
             satir = "".join(x.on + x.metin for x in self.b[bas:self.i]).strip()
             bs, bc = self.b[self.i - 1].bitis
+            if any(x.metin == "girdi" and y.metin == "(" for x, y in zip(self.b[bas:self.i], self.b[bas + 1:self.i])):
+                self.tesh("TYD0540", (b.satir, b.sutun, bs, bc), ornek=ifade.sol.ad)      # pencerede soru sorulmaz
+                raise _Kurtar()
             self.tesh("TYD0525", (b.satir, b.sutun, bs, bc), satir=satir)
             onceki = self.teshisler[-2] if len(self.teshisler) > 1 else None
             if self.oge_ici and not (onceki and onceki.kod == "TYD0525" and onceki.satir == b.satir - 1):

@@ -824,10 +824,25 @@ static func uye(nesne, ad: String):
 		if nesne.has_method("tyd_uye"):
 			return nesne.tyd_uye(ad)
 	if nesne is Array or nesne is String:
-		hata("\"%s\" bir komut; parantezle çağrılır: %s(...)." % [ad, ad])
+		_uye_yok("liste" if nesne is Array else "yazı", ad)
 		return null
-	hata("\"%s\" diye bir şey bulamadım." % ad)
+	hata(("sözlük türünde \"%s\" diye bir şey yok." if nesne is Dictionary else "\"%s\" diye bir şey bulamadım.") % ad)
 	return null
+
+
+# calisma.py'deki _LISTE ve _YAZI ile aynı adlar
+const YONTEM_ADLARI := {
+	"liste": ["ekle", "çıkar", "içerir", "sırala", "ters", "öğe", "süz", "dönüştür", "bul", "parça", "ilk", "son",
+		"sıra", "birleştir", "ekle_başa", "boş_mu", "koy"],
+	"yazı": ["büyük", "küçük", "böl", "içerir", "değiştir", "kırp", "başlıyor_mu", "bitiyor_mu", "parça", "tekrar",
+		"harfler", "boş_mu"]}
+
+
+static func _uye_yok(tur: String, ad: String) -> void:
+	if ad in YONTEM_ADLARI[tur]:
+		hata("\"%s\" bir komut; parantezle çağrılır: %s(...)." % [ad, ad])
+	else:
+		hata("%s türünde \"%s\" diye bir şey yok." % [tur, ad])
 
 
 static func ata(nesne, ad: String, deger) -> void:

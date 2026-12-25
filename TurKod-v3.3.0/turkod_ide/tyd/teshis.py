@@ -27,7 +27,7 @@ ILETILER = {
     "TYD0107": "Bu satırın sonunda : eksik; bloktan önce : gelir.",
     "TYD0108": "Bu satırın altına, 4 boşluk içeriden en az bir satır yaz.",
     "TYD0109": "Bu satır gereğinden fazla içeride; başındaki fazladan boşlukları sil.",
-    "TYD0111": "Değer yalnızca bir ada verilebilir: ad = ifade.",
+    "TYD0111": "Değer yalnızca bir ada verilebilir: puan = 5.",
     "TYD0112": "Burası çok derin iç içe; kodu daha küçük parçalara (komutlara) bölün.",
     "TYD0114": "Yazının içindeki {{ kapanmamış; değeri {{ad}} gibi yazın, süslü parantezin kendisi için {{{{ yazın.",
     "TYD0115": "Yazının içindeki {{}} boş; içine bir değer yazın: {{ad}}.",
@@ -88,6 +88,9 @@ ILETILER = {
     "TYD0181": "TYD'de \"{yazilan}\" yazılmaz: {dogru}",
     "TYD0182": "Adların içinde {yazilan} olmaz: {dogru}",
     "TYD0166": "Ondalık sayılar virgülle değil noktayla yazılır: {dogru}.",
+    "TYD0167": "Bölme işareti eğik çizgidir: /  Şöyle yaz: {dogru}",
+    "TYD0168": "Ayarlardan önce ile yazılır: {dogru}",
+    "TYD0169": "Kendine not yazarken satırın başına -- konur: {dogru}",
     "TYD0202": "\"{ad}\" TYD'nin kendi sözcüklerinden; başka bir ad seçin.",
     "TYD0203": "\"{ad}\" yalnızca bir komutun içinde kullanılabilir.",
     "TYD0204": "\"{ad}\" TYD'de ileride kullanılacak bir sözcük; şimdilik başka bir ad seçin.",
@@ -262,8 +265,10 @@ class Teshis:
     etiketler: List[Tuple[Tuple[int, int, int, int], str]] = field(default_factory=list)
     notlar: List[str] = field(default_factory=list)
     oneriler: List[Tuple[Tuple[int, int, int, int], str, str]] = field(default_factory=list)
+    asil_ileti: str = ""        # onarim.acikla iletiyi değiştirse de denetçinin sözü: düzeltici adları buradan okur
 
     def __post_init__(self):
+        self.asil_ileti = self.asil_ileti or self.ileti
         if not self.onem:
             self.onem = _ONEMLER.get(self.kod[3:5], "hata")
 

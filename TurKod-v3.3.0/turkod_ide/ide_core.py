@@ -2982,6 +2982,7 @@ class IDECore:
             e = {"eylem": "kod_yaz", "hedef": "yeni_sekme"}
             eylemler.append(e)
             kod_eylemleri = [e]
+        yanlis_kaldi = False
         for e in kod_eylemleri:
             tyd = kodi_bilgisi.tyd_istegi_mi(e, mesaj, baglam)
             taslak = e.pop("kod", "")  # Kodi'nin kendi yazdığı kod (yedek)
@@ -3004,10 +3005,17 @@ class IDECore:
                 if e.get("hedef", "yeni_sekme") == "yeni_sekme":
                     # Uzantı yanlışsa kod yanlış dilde açılır.
                     e["ad"] = os.path.splitext(e.get("ad") or "program")[0] + ".tyd"
-                kod = self._ai_asistana_tyd_yazdir(istek, mesaj, e.get("hedef"), baglam)
-                if taslak and tyd_yapay_zeka.denetle(taslak):
-                    taslak = ""        # yedek ancak TYD'de yanlışsızsa kullanılır
+                kod, girinti, yanlis_kaldi = self._ai_asistana_tyd_yazdir(istek, mesaj, e.get("hedef"), baglam)
+                if taslak and not kod:
+                    # Yedek ancak TYD'de yanlışsızsa kullanılır.
+                    girinti, hata = self._kodi_tyd_denetle(taslak, e.get("hedef"), baglam)
+                    taslak = "" if hata else taslak
+                if girinti:
+                    e["girinti"] = girinti     # imlece eklerken arayüz bu kadar içeriden yazar
             else:
+                kok, uzanti = os.path.splitext(str(e.get("ad") or ""))
+                if e.get("hedef", "yeni_sekme") == "yeni_sekme" and uzanti.lower() == ".tyd":
+                    e["ad"] = kok + ".trpy"    # TürKod kodu TYD dosyasında açılmasın
                 kod = self._ai_asistana_kod_yazdir(istek, mesaj, e.get("hedef"), baglam)
             if kod:
                 e["yazan"] = "AI Asistan"
@@ -3018,6 +3026,8 @@ class IDECore:
             metin = "Kodun hazır! Nereye yazayım?"
         elif kod_eylemleri and not any(e["eylem"] == "kod_yaz" for e in eylemler):
             metin = ((metin + "\n\n") if metin else "") + (
+                "Hay aksi, kod yazıldı ama içinde bir yanlış kaldı; bozuk kodu sana vermek istemedim. "
+                "Ne istediğini biraz daha ayrıntılı anlatıp bir daha dener misin?" if yanlis_kaldi else
                 "Hay aksi, kodu yazdıramadım: AI Asistan'a ulaşamadım. Biraz sonra bir daha "
                 "dener misin?")
         elif not metin and not eylemler:
@@ -3109,28 +3119,34 @@ class IDECore:
 
     def _ai_asistana_tyd_yazdir(self, istek, mesaj, hedef=None, baglam=None):
         """_ai_asistana_kod_yazdir'ın TYD hâli: program TYD özetiyle yazdırılır, TYD denetçisinden
-        geçirilir; yanlış kalırsa önce Akıllı Düzelt dener, sonra modele düzelttirilir. Yanlışı
-        giderilemeyen program verilmez (None)."""
+        geçirilir; yanlış kalırsa önce Akıllı Düzelt dener, sonra modele düzelttirilir. (kod, imlece
+        eklenirken girintisi, yanlış kaldı mı): yanlışı giderilemeyen program verilmez (None)."""
         istek = " ".join(str(istek or "").split())
         mesaj = " ".join(str(mesaj or "").split())
         gorev = "sohbet" if self._gorev_atamasi("sohbet") else self._kodi_gorevi()
         if not (istek or mesaj) or not self.ai_hazir_mi(gorev)[0]:
-            return None
+            return None, None, False
         soru = f"Şu programı TYD dilinde yaz.\nİSTEK: {istek or mesaj}\n"
         if istek and mesaj and mesaj != istek:
             soru += f"KULLANICININ SÖZÜ: {mesaj}\n"
-        mevcut = str((baglam or {}).get("aktif_kod") or "") if isinstance(baglam, dict) else ""
+        mevcut, satir = self._kodi_tyd_dosyasi(baglam)
         ekle = hedef == "imlec" and bool(mevcut.strip())
         if mevcut.strip() and hedef in ("imlec", "degistir"):
             soru += ("\nDosyadaki mevcut kod ("
-                     + ("yazacağın kod imlecin olduğu yere eklenecek; dosyadakileri yeniden yazma" if ekle
+                     + ("yazacağın kod imlecin olduğu yere eklenecek; dosyadakileri yeniden yazma, "
+                        "yalnızca eklenecek satırları en soldan başlayarak yaz" if ekle
                         else "yazacağın kod bunun YERİNE geçecek, eksiksiz yaz")
-                     + f"):\n```tyd\n{mevcut[:4000]}\n```\n")
+                     + f"):\n```tyd\n{tyd_yapay_zeka.imlec_cevresi(mevcut, satir) if ekle else mevcut[:4000]}"
+                       "\n```\n")
+            imlecteki = mevcut.split("\n")[satir - 1].strip() if ekle and satir else ""
+            if imlecteki:
+                soru += f"İmleç şu satırda, kod onun altına gelecek: {imlecteki}\n"
         soru += "\nKodun tamamını TEK bir ```tyd bloğuna koy; \"...\" ile yer bırakma."
         yerel_degerler = [(y, getattr(y, "deger", None)) for y in (
             self._ai_dusunce, self._ai_kullanim, self._ai_gorsel_atildi, self._ai_kullanilan,
             self._ai_kesildi)]
         gecmis = []
+        yazildi = False
         try:
             for _ in range(1 + self.KOD_DUZELTME_SINIRI):
                 try:
@@ -3139,29 +3155,44 @@ class IDECore:
                                                sistem=tyd_yapay_zeka.SISTEM)
                 except AIHatasi as e:
                     print(f"[TurKod] Kodi → AI Asistan: TYD kodu yazdırılamadı: {e}", flush=True)
-                    return None
+                    return None, None, False
                 ic = kodi_bilgisi.kod_bloklari(kodi_bilgisi.kod_blogunu_kapat(cevap),
                                                yalniz_program=True)
                 if not ic:
                     soru = "Kodu ```tyd bloğunda yazmadın. Kodun TAMAMINI tek bir ```tyd bloğunda yaz."
                     continue
                 kod = max((k for _, _, k in ic), key=len)
-                # İmlece eklenecek parça dosyadaki adları kullanabilir: birlikte denetlenir.
-                bas = mevcut.rstrip("\n") + "\n" if ekle else ""
-                hata = tyd_yapay_zeka.denetle(bas + kod)
+                yazildi = True
+                girinti, hata = self._kodi_tyd_denetle(kod, hedef, baglam)
                 if hata and not ekle:
                     kod = tyd_yapay_zeka.onar(self, kod)
                     hata = tyd_yapay_zeka.denetle(kod)
                 if not hata:
-                    return kod
+                    return (textwrap.dedent(kod) if ekle else kod), girinti, False
                 print(f"[TurKod] Kodi → AI Asistan: TYD kodunda hata ({hata}); düzelttiriliyor.",
                       flush=True)
                 soru = (f"Bu TYD programında yanlış var:\n{hata}\nYalnızca sana verilen örneklerdeki "
                         "yazılışları kullanarak düzelt; kodun TAMAMINI tek bir ```tyd bloğunda yeniden yaz.")
-            return None
+            return None, None, yazildi
         finally:
             for y, deger in yerel_degerler:
                 y.deger = deger
+
+    @staticmethod
+    def _kodi_tyd_dosyasi(baglam):
+        """Etkin dosyanın kodu ve imlecin satırı (bilinmiyorsa ya da kod kesik geldiyse None)."""
+        b = baglam if isinstance(baglam, dict) else {}
+        kod = str(b.get("aktif_kod_tam") or b.get("aktif_kod") or "").replace("\r\n", "\n")
+        satir = b.get("imlec_satir")
+        return kod, satir if isinstance(satir, int) and 1 <= satir <= kod.count("\n") + 1 else None
+
+    def _kodi_tyd_denetle(self, kod, hedef, baglam):
+        """(girinti, yanlışlar): imlece eklenecek parça dosyadaki adları kullanabilir, bir bloğun
+        içine gelebilir; bu yüzden dosyadaki yerinde denetlenir."""
+        mevcut, satir = self._kodi_tyd_dosyasi(baglam)
+        if hedef == "imlec" and mevcut.strip():
+            return tyd_yapay_zeka.imlece_yerlestir(mevcut, satir, kod)
+        return None, tyd_yapay_zeka.denetle(kod)
 
     def _kod_denetle(self, py):
         """Python kodunun denetimi: hata açıklaması ya da "" (sorun yok).

@@ -636,7 +636,7 @@ class TydDuzeltici(AkilliDuzeltici):
                    for m in [re.match(r"\s*(?:sabit |hesapla )?(\w+)\s*=", p.satirlar[n - 1])] if m}
         kalan = [t for t in p.hatalar if not (
             t.kod == "TYD0004" and any(n < t.satir for n in anlasilmayan) and yeri_dogru(p, t.satir - 1)
-            or t.kod == "TYD0201" and any(t.ileti.startswith(f'"{ad}"') for ad in verilen))]
+            or t.kod == "TYD0201" and any(t.asil_ileti.startswith(f'"{ad}"') for ad in verilen))]
         return kalan or p.hatalar
 
     def _tahminleri_anlat(self, kod):

@@ -35,7 +35,10 @@ except ImportError:  # pragma: no cover
 #             "uye:ekle", "alan:oyun", "komut:her_kare", "oge:düğme:Artır", "baslik:Sayaç",
 #             "yazi:sol" (kodda bu yazı geçmeli)
 #   en_cok: {"Yazdir": 1} gibi en çok sayılar      degistir: [({ad: değer}, [çıktı]), ...]
-#   calistirma: False → yalnızca yapı denetlenir (pencere, oyun; Godot gerekmez)
+#   calistirma: False → çıktıya bakılmaz (pencere, oyun; Godot gerekmez): yapı denetlenir, sonra
+#               program _dene ile penceresiz denenir
+#   davranis: "kullanir"dakilerden yalnızca yolu söyleyenler ("Eger" gibi): program denenince
+#             istenen oluyorsa aranmaz, iş başka yolla da doğru yapılabilir
 #   izin: çalıştırılan görevde kullanılabilecek hazır kitaplıklar ("matematik", "dosya");
 #         dosya görevlerinde dosya adları tırnak içinde, klasörsüz yazılmalıdır.
 GOREVLER = [
@@ -404,7 +407,7 @@ GOREVLER = [
                    "**Görev:** `iki_katı` komutu için bir test yaz: `doğrula iki_katı(3) = 6`. "
                    "Program yine `8` yazmalı.",
         "baslangic": "komut iki_katı(x):\n    ver x * 2\n\nyazdır iki_katı(4)\n",
-        "kurallar": {"cikti": ["8"], "kullanir": ["Test", "Dogrula"]},
+        "kurallar": {"cikti": ["8"], "kullanir": ["Test", "Dogrula", "test_eder:iki_katı"]},
         "ipuclari": ["`test \"iki katı\":` ile başla.",
                      "İçine 4 boşluk içeriden `doğrula iki_katı(3) = 6` yaz."],
         "cozum": "komut iki_katı(x):\n    ver x * 2\n\nyazdır iki_katı(4)\n\n"
@@ -440,7 +443,8 @@ GOREVLER = [
                      "        tıklanınca:\n            puan = puan + 1\n",
         "kurallar": {"calistirma": False,
                      "kullanir": ["Pencere", "oge:düğme:Artır", "oge:düğme:Sıfırla", "EkranEger",
-                                  "oge:yazı:Harika!"]},
+                                  "oge:yazı:Harika!"],
+                     "davranis": ["EkranEger"]},
         "ipuclari": ["`düğme \"Sıfırla\":` → `tıklanınca:` → `puan = 0`.",
                      "Pencerenin içinde: `eğer puan >= 5:` ve altında `yazı \"Harika!\"`."],
         "cozum": "puan = 0\npencere \"Sayaç\":\n    yazı \"Puan: \" + puan\n    düğme \"Artır\":\n"
@@ -459,7 +463,8 @@ GOREVLER = [
                      "    yazı kalan ile boyut 48, kalın\n    düğme \"Başlat\":\n        tıklanınca:\n"
                      "            kalan = 10\n            çalışıyor = doğru\n",
         "kurallar": {"calistirma": False,
-                     "kullanir": ["Pencere", "oge:düğme:Başlat", "Zamanlayici", "zaman_eger", "op:-"]},
+                     "kullanir": ["Pencere", "oge:düğme:Başlat", "Zamanlayici", "zaman_eger", "op:-"],
+                     "davranis": ["zaman_eger", "op:-"]},
         "ipuclari": ["Pencerenin içine (4 boşluk içeriden) `eğer çalışıyor:` yaz; içine `her 1 saniyede:`.",
                      "Zamanlayıcının içinde `kalan = kalan - 1`; altına `eğer kalan = 0:` ve onun içine "
                      "`çalışıyor = yanlış`."],
@@ -470,7 +475,7 @@ GOREVLER = [
                  "                çalışıyor = yanlış\n",
     },
     # ------------------------------------------------------------- Oyunlar
-    # Oyun görevleri çalıştırılmaz (Godot gerekmez): yalnızca yapıları denetlenir.
+    # Oyun görevlerinde Godot gerekmez: yapıları denetlenir, sonra küçük bir taklitle denenirler (_dene).
     {
         "kimlik": "oyun_ekran", "unite": "Oyunlar", "baslik": "Oyun ekranı",
         "kitap": "Oyun yap",
@@ -515,7 +520,8 @@ GOREVLER = [
         "baslangic": "kullan oyun\noyun.ekran(\"Sepet\", genişlik: 600, yükseklik: 400)\n"
                      "sepet = oyun.kare(300, 370, genişlik: 100, yükseklik: 20, renk: \"turuncu\")\n",
         "kurallar": {"calistirma": False,
-                     "kullanir": ["komut:her_kare", "Eger", "uye:tuş", "yazi:sol", "yazi:sağ"]},
+                     "kullanir": ["komut:her_kare", "Eger", "uye:tuş", "yazi:sol", "yazi:sağ"],
+                     "davranis": ["Eger"]},
         "ipuclari": ["`komut her_kare(süre):` ve içinde `eğer oyun.tuş(\"sol\"):`.",
                      "Sola gitmek için `sepet.x = sepet.x - 400 * süre`; sağ için `+`."],
         "cozum": "kullan oyun\noyun.ekran(\"Sepet\", genişlik: 600, yükseklik: 400)\n"
@@ -540,7 +546,8 @@ GOREVLER = [
                      "    eğer oyun.tuş(\"sol\"):\n        sepet.x = sepet.x - 400 * süre\n"
                      "    eğer oyun.tuş(\"sağ\"):\n        sepet.x = sepet.x + 400 * süre\n",
         "kurallar": {"calistirma": False,
-                     "kullanir": ["uye:çarpıştı_mı", "ad:puan", "uye:metin"]},
+                     "kullanir": ["uye:çarpıştı_mı", "ad:puan", "uye:metin"],
+                     "davranis": ["uye:çarpıştı_mı", "ad:puan", "uye:metin"]},
         "ipuclari": ["`her_kare`ın içine `eğer top.çarpıştı_mı(sepet):` ekle.",
                      "İçine `puan = puan + 1`, `tablo.metin = \"Puan: {puan}\"` ve "
                      "`top.git(rastgele(20, 580), 0)`."],
@@ -902,6 +909,9 @@ def _yapi_eksikleri(agac, bilgi, kurallar):
                        for d in hepsi):
                 eksik.append("Zamanlayıcı durdurulabilmeli: onu pencerenin içinde bir `eğer` "
                              "bloğuna koy (`eğer çalışıyor:`).")
+        elif tur == "test_eder":
+            if turler.get("Test") and turler.get("Dogrula") and not _test_eder_mi(hepsi, bilgi, deger):
+                eksik.append(f"Testin `{deger}` komutunu denemiyor: `doğrula {deger}(3) = 6` gibi yaz.")
         elif tur == "yazi":
             if not any(d.tur == "Yazi" and d.deger == deger for d in hepsi):
                 eksik.append(f"Kodda \"{deger}\" yazısı geçmeli.")
@@ -944,6 +954,19 @@ def _yapi_eksikleri(agac, bilgi, kurallar):
             ad = {"Yazdir": "`yazdır`"}.get(tur, tur)
             eksik.append(f"En çok {en_cok} {ad} satırı kullanabilirsin; döngüyle dene.")
     return eksik
+
+
+def _test_eder_mi(hepsi, bilgi, komut):
+    """Bir test bloğu komutu (kendi yazdığı başka bir komutla da olabilir) kullanıyor ve bir
+    `doğrula` yalnızca sabit değerlere değil, bir hesaba bakıyor mu?"""
+    for t in hepsi:
+        if t.tur != "Test":
+            continue
+        ici = list(_dugumler(t))
+        if any(d.tur == "Ad" and (d.ad == komut or d.ad in bilgi.islevler) for d in ici) \
+                and any(x.tur == "Ad" for d in ici if d.tur == "Dogrula" for x in _dugumler(d)):
+            return True
+    return False
 
 
 def _atama_hedefi(hepsi, ad_dugumu):
@@ -997,6 +1020,20 @@ def _calistir(kod, girdi="", uzanti=".tyd"):
         shutil.rmtree(dizin, ignore_errors=True)
 
 
+# Pencere ve oyun görevlerini denerken programın kullanabileceği hazır kitaplıklar: oyun ve dosya
+# taklittir, ötekiler yalnızca hesap yapar. Başka bir kullan (Python, internet, kendi dosyan ...)
+# gerçek dosyalara ya da internete dokunabilir; o program denenmez.
+_DENEME_IZINLI = ("oyun", "dosya", "matematik", "tarih")
+
+
+def _denenmez(bilgi):
+    """Programın denenmesine engel olan `kullan` satırı; yoksa ""."""
+    for _ad, d in bilgi.alanlar:
+        if d.python is not None or d.alan_adi not in _DENEME_IZINLI:
+            return f"kullan python \"{d.python}\"" if d.python is not None else f"kullan {d.alan_adi}"
+    return f"kullan \"{bilgi.moduller[0][1]}\"" if bilgi.moduller else ""
+
+
 def _dene(kimlik, kod, agac, bilgi):
     """Pencere / oyun görevini pencere açmadan dener (tyd/kitaplik/gorev_deneme.py): düğmelere
     basılır, tuşlar basılı tutulur, kareler ilerletilir. "Testler" görevinde test blokları
@@ -1008,7 +1045,7 @@ def _dene(kimlik, kod, agac, bilgi):
         import calistirici  # type: ignore
         from diller import tyd_dili  # type: ignore
     python_exe = calistirici.python_exe_bul()
-    if not python_exe:
+    if not python_exe or _denenmez(bilgi):
         return ""
     testler = kimlik == "test"
     dizin = tempfile.mkdtemp(prefix="turkod_ogrenme_")
@@ -1086,6 +1123,7 @@ def denetle(kimlik, kod, kaydet=True):
                 "ayrinti": [f"{h.satir}. satır: {' '.join([h.ileti] + list(h.notlar))}"],
                 "cikti": []}
     eksik = _yapi_eksikleri(agac, bilgi, k)
+    yol_eksikleri = _yapi_eksikleri(agac, bilgi, {"kullanir": k.get("davranis", ())})
     cikti = []
     izin = set(k.get("izin", ()))
     if k.get("calistirma", True) and (bilgi.pencereler or bilgi.oyun or bilgi.moduller
@@ -1107,17 +1145,21 @@ def denetle(kimlik, kod, kaydet=True):
         if hatali:
             hatali["ayrinti"] = _supheler(teshisler) + hatali["ayrinti"]
             return hatali
-    if eksik:
-        eksik = _supheler(teshisler) + eksik
     denenemedi = False
-    if not eksik and (kimlik == "test" or not k.get("calistirma", True)):
+    if all(e in yol_eksikleri for e in eksik) and (kimlik == "test" or not k.get("calistirma", True)):
         sorun = _dene(kimlik, kod, agac, bilgi)
         denenemedi = sorun == ""
-        eksik = [sorun] if sorun else []
+        # İstenen oluyorsa hangi yolla yapıldığına bakılmaz.
+        eksik = [] if sorun is None else [sorun] + eksik if sorun else eksik
+    elif eksik:
+        eksik = _supheler(teshisler) + eksik
     sonuc = _sonuclandir(kimlik, eksik, cikti, kaydet)
-    if denenemedi:
-        sonuc["ayrinti"] = ["Programının yapısı tamam ama onu buradan deneyemedim. Önizlemede dene: "
-                            "görevde istenen oluyor mu?"]
+    if denenemedi and sonuc["basarili"]:
+        satir = _denenmez(bilgi)
+        neden = (f"`{satir}` satırı bu görevde gerekmiyor; dosyalarına ya da internete dokunmasın diye "
+                 "programını burada çalıştırmadım." if satir else "onu buradan deneyemedim.")
+        sonuc["ayrinti"] = [f"Programının yapısı tamam ama {neden} Önizlemede dene: görevde istenen "
+                            "oluyor mu?"]
     return sonuc
 
 

@@ -8,7 +8,7 @@ try:
     from ..ast_katmani import DogrulamaHatasi, DogrulamaSonucu
     from ..tyd.cozumleyici import cozumle
     from ..tyd.denetci import denetle
-    from ..tyd.onarim import onar
+    from ..tyd.onarim import acikla, onar
     from ..tyd.uretici import Uretici, pythona
     from ..tyd.teshis import Teshis, ileti
     from . import Dil
@@ -16,7 +16,7 @@ except ImportError:  # paketsiz çalıştırma
     from ast_katmani import DogrulamaHatasi, DogrulamaSonucu  # type: ignore
     from tyd.cozumleyici import cozumle  # type: ignore
     from tyd.denetci import denetle  # type: ignore
-    from tyd.onarim import onar  # type: ignore
+    from tyd.onarim import acikla, onar  # type: ignore
     from tyd.uretici import Uretici, pythona  # type: ignore
     from tyd.teshis import Teshis, ileti  # type: ignore
     from diller import Dil  # type: ignore
@@ -60,6 +60,8 @@ def _cozumle_denetle(kod, dizin=None, birlestir=True):
             teshisler, ek = bulunan, [t for t in t2 + ek2 if t.satir not in satirlar]
     teshisler = teshisler + ek
     teshisler.sort(key=lambda t: (t.satir, t.sutun))
+    if any(t.onem == "hata" for t in teshisler):
+        teshisler = acikla(kod or "", teshisler)
     return agac, bilgi, teshisler
 
 
@@ -144,6 +146,7 @@ def hazirla(kod, kaynak_dizin, hedef_dizin, dosya=None, hata_ayikla=False):
         shutil.copyfile(_CALISMA, os.path.join(hedef_dizin, "_tyd_calisma.py"))
         for kaynak, hedef in _KITAPLIKLAR.items():
             shutil.copyfile(os.path.join(_KITAPLIK, kaynak), os.path.join(hedef_dizin, hedef))
+        open(os.path.join(hedef_dizin, "_tyd_program.tydmod"), "w").close()      # çalıştırıcı: ana program TYD
     except OSError as e:
         return None, f"Çalışma kitaplığı hazırlanamadı: {e}"
     agac, bilgi, teshisler = _cozumle_denetle(kod, kaynak_dizin)

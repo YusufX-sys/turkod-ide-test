@@ -268,6 +268,19 @@ def _tyd_hata_metni(h):
     return f"Beklenmedik bir sorun: {str(h) or type(h).__name__}"
 
 
+def _tyd_care(metin):
+    """Program yakalanmamış bir yanlışla durunca iletinin sonuna eklenen kısa öğüt (yoksa boş)."""
+    for parca, oneri in (
+            (" bir sayıya çevrilemiyor.", " Rakamla yazılmalı, örneğin 12."),
+            ("yazı ile sayı karşılaştırılamaz.", " girdi ile sorulan cevap yazıdır; sayı olması için sayıya(girdi(...)) yaz."),
+            ("sayı ile yazı karşılaştırılamaz.", " girdi ile sorulan cevap yazıdır; sayı olması için sayıya(girdi(...)) yaz."),
+            ("Sıfıra bölünemez.", " Bölmeden önce sayının 0 olup olmadığına bak: eğer sayı <> 0:"),
+            ("Listede 0. öğe yok", " Listede sıra 1'den başlar.")):
+        if metin.endswith(parca) or metin.startswith(parca):
+            return oneri
+    return ""
+
+
 def _tyd_sozluk(*ogeler):
     s = {}
     for i in range(0, len(ogeler), 2):

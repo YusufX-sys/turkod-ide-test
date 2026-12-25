@@ -164,6 +164,11 @@ def kitapligi_hazirla(yol: str, dil: str):
                 raise DisaAktarHatasi(   # matematik her pakette çalışır
                     f"{satir}. satır: yapay zekâ, hazır kitaplık ve Python kapısı kullanan "
                     f"kitaplıklar yalnızca Python paketine dönüştürülebilir.")
+        elif t in ("Pencere", "Tema", "Stil", "OgeTanim", "Zamanlayici"):
+            paket = {"python": "Python", "javascript": "npm", "dart": "Dart"}[dil]
+            raise DisaAktarHatasi(
+                f"{satir}. satır: pencereli programdan {paket} paketi yapılamaz; pakete yalnızca komutlar ve değerler "
+                "girer. Programını başkalarına vermek için onu EXE'ye ya da web sayfasına dönüştür.")
         else:
             ne = _DEYIM_ADLARI.get(t, t)
             raise DisaAktarHatasi(

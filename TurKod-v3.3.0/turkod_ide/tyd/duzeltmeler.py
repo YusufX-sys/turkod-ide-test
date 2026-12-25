@@ -470,7 +470,7 @@ def _tekrar(p, t):
 
 @kodlar("TYD0132", "TYD0514", "TYD0314", "TYD0602", "TYD0133")
 def _sayi_istenen(p, t):
-    if "sayı" not in t.ileti.split(";")[0]:
+    if "sayı" not in t.asil_ileti.split(";")[0]:
         return
     d = p.tam(t)[-1]
     if _yalin(d).tur in ("Yazi", "Ad", "Cagri") and p.tip(_yalin(d)) == "yazı":
@@ -1316,7 +1316,7 @@ def _bilinmeyen(p, t):
 
 @kodlar("TYD0129")
 def _tanim_asagida(p, t):
-    m = re.match(r'"(.+?)" (\d+)\. satırda', t.ileti)
+    m = re.match(r'"(.+?)" (\d+)\. satırda', t.asil_ileti)
     ad, n = m[1], int(m[2])
     hedef = next(d for d in p.agac.deyimler if p.blok(d)[0] <= t.satir < p.blok(d)[1])
     tanim = next(d for d in p.agac.deyimler if p.blok(d)[0] <= n < p.blok(d)[1])
@@ -1337,7 +1337,7 @@ def _tanim_asagida(p, t):
 
 @kodlar("TYD0205", "TYD0219")
 def _ad_cakismasi(p, t):
-    ad = re.match(r'"(.+?)"', t.ileti)[1]
+    ad = re.match(r'"(.+?)"', t.asil_ileti)[1]
     iki = next((d for d in p.hepsi("Islev", "TurTanim", "OgeTanim") if d.ad_b.satir == t.satir and d.ad == ad), None)
     if iki is not None:
         ilk = next(d for d in p.hepsi(iki.tur) if d.ad == ad)
@@ -1355,7 +1355,7 @@ def _ad_cakismasi(p, t):
     if any(_cagri_mi(c, "liste") and len(c.argumanlar) == 1 and p.tip(_yalin(c.argumanlar[0])) == "sayı"
            and p.aralik(c) > p.aralik(ilk) for c in p.hepsi("Cagri")) and ad == "liste":
         return                              # liste(1): birinci öğe mi, içinde 1 olan yeni bir liste mi?
-    yanlislar = {m[1] for m in (re.match(r'"(.+?)"', x.ileti) for x in p.hatalar if x.kod == "TYD0201")
+    yanlislar = {m[1] for m in (re.match(r'"(.+?)"', x.asil_ileti) for x in p.hatalar if x.kod == "TYD0201")
                  if m and not p.atamalar(m[1]) and (benzer(m[1], p.bilgi.program_degerleri | set(p.bilgi.islevler)
                                                            | {ad}) or (0, ""))[1] == ad}
     parcalar = [(d, yeni) for x in {ad} | yanlislar for d in p.adlar(x)     # listee: aynı değerin yanlış yazılmışı
@@ -1366,7 +1366,7 @@ def _ad_cakismasi(p, t):
 
 @kodlar("TYD0202", "TYD0204")
 def _ayrilmis_ad(p, t):
-    ad = re.match(r'"(.+?)"', t.ileti)[1]
+    ad = re.match(r'"(.+?)"', t.asil_ileti)[1]
     yeni = f"{ad}_1"
     desen = re.compile(rf"(?<![\w.]){re.escape(ad)}(?!\w)")
     kod = "\n".join(_yazi_disi(s, lambda x: desen.sub(yeni, x)) for s in p.kod.split("\n"))
@@ -1380,7 +1380,7 @@ def _ayrilmis_ad(p, t):
 
 @kodlar("TYD0125")
 def _sabit(p, t):
-    ad = re.match(r'"(.+?)"', t.ileti)[1]
+    ad = re.match(r'"(.+?)"', t.asil_ileti)[1]
     a = next(d for d in p.atamalar(ad) if d.alan.get("sabit"))
     b = a.cocuklar[0]
     x = p.yer(b.satir, b.sutun)
@@ -1618,7 +1618,7 @@ def _uye(p, t):
 
 @kodlar("TYD0209")
 def _tur_adi(p, t):
-    ad = re.match(r'"(.+?)"', t.ileti)[1]
+    ad = re.match(r'"(.+?)"', t.asil_ileti)[1]
     es = TUR_ESANLAM.get(ad.lower().replace("i̇", "i"))
     if es:
         x = p.yer(t.satir, t.sutun)
@@ -1628,7 +1628,7 @@ def _tur_adi(p, t):
 
 @kodlar("TYD0207")
 def _dosya(p, t):
-    ad = re.match(r'"(.+?)"', t.ileti)[1]
+    ad = re.match(r'"(.+?)"', t.asil_ileti)[1]
     dosyalar = [f for f in os.listdir(p.dizin or ".") if f.endswith((".tyd", ".trpy", ".py"))]
     o = next((f for f in dosyalar if os.path.splitext(f)[0] == os.path.splitext(ad)[0]), None) or oner(ad, dosyalar)
     if o and o != ad:
@@ -1642,7 +1642,7 @@ def _dosya(p, t):
 @kodlar("TYD0507", "TYD0540")
 def _giris(p, t):
     if t.kod == "TYD0507":
-        m = re.search(r'"(\w+) = (.+?)" yazın', t.ileti)
+        m = re.search(r'"(\w+) = (.+?)" yazın', t.asil_ileti)
         ad, deger = m[1], m[2]
         kod = p.araya(p.kullan_yeri(), f"{ad} = {deger}")
         yield Duzeltme(kod, t.satir, f"Programın başına {ad} = {deger} yazıldı",
@@ -1741,7 +1741,7 @@ def _pencerede_deyim(p, t):
 @kodlar("TYD0901")
 def _yazilis(p, t):
     x, y = p.yer(t.satir, t.sutun), p.yer(t.bitis_satir, t.bitis_sutun)
-    dogru = re.search(r'yerine "(.+?)"', t.ileti)[1]
+    dogru = re.search(r'yerine "(.+?)"', t.asil_ileti)[1]
     yield Duzeltme(p.yama([(x, y, dogru)]), t.satir, f"{p.kod[x:y]} yerine {dogru} yazıldı",
                    "İkisi de çalışır; sözcüğün doğru yazılışı budur.", 0.99)
 
@@ -1772,7 +1772,7 @@ def _cevap_yok(p, t):
 
 @kodlar("TYD0907")
 def _belki_yok(p, t):
-    ad = re.match(r'"(.+?)" yalnızca (\d+)', t.ileti)
+    ad = re.match(r'"(.+?)" yalnızca (\d+)', t.asil_ileti)
     ad, n = ad[1], int(ad[2])
     a = next(x for x in p.atamalar(ad) if x.ilk().satir >= n)
     tip = p.tip(_yalin(a.deger))
@@ -1787,7 +1787,7 @@ def _belki_yok(p, t):
 
 @kodlar("TYD0906")
 def _harf_farki(p, t):
-    m = re.match(r'"(.+?)" ile (\d+)\. satırdaki "(.+?)"', t.ileti)
+    m = re.match(r'"(.+?)" ile (\d+)\. satırdaki "(.+?)"', t.asil_ileti)
     ad, dogru = m[1], m[3]
     yield Duzeltme(p.degistir(*[(d, dogru) for d in p.adlar(ad)]), t.satir, f"{ad} yerine {dogru} yazıldı",
                    f"Büyük ve küçük harf ayrı sayılır: \"{ad}\" ile \"{dogru}\" iki ayrı değer olurdu.", 0.88)
@@ -3143,7 +3143,7 @@ _ANLAT_HESAP = {
 def olasilik(p: Program, t: Teshis) -> str:
     """Programa bakınca birkaç şey istenmiş olabileceği görülüyorsa: olasılıklar ve her biri için ne yazılacağı."""
     satir = p.satirlar[t.satir - 1] if t.satir <= len(p.satirlar) else ""
-    m = re.match(r'"(.+?)"', t.ileti)
+    m = re.match(r'"(.+?)"', t.asil_ileti)
     if t.kod == "TYD0201" and m:
         ad, deger = m[1], _baslangic(p, m[1])
         komut = next((k for a in p.atamalar(ad) for k in p.atalar(a) if k.tur == "Islev"), None)
@@ -3212,11 +3212,11 @@ def olasilik(p: Program, t: Teshis) -> str:
 
 def anlat(t: Teshis) -> str:
     """Kendiliğinden düzeltilemeyen yanlış için ne yapılacağı."""
-    ad = re.match(r'"(.+?)"', t.ileti)
+    ad = re.match(r'"(.+?)"', t.asil_ileti)
     metin = _ANLAT.get(t.kod, "")
-    if t.kod == "TYD0301" and "liste" not in t.ileti:
-        metin = _ANLAT_HESAP["mantık" if "mantık" in t.ileti else "sözlük" if "sözlük" in t.ileti else
-                             "yok" if re.search(r"\byok\b", t.ileti) else "yazı"]
+    if t.kod == "TYD0301" and "liste" not in t.asil_ileti:
+        metin = _ANLAT_HESAP["mantık" if "mantık" in t.asil_ileti else "sözlük" if "sözlük" in t.asil_ileti else
+                             "yok" if re.search(r"\byok\b", t.asil_ileti) else "yazı"]
     elif t.kod == "TYD0201" and ad and ad[1] == "bu":
         metin = "bu yalnızca bir türün içindeki komutta, o nesnenin kendisi demektir. Dışarıda önce nesneyi kur, sonra onun " \
                 "adını yaz: t = Top() ve altında yazdır t.hız"
