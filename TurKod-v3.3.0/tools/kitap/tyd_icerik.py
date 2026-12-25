@@ -1068,6 +1068,7 @@ def dogrula():
 
     import importlib.util
     import tempfile
+    from unittest import mock
     for modul, dosya in (("_tyd_standart", "standart.py"), ("_tyd_yapay_zeka", "yapay_zeka.py")):
         spec = importlib.util.spec_from_file_location(
             modul, os.path.join(kok, "turkod_ide", "tyd", "kitaplik", dosya))
@@ -1092,8 +1093,13 @@ def dogrula():
             if sonraki and sonraki[0] == "terminal":
                 cikti = io.StringIO()
                 os.chdir(tempfile.mkdtemp())
+
+                def girdi(soru, satirlar=sonraki[1], cikti=cikti):     # cevap kitaptaki çıktıdan: "Adın ne? Ece"
+                    satir = next(s for s in satirlar if s.startswith(soru))
+                    cikti.write(satir + "\n")
+                    return satir[len(soru):]
                 try:
-                    with contextlib.redirect_stdout(cikti):
+                    with contextlib.redirect_stdout(cikti), mock.patch("builtins.input", girdi):
                         exec(compile(pythona(agac, bilgi), blok[1], "exec"), {"__name__": "__tyd__"})
                 finally:
                     os.chdir(eski_dizin)
