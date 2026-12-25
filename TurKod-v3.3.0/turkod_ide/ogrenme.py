@@ -96,7 +96,7 @@ GOREVLER = [
     },
     {
         "kimlik": "soru", "unite": "İlk adımlar", "baslik": "Soru sor",
-        "kitap": "TYD'nin hazır komutları",
+        "kitap": "Soru sor: girdi",
         "anlatim": "`girdi(\"Adın ne? \")` ekranda soru sorar, yazılan cevabı sana verir: "
                    "`ad = girdi(\"Adın ne? \")`. Cevap hep yazıdır. Onunla hesap yapacaksan `sayıya` ile "
                    "sayıya çevir: `yaş = sayıya(girdi(\"Kaç yaşındasın? \"))`.\n\n**Görev:** Önce adını, "

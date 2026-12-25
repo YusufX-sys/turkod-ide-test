@@ -850,7 +850,7 @@ SAYFALAR = [
             ["`turkod --kontrol dosya.trpy`", "Yazım hatası var mı diye bakar."],
             ["`turkod --duzelt dosya.trpy`", "Akıllı Düzelt uygular, `.tyd` de olur (`--yaz` eklersen dosyaya kaydeder)."],
             ["`turkod --bicimlendir dosya.trpy`", "Kodu toparlar (`--yaz` ile kaydeder)."],
-            ["`turkod --python dosya.trpy`", "Kodun Python hâlini gösterir."],
+            ["`turkod --python dosya.trpy`", "Kodun Python hâlini gösterir (`.tyd` de olur)."],
             ["`turkod --turkod dosya.py`", "Python dosyasını TürKod'a çevirir."],
             ["`turkod --cevir \"yazdır(1)\"`", "Tek bir satırı çevirir."],
             ["`turkod --anlam yazdır`", "Bir kelimenin anlamını söyler."],
