@@ -75,6 +75,7 @@ class KonusurGibi(unittest.TestCase):
             self.duzelir(SAYI.format(yazilan), yazilan, "sayı < 5 iken:")
         for yazilan, dogru in (("sayı 10 olana kadar:", "sayı <> 10 iken:"),
                                ("sayı 10'dan büyük olana kadar:", "sayı <= 10 iken:"),
+                               ("tekrarla sayı 10 olana kadar:", "sayı <> 10 iken:"),
                                ("sayı 1 olduğu sürece:", "(sayı = 1) iken:"),     # sayı = 1 iken: atama gibi okunur
                                ("sayı = 1 iken:", "(sayı = 1) iken:")):
             self.duzelir(SAYI.format(yazilan), yazilan, dogru)
@@ -124,6 +125,58 @@ class KonusurGibi(unittest.TestCase):
                                ('eğer l "elma" içeriyorsa:', 'eğer l.içerir("elma"):'),
                                ("bitti olduğu sürece:", "bitti iken:"), ("bitti iken tekrarla:", "bitti iken:")):
             self.duzelir(on.format(yazilan), yazilan, dogru)
+
+    def test_eger_ekler_ve_yonler(self):
+        """Ek almış ad sorunun öznesidir; önceki sorunun adı onun yerine konmaz."""
+        on = 'yaş = 9\nboy = 120\nisimler = liste("Ece")\n{}\n    yazdır 1\n'
+        for yazilan, dogru in (
+                ("eğer boy > 100 ve yaşı 7 den büyükse:", "eğer boy > 100 ve yaş > 7:"), ("eğer yaşı 7 ise:", "eğer yaş = 7:"),
+                ("eğer yaş 7'nin üstündeyse:", "eğer yaş > 7:"), ("eğer yaş 50 nin altındaysa:", "eğer yaş < 50:"),
+                ("eğer yaş 7 ve üzeri ise:", "eğer yaş >= 7:"), ("eğer yaş 7 veya altıysa:", "eğer yaş <= 7:"),
+                ("eğer yaş 7 ye eşit veya küçükse:", "eğer yaş <= 7:"), ("eğer yaş 2'nin katıysa:", "eğer yaş % 2 = 0:"),
+                ("eğer yaş tek sayıysa:", "eğer yaş % 2 = 1:"), ("eğer isimlerde Ece varsa:", 'eğer isimler.içerir("Ece"):'),
+                ('eğer "Ece" isimler de yoksa:', 'eğer değil isimler.içerir("Ece"):')):
+            self.duzelir(on.format(yazilan), yazilan, dogru)
+        kod = on.format("eğer yaş 7 yi geçerse:")
+        self.assertEqual([t["oneriler"] for t in hatalar(kod)], [[]])
+
+    def test_degil_neyi_cevirir(self):
+        """Sondaki "değilse" iki soruyu birden kapsayabilir: yalnızca sonuncusunu çeviren öneri verilmez."""
+        for yazilan, dogru in (("eğer yaş > 1 ve yaş < 10 değilse:", "eğer değil (yaş > 1 ve yaş < 10):"),
+                               ("eğer yaş 1 den büyük ve 10 dan küçük değilse:", "eğer değil (yaş > 1 ve yaş < 10):"),
+                               ("eğer yaş 7 den küçük veya 12 den büyük değilse:", "eğer değil (yaş < 7 veya yaş > 12):")):
+            h = hatalar(YAŞ.format(yazilan))
+            self.assertEqual([t["oneriler"] for t in h], [[]], h)
+            self.assertIn(dogru, h[0]["mesaj"])
+        kod = "bitti = yanlış\n" + YAŞ.format("eğer yaş 7 ise ve bitti değilse:")
+        self.duzelir(kod, "eğer yaş 7 ise ve bitti değilse:", "eğer yaş = 7 ve değil bitti:")
+
+    def test_hem_yedi_hem_dokuz_olamaz(self):
+        for yazilan in ("eğer yaş = 7 ve 9:", "eğer yaş 7 ve 9 ise:"):
+            h = hatalar(YAŞ.format(yazilan))
+            self.assertEqual(len(h), 1, h)
+            self.assertIn("yaş = 7 veya yaş = 9", h[0]["mesaj"])
+            for o in h[0]["oneriler"]:
+                self.assertNotIn(" ve ", o["metin"])
+
+    def test_sorusu_yazilmayan_ada_soru_uydurulmaz(self):
+        h = hatalar("boy = 3\n" + YAŞ.format("eğer boy ve yaş 3 ten büyükse:"))
+        self.assertEqual([t["oneriler"] for t in h], [[]], h)
+        kod = "bitti = yanlış\n" + YAŞ.format("eğer bitti ve yaş 3 ten büyükse:")
+        self.duzelir(kod, "eğer bitti ve yaş 3 ten büyükse:", "eğer bitti ve yaş > 3:")
+
+    def test_onar_onar(self):
+        for yazilan in ("0'dan 100'e 10'ar 10'ar:", "0 dan 100 e onar onar:", "0 dan 100 e kadar 10 ar 10 ar i için:"):
+            self.duzelir(SAYARAK.format(yazilan), yazilan, "aralık(0, 100, adım: 10) içindeki her i için:")
+
+    def test_geri_sayma(self):
+        for yazilan in ("10'dan 1'e doğru i için:", "10 dan 1 e geri say:", "10'dan 1'e geriye doğru say:"):
+            self.duzelir(SAYARAK.format(yazilan), yazilan, "aralık(10, 1, adım: -1) içindeki her i için:")
+        self.assertFalse([o for t in hatalar(SAYARAK.format("1 den 10 a geri say:")) for o in t["oneriler"]])
+
+    def test_bos_olana_kadar(self):
+        for yazilan, dogru in (("ad boş olana kadar:", "değil ad.boş_mu() iken:"), ("ad boş olduğu sürece:", "ad.boş_mu() iken:")):
+            self.duzelir(f'ad = girdi("?")\n{yazilan}\n    ad = girdi("?")\n', yazilan, dogru)
 
     def test_anlami_olan_sozcuk_silinmez(self):
         """eğer yaş asalsa → "asalsa gerekmez, sil" denmez: soru başka bir soruya döner."""
@@ -200,8 +253,12 @@ class TekSatir(unittest.TestCase):
                 ("yazdır puan ve 5", "yazdır puan, 5"), ("yazdır l.boyut()", "yazdır uzunluk(l)"),
                 ('yazdır "a".büyük_harf()', 'yazdır "a".büyük()'),
                 ("puan bir azalt", "puan = puan - 1"), ("x = rastgele 1 ile 6", "x = rastgele(1, 6)"),
+                ("puan l ekle", "l.ekle(puan)"), ("puan beş", "puan = 5"), ("l(1) = 4", "l.koy(1, 4)"),
+                ('3 defa "a" yazdır', '3 kez tekrarla:\n    yazdır "a"'),
                 ("# not", "-- not"), ('eğer puan > 3: yazdır "a"', 'eğer puan > 3:\n    yazdır "a"'),
-                ('2 kez yazdır "a"', '2 kez tekrarla:\n    yazdır "a"')):
+                ('2 kez yazdır "a"', '2 kez tekrarla:\n    yazdır "a"'),
+                ('eğer puan > 3 ise yazdır "a" değilse yazdır "b"', 'eğer puan > 3:\n    yazdır "a"\ndeğilse:\n    yazdır "b"'),
+                ('eğer puan 3 ten büyükse yazdır "a"', 'eğer puan > 3:\n    yazdır "a"')):
             with self.subTest(yazilan):
                 kod = self.ON + yazilan
                 h = hatalar(kod)
@@ -216,6 +273,26 @@ class TekSatir(unittest.TestCase):
             kod = f"{yazilan}\n    yazdır 1\n"
             self.assertEqual(uygula(kod, hatalar(kod)[0]), f"{dogru}\n    yazdır 1\n")
 
+    def test_ver_sona_yazilmis(self):
+        kod = "komut topla(a, b):\n    a + b ver\nyazdır topla(1, 2)\n"
+        self.assertEqual(uygula(kod, hatalar(kod)[0]), kod.replace("a + b ver", "ver a + b"))
+
+    def test_calismayan_oneri_verilmez(self):
+        for satir in ("puan s", "x = ad.1", "https://a.com"):
+            for t in hatalar(f'ad = girdi("?")\n{self.ON}{satir}\n'):
+                self.assertEqual(t["oneriler"], [], t)
+                self.assertNotIn("Kendine not", t["mesaj"])
+
+    def test_ic_ice_komut(self):
+        kod = "komut dış(n):\n    k = n * 2\n    komut iç(m):\n        ver m + k\n    ver iç(1)\nyazdır dış(4)\n"
+        h = hatalar(kod)
+        self.assertEqual([t["satir"] for t in h], [4, 5])
+        for t in h:
+            self.assertIn("iç komutu başka satırların içinde kalmış", t["mesaj"])
+        kod = "tür T:\n    a: sayı\n    komut f():\n        ver 1\n    komut g():\n        ver f()\n"
+        for t in hatalar(kod):
+            self.assertNotIn("dışarı al", t["mesaj"])
+
     def test_listeye_liste_eklenmez(self):
         kod = "l = liste(1)\nm = liste(2)\nl = l - m\n"
         self.assertFalse([o for t in hatalar(kod) for o in t["oneriler"] if "ekle" in o["metin"]])
@@ -228,7 +305,9 @@ class TekSatir(unittest.TestCase):
                 ("x = üç\n", "rakamla yaz: 3"),
                 ("selamla()\n", "komut selamla():"), ("puan = 70 yazdır puan\n", "alt satıra"),
                 ("puan = 1\npuan < 5 olduğunda:\n    puan = 5\n", "eğer puan < 5:"), ("yok = 5\n", "başka bir ad"), ("yazdır 7 // 2\n", "yazdır 7 / 2"),
-                ("yazdır 1; yazdır 2\n", "alt satıra"), ("a, c = 1, 2\n", "a = 1"), ("a = b = 3\n", "b = 3"), ("l = liste(2, 1)\nl.sil(2)\n", "l.çıkar"),
+                ("yazdır 1; yazdır 2\n", "alt satıra"), ("a, c = 1, 2\n", "a = 1"), ("puan = 100 - 20%\n", "* 20 / 100"),
+                ("a = 1\nc = 2\na, c = c, a\n", "yedek = a  a = c  c = yedek"), ("bekle(2)\n", "tarih.bekle(2)"),
+                ("x = değil\n", "değil sözcüğünün sağına"), ("yazdır (", "sağına bir değer yaz"), ("a = b = 3\n", "b = 3"), ("l = liste(2, 1)\nl.sil(2)\n", "l.çıkar"),
                 ("komut kare(x):\n    sonuç = x * x\nkare(4)\nyazdır sonuç\n", "ver sonuç"),
                 ('a = girdi("?")\nyazdır a * 2\n', 'sayıya(girdi("?"))'),
                 ("z = rastgele(6)\n", "rastgele(1, 6)"), ("l = liste(2, 1)\nx = sırala(l)\n", "l.sırala()")):
@@ -334,6 +413,14 @@ class Pencere(unittest.TestCase):
             self.assertEqual(len(h), 1, h)
             self.assertEqual(uygula(kod.format(yazilan), h[0]), kod.format(dogru))
 
+    def test_anlasilmayan_ayar(self):
+        for kod, parca in (('pencere "A" 300 200:\n    yazı "a"\n', 'pencere "Başlık" ile genişlik 300'),
+                           ('pencere "A":\n    düğme "x" mavi büyük 3:\n        tıklanınca:\n            yazdır 1\n', "ile renk mavi")):
+            h = hatalar(kod)
+            self.assertEqual(len(h), 1, h)
+            self.assertIn(parca, h[0]["mesaj"])
+            self.assertNotIn("iken", h[0]["mesaj"])
+
     def test_deger_adi_ayar_sanilmaz(self):
         kod = 'boyut = 3\npencere "A":\n    yazı "a" boyut\n'
         self.assertFalse([t for t in hatalar(kod) if t["kod"] == "TYD0168"])
@@ -373,6 +460,21 @@ class Komsular(unittest.TestCase):
         h = hatalar('YAZDIR "Ödenecek: " TOPLAM\nEĞER TOPLAM > 5500:\n    YAZDIR "x"\n')
         self.assertEqual([(t["satir"], t["kod"]) for t in h], [(1, "TYD0140"), (2, "TYD0140"), (3, "TYD0140")])
         self.assertEqual(onarim.onar("DUR = 5\nyazdır DUR 3 (\n")[0].split("\n")[0], "DUR = 5")      # kendi adı
+
+    def test_buyuk_harfli_adlar_sozcuk_sanilmaz(self):
+        """Başka bir satır bozukken Ver, Her gibi adlar yanlış yazılmış sözcük diye gösterilmez."""
+        for saglam in ('tür K:\n    Her: sayı\n    Ver: yazı = "a"\nk = K(Her: 3)\nyazdır k.Her\n',
+                       "kullan matematik olarak Ver\nyazdır Ver.pi\n",
+                       "komut f(Ver = 3, Dur = 2):\n    ver Ver + Dur\nyazdır f(Ver: 5)\n"):
+            self.assertEqual(hatalar(saglam), [])
+            self.assertEqual([t["satir"] for t in hatalar(saglam + "yazdır (")], [saglam.count("\n") + 1])
+
+    def test_anlasilmayan_blokun_altindaki_satir(self):
+        h = hatalar('sınıf Kahraman:\n    ad: yazı\nk = yeni Kahraman("A")\n')
+        self.assertNotIn("TYD0004", [t["kod"] for t in h], h)
+        for bas in ("x < 5 iken:", "3 kez tekrarla:"):            # yalnızca anlaşılmayan satır gösterilir
+            h = hatalar(f'x = 0\n{bas}\n    x = x + 1\n    bazen x küçük:\n        yazdır "a"\n    değilse:\n        yazdır "b"\n')
+            self.assertEqual([t["satir"] for t in h], [4], h)
 
     def test_satirda_iki_yanlis(self):
         kod = 'TOPLAM = 5\nYAZDIR "Ödenecek: " TOPLAM\n'
