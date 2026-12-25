@@ -405,7 +405,7 @@ def sayi_yap(p: Program, *dugumler_, satir: int) -> Iterator[Duzeltme]:
     # Aynı ad başka yerde yazı olarak gerekiyorsa yalnızca burada çevrilir.
     if any(_cagri_mi(_yalin(a.deger), "girdi") for a in p.atamalar(d.ad)) or _giris_mi(p, d.ad):
         yield Duzeltme(p.degistir((d, f"sayıya({d.ad})")), satir, f"\"{d.ad}\" burada sayıya çevrildi",
-                       "Yazı kutusuna yazılan (girdi ya da giriş) hep yazıdır; hesap için sayıya(...) ile "
+                       "Klavyeden gelen (girdi ya da giriş) bir yazıdır; hesap için sayıya(...) ile "
                        "sayıya çevrilir.", 0.88)
 
 
@@ -3068,7 +3068,7 @@ def _toplanan_giris(p):
                 y.tur == "Ad" and _giris_mi(p, y.ad) and all(_yalin(x.deger).tur == "Yazi" for x in p.atamalar(y.ad))
                 for y in yanlar):
             yield Duzeltme(p.degistir(*[(y, f"sayıya({y.ad})") for y in yanlar]), a.ilk().satir, "Girilenler sayıya çevrildi",
-                           f"Yazı kutusuna yazılan hep yazıdır. Çevrilmezse 3 + 5 yerine yazılar yan yana konur: 35. "
+                           f"\"\" ile başlayan bir yazı kutusuna yazılan hep yazıdır. Çevrilmezse 3 + 5 yerine yazılar yan yana konur: 35. "
                            f"\"{a.hedef.ad}\" başta sayı olduğu için toplam istediğini anladım.", 0.92)
 
 

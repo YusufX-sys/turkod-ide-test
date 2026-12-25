@@ -534,6 +534,7 @@ class _TydPencereState extends State<TydPencere> {
               setState(() {});
             }
           },
+          onEditingComplete: () {},     // Enter'dan sonra kutu odakta kalır: hemen yenisi yazılır
           onSubmitted: (_) {
             final g = s.olaylar['gönderilince'];
             if (g != null) _olay(g);
@@ -756,20 +757,30 @@ class _YaziKutusuState extends State<_YaziKutusu> {
   /// yazılı olan ("3,50", "12a", boş) kalır; program değeri değiştirince kutu da değişir.
   Object? _beklenen;
 
+  /// Programın son bildirdiği değer ve yazılıp henüz geri gelmemiş olanlar: Python'da çalışan
+  /// programda değer gecikmeli gelir, yazılırken kutuyu ezmemeli.
+  late String _son = _metin.text;
+  final _bekleyen = <String>{};
+
   void _yazildi(String v) {
     final d = widget.deger;
     _beklenen = d is num ? tydBag(_beklenen ?? d, v) : null;
+    _bekleyen.add(yaziya(_beklenen ?? v));
   }
 
   @override
   Widget build(BuildContext context) {
     final metin = yaziya(widget.deger);
-    // Yazılırken dışarıdan (ör. Python'dan gecikmeli) gelen değer kutuyu ezmesin.
-    if (_metin.text != metin && !_odak.hasFocus &&
-        (_beklenen == null || yaziya(_beklenen) != metin)) {
+    if (_metin.text == metin || (_beklenen != null && yaziya(_beklenen) == metin)) {
+      _bekleyen.clear();
+    } else if (!_odak.hasFocus || (metin != _son && !_bekleyen.contains(metin))) {
+      // Değeri program değiştirdi (ör. gönderilince: yeni = ""): kutu da değişir.
       _beklenen = null;
-      _metin.text = metin;
+      _bekleyen.clear();
+      _metin.value = TextEditingValue(
+          text: metin, selection: TextSelection.collapsed(offset: metin.length));
     }
+    _son = metin;
     return widget.kur(_metin, _odak, _yazildi);
   }
 

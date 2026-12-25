@@ -77,6 +77,32 @@ void main() {
       expect(find.text('Şehrini de yaz'), findsNothing);
     });
 
+    testWidgets('Enter ile gönderince kutu odakta kalır, hemen yenisi yazılır', (t) async {
+      final y = await _ac(t, 'gonder');
+      await t.tap(find.byType(TextField));
+      await t.pump();
+      for (final s in ['süt', 'ekmek']) {
+        await _klavyedenYaz(t, s);
+        await t.testTextInput.receiveAction(TextInputAction.done);
+        await t.pump();
+        await t.pump();
+      }
+      expect(yaziya(y.program['şeyler']), 'liste("süt", "ekmek")');
+      expect(find.text('Sayı: 2'), findsOneWidget);
+    });
+
+    testWidgets('yazarken program değeri değiştirirse kutu da değişir', (t) async {
+      final y = await _ac(t, 'buyut');
+      await t.tap(find.byType(TextField).first);
+      await t.pump();
+      await _klavyedenYaz(t, 'ece');
+      expect((y.program['ad'], _kutudaki(t, 0)), ('ECE', 'ECE'));
+      await t.tap(find.byType(TextField).last);
+      await t.pump();
+      await _klavyedenYaz(t, '00');
+      expect((y.program['yaş'], _kutudaki(t, 1)), (99, '99'));
+    });
+
     testWidgets('araya öğe girip çıkan iki kutu', (t) async {
       final y = await _ac(t, 'iki_kutu');
       await t.tap(find.byType(TextField).last);

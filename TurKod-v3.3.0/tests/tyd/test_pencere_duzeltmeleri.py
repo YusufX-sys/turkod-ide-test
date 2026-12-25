@@ -49,6 +49,11 @@ PROGRAMLAR = {
                   '        tıklanınca:\n            açık = değil açık\n',
     "sayi": 'yaş = 5\npencere "Yaş":\n    giriş yaş\n    yazı "Seneye: " + (yaş + 1)\n'
             '    düğme "Büyüt":\n        tıklanınca:\n            yaş = yaş + 1\n',
+    "gonder": 'yeni = ""\nşeyler = liste()\npencere "Liste":\n    giriş yeni:\n        gönderilince:\n'
+              '            şeyler.ekle(yeni)\n            yeni = ""\n    yazı "Sayı: " + uzunluk(şeyler)\n',
+    "buyut": 'ad = ""\nyaş = 5\npencere "Büyüt":\n    giriş ad:\n        değişince:\n'
+             '            ad = ad.büyük()\n    giriş yaş:\n        değişince:\n            eğer yaş > 99:\n'
+             '                yaş = 99\n',
     "yazi_bagi": 'yaş = "5"\npencere "Yaş":\n    giriş yaş\n    yazı "Kutuda: " + yaş + "!"\n',
     "kaydir": 'pencere "Kaydır" ile genişlik 360, yükseklik 400:\n'
               '    kutu ile yükseklik 200, kaydır:\n        aralık(1, 30) içindeki her n için:\n'
@@ -251,9 +256,9 @@ class Ornekler(unittest.TestCase):
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["yenile"]:
+        metin = json.dumps(ornekler(), ensure_ascii=False, indent=1) + "\n"      # önce üretilir: hata dosyayı boşaltmasın
         with open(ORNEKLER_DOSYASI, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(ornekler(), f, ensure_ascii=False, indent=1)
-            f.write("\n")
+            f.write(metin)
         print("Yazıldı:", ORNEKLER_DOSYASI)
     else:
         unittest.main()

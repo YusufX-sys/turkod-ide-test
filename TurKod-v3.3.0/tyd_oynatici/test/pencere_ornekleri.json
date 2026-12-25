@@ -1173,6 +1173,285 @@
    }
   ]
  },
+ "gonder": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "yeni",
+   "şeyler"
+  ],
+  "govde": [
+   {
+    "t": "atama",
+    "s": 1,
+    "hedef": {
+     "t": "ad",
+     "ad": "yeni",
+     "s": 1
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "şeyler",
+     "s": 2
+    },
+    "deger": {
+     "t": "çağrı",
+     "hedef": {
+      "t": "ad",
+      "ad": "liste",
+      "s": 2
+     },
+     "arg": [],
+     "s": 2
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 3,
+    "baslik": {
+     "t": "yazı",
+     "v": "Liste"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 4,
+      "ad": "giriş",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {
+       "gönderilince": [
+        {
+         "t": "ifade",
+         "s": 6,
+         "ifade": {
+          "t": "çağrı",
+          "hedef": {
+           "t": "üye",
+           "nesne": {
+            "t": "ad",
+            "ad": "şeyler",
+            "s": 6
+           },
+           "ad": "ekle"
+          },
+          "arg": [
+           {
+            "t": "ad",
+            "ad": "yeni",
+            "s": 6
+           }
+          ],
+          "s": 6
+         }
+        },
+        {
+         "t": "atama",
+         "s": 7,
+         "hedef": {
+          "t": "ad",
+          "ad": "yeni",
+          "s": 7
+         },
+         "deger": {
+          "t": "yazı",
+          "v": ""
+         }
+        }
+       ]
+      },
+      "deger": {
+       "t": "ad",
+       "ad": "yeni",
+       "s": 4
+      },
+      "bag": "yeni"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ikili",
+       "op": "+",
+       "sol": {
+        "t": "yazı",
+        "v": "Sayı: "
+       },
+       "sag": {
+        "t": "çağrı",
+        "hedef": {
+         "t": "ad",
+         "ad": "uzunluk",
+         "s": 8
+        },
+        "arg": [
+         {
+          "t": "ad",
+          "ad": "şeyler",
+          "s": 8
+         }
+        ],
+        "s": 8
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "buyut": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "yaş"
+  ],
+  "govde": [
+   {
+    "t": "atama",
+    "s": 1,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 1
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "yaş",
+     "s": 2
+    },
+    "deger": {
+     "t": "sayı",
+     "v": 5
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 3,
+    "baslik": {
+     "t": "yazı",
+     "v": "Büyüt"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 4,
+      "ad": "giriş",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {
+       "değişince": [
+        {
+         "t": "atama",
+         "s": 6,
+         "hedef": {
+          "t": "ad",
+          "ad": "ad",
+          "s": 6
+         },
+         "deger": {
+          "t": "çağrı",
+          "hedef": {
+           "t": "üye",
+           "nesne": {
+            "t": "ad",
+            "ad": "ad",
+            "s": 6
+           },
+           "ad": "büyük"
+          },
+          "arg": [],
+          "s": 6
+         }
+        }
+       ]
+      },
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 4
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {
+       "değişince": [
+        {
+         "t": "eğer",
+         "s": 9,
+         "kollar": [
+          [
+           {
+            "t": "ikili",
+            "op": ">",
+            "sol": {
+             "t": "ad",
+             "ad": "yaş",
+             "s": 9
+            },
+            "sag": {
+             "t": "sayı",
+             "v": 99
+            }
+           },
+           [
+            {
+             "t": "atama",
+             "s": 10,
+             "hedef": {
+              "t": "ad",
+              "ad": "yaş",
+              "s": 10
+             },
+             "deger": {
+              "t": "sayı",
+              "v": 99
+             }
+            }
+           ]
+          ]
+         ]
+        }
+       ]
+      },
+      "deger": {
+       "t": "ad",
+       "ad": "yaş",
+       "s": 7
+      },
+      "bag": "yaş"
+     }
+    ]
+   }
+  ]
+ },
  "yazi_bagi": {
   "tyd": 1,
   "dosya": "",
