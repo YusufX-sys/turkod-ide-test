@@ -400,11 +400,7 @@ SAYFALAR = [
             ["dugme \"Tamam\"", "\"dugme\" diye bir ekran öğesi ya da olayı yok. \"düğme\" mu demek "
                                 "istediniz?"],
             ["yazdır Merhaba Dünya!", "Yazılar çift tırnak içinde olur: \"Merhaba Dünya!\"."],
-            ["yazdır \"a\" 5", "Buradan önce virgül eksik; yan yana yazılanların arasına virgül konur."],
             ["tekrarla 5 kez:", "Bu satır şöyle yazılır: 5 kez tekrarla:"],
-            ["liste(1, 2).öğe(5)", "Listede 5. öğe yok, listede 2 öğe var."],
-            ["yazdır 10 / x  (x = 0)", "Sıfıra bölünemez."],
-            ["liste(3, \"a\").sırala()", "Liste sıralanamıyor: sayı ile yazı karşılaştırılamaz."],
             ["oyunda: ad = girdi(\"Adın?\")", "Oyunda girdi() çalışmaz; oyun klavyeyi tuş tuş okur."],
         ], [1.6, 3.8]),
         ("paragraf", "Pencerede `girdi()` yazarsan yerine yazı kutusu kullanmanı söyler. `kullan \"hesap.tyd\"` "
@@ -427,6 +423,12 @@ SAYFALAR = [
             ["i < 5 iken: ama i hiç değişmiyor", "Bu döngü hiç bitmez. Sonuna şöyle bir satır ekle: i = i + 1"],
             ["türün komutunda: can = 0", "Kedi türünün kendi \"can\" değeri değişsin istiyorsan: bu.can = 0"],
             ["ver sonuç satırının altına yazılan satır", "Bu satır hiç çalışmaz: \"ver\" komutu bitirir."],
+        ], [2.3, 3.1]),
+        ("baslik", "Ancak çalışırken belli olanlar"),
+        ("tablo", ["Sen yazarsın", "TYD der ki"], [
+            ["liste(1, 2).öğe(5)", "Listede 5. öğe yok, listede 2 öğe var."],
+            ["yazdır 10 / x  (x = 0)", "Sıfıra bölünemez."],
+            ["liste(3, \"a\").sırala()", "Liste sıralanamıyor: sayı ile yazı karşılaştırılamaz."],
         ], [2.3, 3.1]),
         ("kutu", "ipucu", "Turuncu çizgi \"yanlış\" demek değil, \"emin misin?\" demektir. Bilerek öyle yazdıysan olduğu gibi "
                           "bırakabilirsin."),
