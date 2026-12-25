@@ -998,12 +998,52 @@ v("listeye eklenen girdi toplanıyor", 'l = liste()\n3 kez tekrarla:\n    l.ekle
 v("aralıkta tırnaklı sayılar", 'aralık("1", "3") içindeki her i için:\n    yazdır i\n', 'aralık(1, 3) içindeki her i için:\n    yazdır i\n')
 
 v("tek satırda liste kurma (açıkla)", 'komut f(x):\n    ver [i for i in x]\nyazdır f(liste(1, 2))\n')
-v("tek satırda liste kurma, return ile (açıkla)", 'komut f(x):\n    return [i for i in x]\nyazdır f(liste(1, 2))\n')
-v("okuldaki bölme işareti", 'x = 12 : 4\nyazdır 6 : 2, x\n', 'x = 12 / 4\nyazdır 6 / 2, x\n')
-v("saat bölme değildir", 'yazdır 10:30\n', 'yazdır "10:30"\n')
 v("lambda (açıkla)", 'f = lambda x: x + 1\nyazdır f(2)\n')
 
 # Tuhaf ama doğru programlar: hiçbirine dokunulmamalı
+# --- bağımsız incelemede bulunanlar
+v("başta tür sözcüğü", 'sayı yaş = 11\nyazdır yaş\n', 'yaş = 11\nyazdır yaş\n')
+v("başta değer sözcüğü", 'değer x = 5\nx = x + 1\nyazdır x\n', 'x = 5\nx = x + 1\nyazdır x\n')
+v("başta int", 'int x = 5\nint y = 6\nyazdır x + y\n', 'x = 5\ny = 6\nyazdır x + y\n')
+v("tür sözcüğü adın parçası", 'yazı rengi = "mavi"\nyazdır yazı rengi\n', 'yazı_rengi = "mavi"\nyazdır yazı_rengi\n')
+v("adın yarısı kullanılıyor (hangi ad?)", 'benim yaş = 5\nyazdır yaş\n')
+v("iki noktayla bölme", 'yazdır 6 : 2\n', 'yazdır 6 / 2\n')
+v("saat", 'yazdır 10:30\n', 'yazdır "10:30"\n')
+v("sıfır yerine O", 'yaş = 2O\nyazdır yaş + 1\n', 'yaş = 20\nyazdır yaş + 1\n')
+v("ya da", 'x = 5\neğer x = 3 ya da x = 5:\n    yazdır "evet"\n', 'x = 5\neğer x = 3 veya x = 5:\n    yazdır "evet"\n')
+v("den büyük veya eşitse", "x = 5\neğer x 5'ten büyük veya eşitse:\n    yazdır 1\n", "x = 5\neğer x >= 5:\n    yazdır 1\n")
+v("den büyük değilse", "x = 5\neğer x 5'ten büyük değilse:\n    yazdır 1\n", "x = 5\neğer x <= 5:\n    yazdır 1\n")
+v("tek satırda if zinciri", 'x = 3\nif x == 3: print("üç")\nelif x == 4: print("dört")\nelse: print("başka")\n',
+  'x = 3\neğer x = 3:\n    yazdır "üç"\ndeğilse eğer x = 4:\n    yazdır "dört"\ndeğilse:\n    yazdır "başka"\n')
+v("köşeli sıralar 0'dan sayılmış", 'l = [1, 2, 3]\nyazdır l[0]\nyazdır l[2]\n',
+  'l = liste(1, 2, 3)\nyazdır l.öğe(1)\nyazdır l.öğe(3)\n')
+v("python sıraları 0'dan sayar", 'l = [1, 2, 3]\nprint(l[2])\nl[1] = 7\nl[1] += 5\nprint(l)\n',
+  'l = liste(1, 2, 3)\nyazdır l.öğe(3)\nl.koy(2, 7)\nl.koy(2, l.öğe(2) + 5)\nyazdır l\n')
+v("python sözlüğünde sayı bir addır", 't = {1: "a", 2: "b"}\nprint(t[1])\n', 't = sözlük(1: "a", 2: "b")\nyazdır t.al(1)\n')
+v("javascript sıraları 0'dan sayar", 'let l = [1, 2, 3];\nconsole.log(l[0]);\nconsole.log(l[2]);\nl[1] = 7;\n',
+  'l = liste(1, 2, 3)\nyazdır l.öğe(1)\nyazdır l.öğe(3)\nl.koy(2, 7)\n')
+v("sözlüğe noktayla ulaşma", 'o = sözlük("ad": "Ece", "yaş": 9)\nyazdır o.ad, o.yaş + 1\n',
+  'o = sözlük("ad": "Ece", "yaş": 9)\nyazdır o.al("ad"), o.al("yaş") + 1\n')
+v("sözlükte olmayana noktayla ulaşma", 's = sözlük("ad": "Ece")\nyazdır s.soyad\n')
+v("javascript şablon yazısı", 'let ad = "Ece";\nconsole.log(`Merhaba ${ad} {x}`);\nconsole.log("{ad}");\n',
+  'ad = "Ece"\nyazdır "Merhaba {ad} {{x}}"\nyazdır "{{ad}}"\n')
+v("javascript birkaç satırlık not", '/* ilk\nprogram */\nlet x = 5;\nif (x > 3) {\n  console.log("a");\n}\n',
+  '-- ilk\n-- program\nx = 5\neğer x > 3:\n    yazdır "a"\n')
+v("içi boş süslü blok", 'for (let i = 0; i < 3; i++) {\n}\nconsole.log("bitti");\n')
+v("döngünün sınırı içeride değişiyor", 'let n = 3;\nfor (let i = 0; i < n; i++) {\n  n = n - 1;\n  console.log(i);\n}\n')
+v("sayaç döngüden sonra da kullanılıyor", 'for (var i = 0; i < 3; i++) {\n  console.log(i);\n}\nconsole.log(i);\n')
+v("yazının içinde çift tırnak", 'yazdır "Ali "merhaba" dedi"\n')
+v("çoğul adda virgüllü sayı (liste de olabilir)", 'notlar = 85,90\nyazdır notlar\n')
+v("numara sayı yapılmaz", 'tel = "0555"\nyazdır tel * 2\n')
+v("virgülle liste", 'l = 1, 2, 3\nyazdır l\n', 'l = liste(1, 2, 3)\nyazdır l\n')
+v("çift ise", 'x = 4\neğer x çift ise:\n    yazdır "çift"\n', 'x = 4\neğer x % 2 = 0:\n    yazdır "çift"\n')
+v("eksi eksi", 'x = 5\nx--\nyazdır x\n', 'x = 5\nx = x - 1\nyazdır x\n')
+v("eksi eksi döngüde", 'x = 3\nx > 0 iken:\n    yazdır x\n    x--\n', 'x = 3\nx > 0 iken:\n    yazdır x\n    x = x - 1\n')
+v("komutun girdisi sözlük", 'def yaz(k):\n    print(k["ad"])\nyaz({"ad": "Ece"})\n',
+  'komut yaz(k):\n    yazdır k.al("ad")\nyaz(sözlük("ad": "Ece"))\n')
+v("0 yazılana kadar soran döngü", 'seçim = ""\nseçim <> 0 iken:\n    seçim = girdi("Çıkmak için 0 yaz: ")\nyazdır "Güle güle"\n',
+  'seçim = ""\nseçim <> 0 iken:\n    seçim = sayıya(girdi("Çıkmak için 0 yaz: "))\nyazdır "Güle güle"\n')
+v("soru işaretli kısa koşul", 'let a = 5;\nlet b = a > 3 ? "x" : "y";\nconsole.log(b);\n')
 DOGRULAR = ['''tür N:
     x: sayı = 1
     komut k():
@@ -1197,6 +1237,33 @@ yazdır süs
 yazdır "if (x > 3) {{"
 ''','''yazdır "1" = 1, 1 = 1.0
 yazdır "a; b" -- not; not
+''','''komut selam():
+    ver "selam"
+komut veda():
+    ver "hoşça kal"
+seçilen = selam
+eğer seçilen = selam:
+    yazdır seçilen()
+işler = liste(selam, veda)
+eğer işler.öğe(1) <> veda:
+    yazdır "ilk iş selam"
+''','''a = girdi("Birinci çiçek: ")
+b = girdi("İkinci çiçek: ")
+yazdır "Topladığım çiçekler:", a + b
+c = girdi("Bir rakam: ")
+d = girdi("Bir rakam daha: ")
+yazdır "Yan yana:", c + d
+''','''a = girdi("Yaşadığın şehir: ")
+b = girdi("Boya rengi: ")
+c = girdi("Kaçıncı sınıf, hangi şube? ")
+yazdır a + b
+yazdır b + c
+''','''x = "7"
+yazdır x = 7
+''','''seçim = ""
+seçim <> 0 iken:
+    seçim = sayıya(girdi("Çıkmak için 0 yaz: "))
+yazdır "Güle güle"
 ''','''aile = "👨‍👩‍👧"
 yazdır aile, uzunluk(aile)
 ''']

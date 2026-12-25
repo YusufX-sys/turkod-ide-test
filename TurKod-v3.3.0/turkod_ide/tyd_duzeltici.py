@@ -20,18 +20,20 @@ try:
     from .akilli_duzeltici import AkilliDuzeltici, Bulgu
     from .diller.tyd_dili import _cozumle_denetle, _derle
     from .tyd.denetci import YERLESIKLER
-    from .tyd.duzeltmeler import (SUSLU_ILETI, SUSLU_ONERI, Duzeltme, Program, adaylar, anlasilmayan_tanim, anlat,
-                                  ayri_deger_olabilir, benzer, deger_yerinde, girinti_adayi, kaliplar, kolun_basi,
-                                  olasilik, pythondan, satirin_sessizleri, sessiz, suphe, suslu_satir, susludan,
-                                  tek_basina_onar, tirnakli_degerler, topluca, yazi_girdileri, yeri_dogru, zararli)
+    from .tyd.duzeltmeler import (JS_ILETI, JS_ONERI, SUSLU_ILETI, SUSLU_ONERI, Duzeltme, Program, adaylar,
+                                  anlasilmayan_tanim, anlat, ayri_deger_olabilir, benzer, deger_yerinde, girinti_adayi,
+                                  js_satiri, kaliplar, kolun_basi, olasilik, pythondan, satirin_sessizleri, sessiz, suphe,
+                                  suslu_satir, susludan, tek_basina_onar, tirnakli_degerler, topluca, yazi_girdileri,
+                                  yeri_dogru, zararli)
 except ImportError:
     from akilli_duzeltici import AkilliDuzeltici, Bulgu  # type: ignore
     from diller.tyd_dili import _cozumle_denetle, _derle  # type: ignore
     from tyd.denetci import YERLESIKLER  # type: ignore
-    from tyd.duzeltmeler import (SUSLU_ILETI, SUSLU_ONERI, Duzeltme, Program, adaylar, anlasilmayan_tanim,  # type: ignore
-                                 anlat, ayri_deger_olabilir, benzer, deger_yerinde, girinti_adayi, kaliplar, kolun_basi,
-                                 olasilik, pythondan, satirin_sessizleri, sessiz, suphe, suslu_satir, susludan,
-                                 tek_basina_onar, tirnakli_degerler, topluca, yazi_girdileri, yeri_dogru, zararli)
+    from tyd.duzeltmeler import (JS_ILETI, JS_ONERI, SUSLU_ILETI, SUSLU_ONERI, Duzeltme, Program, adaylar,  # type: ignore
+                                 anlasilmayan_tanim, anlat, ayri_deger_olabilir, benzer, deger_yerinde, girinti_adayi,
+                                 js_satiri, kaliplar, kolun_basi, olasilik, pythondan, satirin_sessizleri, sessiz, suphe,
+                                 suslu_satir, susludan, tek_basina_onar, tirnakli_degerler, topluca, yazi_girdileri,
+                                 yeri_dogru, zararli)
 
 # U+200D emojileri birleştirir (aile, meslek): emojiden sonra gelen silinmez
 _GORUNMEZ = re.compile("[\u200b\u200c\u200e\u200f\u2060\ufeff\u00ad]|"
@@ -123,6 +125,8 @@ _CALISMA_ANLAT = [
     (r"iç içe çok fazla çağırdı", "Komut kendini çağırıyor ama duracağı yer yok. Komutun başına \"eğer n = 0: ver 0\" gibi, "
                            "kendini çağırmadan bittiği bir durum yaz."),
     (r"henüz bir değer almadı", "Bu adın değerini veren satır çalışmamış. Üstte ona bir başlangıç değeri ver."),
+    (r"bir komut değil; çağrılamaz", "Parantezin önünde yalnızca bir komutun adı olur. Çarpmak istediysen araya * koy: "
+                                     "2 * (3 + 4)"),
     (r"Liste sıralanamıyor", "Listede hem sayı hem yazı var. Sıralamak için hepsi sayı ya da hepsi yazı olmalı."),
     (r"(yazı ile sayı|sayı ile yazı)|bekliyor; burada yazı", "Tırnak içindeki \"5\" bir yazıdır, sayı değildir. Hesap "
                                        "yapacağın değerleri tırnaksız yaz; elinde yazı varsa sayıya(...) ile çevir."),
@@ -314,9 +318,10 @@ class TydDuzeltici(AkilliDuzeltici):
             d = susludan(p)
             if d is not None and self.program(d.kod).sozdizimi < p.sozdizimi:
                 kod = self._uygula(p, d, "sozdizimi")
-            elif suslu:                         # yarım yamalak çevirmek kodu daha da karıştırır
-                self._uyari_ekle(suslu, SUSLU_ILETI, SUSLU_ONERI, "hata", "sozdizimi")
-                return self._rapor(asil, kod, {"durum": "sozdizimi", "metin": f"{suslu}. satır: {SUSLU_ILETI}"},
+            elif suslu or js_satiri(kod):       # yarım yamalak çevirmek kodu daha da karıştırır
+                n, ileti, oneri = (suslu, SUSLU_ILETI, SUSLU_ONERI) if suslu else (js_satiri(kod), JS_ILETI, JS_ONERI)
+                self._uyari_ekle(n, ileti, oneri, "hata", "sozdizimi")
+                return self._rapor(asil, kod, {"durum": "sozdizimi", "metin": f"{n}. satır: {ileti}"},
                                    time.time() - bas)
         kod = self._hatalari_duzelt(kod)
         if self.program(kod).hatalar:
@@ -366,7 +371,7 @@ class TydDuzeltici(AkilliDuzeltici):
             if python is not None and self._uygun_mu(p, None, python):
                 yeni = python
             for t in sirali if yeni is None else ():
-                anahtar = (t.kod, t.ileti, p.satirlar[t.satir - 1] if t.satir <= len(p.satirlar) else "")
+                anahtar = (t.kod, t.asil_ileti, p.satirlar[t.satir - 1] if t.satir <= len(p.satirlar) else "")
                 if anahtar in bakilan or self._suresi_doldu():
                     continue
                 yeni = next((d for d in self._adaylar(p, t) if self._uygun_mu(p, t, d)), None)
@@ -403,7 +408,8 @@ class TydDuzeltici(AkilliDuzeltici):
             if not hatali & (set(secilen) | komsu - {x.satir for x in p.hatalar}) and y.ilk_takilan >= p.ilk_takilan:
                 for n in sorted(secilen):
                     d, metin = secilen[n]
-                    self._uygula(p, Duzeltme(p.satir_koy(n, metin), n, d.baslik, d.aciklama, d.guven), "sozdizimi")
+                    self._uygula(p, Duzeltme(p.satir_koy(n, metin), n, d.baslik, d.aciklama, d.guven,
+                                              tahmin=d.tahmin), "sozdizimi")
                 return y.kod
             secilen = {n: v for n, v in secilen.items() if not hatali & {n, next(
                 (i for i in range(n + 1, len(satirlar) + 1) if satirlar[i - 1].strip()), 0)}}
@@ -491,8 +497,8 @@ class TydDuzeltici(AkilliDuzeltici):
             return len(y.hatalar) < len(p.hatalar) and {x.satir for x in y.hatalar} <= kalan
         if t is None:
             return True
-        eski = {(x.kod, x.ileti) for x in p.hatalar}
-        yeni = [x for x in y.hatalar if (x.kod, x.ileti) not in eski]
+        eski = {(x.kod, x.asil_ileti) for x in p.hatalar}
+        yeni = [x for x in y.hatalar if (x.kod, x.asil_ileti) not in eski]
         if any(x.satir == t.satir and x.kod == t.kod for x in yeni):
             return False
         if not yeni:
@@ -501,7 +507,7 @@ class TydDuzeltici(AkilliDuzeltici):
         # yanlışı kalıyorsa (listeyi bölmek gibi) düzeltme büyük olasılıkla yanlıştır.
         degisen = {i + 1 for i, (a, b) in enumerate(zip(p.satirlar, y.satirlar)) if a != b}
         if not d.kesin and any(x.satir in degisen and x.kod[3:5] in ("00", "03")
-                               and not any("sayıya(" in n for n in x.notlar) for x in yeni):  # girdi: sırası gelince
+                               and "sayıya(" not in x.metin() for x in yeni):       # girdi: sırası gelince
             return False
         # Altındaki bloğun hizasını bozan aday satırı düzeltmemiştir.
         alt = next((i + 1 for i in range(max(degisen, default=0), len(y.satirlar)) if y.satirlar[i].strip()), 0)
@@ -538,7 +544,7 @@ class TydDuzeltici(AkilliDuzeltici):
             p = self.program(kod)
             yeni = None
             for t in p.teshisler:
-                anahtar = (t.kod, t.ileti, t.satir)
+                anahtar = (t.kod, t.asil_ileti, t.satir)
                 if t.onem == "hata" or anahtar in bakilan:
                     continue
                 for d in adaylar(p, t):
@@ -677,7 +683,7 @@ class TydDuzeltici(AkilliDuzeltici):
                         oneri = (oneri + " " if oneri else "") + f"Belki: {metin.strip()[:90]}"
             self._uyari_ekle(t.satir, " ".join([t.ileti] + t.notlar), oneri, "hata", "sozdizimi")
         for t in p.teshisler:
-            if t.onem != "hata" and t.kod not in _SESSIZ_BILGILER:
+            if t.onem != "hata" and t.kod not in _SESSIZ_BILGILER and not (t.kod == "TYD0908" and p.sozdizimi):
                 self._uyari_ekle(t.satir, " ".join([t.ileti] + t.notlar), anlat(t), "bilgi")
                 self._yazim_notu += t.kod == "TYD0901"
         soylenen = {u.satir for u in self.uyarilar}

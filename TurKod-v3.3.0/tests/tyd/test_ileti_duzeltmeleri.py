@@ -244,6 +244,14 @@ class TekSatir(unittest.TestCase):
         for parca in ("aralık(1, 3) içindeki her i için:", "aralık(0, 2) içindeki her i için:"):
             self.assertIn(parca, h[0]["mesaj"])
 
+    def test_basta_tur_sozcugu(self):
+        h = hatalar("sayı yaş = 11\nyazdır yaş\n")
+        self.assertIn("yaş = 11", h[0]["mesaj"])
+        self.assertEqual((len(h), h[0]["oneriler"][0]["metin"]), (1, "yaş = 11"), h)
+        h = hatalar('yazı rengi = "mavi"\nyazdır yazı rengi\n')
+        self.assertEqual([x["oneriler"][0]["metin"] for x in h], ["yazı_rengi"] * 2 if len(h[0]["oneriler"][0]["metin"]) < 12
+                         else ['yazı_rengi = "mavi"', "yazdır yazı_rengi"], h)
+
     def test_adinda_cizgi_olan_deger_kullanilirken(self):
         h = hatalar("en-iyi = 3\nyazdır en-iyi\n")
         self.assertEqual([x["satir"] for x in h], [1, 2], h)

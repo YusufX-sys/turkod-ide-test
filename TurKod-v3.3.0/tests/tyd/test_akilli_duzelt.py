@@ -108,6 +108,12 @@ class AkilliDuzelt(unittest.TestCase):
                 ("tahmin: tırnak nerede kapanıyor", 'yaş = 11\nyazdır "Yaşın, yaş\n', "tırnağı en sona"),
                 ("tahmin: sözlükteki ad", 's = sözlük("anne": 1)\nyazdır s.al("ane")\n', "başka bir şeyse"),
                 ("tahmin: koşula bağlı değer", 'x = 1\neğer x > 5:\n    y = "a"\nyazdır y\n', "y ne olsun"),
+                ("tahmin: birkaç satır birlikte düzelirken", "a = doğru\n" + "eğer a ve a veya a:\n    yazdır 1\n" * 4, "parantez"),
+                ("tahmin: sıra 0'dan mı 1'den mi", "l = liste(1, 2, 3)\nyazdır l[1]\n", "l.öğe(2)"),
+                ("tahmin: cevaplar toplanacak mı", 'a = girdi("Birinci: ")\nb = girdi("İkinci: ")\nyazdır "Toplam:", a + b\n',
+                 "yan yana"),
+                ("kuşku: yazı ile sayı hiç eşit olmaz", 'x = "7"\nyazdır x = 7\n', "hiç eşit olmaz"),
+                ("kuşku: 0'dan sayılan sıra", "l = [4, 5, 6]\ni = 1\nprint(l[i])\n", "l.öğe(i + 1)"),
                 ("kuşku: cevapsız komut", 'komut f():\n    yazdır 1\ns = f()\nyazdır "S: " + s\n', ""),
                 ("kuşku: binlik nokta", "maaş = 40.000\nyazdır maaş\n", "40000"),
                 ("kuşku: ondalık virgül", "yazdır 3,5 * 2\n", "3.5"),
@@ -120,7 +126,9 @@ class AkilliDuzelt(unittest.TestCase):
                 self.assertNotIn("bulamadım", mesaj)
                 self.assertTrue(any(anahtar in u["baslik"] + u["oneri"] for u in rapor["uyarilar"]), rapor["uyarilar"])
         self.assertIn("hatasız çalışıyor", soz("a = 5\nyazdır a / 2)\n")[0])
+        self.assertIn("hatasız çalışıyor", soz("l = [4, 5]\nfor i in range(len(l)):\n    print(l[i])\n")[0])
         self.assertIn("bulamadım", soz("a = 5\nyazdır a / 2\n")[0])
+        self.assertIn("bulamadım", soz('x = ""\n3 kez tekrarla:\n    yazdır x = 1\n    x = 1\n')[0])
         # Pencereli program çalıştırılıp denenmez: çalıştığı söylenemez
         self.assertNotIn("çalışıyor", soz('pencere "A"\n    yazı "a"\n')[0])
 
@@ -134,6 +142,12 @@ class AkilliDuzelt(unittest.TestCase):
         s = oneriler('x = 5\nq w e r t y\nyazdır x\neğer x > 3:\n    yazdır "a"\n')
         self.assertNotIn("hizada", s)                       # yeri doğru olan satır
         self.assertNotIn('"c" adında', oneriler("a = 1\nb = 2\nc = a b\nyazdır c\n"))
+        self.assertNotIn("yalnızca 5 yaz", oneriler("x = 5\neğer x < 3 q x = 5:\n    yazdır 1\n"))
+        self.assertIn("a / b", oneriler("a = 6\nb = 2\nyazdır a : b\n"))
+        self.assertIn("liste(85, 90)", oneriler("notlar = 85,90\nyazdır notlar\n"))
+        self.assertIn("'merhaba'", oneriler('yazdır "Ali "merhaba" dedi"\n'))
+        self.assertIn("* koy", oneriler("yazdır 2(3 + 4)\n"))
+        self.assertIn("l.parça(2, 3)", oneriler("l = [1, 2, 3, 4]\nprint(l[1:3])\n"))
 
     def test_calisirken_cikan_yanlis(self):
         r = duzelt("a = 0\nyazdır 5\nyazdır 10 / a\n")

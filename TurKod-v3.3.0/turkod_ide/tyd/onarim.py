@@ -433,12 +433,17 @@ class _Cevre:
         self.degerler: Dict[str, str] = {}
         self.komutlar = set()
         self.ekranda = False
+        self.oteki = re.sub(r'"[^"\n]*"', '""', "\n".join(satirlar[:n] + satirlar[n + 1:]))
         for i, s in enumerate(satirlar):
             if i != n:
                 komut, degerler = _satirdaki_tanimlar(s)
                 self.komutlar |= {komut} - {None}
                 for ad, deger in degerler:
                     self.degerler.setdefault(ad, deger)
+
+    def tek_basina(self, ilk, ad) -> bool:
+        """ad öteki satırlarda önünde `ilk` olmadan geçiyor mu? (sayı yaş = 11, sonra yazdır yaş)"""
+        return bool(re.search(rf"(?<![\w.])(?<!{ilk} ){ad}(?!\w)", self.oteki)) and f"{ilk} {ad}" not in self.oteki
 
     def liste_mi(self, ad) -> bool:
         """İçinde gezilebilir mi? (sayı olduğu belli değerler gezilemez)"""
@@ -865,7 +870,7 @@ def _deyimler(s: _Satir, cevre):
         yield f"{m[1] or 'cevap = '}girdi({m[2]})", "TYD0150"
     m = re.match(r"(\w+) ([^\W\d]\w*) ?= ?(.+)$", g)
     if m and m[1] in _TUR_SOZCUGU and m[2] not in _BILINEN and (                      # sayı puan = 5
-            _TUR_SOZCUGU[m[1]] or m[2] in cevre.degerler):
+            _TUR_SOZCUGU[m[1]] or m[2] in cevre.degerler or cevre.tek_basina(m[1], m[2])):
         yield f"{m[2]} = {m[3]}", "TYD0150"
     g = re.sub(r"\b(\w+) listes(?:ine|inden)\b", lambda m: m[1] if m[1] in cevre.degerler else m[0], g)
     yalin = re.sub(r"\b([^\W\d]\w*) ?(?:['’] ?| )(?:y?[eaiıuü]|n?[dt][ea]n)(?= )",
@@ -1543,8 +1548,11 @@ def _bosluklu_adlari_birlestir(satirlar) -> Dict[int, Teshis]:
     adlar, sozcukler = set(), sorted(ANAHTARLAR)
     for x in satirlar:
         m = re.match(r"\s*(?:sabit |hesapla )?([^\W\d]\w*(?: \w+)+)\s*=(?!=).*[^:\s]\s*$", x)
+        parcalar = m[1].split() if m else []
+        if parcalar and parcalar[0] in _TUR_SOZCUGU and any(re.search(rf"\S.*(?<![\w.]){m[1]}(?!\w)", y) for y in satirlar):
+            del parcalar[0]                                     # yazı rengi = "mavi", sonra yazdır yazı rengi
         if m and sum(bool(re.search(rf"(?<![\w.]){m[1]}(?!\w)", y)) for y in satirlar) > 1 and not any(
-                a in _BILINEN or a in ESANLAM or kucuk(a) in ANAHTARLAR or oner(a, sozcukler) for a in m[1].split()):
+                a in _BILINEN or a in ESANLAM or kucuk(a) in ANAHTARLAR or oner(a, sozcukler) for a in parcalar):
             adlar.add(m[1])                                     # Eğer kalan = 0, hesala kat = 2: ad değil
     for i, x in enumerate(satirlar) if adlar and _hatalar("\n".join(satirlar)) else ():
         for ad in sorted(adlar, key=len, reverse=True):
@@ -1946,8 +1954,11 @@ def _daha_acik(satirlar, t) -> Optional[Tuple[str, dict, Optional[str]]]:
         if m and re.match(r"sözlük\(", cevre.degerler.get(m[1], "")):                  # s.renk
             anahtar = f'"{g[t.sutun - 1:t.bitis_sutun - 1]}"'
             if anahtar + ":" in cevre.degerler[m[1]].replace(" :", ":"):
-                dogru = f"{m[1]}.al({anahtar})"
-                return "sözlükten", {"dogru": dogru}, g[:m.start()] + dogru + g[m.end():]
+                yazili = cevre.degerler[m[1]].replace(" :", ":")
+                yeni = _yazi_disi(g, lambda x: re.sub(                  # aynı satırdaki öteki s.boy da birlikte
+                    rf"(?<![\w.]){m[1]}\.([^\W\d]\w*)(?![\w(])",
+                    lambda y: f'{m[1]}.al("{y[1]}")' if f'"{y[1]}":' in yazili else y[0], x))
+                return "sözlükten", {"dogru": f"{m[1]}.al({anahtar})"}, yeni
     if t.kod == "TYD0303":
         m = re.search(r"(?<![\w.])rastgele\( *(\d+) *- *(\d+) *\)", g)
         if m:                                                   # rastgele(1-6)
