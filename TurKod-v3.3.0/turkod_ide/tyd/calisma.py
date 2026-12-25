@@ -155,6 +155,12 @@ def _girdi_sayisi(en_az, en_cok):
     return str(en_az) if en_az == en_cok else f"{en_az} ile {en_cok} arası"
 
 
+def _gezilemez(tur):
+    if tur == "yok":
+        return "Buradaki değer yok (boş); içinde gezilemez. Liste ya da yazı olmalı."
+    return f"Bir {tur} içinde gezilemez; liste ya da yazı olmalı."
+
+
 def _tyd_hata_cevir(h):
     """Yanlışın Türkçe iletisi (Dart, JS ve Godot hedefleriyle aynı metin); tanınmayan
     İngilizce bir Python iletisinde None."""
@@ -162,7 +168,7 @@ def _tyd_hata_cevir(h):
     if isinstance(h, (_TydHata, _TydDogrulamaHatasi)):
         return str(h)
     if isinstance(h, RecursionError):
-        return "Komutlar birbirini durmadan çağırıyor; bir yerde durmalı."
+        return "Komutlar birbirini iç içe çok fazla çağırdı. Duracağı bir yer yoksa ekle; varsa aynı işi döngüyle yap."
     if isinstance(h, ZeroDivisionError):
         return "Sıfıra bölünemez."
     if isinstance(h, MemoryError):
@@ -208,7 +214,7 @@ def _tyd_hata_cevir(h):
         return f"{_py_tur_adi(m.group(1))} türünün uzunluğu olmaz."
     m = re.match(r"(?:'(\w+)' object|argument of type '(\w+)') is not iterable", metin)
     if m:
-        return f"Bir {_py_tur_adi(m.group(1) or m.group(2))} içinde gezilemez; liste ya da yazı olmalı."
+        return _gezilemez(_py_tur_adi(m.group(1) or m.group(2)))
     if re.match(r"'(\w+)' object is not callable", metin):
         return "Bu bir komut değil; çağrılamaz."
     m = re.match(r"unhashable type: '(\w+)'", metin)
@@ -551,7 +557,7 @@ def _tyd_kez(n):
 
 def _tyd_gez(x):
     if x is None or isinstance(x, (int, float, _TydTur)):
-        raise TypeError(f"Bir {_tyd_turu(x)} içinde gezilemez; liste ya da yazı olmalı.")
+        raise TypeError(_gezilemez(_tyd_turu(x)))
     if isinstance(x, (dict, list)):
         return list(x)                     # döngüde liste değişirse gezinti bozulmasın
     return x

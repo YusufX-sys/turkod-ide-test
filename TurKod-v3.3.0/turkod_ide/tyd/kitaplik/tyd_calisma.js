@@ -197,7 +197,7 @@ export function disari(v) {
 /** olmazsa bloğundaki "hata": olan yanlışın Türkçe iletisi. */
 export function hataMetni(h) {
   if (h instanceof RangeError && /call stack/i.test(h.message)) {
-    return "Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.";
+    return "Komutlar birbirini iç içe çok fazla çağırdı. Duracağı bir yer yoksa ekle; varsa aynı işi döngüyle yap.";
   }
   if (h instanceof TydHata) return h.message;
   if (h instanceof Error) {
@@ -247,7 +247,7 @@ export function gez(l) {
   if (Array.isArray(l)) return [...l];
   if (l instanceof Map) return [...l.keys()];
   if (typeof l === "string") return [...l];
-  throw new TydHata(`Bir ${turAdi(l)} içinde gezilemez; liste ya da yazı olmalı.`);
+  throw new TydHata(l == null ? "Buradaki değer yok (boş); içinde gezilemez. Liste ya da yazı olmalı." : `Bir ${turAdi(l)} içinde gezilemez; liste ya da yazı olmalı.`);
 }
 
 // Yazılar Türk alfabesiyle sıralanır (a b c ç d ... ı i ...): Python, Dart ve Godot ile aynı.

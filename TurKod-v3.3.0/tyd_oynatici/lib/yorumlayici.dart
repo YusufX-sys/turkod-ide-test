@@ -36,6 +36,9 @@ class TydHata implements Exception {
           : '$dosya ${satir % _dosyaBoyu}. satırında: $mesaj';
 }
 
+const tydDerinlik = 'Komutlar birbirini iç içe çok fazla çağırdı. '
+    'Duracağı bir yer yoksa ekle; varsa aynı işi döngüyle yap.';
+
 /// Çalışan deyimin satırı (derlenmiş kod her deyimde günceller; hata iletisi için).
 int tydSatir = 0;
 
@@ -219,7 +222,7 @@ String tydHataMetni(Object e) {
   if (e is NoSuchMethodError && '$e'.contains('mismatched arguments')) {
     return 'Komuta verilen girdi sayısı yanlış.';
   }
-  if (e is StackOverflowError) return 'Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.';
+  if (e is StackOverflowError) return tydDerinlik;
   return 'Beklenmedik bir sorun: $e';
 }
 
@@ -378,7 +381,9 @@ Iterable<Object?> tydGez(Object? l) {
   if (l is List) return List.of(l);
   if (l is Map) return List.of(l.keys);
   if (l is String) return [for (final h in l.runes) String.fromCharCode(h)];
-  throw TydHata('Bir ${turAdi(l)} içinde gezilemez; liste ya da yazı olmalı.');
+  throw TydHata(l == null
+      ? 'Buradaki değer yok (boş); içinde gezilemez. Liste ya da yazı olmalı.'
+      : 'Bir ${turAdi(l)} içinde gezilemez; liste ya da yazı olmalı.');
 }
 
 /// Tam sayı 64 bite sığmıyorsa ondalık sonuç kullanılır (yoksa eksi bir sayıya dönerdi).
@@ -983,7 +988,7 @@ class Yorumlayici {
       if (h.satir == 0) h.satir = (d['s'] as int?) ?? 0;
       rethrow;
     } on StackOverflowError {
-      throw TydHata('Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.',
+      throw TydHata(tydDerinlik,
           (d['s'] as int?) ?? 0);
     } catch (e) {
       throw TydHata('Beklenmedik bir sorun: $e', (d['s'] as int?) ?? 0);
@@ -1246,7 +1251,7 @@ class Yorumlayici {
       if (h.satir == 0) h.satir = (d['s'] as int?) ?? 0;
       rethrow;
     } on StackOverflowError {
-      throw TydHata('Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.',
+      throw TydHata(tydDerinlik,
           (d['s'] as int?) ?? 0);
     } catch (e) {
       throw TydHata('Beklenmedik bir sorun: $e', (d['s'] as int?) ?? 0);

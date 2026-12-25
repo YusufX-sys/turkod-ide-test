@@ -120,7 +120,7 @@ _CALISMA_ANLAT = [
                         "ver: s.al(\"ad\", 0) yoksa 0 verir."),
     (r"sayıya çevrilemiyor", "sayıya(...) yalnızca \"12\" ya da \"3.5\" gibi yazıları çevirir. Kullanıcı başka bir şey "
                             "yazabilirse dene: / olmazsa: ile yakala."),
-    (r"durmadan çağırıyor", "Komut kendini çağırıyor ama duracağı yer yok. Komutun başına \"eğer n = 0: ver 0\" gibi, "
+    (r"iç içe çok fazla çağırdı", "Komut kendini çağırıyor ama duracağı yer yok. Komutun başına \"eğer n = 0: ver 0\" gibi, "
                            "kendini çağırmadan bittiği bir durum yaz."),
     (r"henüz bir değer almadı", "Bu adın değerini veren satır çalışmamış. Üstte ona bir başlangıç değeri ver."),
     (r"Liste sıralanamıyor", "Listede hem sayı hem yazı var. Sıralamak için hepsi sayı ya da hepsi yazı olmalı."),

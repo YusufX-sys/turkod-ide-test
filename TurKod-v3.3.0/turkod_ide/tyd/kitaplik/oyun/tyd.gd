@@ -76,7 +76,7 @@ static var derinlik := 0
 
 static func cok_derin() -> bool:
 	if derinlik >= 1900:
-		hata("Komutlar birbirini durmadan çağırıyor; bir yerde durmalı.")
+		hata("Komutlar birbirini iç içe çok fazla çağırdı. Duracağı bir yer yoksa ekle; varsa aynı işi döngüyle yap.")
 		return true
 	derinlik += 1
 	return false
@@ -371,7 +371,7 @@ static func gez(x) -> Array:
 		for c in x:
 			l.append(c)
 		return l
-	hata("Bir %s içinde gezilemez; liste ya da yazı olmalı." % tur_adi(x))
+	hata("Buradaki değer yok (boş); içinde gezilemez. Liste ya da yazı olmalı." if x == null else "Bir %s içinde gezilemez; liste ya da yazı olmalı." % tur_adi(x))
 	return []
 
 
