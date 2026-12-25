@@ -87,7 +87,7 @@ ILETILER = {
     "TYD0202": "\"{ad}\" TYD'nin kendi sözcüklerinden; başka bir ad seçin.",
     "TYD0203": "\"{ad}\" yalnızca bir komutun içinde kullanılabilir.",
     "TYD0204": "\"{ad}\" TYD'de ileride kullanılacak bir sözcük; şimdilik başka bir ad seçin.",
-    "TYD0205": "\"{ad}\" adında bir komut zaten var.",
+    "TYD0205": "\"{ad}\" adında bir {ne} zaten var ({satir}. satırda); birine başka bir ad ver.",
     "TYD0206": "Bu dosyalar birbirini çember gibi kullanıyor: {cember}.",
     "TYD0207": "\"{dosya}\" dosyasını bulamadım.",
     "TYD0208": "\"{ad}\" yalnızca bir döngünün içinde kullanılabilir.",

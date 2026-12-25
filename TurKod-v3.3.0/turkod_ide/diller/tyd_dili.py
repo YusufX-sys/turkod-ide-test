@@ -174,7 +174,22 @@ def hazirla(kod, kaynak_dizin, hedef_dizin, dosya=None, hata_ayikla=False):
                           "TürKod'u yeniden kurmayı deneyin.")
         python += (f"_tyd_arayuz_baslat(_tyd_ekran, {oynatici!r}, "
                    f"{(kaynak_dizin or os.getcwd())!r})\n")
+    ipucu = _yalniz_tanim_ipucu(agac, bilgi)
+    if ipucu:
+        python += f"import sys as _tyd_sys\nprint({ipucu!r}, file=_tyd_sys.stderr)\n"
     return python, None
+
+
+def _yalniz_tanim_ipucu(agac, bilgi):
+    """Yalnızca komut tanımlayan program hiçbir şey göstermez; acemi neden olmadığını bilsin."""
+    komutlar = [d for d in agac.deyimler if d.tur == "Islev"]
+    if not komutlar or bilgi.pencereler or any(
+            d.tur not in ("Islev", "TurTanim", "Kullan", "KullanAlan", "Hesapla", "Stil", "OgeTanim")
+            for d in agac.deyimler):
+        return None
+    d = next((k for k in komutlar if not k.girdiler), komutlar[0])
+    return (f"Bu programda yalnızca tanımlar var; hiçbiri çağrılmadığı için bir şey olmadı. "
+            f"Komutu çalıştırmak için en alta şöyle yaz: {d.ad}({', '.join(g.ad for g in d.girdiler)})")
 
 
 def trpy_icin_derle(kod, yol, hedef_dizin):

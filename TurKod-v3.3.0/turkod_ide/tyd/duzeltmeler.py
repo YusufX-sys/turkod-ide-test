@@ -3102,8 +3102,8 @@ _ANLAT = {
                "vermedin ({ad} = 5 gibi); ya da bu bir yazıydı, o zaman çift tırnağa al: \"{ad}\".",
     "TYD0203": "ver, komutun sonucunu dışarı verir. Komutun içinde değilsen sonucu göstermek için yazdır kullan; komutun "
                "içinde olacaksa satırı 4 boşluk içeri al.",
-    "TYD0205": "İki komutun adı aynı ama yaptıkları farklı; hangisini istediğini bilemem. Birine başka bir ad ver ve "
-               "onu çağıran satırları da değiştir.",
+    "TYD0205": "İki ayrı şeyin adı aynı; hangisini istediğini bilemem. Birine başka bir ad ver ve "
+               "onu kullanan satırları da değiştir.",
     "TYD0208": "dur döngüyü bitirir, sonraki bir sonraki tura geçer; ikisi de döngünün içinde olur. Döngünün "
                "içindeyse satırı içeri al. Programı bitirmek istiyorsan bir şey yazman gerekmez, son satırda kendi biter.",
     "TYD0301": "Bu iki değerle bu hesap yapılamaz. Listenin öğelerini tek tek almak için l.öğe(1), toplamı için "

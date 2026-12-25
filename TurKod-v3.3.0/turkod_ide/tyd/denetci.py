@@ -224,23 +224,26 @@ class Denetci:
                 self.tesh("TYD0602", a, ad=g.ad, beklenen=beklenen, verilen=at)
 
     # --------------------------------------------------------------- ön tarama
+    def ayni_ad(self, ad, yer):
+        """Bu ad daha önce bir komuta, türe ya da öğeye verildiyse söyler."""
+        for ne, tanimlar in (("komut", self.b.islevler), ("tür", self.b.turler), ("öğe", self.b.ogeler)):
+            if ad in tanimlar:
+                self.tesh("TYD0205", yer, ad=ad, ne=ne, satir=tanimlar[ad].ad_b.satir)
+                return
+
     def on_tara(self):
         for d in self.agac.deyimler:
+            if d.tur in ("Islev", "TurTanim", "OgeTanim"):
+                self.ayni_ad(d.ad, d.ad_b)
             if d.tur == "Islev":
-                if d.ad in self.b.islevler:
-                    self.tesh("TYD0205", d.ad_b, ad=d.ad)
                 self.b.islevler[d.ad] = d
                 self.b.tanim_satiri.setdefault(d.ad, d.ad_b.satir)
             elif d.tur == "Stil":
                 self.b.stiller[d.ad] = d
             elif d.tur == "TurTanim":
-                if d.ad in self.b.turler or d.ad in self.b.islevler:
-                    self.tesh("TYD0205", d.ad_b, ad=d.ad)
                 self.b.turler[d.ad] = d
                 self.b.tanim_satiri.setdefault(d.ad, d.ad_b.satir)
             elif d.tur == "OgeTanim":
-                if d.ad in self.b.ogeler or d.ad in self.b.islevler:
-                    self.tesh("TYD0205", d.ad_b, ad=d.ad)
                 self.b.ogeler[d.ad] = d
                 self.b.tanim_satiri.setdefault(d.ad, d.ad_b.satir)
             elif d.tur == "Hesapla":
@@ -1327,7 +1330,7 @@ class Denetci:
                 return
             if h.ad in self.b.islevler or not self.ad_kontrol(h.ad, h.b):
                 if h.ad in self.b.islevler:
-                    self.tesh("TYD0205", h, ad=h.ad)
+                    self.ayni_ad(h.ad, h)
                 return
             self.tanimla(h.ad, tip, kapsam)
         elif h.tur == "Uye":

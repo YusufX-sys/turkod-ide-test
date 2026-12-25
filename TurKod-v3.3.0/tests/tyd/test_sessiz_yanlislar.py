@@ -10,6 +10,26 @@ if KOK not in sys.path:
 from tests.tyd.test_onceden_soyle import Temel, duzelt  # noqa: E402
 
 
+class AyniAd(Temel):
+    def test_tur_ve_komut(self):
+        self.tek("tür A:\n    x: sayı = 1\nkomut A():\n    ver 1\n", 3, "TYD0205", "bir tür zaten var (1. satırda)")
+        self.tek("komut A():\n    ver 1\ntür A:\n    x: sayı = 1\n", 3, "TYD0205", "bir komut zaten var (1. satırda)")
+        self.tek("komut a():\n    ver 1\nkomut a():\n    ver 2\n", 3, "TYD0205", "bir komut zaten var (1. satırda)")
+
+
+class YalnizTanim(unittest.TestCase):
+    def test_ipucu(self):
+        from turkod_ide.diller.tyd_dili import _cozumle_denetle, _yalniz_tanim_ipucu
+
+        def ipucu(kod):
+            return _yalniz_tanim_ipucu(*_cozumle_denetle(kod, None)[:2])
+        self.assertIn("şöyle yaz: selam()", ipucu("komut topla(a, b):\n    ver a + b\nkomut selam():\n    yazdır 1\n"))
+        self.assertIn("şöyle yaz: topla(a, b)", ipucu("komut topla(a, b):\n    ver a + b\n"))
+        for kod in ("komut selam():\n    yazdır 1\nselam()\n", "a = 1\n", "", "-- not\n",
+                    'komut f():\n    ver 1\ntest "f":\n    beklenen f() = 1\n'):
+            self.assertIsNone(ipucu(kod), kod)
+
+
 class HicCalismayanSatir(Temel):
     def test_verden_sonra(self):
         kod = "komut f(x):\n    ver x + 1\n    {}\nyazdır f(1)\n"
