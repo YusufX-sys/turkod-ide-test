@@ -759,6 +759,14 @@ static func _motora(v, tur: int, ne: String):
 				TYPE_VECTOR3: return Vector3(v[0], v[1], v[2])
 				_: return Vector3i(v[0], v[1], v[2])
 		hata("%s %s olmalı; %s verildi." % [ne, "liste(x, y)" if adet == 2 else "liste(x, y, z)", ic_yazi(v)])
+	elif (tur == TYPE_PACKED_VECTOR2_ARRAY or tur == TYPE_PACKED_VECTOR3_ARRAY) and typeof(v) != tur:
+		# Nokta listesi: liste(liste(1, 2), liste(3, 4)); Godot uymayanı sessizce (0, 0) yapıyordu.
+		var boy = 2 if tur == TYPE_PACKED_VECTOR2_ARRAY else 3
+		if v is Array and v.all(func(n): return n is Array and n.size() == boy and n.all(func(s): return typeof(s) == TYPE_INT or typeof(s) == TYPE_FLOAT)):
+			if boy == 2:
+				return PackedVector2Array(v.map(func(n): return Vector2(n[0], n[1])))
+			return PackedVector3Array(v.map(func(n): return Vector3(n[0], n[1], n[2])))
+		hata("%s liste(%s, ...) olmalı; %s verildi." % [ne, "liste(x, y)" if boy == 2 else "liste(x, y, z)", ic_yazi(v)])
 	elif (tur == TYPE_INT or tur == TYPE_FLOAT) and not sayi:
 		hata("%s sayı olmalı; %s verildi." % [ne, ic_yazi(v)])
 	elif tur == TYPE_STRING and typeof(v) != TYPE_STRING:
@@ -776,6 +784,8 @@ static func _motordan(v):
 		TYPE_STRING_NAME, TYPE_NODE_PATH: return str(v)
 		TYPE_PACKED_STRING_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, \
 		TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY: return Array(v)
+		TYPE_PACKED_VECTOR2_ARRAY, TYPE_PACKED_VECTOR3_ARRAY: return Array(v).map(_motordan)
+		TYPE_OBJECT: return v if is_instance_valid(v) else null        # boş bırakılan doku: yok
 	return v
 
 

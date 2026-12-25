@@ -63,6 +63,33 @@ class JavaScript(Ortak):
 
 @unittest.skipUnless(platform_katmani.godot_bul(), "Godot 4 bulunamadı")
 class Godot(Ortak):
+    def oyunu_calistir(self, kod):
+        hedef = os.path.join(self.dizin, "calisma")
+        os.makedirs(hedef)
+        _py, hata = dil_bul("a.tyd").hazirla(kod, self.dizin, hedef)
+        self.assertIsNone(hata)
+        r = subprocess.run([platform_katmani.godot_bul(), "--headless", "--path", os.path.join(hedef, "oyun")],
+                           capture_output=True, encoding="utf-8", timeout=120,
+                           **platform_katmani.gizli_surec_ayarlari())
+        return [s for s in r.stdout.splitlines() if s and not s.startswith("Godot Engine")], r.stdout + r.stderr
+
+    def test_nokta_listesi_ve_bos_nesne(self):
+        self.yaz("çizgi.tydk", "köprü çizgi\ngodot Line2D\ndeğer noktalar: herhangi = points\n"
+                               "değer doku: herhangi = texture\n")
+        self.yaz("örgü.tydk", "köprü örgü\ngodot ConvexPolygonShape3D\ndeğer noktalar: herhangi = points\n")
+        satirlar, hepsi = self.oyunu_calistir(
+            'kullan oyun\nkullan "çizgi.tydk" olarak c\nkullan "örgü.tydk" olarak ö\n'
+            "c.noktalar = liste(liste(1, 2), liste(3, 4.5))\nyazdır c.noktalar\n"
+            "ö.noktalar = liste(liste(1, 2, 3))\nyazdır ö.noktalar\n"
+            "c.doku = yok\nyazdır c.doku\n"
+            "dene:\n    c.noktalar = liste(liste(1, 2), 3)\nolmazsa:\n    yazdır hata\n"
+            "yazdır c.noktalar\nc.noktalar = liste()\nyazdır c.noktalar\n"
+            "komut her_kare(süre):\n    oyun.bitir()\n")
+        self.assertEqual(satirlar[-6:], [
+            "liste(liste(1, 2), liste(3, 4.5))", "liste(liste(1, 2, 3))", "yok",
+            '"points" değeri liste(liste(x, y), ...) olmalı; liste(liste(1, 2), 3) verildi.',
+            "liste(liste(1, 2), liste(3, 4.5))", "liste()"], hepsi)
+
     def test_konum_listeyle_verilir_ve_alinir(self):
         self.yaz("ışık.tydk", "köprü ışık\ngodot PointLight2D\nkomut konum_ver(v: herhangi) = set_position\n"
                               "komut konum_al() -> herhangi = get_position\n"

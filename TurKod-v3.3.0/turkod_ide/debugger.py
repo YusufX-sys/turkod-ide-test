@@ -111,10 +111,31 @@ def _tip_adi(deger):
     return TIP_ADLARI.get(ad, ad)
 
 
+def _tyd_kisa_yazi(deger, derinlik=2):
+    """Birbirini gösteren TYD değerleri (a.eş = b, b.eş = a): içtekiler "..." olur."""
+    if not isinstance(deger, (list, dict, _TYD._TydTur)):
+        return _TYD._ic_yazi(deger)
+    if derinlik == 0:
+        return "..."
+
+    def kisa(ogeler, yaz):
+        return ", ".join([yaz(o) for o in ogeler[:20]] + ["..."] * (len(ogeler) > 20))
+    if isinstance(deger, list):
+        return "liste(" + kisa(deger, lambda v: _tyd_kisa_yazi(v, derinlik - 1)) + ")"
+    if isinstance(deger, dict):
+        ad, ciftler = "sözlük", [(_TYD._ic_yazi(k), v) for k, v in deger.items()]
+    else:
+        ad, ciftler = type(deger).__name__, [(a, getattr(deger, a)) for a, _v in deger._tyd_alanlar]
+    return f"{ad}(" + kisa(ciftler, lambda c: f"{c[0]}: {_tyd_kisa_yazi(c[1], derinlik - 1)}") + ")"
+
+
 def _deger_metni(deger, sinir=300):
     try:
         if _TYD:
-            metin = _tip_adi(deger) if callable(deger) else _TYD._ic_yazi(deger)
+            try:
+                metin = _tip_adi(deger) if callable(deger) else _TYD._ic_yazi(deger)
+            except RecursionError:
+                metin = _tyd_kisa_yazi(deger)
         elif isinstance(deger, (bool, type(None))):
             metin = _turkcelestir(deger)
         else:
@@ -152,6 +173,18 @@ def _cocuklar(deger, sinir=100):
 _GIZLI_KURESELLER = set()
 
 
+def _tyd_ic_adi_mi(ad, deger, kuresel_mi):
+    """TYD programında değer olmayan adlar: ekranı kuran _e, _p, _icerik ve `kullan` ile
+    açılan kitaplıklar (dosya, tarih ...)."""
+    if ad in ("_e", "_p", "_icerik") and not kuresel_mi:
+        return True
+    tur = type(deger)
+    if tur is _TYD._KopruNesne:
+        return isinstance(object.__getattribute__(deger, "_tyd_n"), types.ModuleType)
+    return (tur is _TYD._CKopru
+            or tur.__module__ == "_tyd_standart" and tur.__name__.startswith("_"))
+
+
 def _degiskenler(ad_alani, kuresel_mi=False):
     sonuc = []
     for ad, deger in list(ad_alani.items()):
@@ -168,6 +201,8 @@ def _degiskenler(ad_alani, kuresel_mi=False):
             continue
         if _TYD and isinstance(deger, (type, types.FunctionType)) and deger.__name__ == ad:
             continue        # programın kendi komutları ve türleri değer değildir
+        if _TYD and _tyd_ic_adi_mi(ad, deger, kuresel_mi):
+            continue
         if kuresel_mi and ad in _GIZLI_KURESELLER:
             continue
         oge = {"ad": ad, "tip": _tip_adi(deger), "deger": _deger_metni(deger)}
@@ -233,6 +268,10 @@ def _fonksiyon_adi(frame):
         return "ana program"
     if _TYD and ad.startswith("_tyd_"):
         return "olay" if ad.startswith("_tyd_olay_") else "pencere"
+    if _TYD and ad == "<lambda>":       # pencerenin başlığı ve ayarları, varsayılan değerler
+        return "pencere" if "_tyd_ekran" in frame.f_globals else "ana program"
+    if _TYD and ad.startswith("_h_"):   # hesapla
+        return ad[3:]
     return ad
 
 
@@ -338,7 +377,7 @@ class TurKodDebugger(bdb.Bdb):
         if modul is None:
             return {}
         klasor = os.path.dirname(_AYAR.get("program_yolu") or "")
-        return {"modul": modul, "dosya": os.path.join(klasor, modul) if klasor else None}
+        return {"modul": modul, "dosya": os.path.join(klasor, *modul.split("/")) if klasor else None}
 
     def user_call(self, frame, argument_list):
         # Satır olayında durulur; çağrı olayında ayrıca durmak gereksiz.
@@ -370,6 +409,9 @@ class TurKodDebugger(bdb.Bdb):
             return
         if _SON_SATIR and frame.f_lineno > _SON_SATIR and self._yerel_modul(frame) is None:
             self.set_continue()
+            return
+        if _TYD and frame.f_code.co_name == "<lambda>":
+            # Pencerenin başlığı her çizimde yeniden hesaplanır: satırında üst üste durulmaz.
             return
         neden = "adim"
         if self.ilk:

@@ -32,6 +32,7 @@ başlatılınca kullanıcı kodunu çalıştırmadan kaynağı verir ya da kayna
 gizli olduğunu söyler (çıkış kodu 3). IDE ise EXE'yi hiç çalıştırmaz: kaynağı
 PyInstaller paketinin içinden okur (exe_kaynagi_oku).
 """
+import ast
 import os
 import re
 import shlex
@@ -751,6 +752,40 @@ def _ice_aktarilan_paketler(python_kodu):
     return set(re.findall(r"^\s*(?:import|from)\s+([A-Za-z_]\w*)", python_kodu, re.M))
 
 
+def _tyd_gizli_moduller(kaynaklar):
+    """Programın içe aktardığı .tyd dosyalarının çalışırken açtığı modüller: PyInstaller
+    bunları koda bakıp göremez. Döndürür: (gizli modüller, alt modülleri toplanacak paketler)."""
+    gizli, topla = {"_tyd_calisma", "_tyd_standart"}, set()
+    for kok, _k, dosyalar in os.walk(kaynaklar):
+        for ad in dosyalar:
+            if not ad.endswith(".py") or ad.startswith("_tyd_"):
+                continue
+            with open(os.path.join(kok, ad), encoding="utf-8", errors="replace") as f:
+                kod = f.read()
+            if "_tyd_" not in kod:
+                continue
+            for d in ast.walk(ast.parse(kod)):
+                if not (isinstance(d, ast.Call) and isinstance(d.func, ast.Name) and len(d.args) == 1):
+                    continue
+                if d.func.id not in ("_tyd_python", "_tyd_alan", "_tyd_kullan", "_tyd_kopru"):
+                    continue
+                deger = ast.literal_eval(d.args[0])
+                tyd_dosyasi = deger if d.func.id == "_tyd_kullan" else None
+                if d.func.id == "_tyd_python":
+                    gizli.add(deger)
+                elif d.func.id == "_tyd_kopru":
+                    if "python" in deger["hedefler"]:
+                        gizli.add(deger["hedefler"]["python"])
+                    else:
+                        tyd_dosyasi = deger["hedefler"].get("tyd")      # köprünün TYD yedeği
+                elif deger == "yapay_zekâ":
+                    gizli.update(("_tyd_yapay_zeka", "numpy"))
+                    topla.add("sklearn")
+                if tyd_dosyasi:
+                    gizli.add(os.path.splitext(os.path.basename(tyd_dosyasi))[0])
+    return sorted(gizli), sorted(topla)
+
+
 def _gecersiz_karakterleri_at(ad):
     return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "", ad).strip(" .")
 
@@ -1170,10 +1205,11 @@ def exe_yap(dosya, ayar, yaz=print, kod=None, tyd=None):
             komut += ["--collect-all", t]
         if tyd is None and os.path.isfile(os.path.join(kaynaklar, "_tyd_calisma.py")):
             # Programın içe aktardığı .tyd dosyalarının çalışma kitaplığı
-            komut += ["--hidden-import", "_tyd_calisma", "--hidden-import", "_tyd_standart"]
-            if any("_tyd_alan('yapay_zekâ')" in open(os.path.join(kaynaklar, a), encoding="utf-8").read()
-                   for a in os.listdir(kaynaklar) if a.endswith(".py") and not a.startswith("_tyd_")):
-                komut += ["--hidden-import", "_tyd_yapay_zeka", "--hidden-import", "numpy"]
+            gizli, topla = _tyd_gizli_moduller(kaynaklar)
+            for m in gizli:
+                komut += ["--hidden-import", m]
+            for t in topla:
+                komut += ["--collect-submodules", t]
         if tyd is not None:
             for m in sorted(yerel or ()) + list(tyd.get("gizli", ())):
                 komut += ["--hidden-import", m]

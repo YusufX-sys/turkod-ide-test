@@ -487,6 +487,11 @@ class GdUretici(SatirYeri):
         self.yereller.pop()
         return satirlar + [""]
 
+    def olay_cagrisi(self, ad: str, *verilen: str) -> str:
+        """Olay komutu yazıldığı kadar girdiyle çağrılır: komut her_kare(): süreyi istemez."""
+        adet = len(self.b.islevler[ad].girdiler)
+        return f"k_{gd_kodla(ad)}({', '.join(verilen[:adet])})"
+
     def uret(self) -> str:
         out = ["# TürKod tarafından TYD programından üretildi; elle değiştirmeyin.",
                "extends Node2D", "",
@@ -523,13 +528,13 @@ class GdUretici(SatirYeri):
         out.append("")
         if "her_kare" in self.b.islevler:
             out += ["func _process(delta):", "\tif T.durdu: return",
-                    f"\tk_{gd_kodla('her_kare')}(delta)", ""]
+                    "\t" + self.olay_cagrisi("her_kare", "delta"), ""]
         out += ["func _physics_process(delta):", "\tif T.durdu: return",
                 "\tT.fizik_adimi(delta)", ""]
         if "çarpışınca" in self.b.islevler:
             # tyd.gd çarpışmayı ana düğümün "tyd_carpisma" işleviyle bildirir
             out += ["func tyd_carpisma(a, b):", "\tif T.durdu: return",
-                    f"\tk_{gd_kodla('çarpışınca')}(a, b)", ""]
+                    "\t" + self.olay_cagrisi("çarpışınca", "a", "b"), ""]
         # oyun.sahne("ad"): ekran temizlenince aynı adlı (girdisiz) komut çalışır.
         sahneler = [ad for ad, f in self.b.islevler.items()
                     if all(g.varsayilan is not None for g in f.girdiler)]
@@ -541,7 +546,7 @@ class GdUretici(SatirYeri):
         if "tuşa_basılınca" in self.b.islevler:
             out += ["func _unhandled_input(olay):", "\tif T.durdu: return",
                     "\tif olay is InputEventKey and olay.pressed and not olay.echo:",
-                    f"\t\tk_{gd_kodla('tuşa_basılınca')}(T.tus_adi(olay))", ""]
+                    "\t\t" + self.olay_cagrisi("tuşa_basılınca", "T.tus_adi(olay)"), ""]
         return "\n".join(out) + "\n"
 
 

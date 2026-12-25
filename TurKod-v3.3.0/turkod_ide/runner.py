@@ -702,7 +702,7 @@ def _tk_gercek_klasor(yol):
 
 def _yerel_modul_adi(yol, dosya_adi):
     """yol, programın içe aktardığı (geçici klasöre çevrilmiş) bir .trpy
-    modülüyse "ad.trpy" döndürür."""
+    modülüyse "ad.trpy", alt klasördeyse "paket/ad.trpy" döndürür."""
     anahtar = (yol, dosya_adi)
     if anahtar in _TK_YEREL_MODUL_ONBELLEK:      # hata ayıklayıcı her satırda sorar
         return _TK_YEREL_MODUL_ONBELLEK[anahtar]
@@ -711,11 +711,17 @@ def _yerel_modul_adi(yol, dosya_adi):
         if yol and os.path.isabs(dosya_adi):
             ad = os.path.basename(yol)
             if (ad.endswith(".py") and "runner" not in ad and ad != os.path.basename(dosya_adi)
-                    and not ad.startswith("_tyd_")      # TYD kitaplıkları kullanıcı kodu değil
-                    and _tk_gercek_klasor(yol) == _tk_gercek_klasor(dosya_adi)):
+                    and not ad.startswith("_tyd_")):    # TYD kitaplıkları kullanıcı kodu değil
+                klasor, kok = _tk_gercek_klasor(yol), _tk_gercek_klasor(dosya_adi)
                 # TYD modülleri yanlarına "<ad>.tydmod" işareti bırakır.
                 uzanti = ".tyd" if os.path.exists(yol[:-3] + ".tydmod") else ".trpy"
-                sonuc = ad[:-3] + uzanti
+                if klasor == kok:
+                    sonuc = ad[:-3] + uzanti
+                elif ad != "__init__.py" and klasor.startswith(kok + os.sep):
+                    # Alt klasör, klasörün kendi yazılışıyla (büyük/küçük harf) gösterilir.
+                    parcalar = os.path.abspath(yol).split(os.sep)
+                    derinlik = klasor[len(kok):].count(os.sep)
+                    sonuc = "/".join(parcalar[-derinlik - 1:-1] + [ad[:-3] + uzanti])
     except Exception:
         sonuc = None
     _TK_YEREL_MODUL_ONBELLEK[anahtar] = sonuc

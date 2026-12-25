@@ -33,7 +33,9 @@ class TrpyTyd(unittest.TestCase):
         d = tempfile.mkdtemp(prefix="trpy_tyd_")
         self.addCleanup(shutil.rmtree, d, True)
         for ad, kod in {"kitap": KITAP, **dosyalar}.items():
-            with open(os.path.join(d, ad + ".tyd"), "w", encoding="utf-8") as f:
+            yol = os.path.join(d, *(ad if "." in ad else ad + ".tyd").split("/"))
+            os.makedirs(os.path.dirname(yol), exist_ok=True)
+            with open(yol, "w", encoding="utf-8") as f:
                 f.write(kod)
         yol = os.path.join(d, "ana.trpy")
         with open(yol, "w", encoding="utf-8") as f:
@@ -73,6 +75,71 @@ class TrpyTyd(unittest.TestCase):
     def test_pencereli_tyd_ice_aktarilmaz(self):
         _, hatalar = self.calistir("içe_aktar p\n", p='pencere "A":\n    yazı "a"\n')
         self.assertIn("pencere ya da oyun", hatalar[0])
+
+    def test_hazir_modul_ve_py_dosyasi_tyd_dosyasindan_once_gelir(self):
+        """Klasördeki ilgisiz .tyd dosyası (yarım ya da pencereli olsa da) hazır modülün,
+        .py dosyasının ve paket klasörünün yerine geçmez."""
+        cikti, hatalar = self.calistir(
+            "içe_aktar rastgele\niçe_aktar json\niçe_aktar zaman\niçe_aktar yardimci\niçe_aktar paket.a\n"
+            "yazdır(rastgele.tamsayı(1, 1), json.dumps([1]), zaman.strftime('%Y') > '2000')\n"
+            "yazdır(yardimci.kim(), paket.a.kim())\n",
+            **{"rastgele": "komut yarım(\n", "json": 'yazdır "tyd"\n', "zaman": 'pencere "A":\n    yazı "a"\n',
+               "yardimci": 'komut kim():\n    ver "tyd"\n', "yardimci.py": "def kim():\n    return 'py'\n",
+               "paket": 'komut kim():\n    ver "tyd"\n', "paket/a.trpy": "fonksiyon kim():\n    döndür 'trpy'\n"})
+        self.assertEqual((hatalar, cikti.splitlines()), ([], ["1 [1] Doğru", "py trpy"]))
+
+    def test_ayni_adli_iki_dosya_soylenir(self):
+        """Alt klasörlerdeki aynı adlı dosyalar birbirinin yerine sessizce geçmez."""
+        kitap = 'kullan "ortak.tyd" olarak ortak\nkomut f():\n    ver ortak.g()\n'
+        ortak = 'komut g():\n    ver "%s"\n'
+        _, hatalar = self.calistir(
+            "den p1 içe_aktar kitap olarak k1\nden p2 içe_aktar kitap olarak k2\nyazdır(k1.f(), k2.f())\n",
+            **{"p1/kitap": kitap, "p2/kitap": kitap, "p1/ortak": ortak % "p1", "p2/ortak": ortak % "p2"})
+        self.assertEqual(len(hatalar), 1, hatalar)
+        self.assertIn("Aynı adlı iki dosya var", hatalar[0])
+        self.assertIn("p1/ortak.tyd", hatalar[0])
+        self.assertIn("p2/ortak.tyd", hatalar[0])
+        for ek, ad in (({"ortak.trpy": "fonksiyon g():\n    döndür 'kök'\n"}, "ortak.trpy"),
+                       ({"ortak.py": "def g():\n    return 'kök'\n"}, "ortak.py")):
+            _, hatalar = self.calistir(
+                "içe_aktar ortak\nden p1 içe_aktar kitap olarak k1\nyazdır(ortak.g(), k1.f())\n",
+                **{"p1/kitap": kitap, "p1/ortak": ortak % "p1", **ek})
+            self.assertEqual(len(hatalar), 1, hatalar)
+            self.assertIn(f"Aynı adlı iki dosya var: {ad} ve p1/ortak.tyd", hatalar[0])
+
+    def test_ayni_dosya_iki_yerden_kullanilabilir(self):
+        cikti, hatalar = self.calistir(
+            "içe_aktar kitap\niçe_aktar bir\niçe_aktar iki\nyazdır(kitap.üç_katı(1), bir.f(), iki.f())\n",
+            bir='kullan "kitap.tyd" olarak kitap\nkomut f():\n    ver kitap.üç_katı(2)\n',
+            iki='kullan "kitap.tyd" olarak kitap\nkomut f():\n    ver kitap.üç_katı(3)\n')
+        self.assertEqual((hatalar, cikti.split()), ([], ["3", "6", "9"]))
+
+    def test_birebir_kopya_dosyalar_calisir(self):
+        """Her klasöre konmuş aynı ortak.tyd sorun değildir."""
+        kitap = 'kullan "ortak.tyd" olarak ortak\nkomut f():\n    ver ortak.g()\n'
+        ortak = 'komut g():\n    ver "aynı"\n'
+        cikti, hatalar = self.calistir(
+            "den p1 içe_aktar kitap olarak k1\nden p2 içe_aktar kitap olarak k2\nyazdır(k1.f(), k2.f())\n",
+            **{"p1/kitap": kitap, "p2/kitap": kitap, "p1/ortak": ortak, "p2/ortak": ortak})
+        self.assertEqual((hatalar, cikti.split()), ([], ["aynı", "aynı"]))
+
+    def test_tydde_ayni_adli_iki_dosya_soylenir(self):
+        ortak = 'komut g():\n    ver "%s"\n'
+        _, hatalar = self.calistir("içe_aktar ana2\n", **{
+            "ana2": 'kullan "p1/ortak.tyd" olarak a\nkullan "p2/ortak.tyd" olarak b\nyazdır a.g(), b.g()\n',
+            "p1/ortak": ortak % "p1", "p2/ortak": ortak % "p2"})
+        self.assertIn("Aynı adlı iki dosya var: p1/ortak.tyd ve p2/ortak.tyd", hatalar[0])
+
+    def test_hata_dogru_dosyayi_gosterir(self):
+        """Kökteki kitap.trpy, paketteki kitap.tyd sanılmaz; alt klasördeki dosya yoluyla yazılır."""
+        trpy = "fonksiyon böl(a, b):\n    sonuç = a\n    döndür sonuç / b\n"
+        cikti, _ = self.calistir("içe_aktar kitap\niçe_aktar paket.kitap\nyazdır(kitap.böl(5, 0))\n",
+                                 **{"kitap.trpy": trpy, "paket/kitap": KITAP})
+        self.assertIn("Dosya: kitap.trpy\nSatır Numarası: 3", cikti)
+        for uzanti, kod, satir in ((".tyd", KITAP, 11), (".trpy", trpy, 3)):
+            cikti, _ = self.calistir("den paket içe_aktar hesap\nyazdır(hesap.böl(5, 0))\n",
+                                     **{"paket/hesap" + uzanti: kod})
+            self.assertIn(f"Dosya: paket/hesap{uzanti}\nSatır Numarası: {satir}", cikti)
 
 
 class KlasorTesti(unittest.TestCase):

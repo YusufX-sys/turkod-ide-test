@@ -438,6 +438,26 @@ class DerlemeOncesiDenetimTestleri(_DerlemesizExeYap, unittest.TestCase):
         self.assertIn("[HATA] Kodda hata var; önce düzeltilmeli:", cikti)
 
 
+class TrpyTydGizliModulTestleri(_DerlemesizExeYap, unittest.TestCase):
+    def test_ice_aktarilan_tyd_dosyasinin_kitapliklari_pakete_girer(self):
+        """TYD kitaplıkları çalışırken açılır: PyInstaller göremez, komutta tek tek yazılır."""
+        exe.pyinstaller_hazirla = lambda *_a: True
+        komutlar = []
+        eski = exe._calistir_akit
+        exe._calistir_akit = lambda komut, *_a, **_k: (komutlar.append(komut), (1, []))[1]
+        self.addCleanup(setattr, exe, "_calistir_akit", eski)
+        self.dosya("k.tyd", 'kullan python "wave" olarak sa\nkullan "renk.tydk" olarak renk\n'
+                            'kullan "araç.tyd" olarak araç\nkomut f():\n    ver 1\n')
+        self.dosya("renk.tydk", "köprü renk\npython colorsys\nkomut hsv(k: sayı, y: sayı, m: sayı) = rgb_to_hsv\n")
+        self.dosya("araç.tyd", "komut g():\n    ver 2\n")
+        self.dosya("p/y.tyd", "kullan yapay_zekâ\nkomut f():\n    ver 1\n")
+        cikti = self.calistir("içe_aktar k\niçe_aktar p.y\nyazdır(k.f(), p.y.f())\n")
+        self.assertEqual(len(komutlar), 1, cikti)
+        komut = komutlar[0]
+        gizli = {m for a, m in zip(komut, komut[1:]) if a == "--hidden-import"}
+        self.assertLessEqual({"wave", "colorsys", "araç", "_tyd_yapay_zeka", "numpy", "_tyd_calisma"}, gizli)
+
+
 class YardimciIslevTestleri(unittest.TestCase):
     def test_sondaki_ters_egik_cizgi_komut_satirini_bozmaz(self):
         """Paneldeki komut Windows komut satırında (IDE terminali cmd ile

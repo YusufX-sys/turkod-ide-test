@@ -28,6 +28,20 @@ komut tuşa_basılınca(tuş):
 '''
 
 
+GIRDISIZ_OLAYLAR = '''kullan oyun
+top = oyun.daire(100, 0, yarıçap: 10)
+komut her_kare():
+    top.y = top.y + 3
+    eğer top.y > 5:
+        yazdır "düştü"
+        oyun.bitir()
+komut tuşa_basılınca():
+    oyun.bitir()
+komut çarpışınca(a):
+    yazdır a
+'''
+
+
 BOLUMLU = '''kullan oyun
 oyun.ekran("Bölümler", genişlik: 400, yükseklik: 300)
 oyun.karo("o", renk: "sarı", fizik: "yok")
@@ -228,6 +242,14 @@ class Uretim(unittest.TestCase):
         self.assertIn("(T.tus_adi(olay))", gd)
         self.assertEqual(gd_kodla("tuşa_basılınca"), "tu_u15f_a_bas_u131_l_u131_nca")
 
+    def test_girdisiz_olay_komutlari(self):
+        """komut her_kare(): süre istemeden yazılabilir; Godot'a yazılan kadar girdi verilir."""
+        agac, _t = cozumle(GIRDISIZ_OLAYLAR)
+        bilgi, _t = denetle(agac)
+        gd = gdscripte(agac, bilgi)
+        for ad, cagri in (("her_kare", "()"), ("tuşa_basılınca", "()"), ("çarpışınca", "(a)")):
+            self.assertIn(f"\tk_{gd_kodla(ad)}{cagri}\n", gd)
+
     def test_kosullar(self):
         """Karşılaştırma koşulda T.kosul istemez; öbür koşullar ister."""
         def satirlar(kosul):
@@ -313,6 +335,17 @@ class GodotEsligi(unittest.TestCase):
             self.assertEqual(satirlar, ["doğru 466", "yanlış doğru"], r.stderr[-1500:])
         finally:
             shutil.rmtree(hedef, ignore_errors=True)
+
+    def test_girdisiz_her_kare_calisir(self):
+        hedef = tempfile.mkdtemp(prefix="tyd_godot_")
+        self.addCleanup(shutil.rmtree, hedef, True)
+        _py, hata = dil_bul("a.tyd").hazirla(GIRDISIZ_OLAYLAR, hedef, hedef)
+        self.assertIsNone(hata)
+        r = subprocess.run([platform_katmani.godot_bul(), "--headless", "--path", os.path.join(hedef, "oyun")],
+                           capture_output=True, encoding="utf-8", timeout=60,
+                           **platform_katmani.gizli_surec_ayarlari())
+        self.assertIn("düştü", r.stdout, r.stdout + r.stderr)
+        self.assertNotIn("Parse Error", r.stdout + r.stderr)
 
     def test_uc_boyut_carpisma(self):
         godot = platform_katmani.godot_bul()

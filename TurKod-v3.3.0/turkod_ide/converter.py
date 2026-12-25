@@ -3881,10 +3881,14 @@ def yerel_modulleri_hazirla(kod, kaynak_dizin, hedef_dizin):
     """
     import os
     import shutil
+    import sys
 
+    hazir_moduller = getattr(sys, "stdlib_module_names", ())
     yerel = {}
     kaynaklar = {}   # ad -> (metin, paket_mi, yol)
     tyd_modulleri = {}   # ad -> Python karşılığı
+    tyd_kullanilan = set()   # .tyd dosyalarının "kullan" ile aldığı dosyalar
+    bulunmayan = set()   # .trpy / .tyd dosyası olmayan adlar (hazır modül ya da .py)
     hatalar = []
     if not kaynak_dizin or not os.path.isdir(kaynak_dizin):
         return yerel, [], hatalar
@@ -3898,7 +3902,12 @@ def yerel_modulleri_hazirla(kod, kaynak_dizin, hedef_dizin):
             return yol + TRPY_UZANTI, False
         if os.path.isfile(os.path.join(yol, "__init__" + TRPY_UZANTI)):
             return os.path.join(yol, "__init__" + TRPY_UZANTI), True
-        if os.path.isfile(yol + ".tyd"):
+        # Hazır modül, Python dosyası ya da paket klasörü varken aynı adlı .tyd onun yerine
+        # geçmez: klasördeki ilgisiz rastgele.tyd, "içe_aktar rastgele"yi bozuyordu.
+        if os.path.isfile(yol + ".tyd") and not (
+                ad in MODUL_CEVIRILERI or ad in hazir_moduller or os.path.isfile(yol + ".py")
+                or os.path.isdir(yol) and any(d.endswith((".py", TRPY_UZANTI))
+                                              for d in os.listdir(yol))):
             return yol + ".tyd", False
         return None, False
 
@@ -3927,6 +3936,7 @@ def yerel_modulleri_hazirla(kod, kaynak_dizin, hedef_dizin):
             continue
         yol, paket_mi = dosyasi(ad)
         if yol is None:
+            bulunmayan.add(ad)
             continue
         try:
             metin = _trpy_oku(yol).replace("\r\n", "\n").replace("\r", "\n")
@@ -3938,7 +3948,7 @@ def yerel_modulleri_hazirla(kod, kaynak_dizin, hedef_dizin):
                 from .diller.tyd_dili import trpy_icin_derle
             except ImportError:
                 from diller.tyd_dili import trpy_icin_derle  # type: ignore
-            py, adlar, hata = trpy_icin_derle(metin, yol, hedef_dizin)
+            py, adlar, hata = trpy_icin_derle(metin, yol, hedef_dizin, tyd_kullanilan)
             if hata:
                 if hata not in hatalar:
                     hatalar.append(hata)
@@ -3951,6 +3961,26 @@ def yerel_modulleri_hazirla(kod, kaynak_dizin, hedef_dizin):
         kaynaklar[ad] = (metin, paket_mi, yol)
         yerel[ad] = kullanici_tanimlari(_tanim_icin_maskele(metin))
         kuyruk.extend(aday_adlar(metin, paketi(ad)))
+
+    if tyd_kullanilan:
+        # .tyd dosyalarının kullandığı dosyalar hedef_dizin'in köküne yazıldı; programın
+        # içe aktardığı aynı adlı başka bir modülün yerine sessizce geçmesinler.
+        try:
+            from .diller.tyd_dili import ayni_adli_iletisi, ayni_kaynak
+        except ImportError:
+            from diller.tyd_dili import ayni_adli_iletisi, ayni_kaynak  # type: ignore
+        python_adlari = {MODUL_CEVIRILERI.get(ad, ad) for ad in bulunmayan}
+        for yol in sorted(tyd_kullanilan):
+            ad = os.path.splitext(os.path.basename(yol))[0]
+            py_yolu = os.path.join(kaynak_dizin, ad + ".py")
+            if ad in kaynaklar:
+                if not ayni_kaynak(kaynaklar[ad][2], yol):
+                    hatalar.append(ayni_adli_iletisi(kaynaklar[ad][2], yol))
+            elif ad in python_adlari and os.path.isfile(py_yolu):
+                hatalar.append(ayni_adli_iletisi(py_yolu, yol))
+            elif ad in python_adlari and ad in hazir_moduller:
+                hatalar.append(f"{os.path.basename(yol)} ile hazır {ad} modülünün adı aynı, "
+                               "karışıyorlar; dosyanın adını değiştir.")
 
     def dosyaya_ozel(metin, paket):
         # Göreli adlar ("." / ".modul1") bu dosya için mutlak karşılıklarına bağlanır.
@@ -3977,6 +4007,8 @@ def yerel_modulleri_hazirla(kod, kaynak_dizin, hedef_dizin):
             os.makedirs(os.path.dirname(hedef), exist_ok=True)
             with open(hedef, "w", encoding="utf-8") as f:
                 f.write(py)
+            if ad in tyd_modulleri:     # hata iletisinde .tyd adı için
+                open(hedef[:-3] + ".tydmod", "w").close()
             yazilan.append(hedef)
             # Paketin Python ile yazılmış __init__.py'si de taşınır; yoksa
             # geçici klasördeki (init'siz) klasör onu gölgelemez ama paketin

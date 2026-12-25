@@ -1,4 +1,5 @@
 """TYD dili (.tyd) bağdaştırıcısı."""
+import filecmp
 import os
 import shutil
 import unicodedata
@@ -192,9 +193,11 @@ def _yalniz_tanim_ipucu(agac, bilgi):
             f"Komutu çalıştırmak için en alta şöyle yaz: {d.ad}({', '.join(g.ad for g in d.girdiler)})")
 
 
-def trpy_icin_derle(kod, yol, hedef_dizin):
+def trpy_icin_derle(kod, yol, hedef_dizin, gorulen=None):
     """TürKod dilindeki (.trpy) programın içe aktardığı .tyd dosyası: (python, adları, hata).
-    Çalışma kitaplığı ve dosyanın kullandığı öteki dosyalar hedef_dizin'e yazılır."""
+    Çalışma kitaplığı ve dosyanın kullandığı öteki dosyalar hedef_dizin'e yazılır; bu öteki
+    dosyaların yolları gorulen kümesine eklenir."""
+    yol = os.path.normpath(yol)
     ad = os.path.basename(yol)
     try:
         agac, bilgi, _t = _cozumle_denetle(kod, os.path.dirname(yol))
@@ -204,8 +207,8 @@ def trpy_icin_derle(kod, yol, hedef_dizin):
         shutil.copyfile(_CALISMA, os.path.join(hedef_dizin, "_tyd_calisma.py"))
         for kaynak, hedef in _KITAPLIKLAR.items():
             shutil.copyfile(os.path.join(_KITAPLIK, kaynak), os.path.join(hedef_dizin, hedef))
-        python = _derle(kod, os.path.dirname(yol), hedef_dizin, {yol}, [yol])
-        open(os.path.join(hedef_dizin, os.path.splitext(ad)[0] + ".tydmod"), "w").close()
+        python = _derle(kod, os.path.dirname(yol), hedef_dizin,
+                        set() if gorulen is None else gorulen, [yol])
     except (OSError, _HazirlikHatasi) as e:
         return None, (), str(e).replace(yol, ad)
     return python, [*bilgi.islevler, *bilgi.turler, *bilgi.program_degerleri], None
@@ -467,6 +470,34 @@ class _HazirlikHatasi(Exception):
     pass
 
 
+def ayni_adli_iletisi(yol, oteki):
+    """Kullanılan dosyalar çalıştırma klasöründe yan yana durur; aynı adlı iki dosya karışırdı."""
+    try:
+        kok = os.path.commonpath([os.path.dirname(yol), os.path.dirname(oteki)])
+        adlar = [os.path.relpath(y, kok).replace(os.sep, "/") for y in (yol, oteki)]
+    except ValueError:          # ayrı sürücüler
+        adlar = [yol, oteki]
+    return (f"Aynı adlı iki dosya var: {adlar[0]} ve {adlar[1]}. Bir programda ikisi birlikte "
+            "kullanılamıyor; birinin adını değiştir.")
+
+
+def _ayni_dosya(a, b):
+    try:
+        return a == b or os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
+def ayni_kaynak(a, b):
+    """Aynı dosya ya da birebir kopyası (her klasöre konmuş ortak.tyd): karışmaları sorun olmaz."""
+    if _ayni_dosya(a, b):
+        return True
+    try:
+        return os.path.splitext(a)[1] == os.path.splitext(b)[1] and filecmp.cmp(a, b, shallow=False)
+    except OSError:
+        return False
+
+
 def _derle(kod, kaynak_dizin, hedef_dizin, gorulen, zincir):
     agac, bilgi, teshisler = _cozumle_denetle(kod, kaynak_dizin)
     hatalar = [t for t in teshisler if t.onem == "hata"]
@@ -490,13 +521,17 @@ def _derle(kod, kaynak_dizin, hedef_dizin, gorulen, zincir):
                                   + " → ".join(os.path.basename(z) for z in zincir + [yol]))
         if yol in gorulen:
             continue
+        hedef = os.path.join(hedef_dizin, os.path.splitext(os.path.basename(dosya))[0] + ".py")
+        for g in gorulen:
+            if (_ayni_dosya(hedef, os.path.join(hedef_dizin, os.path.splitext(os.path.basename(g))[0] + ".py"))
+                    and not ayni_kaynak(g, yol)):
+                raise _HazirlikHatasi(ayni_adli_iletisi(g, yol))
         gorulen.add(yol)
         try:
             with open(yol, encoding="utf-8-sig") as f:
                 icerik = f.read()
         except OSError:
             raise _HazirlikHatasi(f"\"{dosya}\" dosyasını bulamadım.") from None
-        hedef = os.path.join(hedef_dizin, os.path.splitext(os.path.basename(dosya))[0] + ".py")
         if uzanti == ".tyd":
             py = _derle(icerik, os.path.dirname(yol), hedef_dizin, gorulen, zincir + [yol])
             open(hedef[:-3] + ".tydmod", "w").close()   # hata iletisinde .tyd adı için

@@ -380,7 +380,7 @@ class TydTestleri(unittest.TestCase):
         self.assertIn("8", o.metin())
 
     def test_pencerede_yalnizca_kullanicinin_satirlarinda_durur(self):
-        self.oynatici([{"olay": "1", "ad": "tıklanınca"}] * 2)
+        self.oynatici([{"olay": "4", "ad": "tıklanınca"}] * 2)     # öğenin kimliği satırıdır
         o = _Oturum(self, self.PENCERE, [6], dil="tyd")
         d = o.bekle()
         self.assertEqual((d["satir"], d["fonksiyon"], o.degerler(d)), (6, "olay", {"puan": "0"}))
@@ -389,6 +389,36 @@ class TydTestleri(unittest.TestCase):
         self.assertEqual((d["satir"], o.degerler(d)), (6, {"puan": "1"}))
         core().debug_devam()
         self.assertEqual(o.bitis(), 0)
+
+    def test_cember_olan_kayitlar_ve_kitapliklar(self):
+        """Birbirini gösteren kayıtlar okunur; kullan alanları değer gibi listelenmez."""
+        kod = ('kullan dosya\nkullan tarih\ntür Hesap:\n    ad: yazı\n    eş: herhangi = yok\n'
+               'a = Hesap("A")\nb = Hesap("B")\na.eş = b\nb.eş = a\n_puan = 3\n'
+               'gün = tarih.bugün()\nyazdır "son"\n')
+        o = _Oturum(self, kod, [12], dil="tyd")
+        d = o.bekle()
+        degerler = o.degerler(d)
+        self.assertEqual(set(degerler), {"a", "b", "_puan", "gün"})
+        self.assertEqual(degerler["a"], 'Hesap(ad: "A", eş: Hesap(ad: "B", eş: ...))')
+        core().debug_devam()
+        self.assertEqual(o.bitis(), 0)
+
+    def test_pencere_satirinda_bir_kez_durur_ic_adlar_gorunmez(self):
+        self.oynatici([{"olay": "4", "ad": "tıklanınca"}])
+        o = _Oturum(self, self.PENCERE, [2, 3], dil="tyd")
+        duruslar = [o.bekle()]
+        core().debug_devam()
+        ad, veri = "", None
+        while ad != "debug_bitti":
+            ad, veri = o.olaylar.get(timeout=_SURE)
+            if ad == "debug_durdu":
+                duruslar.append(veri)
+                core().debug_devam()
+        # Pencere bir kez açılır; yazı satırı ekran her çizildiğinde yeniden çalışır.
+        self.assertEqual([(d["satir"], d["fonksiyon"]) for d in duruslar],
+                         [(2, "ana program"), (3, "pencere"), (3, "pencere")])
+        for d in duruslar:
+            self.assertEqual((o.degerler(d, "yerel"), set(o.degerler(d))), ({}, {"puan"}))
 
     def test_pencerede_kesme_noktasi_yokken_adim_adim(self):
         self.oynatici([])
@@ -405,7 +435,7 @@ class TydTestleri(unittest.TestCase):
         self.assertEqual(satirlar, [1, 2])        # gizli başlatma satırları görünmez
 
     def test_olayda_dururken_durdurulur(self):
-        self.oynatici([{"olay": "1", "ad": "tıklanınca"}])
+        self.oynatici([{"olay": "4", "ad": "tıklanınca"}])
         o = _Oturum(self, self.PENCERE, [6], dil="tyd")
         o.bekle()
         core().debug_durdur()
