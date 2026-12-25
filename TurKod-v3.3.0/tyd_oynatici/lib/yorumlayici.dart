@@ -10,16 +10,40 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+/// `kullan "kitap.tyd"` ile gelen kitaplığın deyimlerinde satır, dosyasını da taşır: dosya sırası *
+/// 1000000 + satır (turkod_ide/tyd/satir_yeri.py). Dosya adları programla gelir.
+List<String> tydDosyalar = const [];
+const _dosyaBoyu = 1000000;
+
 class TydHata implements Exception {
   final String mesaj;
   int satir;
   TydHata(this.mesaj, [this.satir = 0]);
+
+  String? get dosya {
+    final n = satir ~/ _dosyaBoyu;
+    return n > 0 && n <= tydDosyalar.length ? tydDosyalar[n - 1] : null;
+  }
+
+  /// "4. satır" ya da "kitap.tyd, 4. satır".
+  String get yer => '${dosya == null ? '' : '$dosya, '}${satir % _dosyaBoyu}. satır';
+
   @override
-  String toString() => satir > 0 ? '$satir. satırda: $mesaj' : mesaj;
+  String toString() => satir <= 0
+      ? mesaj
+      : dosya == null
+          ? '${satir % _dosyaBoyu}. satırda: $mesaj'
+          : '$dosya ${satir % _dosyaBoyu}. satırında: $mesaj';
 }
 
 /// Çalışan deyimin satırı (derlenmiş kod her deyimde günceller; hata iletisi için).
 int tydSatir = 0;
+
+/// Derlenmiş komut dönerken: çağıranın satırına geri dönülür (değer önce hesaplanır).
+Object? tydDon(int satir, Object? deger) {
+  tydSatir = satir;
+  return deger;
+}
 
 /// Adım sınırı (canlı önizleme: sonsuz döngü IDE'yi dondurmasın). null: sınırsız.
 /// Her çalıştırmadan / olaydan / çizimden önce `tydAdim` sıfırlanır.
@@ -988,6 +1012,8 @@ class Yorumlayici {
         program[d['ad'] as String] = yukle(ozet);
       case 'alan':
         program[d['ad'] as String] = tydAlanAc(d['alan'] as String);
+      case 'dosyalar':
+        tydDosyalar = [for (final a in d['adlar'] as List) a as String];
       case 'hesapla':
         hesaplananlar[d['ad'] as String] = d['deger'] as Map;
       case 'yazdır':

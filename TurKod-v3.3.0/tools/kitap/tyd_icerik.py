@@ -393,6 +393,8 @@ SAYFALAR = [
             ["puan = 5 ve sonra: yazdır puann","\"puann\" adında bir şey bulamadım. \"puan\" mu demek istediniz? "
                                       "(1. satırda tanımladınız)"],
             ["x = \"elma\" - 1", "yazı ile sayı arasında çıkarma yapamam."],
+            ["yaş = girdi(\"Yaşın? \") ve sonra: eğer yaş > 10:", "girdi(...) her zaman yazı verir; şöyle yaz: "
+                                                            "yaş = sayıya(girdi(\"Yaşın? \"))"],
             ["eğer puan == 5:", "Eşitlik için tek = yeter: a = b."],
             ["eğer doğru", "Bu satırın sonunda : eksik; bloktan önce : gelir."],
             ["dugme \"Tamam\"", "\"dugme\" diye bir ekran öğesi ya da olayı yok. \"düğme\" mu demek "
@@ -413,6 +415,24 @@ SAYFALAR = [
         ("kutu", "ipucu", "Klavyende Türkçe harf yoksa `eger`, `yazdir` yazabilirsin; TYD anlar ve yalnızca "
                           "\"eger yerine eğer yazılır; ikisi de çalışır\" diye küçük bir bilgi verir."),
         ("kodi", "Hata yapmak öğrenmenin parçası. TYD kızmaz, ben de kızmam. Söylediğini oku, düzelt, devam!"),
+    ]),
+    # ------------------------------------------------------------------ 9aa
+    ("Sessiz yanlışlar", "Program çalışır ama istediğini yapmaz", [
+        ("paragraf", "Bazı yanlışlarda program çökmez; yalnızca **bir şey olmaz**. En çok bunlar şaşırtır: \"Hata yok, "
+                     "neden çalışmıyor?\" TYD bunları da yazarken yakalar ve satırın altını **turuncu** çizer. Program yine "
+                     "çalışır, ama önce bir oku!"),
+        ("tablo", ["Sen yazarsın", "TYD der ki"], [
+            ["puan + 1", "Bu satır hiçbir şeyi değiştirmez. \"puan\" değişsin istiyorsan: puan = puan + 1"],
+            ["oyunda: komut her_karee(sn):", "Oyun \"her_karee\" adlı komutu çağırmaz; adı \"her_kare\" olmalı."],
+            ["i < 5 iken: ama i hiç değişmiyor", "Bu döngü hiç bitmez. Sonuna şöyle bir satır ekle: i = i + 1"],
+            ["türün komutunda: can = 0", "Kedi türünün kendi \"can\" değeri değişsin istiyorsan: bu.can = 0"],
+            ["ver sonuç satırının altına yazılan satır", "Bu satır hiç çalışmaz: \"ver\" komutu bitirir."],
+        ], [2.3, 3.1]),
+        ("kutu", "ipucu", "Turuncu çizgi \"yanlış\" demek değil, \"emin misin?\" demektir. Bilerek öyle yazdıysan olduğu gibi "
+                          "bırakabilirsin."),
+        ("kutu", "gorev", "`puan = 0` yaz, altına yalnızca `puan + 10`, onun altına da `yazdır puan`. Kaç yazdı? "
+                          "TYD'nin önerisini uygula, bir daha çalıştır."),
+        ("kodi", "Ben de ilk oyunumda bir harfi fazla yazmıştım; top hiç kıpırdamamıştı. Artık önce turuncu çizgilere bakıyorum!"),
     ]),
     # ------------------------------------------------------------------ 9a
     ("Akıllı Düzelt TYD'de", "Hepsini birden düzelten sihirli değnek", [
@@ -502,9 +522,11 @@ SAYFALAR = [
             "**kaydır**: içindekiler sığmayınca kaydırılır; **etkin puan > 0**: koşul yanlışken basılamaz",
         ]),
         ("paragraf", "Renkler: kırmızı, turuncu, sarı, yeşil, turkuaz, mavi, lacivert, mor, pembe, kahverengi, "
-                     "gri, siyah, beyaz ya da `\"#FF8800\"` gibi bir renk kodu."),
+                     "gri, siyah, beyaz ya da `\"#FF8800\"` gibi bir renk kodu. Adıyla seçtiğin renk zeminde "
+                     "okunmuyorsa TYD onun okunan bir tonunu kullanır."),
         ("kutu", "bilgi", "`giriş ad` ile yazı kutusu **ad** değerine bağlanır: sen yazdıkça ad değişir, ad "
-                          "değişince kutu da değişir. Bunun için programın başında `ad = \"\"` yazmalısın."),
+                          "değişince kutu da değişir. Bunun için programın başında `ad = \"\"` yazmalısın. "
+                          "Başına `yaş = 0` yazarsan kutu sayı alır: `yaş + 1` hemen çalışır."),
     ]),
     # ------------------------------------------------------------------ 12
     ("Tema ve stil", "Bir kez seç, her yere uygulansın", [

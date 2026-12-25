@@ -10,6 +10,7 @@ listesindeyse (`program`) programın değerini değiştirir; değilse yereldir.
 import json
 
 from .agac import Dugum
+from .satir_yeri import SatirYeri, dosyada
 
 SURUM = 1
 ONIZLEMESIZ = ("Yapay zekâ, hazır kitaplık (dosya, tarih, internet, veritabanı) ve Python "
@@ -17,8 +18,9 @@ ONIZLEMESIZ = ("Yapay zekâ, hazır kitaplık (dosya, tarih, internet, veritaban
                "programı Çalıştır (F5) ile deneyin: pencere açılır, mantığı Python çalıştırır.")
 
 
-class _Cevirici:
+class _Cevirici(SatirYeri):
     def __init__(self, bilgi, kopruler=None, hedef="ara", es=None):
+        super().__init__()
         self.b = bilgi
         self.hedef = hedef
         self.kopruler = kopruler or {}      # web: javascript karşılığı olan köprüler (takma → Kopru)
@@ -43,7 +45,7 @@ class _Cevirici:
         if t == "Sabit":
             return {"t": "sabit", "v": d.deger}
         if t == "Ad":
-            return {"t": "ad", "ad": d.ad, "s": d.b.satir}
+            return {"t": "ad", "ad": d.ad, "s": self.sat(d.b.satir)}
         if t == "Paren":
             return self.ifade(d.ic)
         if t == "Tekli":
@@ -52,7 +54,7 @@ class _Cevirici:
             return {"t": "ikili", "op": d.op, "sol": self.ifade(d.sol), "sag": self.ifade(d.sag)}
         if t == "Cagri":
             x = {"t": "çağrı", "hedef": self.ifade(d.hedef),
-                 "arg": [self.ifade(a) for a in d.argumanlar], "s": d.ilk().satir}
+                 "arg": [self.ifade(a) for a in d.argumanlar], "s": self.sat(d.ilk().satir)}
             if self.es is not None and self.es.bekler(d):
                 x["b"] = True                # sonucu beklenir (yorumlayıcının eşzamansız yolu)
             u = self.kopru_uyesi(d.hedef)
@@ -64,7 +66,7 @@ class _Cevirici:
                         break
                     x["arg"].append(self.ifade(adli.pop(g.ad)))
                 if adli:
-                    raise ValueError(f"{x['s']}. satırda: Web'de \"{d.hedef.ad}\" komutuna "
+                    raise ValueError(f"{self.satirda(d.ilk().satir)}: Web'de \"{d.hedef.ad}\" komutuna "
                                      f"\"{next(iter(adli))}\" girdisi adıyla verilemiyor; "
                                      f"girdileri sırayla yazın.")
                 return x
@@ -78,11 +80,12 @@ class _Cevirici:
     def govde(self, deyimler):
         return [x for x in (self.deyim(d) for d in deyimler) if x is not None]
 
+    @dosyada
     def deyim(self, d: Dugum):
         t = d.tur
         if t in ("Test", "Dogrula"):
             return None                  # test blokları yalnızca turkod test ile (Python) çalışır
-        s = d.ilk().satir if d.ilk() else 0
+        s = self.sat(d.ilk().satir) if d.ilk() else 0
         if t == "Atama":
             return {"t": "atama", "s": s, "hedef": self.ifade(d.hedef),
                     "deger": self.ifade(d.deger)}
@@ -147,7 +150,7 @@ class _Cevirici:
             if ad in self.kopruler:
                 return {"t": "köprü", "s": s, "ad": ad, "ozet": k.ozet()}
         if t == "Kullan":
-            raise ValueError(f"{s}. satırda: Bu köprü yalnızca Python'la çalışıyor; köprüye TYD "
+            raise ValueError(f"{self.satirda(d.ilk().satir)}: Bu köprü yalnızca Python'la çalışıyor; köprüye TYD "
                              "ile yazılmış bir yedek ekleyin: tyd \"yedek.tyd\"")
         if t == "KullanAlan":
             from .birlestir import dartta_alan
@@ -172,7 +175,7 @@ class _Cevirici:
         sonuc = []
         for d in ogeler:
             t = d.tur
-            s = d.ilk().satir if d.ilk() else 0
+            s = self.sat(d.ilk().satir) if d.ilk() else 0
             if t == "Oge":
                 x = {"t": "öğe", "s": s, "ad": d.ad, "ayarlar": self.ayarlar(d.ayarlar),
                      "cocuklar": [], "olaylar": {}}
@@ -256,6 +259,8 @@ def ara_temsil(agac: Dugum, bilgi, dosya: str = "", hedef: str = "ara") -> dict:
                           | {a for a, _d in bilgi.alanlar}),
         "govde": c.govde(agac.deyimler),
     }
+    if c.dosyalar:                           # kitaplıktan gelen satırların dosyaları (satir_yeri.py)
+        ir["govde"].insert(0, {"t": "dosyalar", "adlar": c.dosyalar})
     if es is not None and _bekleyen_yay(ir["govde"]):
         ir["b"] = True                       # en üstteki kod bir sonucu bekliyor
     return ir

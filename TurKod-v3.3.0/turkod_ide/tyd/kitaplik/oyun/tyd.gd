@@ -10,7 +10,9 @@
 # çıkar, komuttan null ile döner; dene bitince olmazsa gövdesi hata_al() ile çalışır.
 extends RefCounted
 
+# Kitaplıktan gelen deyimde satır dosyasını da taşır: dosya sırası * 1000000 + satır (satir_yeri.py).
 static var satir := 0
+static var dosyalar := []
 static var durdu := false
 static var kok: Node = null
 static var dizin := ""
@@ -27,10 +29,16 @@ static func hata(mesaj: String) -> void:
 			bekleyen = mesaj
 		return
 	durdu = true
+	@warning_ignore("integer_division")
+	var no := satir / 1000000
+	var dosya: String = dosyalar[no - 1] if no > 0 and no <= dosyalar.size() else ""
 	if onizleme != null:
-		onizleme.oyun_bitti(satir, mesaj)
+		if dosya != "":
+			onizleme.oyun_bitti(0, "%s %d. satırında: %s" % [dosya, satir % 1000000, mesaj])
+		else:
+			onizleme.oyun_bitti(satir, mesaj)
 		return
-	printerr("Hata (%d. satır): %s" % [satir, mesaj])
+	printerr("Hata (%s%d. satır): %s" % [dosya + ", " if dosya != "" else "", satir % 1000000, mesaj])
 	if kok != null and kok.is_inside_tree():
 		kok.get_tree().quit(1)
 
@@ -50,6 +58,7 @@ static func bitir() -> void:
 # Önizlemede yeni oyun aynı motorda başlar: öncekinden kalan değerler silinir.
 static func sifirla() -> void:
 	satir = 0
+	dosyalar = []
 	durdu = false
 	kok = null
 	dene_derinligi = 0

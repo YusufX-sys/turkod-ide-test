@@ -19,6 +19,7 @@ from typing import List, Set
 
 from .agac import Dugum
 from .denetci import YERLESIKLER, Bilgi
+from .satir_yeri import SatirYeri, dosyada
 from .uretici import _yerel_atamalar, dugumler, girdiye_bakar
 
 YOK = '"\\u0001tyd_yok"'
@@ -68,8 +69,9 @@ def _sayi(deger) -> str:
     return str(deger)
 
 
-class GdUretici:
+class GdUretici(SatirYeri):
     def __init__(self, agac: Dugum, bilgi: Bilgi, dizin: str = ""):
+        super().__init__()
         self.agac = agac
         self.b = bilgi
         self.dizin = dizin
@@ -271,7 +273,7 @@ class GdUretici:
                     break
                 parcalar.append(self.ifade(adli.pop(g.ad)))
             if adli:
-                raise ValueError(f"{d.ilk().satir}. satırda: Godot'ta \"{h.ad}\" komutuna "
+                raise ValueError(f"{self.satirda(d.ilk().satir)}: Godot'ta \"{h.ad}\" komutuna "
                                  f"\"{next(iter(adli))}\" girdisi adıyla verilemiyor; "
                                  f"girdileri sırayla yazın.")
             return (f"T.godot_cagir({self.ifade(h.nesne)}, {gd_yazi(ku[1].yabanci)}, "
@@ -348,10 +350,11 @@ class GdUretici:
         self.hata_yigini.pop()
         return sonuc
 
+    @dosyada
     def deyim(self, d: Dugum, g: int) -> List[str]:
         t = d.tur
         i = "\t" * g
-        satir = d.ilk().satir if d.ilk() else 0
+        satir = self.sat(d.ilk().satir) if d.ilk() else 0
         on = f"{i}T.satir = {satir}"
         if t == "Atama":
             if self._cikis() is not None:
@@ -370,7 +373,7 @@ class GdUretici:
             if ad in self.kopruler:
                 return [on, f"{i}v_{gd_kodla(ad)} = T.godot_nesnesi({gd_yazi(k.hedefler['godot'])})"]
         if t == "Kullan":
-            raise ValueError(f"{d.ilk().satir}. satırda: Bu köprü oyunda çalışmıyor; köprüye "
+            raise ValueError(f"{self.satirda(d.ilk().satir)}: Bu köprü oyunda çalışmıyor; köprüye "
                              "godot karşılığı ya da TYD ile yazılmış bir yedek ekleyin: "
                              "tyd \"yedek.tyd\"")
         if t == "KullanAlan" and d.python is None and d.alan_adi == "matematik":
@@ -389,8 +392,9 @@ class GdUretici:
             if dd is not None:            # dene içinden ver: değer hatasızsa dönülür
                 r = self._yeni("_r")
                 return [on, f"{i}var {r} = {deger}", f"{i}if T.bekleyen == null:",
-                        f"{i}\tT.dene_derinligi = {dd}", f"{i}\treturn {r}"]
-            return [on, f"{i}return {deger}"]
+                        f"{i}\tT.dene_derinligi = {dd}", f"{i}\tT.satir = _satir", f"{i}\treturn {r}"]
+            r = self._yeni("_r")              # değer hesaplanır, sonra çağıranın satırına dönülür
+            return [on, f"{i}var {r} = {deger}", f"{i}T.satir = _satir", f"{i}return {r}"]
         if t in ("Dur", "Sonraki"):
             dd = self._derinlik_geri("dongu") if self.dene_kipi else None
             geri = [f"{i}T.dene_derinligi = {dd}"] if dd is not None else []
@@ -429,6 +433,7 @@ class GdUretici:
         finally:
             self.baglam.pop()
 
+    @dosyada
     def tur_tanimi(self, d: Dugum):
         """tür Ad: → alan varsayılanı işlevleri, bu'lu komut işlevleri ve _ready'de kurulan tanım."""
         tk = gd_kodla(d.ad)
@@ -451,6 +456,7 @@ class GdUretici:
                f"{{{', '.join(komutlar)}}})")
         return islevler, kur
 
+    @dosyada
     def komut(self, d: Dugum, ad=None, bu=False) -> List[str]:
         globaller = set(self.b.islev_globalleri.get(id(d), []))
         parametreler = ["v_bu"] if bu else []
@@ -474,7 +480,8 @@ class GdUretici:
             satirlar.append(f"\tvar v_{gd_kodla(y)} = null")
         self.yereller.append(girdi_adlari | yereller)
         eski, self.baglam = self.baglam, [("komut", None)]
-        govde = self.govde(d.govde.deyimler, 1) + ["\treturn null"]
+        satirlar.append("\tvar _satir = T.satir")
+        govde = self.govde(d.govde.deyimler, 1) + ["\tT.satir = _satir", "\treturn null"]
         satirlar += self.derinlik_say(govde) if self.ozyineli(d) else govde
         self.baglam = eski
         self.yereller.pop()
@@ -509,7 +516,10 @@ class GdUretici:
                 kurulumlar.append(kur)
         out += ["func _ready():", "\tT.kok = self", f"\tT.dizin = {gd_yazi(self.dizin)}"]
         out += kurulumlar
-        out += self.govde(self.agac.deyimler, 1)
+        govde = self.govde(self.agac.deyimler, 1)
+        if self.dosyalar:                         # kitaplıktan gelen satırların dosyaları (satir_yeri.py)
+            out.append(f"\tT.dosyalar = [{', '.join(map(gd_yazi, self.dosyalar))}]")
+        out += govde
         out.append("")
         if "her_kare" in self.b.islevler:
             out += ["func _process(delta):", "\tif T.durdu: return",

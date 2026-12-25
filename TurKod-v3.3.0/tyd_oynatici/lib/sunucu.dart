@@ -98,7 +98,7 @@ class _SunucuUygulamasiState extends State<SunucuUygulamasi> {
       key: const ValueKey('sunucu'),
       kaynak: UzakEkran(v),
       dizin: widget.dizin,
-      hataBildir: (h) => stderr.writeln('Hata (${h.satir}. satır): ${h.mesaj}'),
+      hataBildir: (h) => stderr.writeln('Hata (${h.yer}): ${h.mesaj}'),
     );
   }
 }

@@ -15,6 +15,7 @@ from . import arayuz_sozluk as AS
 from .agac import Dugum
 from .denetci import YERLESIKLER, Bilgi
 from .eszamansiz import coz as eszamansiz_coz
+from .satir_yeri import SatirYeri, dosyada
 from .uretici import _yerel_atamalar, girdiye_bakar
 
 
@@ -37,8 +38,9 @@ def _sayi(deger) -> str:
     return str(deger)
 
 
-class DartUretici:
+class DartUretici(SatirYeri):
     def __init__(self, agac: Dugum, bilgi: Bilgi):
+        super().__init__()
         self.agac = agac
         self.b = bilgi
         self.yereller: List[Set[str]] = []   # iç içe yerel ad kümeleri
@@ -159,7 +161,7 @@ class DartUretici:
                         break
                     parcalar.append(self.ifade(adli.pop(g.ad)))
                 if adli:
-                    raise ValueError(f"{d.ilk().satir}. satırda: Dart'ta \"{h.ad}\" komutuna "
+                    raise ValueError(f"{self.satirda(d.ilk().satir)}: Dart'ta \"{h.ad}\" komutuna "
                                      f"\"{next(iter(adli))}\" girdisi adıyla verilemiyor; "
                                      f"girdileri sırayla yazın.")
                 return f"tydCagir({self.ifade(h)}, [{', '.join(parcalar)}])"
@@ -194,10 +196,11 @@ class DartUretici:
             satirlar += self.deyim(d, g, olayda)
         return satirlar
 
+    @dosyada
     def deyim(self, d: Dugum, g: int, olayda=False) -> List[str]:
         t = d.tur
         i = "  " * g
-        satir = d.ilk().satir if d.ilk() else 0
+        satir = self.sat(d.ilk().satir) if d.ilk() else 0
         on = f"{i}tydSatir = {satir};"
         if t in ("Test", "Dogrula"):
             return []                    # test blokları yalnızca turkod test ile (Python) çalışır
@@ -217,7 +220,7 @@ class DartUretici:
             if olayda:
                 ek = [f"{i}{self.ifade(d.deger)};"] if d.deger is not None else []
                 return [on] + ek + [f"{i}return;"]
-            return [on, f"{i}return {self.ifade(d.deger) if d.deger is not None else 'null'};"]
+            return [on, f"{i}return tydDon(_satir, {self.ifade(d.deger) if d.deger is not None else 'null'});"]
         if t == "Dur":
             return [f"{i}break;"]
         if t == "Sonraki":
@@ -263,17 +266,18 @@ class DartUretici:
             if (d.takma or k.ad) in self.kopruler or (d.takma or k.ad) in self.c_kopruler:
                 return []                          # dosyanın başında tanımlandı
         if t == "Kullan":
-            raise ValueError(f"{d.ilk().satir}. satırda: Bu köprü EXE'de çalışmıyor; köprüye TYD "
+            raise ValueError(f"{self.satirda(d.ilk().satir)}: Bu köprü EXE'de çalışmıyor; köprüye TYD "
                              "ile yazılmış bir yedek ekleyin: tyd \"yedek.tyd\"")
         if t == "KullanAlan" and self.alan_var(d):
             return [f"{i}v_{_kodla(d.takma or d.alan_adi)} = tydAlanAc({dart_yazi(d.alan_adi)});"]
         if t == "KullanAlan":
-            raise ValueError(f"{d.ilk().satir}. satırda: Yapay zekâ, hazır kitaplık ve Python "
+            raise ValueError(f"{self.satirda(d.ilk().satir)}: Yapay zekâ, hazır kitaplık ve Python "
                              "kapısı kullanan kod Dart'a henüz çevrilemiyor; bunlar yalnızca "
                              "Python'la çalışır.")
         raise ValueError(f"Çevrilemeyen deyim: {t}")
 
     # ----------------------------------------------------------- tanımlar
+    @dosyada
     def tur_tanimi(self, d: Dugum) -> List[str]:
         """tür Ad: → komutları üst düzey işlev (ilk girdi bu), tür bir TydTur nesnesi."""
         out = []
@@ -302,6 +306,7 @@ class DartUretici:
         satirlar.insert(0, f"Object? {islev}() => {deger};")
         return f"{islev}()"
 
+    @dosyada
     def komut(self, d: Dugum, ad: Optional[str] = None) -> List[str]:
         globaller = set(self.b.islev_globalleri.get(id(d), []))
         zorunlu = [g for g in d.girdiler if g.varsayilan is None]
@@ -323,9 +328,10 @@ class DartUretici:
         for y in sorted(yereller):
             satirlar.append(f"  Object? v_{_kodla(y)};")
         self.yereller.append(girdi_adlari | yereller)
+        satirlar.append("  final _satir = tydSatir;")
         satirlar += self.govde(d.govde.deyimler, 1)
         self.yereller.pop()
-        satirlar += ["  return null;", "}", ""]
+        satirlar += ["  return tydDon(_satir, null);", "}", ""]
         return satirlar
 
     def ayar_haritasi(self, ayarlar, tablo=None) -> str:
@@ -354,7 +360,7 @@ class DartUretici:
         sonuc = []
         for d in ogeler:
             t = d.tur
-            satir = d.ilk().satir if d.ilk() else 0
+            satir = self.sat(d.ilk().satir) if d.ilk() else 0
             sonuc.append(f"{i}tydSatir = {satir};")
             if t == "Oge":
                 sonuc += self.oge(d, liste, g)
@@ -405,7 +411,7 @@ class DartUretici:
     def zamanlayici(self, d: Dugum, liste: str, g: int) -> List[str]:
         """her 1 saniyede: / 3 saniye sonra: → görünmez SanalOge (cizici.dart kurar ve çalıştırır)."""
         i = "  " * g
-        satir = d.ilk().satir
+        satir = self.sat(d.ilk().satir)
         globaller = set(self.b.islev_globalleri.get(id(d), []))
         yereller = _yerel_atamalar(d.govde, globaller) - {a for k in self.yereller for a in k}
         govde = [f"{i}    Object? v_{_kodla(y)};" for y in sorted(yereller)]
@@ -421,7 +427,7 @@ class DartUretici:
 
     def oge(self, d: Dugum, liste: str, g: int) -> List[str]:
         i = "  " * g
-        satir = d.ilk().satir
+        satir = self.sat(d.ilk().satir)
         cocuklar = [c for c in (d.govde.deyimler if d.govde else []) if c.tur != "Olay"]
         olaylar = [c for c in (d.govde.deyimler if d.govde else []) if c.tur == "Olay"]
         sonuc = []
@@ -455,6 +461,7 @@ class DartUretici:
         sonuc.append(f"{i}{liste}.add(SanalOge({', '.join(argumanlar)}));")
         return sonuc
 
+    @dosyada
     def oge_tanimi(self, d: Dugum) -> List[str]:
         """öğe Ad(girdiler): → List<SanalOge> o_Ad(icerik, girdiler...) (çağıranın alt öğeleri
         "icerik" olarak gelir; varsayılan değerli girdiler isteğe bağlıdır)."""
@@ -518,8 +525,10 @@ class DartUretici:
                 out += self.oge_tanimi(d)
         kur = ["  tydHazirKitapliklariKur();"] if self.alanlar() else []
         bekler = self.ust_bekler()
-        out += ["", "Future<void> _program() async {" if bekler else "void _program() {"] + kur \
-            + self.govde(deyimler, 1) + ["}", ""]
+        govde = self.govde(deyimler, 1)
+        if self.dosyalar:                         # kitaplıktan gelen satırların dosyaları
+            kur.insert(0, f"  tydDosyalar = const [{', '.join(map(dart_yazi, self.dosyalar))}];")
+        out += ["", "Future<void> _program() async {" if bekler else "void _program() {"] + kur + govde + ["}", ""]
         ana = _PENCERELI_MAIN if pencereli else _KONSOL_MAIN.replace(
             "SONDA_BEKLE", "true" if sonda_bekle else "false")
         if bekler:                                # en üstteki kod bir sonucu bekliyor
@@ -559,7 +568,10 @@ class DartUretici:
                 out += self.komut(d)
             elif d.tur == "TurTanim":
                 out += self.tur_tanimi(d)
-        out += ["", "void hazirla() {"] + self.govde(deyimler, 1) + ["}"]
+        govde = self.govde(deyimler, 1)
+        if self.dosyalar:
+            govde.insert(0, f"  tydDosyalar = const [{', '.join(map(dart_yazi, self.dosyalar))}];")
+        out += ["", "void hazirla() {"] + govde + ["}"]
         return "\n".join(out) + "\n"
 
     def _kopru_tanimi(self, n: int, ad: str, k) -> List[str]:
@@ -798,7 +810,7 @@ void main() {
   } catch (e) {
     final h = e is TydHata ? e : TydHata('Beklenmedik bir sorun: $e');
     if (h.satir == 0) h.satir = tydSatir;
-    stderr.writeln('Hata (${h.satir}. satır): ${h.mesaj}');
+    stderr.writeln('Hata (${h.yer}): ${h.mesaj}');
     exitCode = 1;
   }
   if (SONDA_BEKLE) {
@@ -836,7 +848,7 @@ void main() {
     home: TydPencere(
       kaynak: _Ekran(),
       dizin: File(Platform.resolvedExecutable).parent.path,
-      hataBildir: (h) => stderr.writeln('Hata (${h.satir}. satır): ${h.mesaj}'),
+      hataBildir: (h) => stderr.writeln('Hata (${h.yer}): ${h.mesaj}'),
     ),
   ));
 }"""

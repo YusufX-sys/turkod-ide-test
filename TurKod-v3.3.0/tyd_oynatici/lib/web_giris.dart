@@ -38,7 +38,7 @@ Future<void> main() async {
     home: TydPencere(
       kaynak: YorumlayiciEkrani(y),
       dizin: '',
-      hataBildir: (h) => debugPrint('Hata (${h.satir}. satır): ${h.mesaj}'),
+      hataBildir: (h) => debugPrint('Hata (${h.yer}): ${h.mesaj}'),
     ),
   ));
 }

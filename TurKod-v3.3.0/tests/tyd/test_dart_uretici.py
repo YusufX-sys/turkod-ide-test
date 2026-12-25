@@ -25,7 +25,7 @@ class DartUretici(unittest.TestCase):
         d = darta(a, b)
         self.assertIn("Object? k_art$131$r([Object? v_n = tydYok]) {", d)
         self.assertIn("v_puan = tydIslem('+', v_puan, v_n);", d)
-        self.assertIn("return tydIslem('*', v_n, k_fakt(tydIslem('-', v_n, 1)));", d)
+        self.assertIn("return tydDon(_satir, tydIslem('*', v_n, k_fakt(tydIslem('-', v_n, 1))));", d)
         self.assertNotIn("flutter", d)
 
     def test_pencere_kodu(self):

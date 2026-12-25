@@ -13,7 +13,7 @@ import 'sunucu.dart';
 import 'yorumlayici.dart';
 
 void _hataYaz(TydHata h) {
-  stderr.writeln('Hata (${h.satir}. satır): ${h.mesaj}');
+  stderr.writeln('Hata (${h.yer}): ${h.mesaj}');
 }
 
 /// IDE'den çalışırken hata terminale yazılıp çıkılır; paylaşılan pakette (terminal
