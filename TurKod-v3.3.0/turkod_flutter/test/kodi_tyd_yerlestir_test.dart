@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:turkod_ide/kodi.dart' show kodiTydYerlestir;
+import 'package:turkod_ide/main.dart' show kodiTydYerlestir;
 
 String _yaz(String metin, String kod, [Object? girinti]) {
   final i = metin.indexOf('|');
