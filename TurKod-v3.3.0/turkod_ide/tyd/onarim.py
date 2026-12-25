@@ -2023,6 +2023,13 @@ _ACIKLANAN = {"TYD0111", "TYD0201", "TYD0204", "TYD0301", "TYD0302", "TYD0303", 
               "TYD0514"}
 
 
+def _caresi_soylendi(t: Teshis, satir: str) -> bool:
+    """Denetçi türleri bilerek çaresini zaten söyledi mi? (rastgele(l): listeyi bilmez, onu buradaki kurallar anlatır)"""
+    return (t.kod == "TYD0302" and bool(t.oneriler or t.notlar)
+            or t.kod == "TYD0303" and bool(t.oneriler) and not re.search(r"(?<![\w.])rastgele\([^\W\d]\w*\)", satir)
+            or t.kod == "TYD0201" and any("bu." in x for x in t.notlar))
+
+
 def acikla(kaynak: str, teshisler: List[Teshis]) -> List[Teshis]:
     """Çaresi söylenmemiş yanlışların iletisini, satırda yazılana göre açıklar. Teşhislerin kodu ve yeri değişmez."""
     satirlar = [s.rstrip("\r") for s in kaynak.split("\n")]
@@ -2043,7 +2050,7 @@ def acikla(kaynak: str, teshisler: List[Teshis]) -> List[Teshis]:
                 continue                                        # aynı satırın ikinci iletisi yeni bir şey söylemez
             s, cevre = _cevre_kur(satirlar, t.satir - 1)
             yol = _yol_goster(s, cevre, t) if s.b else None
-        elif t.kod == "TYD0302" and (t.oneriler or t.notlar) or t.kod == "TYD0201" and any("bu." in x for x in t.notlar):
+        elif _caresi_soylendi(t, satir):
             pass                                                # denetçi türleri bilerek çaresini zaten söyledi
         elif t.kod in _ACIKLANAN and len(kaynak) <= _AZAMI_DENETLENEN and bakilan < _AZAMI_ONARIM:
             bakilan += 1

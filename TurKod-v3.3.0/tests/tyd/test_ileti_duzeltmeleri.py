@@ -235,7 +235,7 @@ class TekSatir(unittest.TestCase):
             with self.subTest(kod):
                 h = hatalar(kod)
                 self.assertEqual(len(h), 1, h)
-                self.assertTrue(not h[0]["oneriler"] or "girdi" in kod, h)      # sayıya(girdi(...)) tek tıkla yazılır
+                self.assertTrue(not h[0]["oneriler"] or "girdi" in kod or "rastgele" in kod, h)      # bunlar tek tıkla düzelir
                 self.assertIn(parca, h[0]["mesaj"])
 
     def test_turkod_dilinden_sayma(self):
