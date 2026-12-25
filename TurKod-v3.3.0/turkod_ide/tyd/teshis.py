@@ -32,7 +32,8 @@ ILETILER = {
     "TYD0114": "Yazının içindeki {{ kapanmamış; değeri {{ad}} gibi yazın, süslü parantezin kendisi için {{{{ yazın.",
     "TYD0115": "Yazının içindeki {{}} boş; içine bir değer yazın: {{ad}}.",
     "TYD0116": "Sözlükte her öğe anahtar: değer biçiminde yazılır: sözlük(\"Ece\": 90).",
-    "TYD0117": "Türün içinde yalnızca alanlar (ad: tür) ve komutlar olur.",
+    "TYD0117": "Türün içinde yalnızca değerler ve komutlar olur. Her değer ayrı satıra, yanında ne olduğuyla "
+               "yazılır: can: sayı = 3 ya da ad: yazı",
     "TYD0118": "\"dene\" bloğundan sonra \"olmazsa:\" gelmeli.",
     "TYD0119": "\"olmazsa\" yalnızca bir \"dene\" bloğundan sonra gelir.",
     "TYD0120": "Tür tanımı programın en üstünde yazılır; komutun ya da bloğun içinde olmaz.",
@@ -83,6 +84,9 @@ ILETILER = {
     "TYD0219": "\"{ad}\" hazır bir komutun adı; değere başka bir ad ver, ör. {ad}_sonuç.",
     "TYD0165": "Burada \"{yazilan}\" yazmışsın ama programın geri kalanında \"{dogru}\" yazıyor. "
                "Her yerde aynı adı kullan: {dogru}.",
+    "TYD0180": "Türün her değerinin yanına ne olduğu yazılır (sayı, yazı ...): {dogru}",
+    "TYD0181": "TYD'de \"{yazilan}\" yazılmaz: {dogru}",
+    "TYD0182": "Adların içinde {yazilan} olmaz: {dogru}",
     "TYD0166": "Ondalık sayılar virgülle değil noktayla yazılır: {dogru}.",
     "TYD0202": "\"{ad}\" TYD'nin kendi sözcüklerinden; başka bir ad seçin.",
     "TYD0203": "\"{ad}\" yalnızca bir komutun içinde kullanılabilir.",

@@ -525,6 +525,14 @@ class Cozumleyici:
                         gc.append(a)
                         continue
                     self.tesh("TYD0117", self.b_aralik(self.simdi))
+                    # can, ad  /  can = 3: adları bilinsin ki her kullanıldıkları yerde ayrıca hata çıkmasın
+                    while self.simdi.tur == AD:
+                        b = self.al()
+                        alanlar.append(Dugum("Alan", [b], ad=b.metin, ad_b=b, tip="herhangi", tip_b=b, ogeler=None,
+                                             varsayilan=Dugum("Hata", [b]) if self.isaret_mi("=") else None))
+                        if not self.isaret_mi(","):
+                            break
+                        self.al()
                     raise _Kurtar()
                 except _Kurtar:
                     gc.append(self._hata_satir(bas))

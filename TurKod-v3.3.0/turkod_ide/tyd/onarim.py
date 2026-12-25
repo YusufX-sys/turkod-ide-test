@@ -275,6 +275,66 @@ def _ice_aktar(s: _Satir):
         yield "TYD0152", f"kullan {karsilik}", {"yazilan": s.govde(), "dogru": f"kullan {karsilik}"}
 
 
+def _deger_turu(deger) -> str:
+    """Türün alanına yazılan başlangıç değerinden alanın türü: 3 → sayı, "a" → yazı."""
+    deger = deger.strip()
+    if re.fullmatch(r"-?\d+(\.\d+)?", deger):
+        return "sayı"
+    if re.fullmatch(r'"[^"]*"', deger):
+        return "yazı"
+    if deger in ("doğru", "yanlış"):
+        return "mantık"
+    m = re.match(r"(liste|sözlük)\(", deger)
+    return m[1] if m else "herhangi"
+
+
+def _tur_ici(satirlar, n, s: _Satir, kaynak):
+    """Türün içindeki satır: can = 3  /  can  /  sayı can = 3  →  can: sayı = 3 (tür sözcüğü bilinmiyorsa
+    türün kullanıldığı yerdeki ilk girdilerden)."""
+    ust = next((i for i in range(n - 1, -1, -1) if _icerikli(satirlar[i]) and _girinti(satirlar[i]) < s.gir), None)
+    m = ust is not None and re.match(r"\s*(?:tür|sınıf|class|struct)\s+(\w+)\s*:?", satirlar[ust])
+    if not m:
+        return
+    turler, g = r"sayı|yazı|mantık|liste|sözlük|herhangi", s.govde()
+    a = re.match(r"([^\W\d]\w*)\s*=(?!=)\s*(.+)$", g)
+    if a:
+        yield f"{a[1]}: {_deger_turu(a[2])} = {a[2]}"
+    a = re.match(rf"(?:({turler})\s+([^\W\d]\w*)|([^\W\d]\w*)\s+({turler}))(\s*=.*)?$", g)
+    if a:
+        yield f"{a[2] or a[3]}: {a[1] or a[4]}{a[5] or ''}"
+    if re.fullmatch(r"[^\W\d]\w*", g):
+        sira = sum(_icerikli(x) and _girinti(x) == s.gir and not re.match(r"\s*komut\b", x) for x in satirlar[ust + 1:n])
+        cagri = re.search(rf"\b{re.escape(m[1])}\((.+)\)", kaynak)
+        girdiler = _girdilere_bol(cagri[1]) if cagri else []
+        yield f"{g}: {_deger_turu(girdiler[sira]) if sira < len(girdiler) else 'herhangi'}"
+
+
+def _baska_yazim(s: _Satir):
+    """Bütün satırı değiştiren öteki alışkanlıklar: (kod, yazılan, doğrusu)."""
+    g = s.govde()
+    m = re.match(r"(sınıf|sinif|Sınıf|struct)\s+(\w+)\s*(?:\(\s*\))?\s*:?$", g)
+    if m:
+        yield "TYD0152", g, f"tür {m[2]}:"
+    m = re.match(r"(.*?[=(,]\s*|yazdır\s+|ver\s+)(yeni|new)\s+(\w+\(.*)$", g)
+    if m:                                                      # k = yeni Kedi()
+        yield "TYD0181", m[2], m[1] + m[3]
+    m = re.match(r"(\w+(?:\.\w+)*\.\w+)\s+([^=(<>].*)$", g)
+    if m and not g.endswith(":"):                              # l.ekle 5
+        yield "TYD0161", g, f"{m[1]}({m[2]})"
+    m = re.match(r"(\w+(?:\.\w+)*)\.öğe\(([^()]+)\)\s*=(?!=)\s*(.+)$", g)
+    if m:                                                      # l.öğe(1) = 5
+        yield "TYD0152", g, f"{m[1]}.koy({m[2]}, {m[3]})"
+    yeni = _yazi_disi(g, lambda p: re.sub(r"\s(?:eşit\s+değil|esit\s+degil|eşit\s+değilse)\s", " <> ", p))
+    if yeni != g:                                              # a eşit değil 3
+        yield "TYD0152", "eşit değil", yeni
+    m = re.match(r"([^\W\d]\w*(?:-[^\W\d]\w*)+)(\s*=(?!=).*)$", g)
+    if m:                                                      # en-iyi = 3
+        yield "TYD0182", "-", m[1].replace("-", "_") + m[2]
+    m = re.match(r"([^\W\d]\w*)[?!]+(\s*=(?!=).*)$", g)
+    if m:                                                      # bitti? = doğru
+        yield "TYD0182", g[len(m[1])], m[1] + m[2]
+
+
 def _sozcukler(s: _Satir):
     """(sütun aralığı, doğrusu, kod, değerler): yanlış yazılmış ya da başka dilden gelen sözcükler."""
     if s.b[0].metin == "ve":                                    # ve sonuç  →  ver sonuç
@@ -596,6 +656,11 @@ def _adaylar(satirlar, n, bilinen, kaynak) -> List[Aday]:
         ekle(1, "TYD0152", s.koy(*tum, dogru), tum, {"yazilan": s.b[0].metin, "dogru": dogru})
     for kod, dogru, d in _ice_aktar(s):
         ekle(1, kod, s.koy(*tum, dogru), tum, d, aciklama=None if dogru else "Bu satırı sil")
+    for dogru in _tur_ici(satirlar, n, s, kaynak):
+        ekle(-1, "TYD0180", s.koy(*tum, dogru), tum, {"dogru": dogru})
+    for kod, yazilan, dogru in _baska_yazim(s):
+        ekle(1, kod, s.koy(*tum, dogru), tum,
+             {"yazilan": yazilan, "dogru": "<>" if yazilan == "eşit değil" else dogru})
     for kod, dogru, d in _koseliler(s, kaynak):
         ekle(1, kod, s.koy(*tum, dogru), tum, d)
     for yer, dogru, kod, d in _sozcukler(s):
