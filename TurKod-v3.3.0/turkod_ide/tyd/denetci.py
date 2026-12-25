@@ -1239,6 +1239,7 @@ class Denetci:
                     self.benzer(d.deger.ad, o)
                 else:
                     self.b.baglar.add(d.deger.ad)
+                    self.bagin_turu(d, deger_turu)
             else:
                 self.ifade(d.deger, kapsam)
         elif bagli:
@@ -1316,6 +1317,15 @@ class Denetci:
         if hedef is self.program and ad in self.degisen_turlu():
             tip = H
         hedef.turler[ad] = tip if eski in (None, tip) else H
+
+    def bagin_turu(self, d, deger_turu):
+        """seçili = "" ... onay seçili: kutunun tuttuğu değer başka türden başlatılmış."""
+        ad = d.deger.ad
+        turler = {self.kaba_tur(v) for v in self.atamalari().get(ad, ())}
+        uygun = {"mantık"} if deger_turu == "mantık" else {"yazı", "sayı"}
+        if None not in turler and turler and not turler & uygun:
+            self.tesh("TYD0928", d.deger, oge=d.ad, ne="yazı ya da sayı" if "yazı" in uygun else "doğru ya da yanlış",
+                      dogru=f"{ad} = " + ('""' if "yazı" in uygun else "yanlış"))
 
     def degisen_turlu(self) -> Set[str]:
         """x = yanlış ... x = 5: başka türden değerler de alan program değerleri. Komutlar, altlarındaki

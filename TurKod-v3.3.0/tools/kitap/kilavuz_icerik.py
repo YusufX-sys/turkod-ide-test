@@ -169,7 +169,7 @@ SAYFALAR = [
     ("Kodi senin için iş yapar", "Söyle, panel açayım, kod yazayım!", [
         ("paragraf", "Ben yalnızca konuşmam, iş de yaparım! \"Terminali aç\", \"notlar.md dosyasını aç\", "
                      "\"bana 1'den 5'e sayan bir program yaz\" dersen hemen yardıma koşarım."),
-        ("resim", "kodi_eylem.png", "Kodi terminali açtı, kodu yazmak için izin istiyor", 185),
+        ("resim", "kodi_eylem.png", "Kodi terminali açtı, kodu yazmak için izin istiyor", 170),
         ("tablo", ["Ne isteyebilirsin?", "Ben ne yaparım?"], [
             ["Bir paneli açıp kapatmak", "Hemen yaparım: Gezgin, Eklentiler, AI Asistan, Terminal."],
             ["Bir dosyayı ya da sekmeyi açmak", "Projendeki dosyayı açarım ya da o sekmeye geçerim."],

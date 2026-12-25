@@ -98,6 +98,17 @@ class Oneriler(Temel):
         self.assertEqual(t.sutun, 13)
 
 
+class KutununTuru(Temel):
+    def test_onay_ve_giris(self):
+        kod = 'a = {}\npencere "P":\n    {} a\n'
+        for ilk, oge, dogru in (('""', "onay", "a = yanlış"), ("0", "onay", "a = yanlış"), ("doğru", "giriş", 'a = ""'),
+                                ("liste()", "giriş", 'a = ""')):
+            self.assertEqual(self.tek(kod.format(ilk, oge), 3, "TYD0928", dogru).onem, "bilgi")
+        for ilk, oge in (("yanlış", "onay"), ("değil doğru", "onay"), ('""', "giriş"), ("5", "giriş"),
+                         ("2 + 3", "giriş"), ("uzunluk(liste())", "giriş")):
+            self.sessiz(kod.format(ilk, oge))
+
+
 class AdDegistir(unittest.TestCase):
     def dene(self, kod, eski, yeni, satir, sutun):
         return Cekirdek.core().ad_degistir(kod, eski, yeni, satir, sutun, dil="tyd")

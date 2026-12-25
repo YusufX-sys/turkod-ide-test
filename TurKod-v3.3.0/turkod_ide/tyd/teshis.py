@@ -224,6 +224,7 @@ ILETILER = {
     "TYD0919": "Burada \"{ad}\", komut bitince unutulan yeni bir değer olur; {tur} türünün kendi \"{ad}\" değeri "
                "değişmez. Onu değiştirmek için şöyle yaz: bu.{ad} = {deger}",
     "TYD0320": "Oyun \"{ad}\" komutuna yalnızca {n} değer verir, burada {verilen} girdi var. Şöyle yaz: {dogru}",
+    "TYD0928": "{oge} kutusu {ne} tutar. Programın başında şöyle yaz: {dogru}",
     "TYD0918": "Oyun \"{ad}\" adlı komutu çağırmaz, içindekiler hiç çalışmaz. Kendiliğinden çalışması için adı "
                "\"{dogru}\" olmalı.",
 }
