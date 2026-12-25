@@ -130,6 +130,25 @@ class GirdiKarsilastirma(Temel):
                 'yazdır "5" = 5\n'):
             self.sessiz(kod)
 
+    def test_deger_baska_yerde_degisir(self):
+        """Komutun, hesabın ya da türün varsayılanının değiştirdiği değer; olmazsa'ya her satırdan gelinir."""
+        for kod in (
+                'n = girdi("? ")\nkomut çevir():\n    n = sayıya(n)\nilk = doğru\n3 kez tekrarla:\n    eğer değil ilk:\n'
+                "        eğer n < 10:\n            yazdır n\n    eğer ilk:\n        çevir()\n        ilk = yanlış\n",
+                'n = "x"\nkomut f():\n    n = 5\n    ver 1\nhesapla a = f()\nyazdır a\neğer n < 6:\n    yazdır n\n',
+                'n = "x"\nkomut f():\n    n = 5\n    ver 1\ntür T:\n    a: sayı = f()\nt = T()\nyazdır t.a\n'
+                "eğer n < 6:\n    yazdır n\n",
+                'n = "x"\nkomut yap():\n    n = 5\nkomut f():\n    yap()\n    dene:\n        yazdır n\n        hata_ver("a")\n'
+                '        n = "y"\n    olmazsa:\n        yazdır n < 6\nf()\n'):
+            self.sessiz(kod)
+
+    def test_bos_mu_diye_de_bakilan_ad(self):
+        kod = 'c = girdi("? ")\neğer c = "":\n    yazdır "boş"\ndeğilse eğer c = 5:\n    yazdır "beş"\n'
+        self.tek(kod, 4, "TYD0910", "burada şöyle yaz: sayıya(c)")
+
+    def test_geri_sayimda_careyi_soyler(self):
+        self.tek('n = girdi("? ")\nn > 0 iken:\n    yazdır n\n    n = n - 1\n', 4, "TYD0301", 'n = sayıya(girdi("? "))')
+
 
 class IseYaramayanSatir(Temel):
     def test_hesap(self):
@@ -187,7 +206,9 @@ class ParantezsizKomut(Temel):
                     "komut puanı(x):\n    ver 0 - x\nl = liste(1, 2)\nl.sırala(göre: puanı)\nyazdır l\n",
                     "komut iki(x):\n    ver x * 2\nk = iki\nyazdır k(3)\n",
                     "komut iki(x):\n    ver x * 2\nkomut uygula(f, x):\n    ver f(x)\nyazdır uygula(iki, 3)\n",
-                    "l = liste(1)\nk = l.ilk\nyazdır k()\n"):
+                    "l = liste(1)\nk = l.ilk\nyazdır k()\n",
+                    "komut g():\n    liste(1, 2) içindeki her i için:\n        eğer i > 1:\n            yazdır toplam\n"
+                    "        toplam = i * 10\ng()\n"):
             self.sessiz(kod)
 
 
@@ -209,6 +230,10 @@ class CevapVermeyenKomut(Temel):
         self.tek("l = liste(3, 1)\nl.sırala() içindeki her x için:\n    yazdır x\n", 2, "TYD0913")
         self.tek('s = sözlük("a": 1)\ns = s.koy("b", 2)\nyazdır s\n', 2, "TYD0913")
         self.tek("komut sıralı(l):\n    ver l.sırala()\nyazdır sıralı(liste(2, 1))\n", 2, "TYD0913")
+
+    def test_sozluk(self):
+        t = self.tek('s = sözlük()\ns = s.koy("a", 1)\n', 2, "TYD0913", "sözlüğün kendisini")
+        self.assertNotIn("liste", t.metin())
 
     def test_cevap_verenler(self):
         for kod in ('yazdır "ali".büyük()\n', "l = liste(1)\nk = l.parça(1, 1)\nyazdır k\n",
@@ -350,6 +375,15 @@ class BaskaDosya(Temel):
                     "üler içindeki her ü için:\n    yazdır ü.ad\n    ü.zam(kt.kaç())\n"
                     "komut göster(ü):\n    yazdır ü.renk\n", dizin=self.d)
 
+    def test_ayni_kitaplik_iki_yoldan(self):
+        self.yaz("dükkan.tyd", 'kullan "kt.tyd" olarak kt\nkomut ilk():\n    ver kt.yap("a")\n'
+                 'komut değiştir():\n    kt.kdv = "yirmi"\n')
+        self.yaz("kt.tyd", self.KT + "komut göster(ü: Ürün):\n    yazdır ü.ad\n")
+        bas = 'kullan "kt.tyd" olarak kt\nkullan "dükkan.tyd" olarak d\n'
+        self.sessiz(bas + "kt.göster(d.ilk())\n", dizin=self.d)
+        self.tek(bas + "kt.göster(5)\n", 3, "TYD0602", dizin=self.d)
+        self.sessiz(bas + 'd.değiştir()\neğer kt.kdv = "yirmi":\n    yazdır "değişti"\n', dizin=self.d)
+
     def test_oge_ve_parantezsiz(self):
         self.yaz("ek.tyd", "öğe Kart(başlık):\n    yazı başlık\nkomut selam():\n    yazdır 1\n")
         self.tek('kullan "ek.tyd" olarak e\npencere "P":\n    e.Kart()\n', 3, "TYD0303", dizin=self.d)
@@ -366,7 +400,6 @@ class BaskaDosya(Temel):
             yeni, _b = birlestir(agac, bilgi, hedef)
             self.assertNotIn("Test", [d.tur for d in yeni.deyimler])
         self.assertIn("Test", [d.tur for d in agac.deyimler])     # Python'un test çalıştırıcısı bunu kullanır
-
 
     def test_olaydaki_yerel_ad_takma_adla_ayni(self):
         self.yaz("a.tyd", "komut f():\n    ver 1\n")
@@ -473,8 +506,8 @@ class Pencere(Temel):
         self.sessiz(kod.format("", "n"))
         self.sessiz('t = 0\nl = liste(1, 2)\nkomut say():\n    t = 0\n    l içindeki her x için:\n        t = t + x\n'
                     '    ver t\npencere "P":\n    yazı say()\n')
-
         self.sessiz('n = 0\nkomut f():\n    eğer n = 0:\n        n = n + 1\n    ver n\npencere "P":\n    yazı f()\n')
+        self.sessiz('ad = " a "\nkomut f():\n    ad = ad.kırp()\n    ver ad\npencere "P":\n    yazı f()\n')
 
     def test_hesaplanan_degistirir(self):
         self.tek("n = 0\nkomut f():\n    n = n + 1\n    ver n\nhesapla a = f()\nyazdır a\n", 5, "TYD0916")

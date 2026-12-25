@@ -687,12 +687,13 @@ class Denetci:
 
     def biriken_deger(self, f, gorulen) -> Optional[str]:
         """Her çağrıldığında değişen program değeri (n = n + 1). Komut önce sıfırlıyorsa (t = 0) sonuç hep
-        aynıdır; eğer'in içindeki değişiklik yalnızca bir kez olabilir: ikisi de sayılmaz."""
+        aynıdır, ad = ad.kırp() da öyle; eğer'in içindeki değişiklik yalnızca bir kez olabilir: sayılmazlar."""
         gorulen.add(id(f))
         sifirlanan = set()
 
         def okuyor(d, ad):
-            return any(x.tur == "Ad" and x.ad == ad for x in _alt_dugumler(d))
+            return any(x.tur == "Ikili" and x.op in ("+", "-", "*", "/") and any(
+                y.tur == "Ad" and y.ad == ad for y in (x.sol, x.sag)) for x in _alt_dugumler(d))
         for d in f.govde.deyimler:
             if d.tur == "Eger":
                 continue
@@ -2334,6 +2335,7 @@ class _Akis:
         self.son_imza = None                     # son bakılan nesne komutunun imzası
         self.ekranda = False                     # pencere ya da hesapla: değerlerin o anki hâli bilinmez
         self.cevap_yok = self.yazi_komutu = None         # son bakılan çağrı: cevap vermiyor / yazıdan yazı yapıyor
+        self.cevapsiz_tur = ""                   # cevap_yok hangi türün komutu
         self.on_tara(den.agac, None)
 
     # ------------------------------------------------------------ hazırlık
@@ -2371,7 +2373,7 @@ class _Akis:
             atla = (d.sol, d.sag)
             if d.op in ("=", "<>"):
                 for x, y in ((d.sol, d.sag), (d.sag, d.sol)):
-                    if x.tur == "Ad" and y.tur == "Yazi" and y.deger and not _sayi_yazisi(y.deger):
+                    if x.tur == "Ad" and y.tur == "Yazi" and not _sayi_yazisi(y.deger):
                         self.yazi_gibi.add(x.ad)
         for c in d.parcalar if tur == "Bicimli" else d.cocuklar:
             if isinstance(c, Dugum) and not (c.tur == "Ad" and (tur == "Bicimli" or any(c is a for a in atla))):
@@ -2599,7 +2601,7 @@ class _Akis:
         self.izler.pop()
         # Blok herhangi bir satırında durabilir: verilen değerlerin hepsi olası.
         olmazsa = {ad: v if ad not in iz else _birles(v, iz[ad]) for ad, v in env.items() if ad not in self.ortak}
-        olmazsa.update({ad: v for ad, v in iz.items() if ad not in env}, hata=_YAZI)
+        olmazsa.update({ad: v for ad, v in iz.items() if ad not in env and ad not in self.ortak}, hata=_YAZI)
         return self.birlestir([son, self.govde(d.hata_govde.deyimler, olmazsa)])
 
     def d_Tekrar(self, d, env):
@@ -2630,9 +2632,10 @@ class _Akis:
             son = self.govde(d.govde.deyimler, ic)
             durlar, sonrakiler = self.donguler.pop()
             geri = self.birlestir([son] + sonrakiler)
-            yeni = bas if geri is None else {ad: _birles(v, geri.get(ad, v)) for ad, v in bas.items()}
+            yeni = bas if geri is None else {**{ad: v for ad, v in geri.items() if ad not in self.ortak}, **{
+                ad: _birles(v, geri.get(ad, v)) for ad, v in bas.items() if ad in geri or ad not in self.ortak}}
             if tur == 3:                          # hâlâ oturmadıysa değişenlerin türü bilinmez
-                yeni = {ad: v if bas[ad] == v else None for ad, v in yeni.items()}
+                yeni = {ad: v if bas.get(ad, _BOS) == v else None for ad, v in yeni.items()}
             if yeni == bas:
                 break
             bas = yeni
@@ -2772,6 +2775,7 @@ class _Akis:
         if ad in self.moduller:
             return _Deger(self.moduller[ad])
         if ad in self.b.hesaplananlar:
+            self.disari_cagri(env)                # hesabın çağırdığı komut değer değiştirebilir
             return self.bak(self.genel, ad)
         if ad in self.b.islevler or ad in self.b.turler:
             return _YALIN["işlev"]
@@ -2801,6 +2805,7 @@ class _Akis:
             return _SAYI
         if self.verili(sol) and self.verili(sag):
             self.islem_yanlisi(d, sol, sag, _ISLEMLER.get(op, op))
+            return _BOS                           # program burada durur: sonuç hiç oluşmaz
         return None
 
     def verili(self, v) -> bool:
@@ -2891,8 +2896,9 @@ class _Akis:
             if k is not None:
                 if d.ad in k.islevler or d.ad in k.turler:
                     return _YALIN["işlev"]
-                if (ad, d.ad) in self.disaridan:
-                    return None
+                if (ad, d.ad) in self.disaridan or any(
+                        d.ad == x for t in self.den.kitapliklar.values() if t.den for _a, x in t.den.akis.disaridan):
+                    return None                   # başka bir kitaplık da değiştiriyor olabilir
                 v = self.kitapliktan(ad, self.den.kitapliklar[ad].den.akis.genel.get(d.ad))
                 return v._replace(oge=None) if v else None      # listesine burada başka öğe eklenebilir
         n = self.kullanilan(d.nesne, env)
@@ -2932,6 +2938,8 @@ class _Akis:
                 return None
             if ad in self.b.turler:
                 self.kurucu(d, self.b.turler[ad], arg, adtur)
+                if any(a.varsayilan is not None and _cagri_var(a.varsayilan) for a in self.b.turler[ad].alanlar):
+                    self.disari_cagri(env)
                 return _Deger(ad)
             if ad in self.b.islevler:
                 self.girdi_turleri(d, self.b.islevler[ad], arg, adtur)
@@ -2950,7 +2958,7 @@ class _Akis:
         if n is None or n.tur in _KOMUT_TURLERI:
             if n is None and h.ad in ("sırala", "ters", "ekle_başa") and not self.b.kopruler \
                     and not self.turde_var(h.ad) and "python" not in self.moduller.values():
-                self.cevap_yok = d                # komut f(l): k = l.sırala(): bu adlar yalnızca listede var
+                self.cevap_yok, self.cevapsiz_tur = d, "liste"       # komut f(l): k = l.sırala(): bu adlar yalnızca listede var
             self.disari_cagri(env)
             return None
         return self.nesne_cagrisi(d, h, n, arg, adtur, env)
@@ -2995,7 +3003,7 @@ class _Akis:
                 return self.kitapliktan(on[:-1], self.kitaplik_donusu(on[:-1], (n.tur[len(on):], h.ad)))
             return self.bak(self.donus, (n.tur, h.ad))
         if imza[2] == "yok":
-            self.cevap_yok = d
+            self.cevap_yok, self.cevapsiz_tur = d, n.tur
         elif n.tur == "yazı":
             self.yazi_komutu = d
         if h.ad in KOMUT_ALAN_YONTEMLER and (arg or adtur):
@@ -3071,7 +3079,9 @@ class _Akis:
             self.den.tesh("TYD0602", x, *self.care(x, v, b.tur), ad=g.ad, beklenen=b.tur, verilen=v.tur)
 
     def ayni_tur(self, a, b) -> bool:
-        return a == b or self.den.tur_bul(a) is not None and self.den.tur_bul(a) is self.den.tur_bul(b)
+        """Aynı kitaplık iki yoldan gelebilir: kt.Ürün ile d.kt.Ürün aynı türdür."""
+        ta, tb = self.den.tur_bul(a), self.den.tur_bul(b)
+        return a == b or ta is not None and tb is not None and metne_dok(ta) == metne_dok(tb)
 
     def yeri_karisik(self, d, f, bir, iki) -> bool:
         """tanıt(10, "Ali"): iki girdinin yeri değişmiş; tek iletiyle söylenir."""
@@ -3126,8 +3136,8 @@ class _Akis:
         """k = l.sırala(): liste yerinde sıralanır, cevap verilmez; k "yok" olur."""
         self.cevap_yok = None
         h, metin = d.hedef, metne_dok(d).strip()
-        ne = next((ne for tur, ne in (("liste", "listenin kendisini değiştirir"), ("sözlük", "sözlüğü değiştirir"))
-                   if YONTEMLER[tur].get(h.ad, (0, 0, ""))[2] == "yok"), "bir iş yapar")
+        ne = {"liste": "listenin kendisini değiştirir", "sözlük": "sözlüğün kendisini değiştirir"}.get(
+            self.cevapsiz_tur, "bir iş yapar")
         nesne, oneri = metne_dok(h.nesne).strip(), ()
         if deyim is not None and deyim.tur == "Atama" and deyim.deger is d and h.nesne.tur == "Ad" \
                 and deyim.hedef.tur == "Ad" and deyim.hedef.ad == h.nesne.ad and not deyim.alan.get("sabit"):
