@@ -129,7 +129,7 @@ class Denetci:
         self.dis_turler: Dict[str, Dugum] = {}   # kitaplıklardan gelen türler: "kt.Ürün" → tanımı
         self.kopru_nesneleri: List[tuple] = []   # köprüden gelen nesnenin üyesi: (adı, köprü, türü)
         self.listeden: Set[int] = set()         # listenin sırasına bakan çağrılar (l.öğe(i), l.koy(i, x))
-        self.atamalar = None                    # hep_sayi: ad → programda verilen bütün değerler
+        self.atamalar = self.degisenler = None  # bir kez hesaplanır: atamalari(), degisen_turlu()
         self.akis: Optional["_Akis"] = None      # kesin tür akışı (kitaplığı kullanan da bakar)
         self.uye_nesnesi = None              # şu an ad.üye olarak okunan ad (kitaplık tek başına mı?)
         self.girdi_adlari: Dict[int, str] = {}   # ad = girdi(...): girdi düğümü → ad (öneri için)
@@ -1313,7 +1313,55 @@ class Denetci:
                 self.b.islev_globalleri[id(kapsam.islev)].append(ad)
             hedef = self.program
         eski = hedef.turler.get(ad)
+        if hedef is self.program and ad in self.degisen_turlu():
+            tip = H
         hedef.turler[ad] = tip if eski in (None, tip) else H
+
+    def degisen_turlu(self) -> Set[str]:
+        """x = yanlış ... x = 5: başka türden değerler de alan program değerleri. Komutlar, altlarındaki
+        atamadan önce denetlenir; türleri baştan bilinmez sayılır."""
+        if self.degisenler is None:
+            self.degisenler = set()
+            for ad, verilen in self.atamalari().items():
+                # can = can - 1 değerin kendi türüne bağlıdır; ayrı bir tür sayılmaz.
+                turler = {self.kaba_tur(v) for v in verilen if v is not None
+                          and not any(x.tur == "Ad" and x.ad == ad for x in _alt_dugumler(v))} - {None}
+                if ad in self.b.program_degerleri and len(turler) > 1:
+                    self.degisenler.add(ad)
+        return self.degisenler
+
+    def kaba_tur(self, d) -> Optional[str]:
+        """Yazılışından belli olan tür; belli değilse None."""
+        while d is not None and d.tur == "Paren":
+            d = d.ic
+        if d is None:
+            return None
+        if d.tur == "Cagri" and d.hedef.tur == "Ad":
+            ad = d.hedef.ad
+            if ad in self.b.turler:
+                return ad
+            hazir = ad in YERLESIKLER and ad not in self.b.islevler and ad not in self.b.program_degerleri
+            return YERLESIKLER[ad][2] if hazir and YERLESIKLER[ad][2] != H else None
+        if d.tur == "Ikili":
+            return "sayı" if d.op in ("-", "/", "%") else None if d.op in ("+", "*") else "mantık"
+        if d.tur == "Ad":
+            return "işlev" if d.ad in self.b.islevler else None
+        if d.tur == "Sabit":
+            return "yok" if d.deger is None else "mantık"
+        return {"Sayi": "sayı", "Yazi": "yazı", "Bicimli": "yazı", "Sozluk": "sözlük"}.get(d.tur)
+
+    def atamalari(self) -> Dict[str, list]:
+        """ad → programda verilen bütün değerler (None: değer döngüden ya da girdiden gelir)."""
+        if self.atamalar is None:
+            self.atamalar = {}
+            for x in _alt_dugumler(self.agac):
+                if x.tur == "Atama" and x.hedef.tur == "Ad":
+                    self.atamalar.setdefault(x.hedef.ad, []).append(x.deger)
+                elif x.tur in ("Her", "EkranHer"):
+                    self.atamalar.setdefault(x.degisken, []).append(None)
+                elif x.tur == "Girdi":
+                    self.atamalar.setdefault(x.ad, []).append(None)
+        return self.atamalar
 
     def sabit_mi(self, ad, kapsam) -> bool:
         """Program sabitine mi yazılıyor (komutun aynı adlı girdisi sabit değildir)?"""
@@ -1436,16 +1484,7 @@ class Denetci:
             return True
         if d.ad in self.b.hesaplananlar:
             return self.hep_sayi(self.b.hesaplananlar[d.ad], bakilan + (d.ad,))
-        if self.atamalar is None:                # ad → verilen değerler; None: değeri başka yerden gelir
-            self.atamalar = {}
-            for x in _alt_dugumler(self.agac):
-                if x.tur == "Atama" and x.hedef.tur == "Ad":
-                    self.atamalar.setdefault(x.hedef.ad, []).append(x.deger)
-                elif x.tur in ("Her", "EkranHer"):
-                    self.atamalar.setdefault(x.degisken, []).append(None)
-                elif x.tur == "Girdi":
-                    self.atamalar.setdefault(x.ad, []).append(None)
-        verilen = self.atamalar.get(d.ad)
+        verilen = self.atamalari().get(d.ad)
         return bool(verilen) and all(v is not None and self.hep_sayi(v, bakilan + (d.ad,)) for v in verilen)
 
     def gezilir_mi(self, d, tip):

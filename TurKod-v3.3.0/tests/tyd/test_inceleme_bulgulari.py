@@ -34,6 +34,15 @@ class YanlisAlarm(Temel):
         from tests.tyd.test_onceden_soyle import denet
         return [t.kod for t in denet(kod)]
 
+    def test_turu_sonradan_degisen(self):
+        kod = "x = {}\nkomut f():\n    {}\nx = {}\nf()\n"
+        for ilk, satir, son in (('"a"', "yazdır x - 1", "5"), ("yanlış", "yazdır x + 1", "5"),
+                                ("yanlış", 'x kez tekrarla:\n        yazdır "a"', "2"), ("0", "yazdır x.ilk()", "liste(3)")):
+            self.sessiz(kod.format(ilk, satir, son))
+        self.sessiz("x = 0\nkomut f():\n    x(3)\nkomut g(s):\n    yazdır s\nx = g\nf()\n")
+        self.tek(kod.format('"a"', "yazdır x - 1", '"b"'), 3, "TYD0301")
+        self.tek('can = "3"\ncan = can - 1\n', 2, "TYD0301")
+
     def test_turle_ayni_adli_deger(self):
         self.sessiz("tür oyuncu:\n    can: sayı = 1\nkomut göster():\n    yazdır oyuncu.can\noyuncu = oyuncu(5)\ngöster()\n")
 
