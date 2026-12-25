@@ -245,6 +245,21 @@ class JavaScript(Ortak):
         self.assertEqual(self.satirlar(out), BEKLENEN)
 
 
+    def test_kitapligin_ustundeki_blokta_hata(self):
+        """Alınan kitaplığın en üstündeki eğer'in içinde çıkan hata da o dosyanın satırını gösterir."""
+        os.makedirs(os.path.join(self.dizin, "alt"))
+        for ad, kod in (("alt/ek.tyd", "-- ek\na = 0\neğer a = 0:\n    b = 10 / a\n"),
+                        ("ana.tyd", 'kullan "alt/ek.tyd" olarak ek\n\nkomut f():\n    ver 1\n')):
+            with open(os.path.join(self.dizin, ad), "w", encoding="utf-8") as f:
+                f.write(kod)
+        DA.disa_aktar(os.path.join(self.dizin, "ana.tyd"), "javascript")
+        betik = os.path.join(self.dizin, "dene.mjs")
+        with open(betik, "w", encoding="utf-8") as f:
+            f.write('import("./ana_npm/index.js").catch((e) => '
+                    "console.log(e.stack.match(/(\\w+\\.tyd):(\\d+)/g)[0]));\n")
+        _kod, out, err = _calistir([sdk_bul("node"), "--enable-source-maps", betik], self.dizin)
+        self.assertEqual(self.satirlar(out), ["ek.tyd:4"], err)
+
     def test_hata_tyd_satirini_gosterir(self):
         """index.js.map: hata, üretilen JavaScript'in değil TYD dosyasının satırını gösterir."""
         for ad, kod in (("ek.tyd", "-- not\nkomut böl(a, b):\n    c = a\n    ver c / b\n"),

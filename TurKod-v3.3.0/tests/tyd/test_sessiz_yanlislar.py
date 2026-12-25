@@ -158,7 +158,7 @@ class Oneriler(Temel):
         t = self.tek(kod, 2, "TYD0302", 'renk = "sarı" veya renk = "kırmızı"')
         self.sessiz(duzelt(kod, t))
         kod = "n = 1\neğer n > 5 ve 10:\n    yazdır n\n"
-        self.sessiz(duzelt(kod, self.tek(kod, 2, "TYD0302", "n > 5 ve n > 10")))
+        self.assertEqual(self.tek(kod, 2, "TYD0302", "n > 5 ve n < 10").oneriler, [])
 
 
 if __name__ == "__main__":

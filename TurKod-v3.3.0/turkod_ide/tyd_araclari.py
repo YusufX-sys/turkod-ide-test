@@ -322,6 +322,7 @@ class Cozum:
         self._sira = {id(b): i for i, b in enumerate(self.belirtecler)}
         self.tanimlar = {}      # anahtar -> (belirteç, çeşit, düğüm, sahip)
         self.refler = []        # (belirteç, anahtar, tür)
+        self.bagsiz = []        # f(ad: değer) girdilerinden hangi komutun olduğu bilinmeyenler
         self.program = _Alan(None)
         self.kapsamlar = []     # _Alan (program dışındakiler)
         try:
@@ -423,7 +424,9 @@ class Cozum:
         kendi türlerin adları; hazır bir değer ya da dışarıdan gelen veri de olabiliyorsa None."""
         sahipler = [t for t, d in self.bilgi.turler.items()
                     if any(x.ad == ad for x in d.alanlar + d.komutlar)]
-        hazir = [*YONTEMLER.values(), *ALAN.TURLER.values()]
+        # Hazır kitaplıkların değerleri (oyun nesnesinin x'i, tablonun sütunu) ancak kitaplık kullanılıyorsa gelir.
+        hazir = [*YONTEMLER.values(), *(ALAN.TURLER.values() if any(
+            d.tur in ("Kullan", "KullanAlan") for d in self.agac.deyimler) else ())]
         disaridan = any(d.tur == "Kullan" or d.tur == "KullanAlan" and
                         (d.python is not None or d.alan_adi not in ALAN.OYUN_ALANLARI + ("matematik", "tarih"))
                         for d in self.agac.deyimler)
@@ -458,7 +461,7 @@ class Cozum:
             if t is not None and any(a.ad == ad for a in t.alanlar):
                 return ("u", n, ad)
         elif hedef.tur == "Uye":
-            k = self.uye_anahtari(hedef)
+            k = _turunu_bul(self, self.uye_anahtari(hedef))
             if k[0] == "u":
                 f = self.tur_komutu(k[1], k[2])
                 if f is not None and any(g.ad == ad for g in f.girdiler):
@@ -513,6 +516,8 @@ class Cozum:
                 k = self._adli_anahtari(d.hedef, ab.metin, alan)
                 if k is not None:
                     self._ref(ab, k)
+                else:
+                    self.bagsiz.append(ab)
                 self._gez(a, alan)
             return
         if t in ("Islev", "OgeTanim"):
@@ -1003,15 +1008,20 @@ def ad_degistir(kod, eski, yeni, satir=None, sutun=None):
         return {"ok": False, "hata": f"'{eski}' adı dosyanın adından geliyor; değiştirmek için "
                                      f"'kullan \"…\" olarak {yeni}' yaz."}
     # Aynı yerde aynı adla başka bir tanım varsa karışır.
+    # Komutun içindeki ad ile programdaki aynı ad da karışır: skor = 1 programın skor'unu değiştirir.
     if anahtar[0] == "p":
-        cakisan = ("p", yeni)
+        cakisan = [k for k in cozum.tanimlar if k == ("p", yeni) or k[0] == "y" and k[-1] == yeni]
     elif anahtar[0] == "y":
-        cakisan = ("y", anahtar[1], yeni)
+        cakisan = [k for k in (("y", anahtar[1], yeni), ("p", yeni)) if k in cozum.tanimlar]
     else:
-        cakisan = (anahtar[0], anahtar[1], yeni)
-    if cakisan in cozum.tanimlar:
-        b = cozum.tanimlar[cakisan][0]
+        cakisan = [k for k in ((anahtar[0], anahtar[1], yeni),) if k in cozum.tanimlar]
+    if cakisan:
+        b = cozum.tanimlar[cakisan[0]][0]
         return {"ok": False, "hata": f"'{yeni}' adı zaten {b.satir}. satırda kullanılıyor."}
+    bagsiz = next((b for b in cozum.bagsiz if b.metin == eski), None)
+    if bagsiz is not None and anahtar[0] in ("y", "u"):
+        return {"ok": False, "hata": f"{bagsiz.satir}. satırdaki '{eski}:' hangi komutun girdisi, emin olamadım. "
+                                     "Programın bozulmasın diye hiçbir şeyi değiştirmedim; bu adı elle değiştir."}
     yerler = {}
     for b, k, _t in cozum.refler:
         if _turunu_bul(cozum, k) == anahtar and b.metin == eski:

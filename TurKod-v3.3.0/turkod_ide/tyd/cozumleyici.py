@@ -1018,6 +1018,8 @@ class Cozumleyici:
                 if not metin.strip():
                     self.tesh("TYD0115", (b.satir, b.sutun + i, b.satir, b.sutun + j + 1))
                     raise _Kurtar()
+                i += len(metin) - len(metin.lstrip())          # "{ ad }": baştaki boşluk girinti sanılmasın
+                metin = metin.strip()
                 if yazi:
                     parcalar.append("".join(yazi))
                     yazi = []

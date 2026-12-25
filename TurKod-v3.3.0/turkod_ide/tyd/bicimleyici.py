@@ -48,6 +48,7 @@ def bicimlendir(kaynak: str, girinti_boyu: int = 4) -> str:
     bekleyen_on = []
     acik, kapanan = [], []  # açık blokların ve son deyimden beri bitenlerin kaynaktaki girintileri
     onceki = None          # önceki gerçek (metinli) belirteç
+    kayma = 0              # deyimin girintisi ne kadar değişti (parantez içi devam satırları da kayar)
     for b in belirtecler:
         if b.tur in _SIFIR:
             derinlik += 1 if b.tur == GIRINTI else -1
@@ -77,26 +78,47 @@ def bicimlendir(kaynak: str, girinti_boyu: int = 4) -> str:
             if acik and acik[-1] is None:
                 acik[-1] = b.sutun - 1
             cikti.append(_not_satirlari(on, g, kapanan, girinti_boyu) + g + metin)
+            kayma = len(g) - _genislik(on.lstrip("\ufeff").split("\n")[-1])
             kapanan = []
             satir_basi = False
             onceki = b
             continue
-        if "\n" in on:                          # parantez içi satır devamı: dokunma
-            cikti.append(on + metin)
+        if "\n" in on:
+            # Parantez içi satır devamı: dokunulmaz. Yalnızca deyim sağa kayınca onun gerisinde kalacaksa o da kayar.
+            *once, son = on.replace("\r\n", "\n").split("\n")
+            if kayma > 0 and _genislik(son) <= len(g):
+                son = " " * (_genislik(son) + kayma)
+            cikti.append("\n".join(once + [son]) + metin)
             onceki = b
             continue
         cikti.append(_bosluk(onceki, b) + metin)
         onceki = b
     sonuc = "".join(cikti)
+    if _anlam(cozumle(sonuc)[0].belirtecler()) != _anlam(belirtecler):
+        raise BicimHatasi("Bu kodu anlamını değiştirmeden biçimlendiremedim; olduğu gibi bıraktım.")
     # Dosya Windows satır sonuyla (CRLF) yazılmışsa öyle kalır.
     if "\r\n" in kaynak:
         sonuc = sonuc.replace("\r\n", "\n").replace("\n", "\r\n")
     return sonuc
 
 
+def _genislik(bosluk: str) -> int:
+    """Satır başındaki boşluğun genişliği (sekme 4 sayılır)."""
+    s = bosluk.expandtabs(4)
+    return len(s) - len(s.lstrip(" "))
+
+
+def _anlam(belirtecler) -> list:
+    return [(b.tur, b.deger if b.tur == ANAHTAR else b.metin if b.tur not in _SIFIR | {SATIR, SON} else "")
+            for b in belirtecler]
+
+
 def _bosluk(onceki, b) -> str:
     o = onceki.metin if onceki.tur != ANAHTAR else onceki.deger
     m = b.metin
+    if o == m == "-" and onceki.tur == b.tur == ISARET:
+        b._tekli = True
+        return " "                             # - -i: bitişik yazılırsa not işareti (--) olurdu
     if b.tur == ISARET and m in (")", ",", ":", "."):
         return ""
     if onceki.tur == ISARET and o in ("(", "."):

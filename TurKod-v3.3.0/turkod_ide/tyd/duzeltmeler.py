@@ -524,12 +524,18 @@ def _kosul(p, t):
             else:
                 parcalar = None
                 break
+        if parcalar and son.op not in ("=", "<>"):
+            return                                  # x < 0 veya 10: ikinci yanda ne istendiği bilinemez
         if parcalar:
             ek = ""
-            if son.op == "<>" and all(i.op == "veya" for i in isler):
-                # x <> 1 veya 2: "ikisi de değilse" demektir
-                parcalar += [(next(c for c in i.cocuklar if not isinstance(c, Dugum)), "ve") for i in isler]
-                ek = " \"İkisi de değilse\" demek için veya değil ve kullanılır."
+            ters = "ve" if son.op == "<>" else "veya"
+            if all(i.op != ters for i in isler):
+                # x <> 1 veya 2: "ikisi de değilse"; x = 1 ve 2: "ikisinden biriyse" demektir
+                parcalar += [(next(c for c in i.cocuklar if not isinstance(c, Dugum)), ters) for i in isler]
+                ek = " \"İkisi de değilse\" demek için veya değil ve kullanılır." if ters == "ve" else \
+                    " \"İkisinden biriyse\" demek için ve değil veya kullanılır."
+            elif any(i.op != ters for i in isler):
+                return
             yamalar = [(*(p.aralik(x) if isinstance(x, Dugum) else (p.yer(x.satir, x.sutun), p.yer(*x.bitis))), y)
                        for x, y in parcalar]
             yield Duzeltme(p.yama(yamalar), t.satir, f"Karşılaştırma iki yanda da yazıldı: {parcalar[0][1]}",

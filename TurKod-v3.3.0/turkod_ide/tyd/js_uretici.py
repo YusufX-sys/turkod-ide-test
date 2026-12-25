@@ -237,9 +237,11 @@ class JsUretici:
 
     # ----------------------------------------------------------- deyimler
     def govde(self, deyimler, g: int) -> List[str]:
-        satirlar = []
+        satirlar, eski = [], self.dosya
         for d in deyimler:
-            satirlar += _isaretle(self.deyim(d, g), d, d.alan.get("kaynak_dosya") or self.dosya)
+            self.dosya = d.alan.get("kaynak_dosya") or eski        # içindeki deyimler de o dosyadadır
+            satirlar += _isaretle(self.deyim(d, g), d, self.dosya)
+        self.dosya = eski
         return satirlar
 
     def deyim(self, d: Dugum, g: int) -> List[str]:

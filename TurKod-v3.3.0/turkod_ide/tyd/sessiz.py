@@ -37,6 +37,10 @@ class Sessiz:
     def __init__(self, den):
         self.den, self.b = den, den.b
         self.dugumler = list(_gez(den.agac))
+        # dene: içindeki döngüyü hata bitirebilir (sayıya(girdi()) sayı olmayınca); komutlar da oradan çağrılabilir.
+        deneler = [d for d in self.dugumler if d.tur == "Dene"]
+        self.denenen = {id(x) for d in deneler for x in _gez(d.govde)} | (
+            {id(x) for f in self.dugumler if f.tur == "Islev" for x in _gez(f)} if deneler else set())
 
     def bak(self):
         for d in self.dugumler:
@@ -70,7 +74,7 @@ class Sessiz:
     # ------------------------------------------------------------------ bitmeyen döngü
     def bitmeyen_dongu(self, d):
         kosul = list(_gez(d.kosul))
-        if any(x.tur in ("Cagri", "Uye", "Hata") for x in kosul):
+        if id(d) in self.denenen or any(x.tur in ("Cagri", "Uye", "Hata") for x in kosul):
             return
         adlar = list(dict.fromkeys(x.ad for x in kosul if x.tur == "Ad"))
         govde = list(_gez(d.govde))
@@ -121,7 +125,7 @@ class Sessiz:
             while k.tur == "Paren":
                 k = k.ic
             n = _sayi(k.sag) if k.tur == "Ikili" and k.op in ("<", ">", "<=", ">=", "=") else None
-            if n is None or k.sol.tur != "Ad":
+            if n is None or k.sol.tur != "Ad" or k.sol.ad in self.b.hesaplananlar:
                 continue
             for ad, op, m, ust in ustler:
                 if ad == k.sol.ad and self.kapsar(op, m, k.op, n):
@@ -169,15 +173,32 @@ class Sessiz:
             self.den.tesh("TYD0925", d, [f"Geriye saymak için şöyle yaz: {yeni}"],
                           [(_yer(d), yeni, f"Şöyle yaz: {yeni}")], yazilan=_yaz(d))
 
+    def ilk_turda(self, d):
+        """Döngünün ilk turunda çalışacağı kesin olan düğümler (eğer i > 0: ile korunan yerler dışarıda)."""
+        if d.tur in ("Dene", "Iken", "Tekrar", "Her") or d.tur == "Ikili" and d.op in ("ve", "veya"):
+            return
+        yield d
+        if d.tur in ("Eger", "EkranEger"):
+            yield from self.ilk_turda(d.kollar[0][0])
+            return
+        for c in d.parcalar if d.tur == "Bicimli" else d.cocuklar:
+            if isinstance(c, Dugum):
+                yield from self.ilk_turda(c)
+            if isinstance(c, Dugum) and any(x.tur in ("Dondur", "Dur", "Sonraki") for x in _gez(c)):
+                return                                 # eğer i = 0: sonraki
+
     def sifirdan_sira(self, d):
         """aralık(0, uzunluk(l)) içindeki her i için: l.öğe(i)  (ilk öğe 1'dir)"""
         l = d.liste
         if not self.hazir_mi(l, "aralık") or l.adli or len(l.argumanlar) != 2 or _sayi(l.argumanlar[0]) != 0:
             return
-        for x in _gez(d.govde):
-            if x.tur == "Cagri" and x.hedef.tur == "Uye" and x.hedef.ad in ("öğe", "koy") and x.argumanlar \
+        for x in self.ilk_turda(d.govde) if id(d) not in self.denenen else ():
+            if x.tur == "Cagri" and id(x) in self.den.listeden \
                     and x.argumanlar[0].tur == "Ad" and x.argumanlar[0].ad == d.degisken:
-                yeni = f"aralık(1, {_yaz(l.argumanlar[1])})"
+                son = l.argumanlar[1]
+                if son.tur == "Ikili" and son.op == "-" and _sayi(son.sag) == 1:
+                    son = son.sol                     # aralık(0, uzunluk(l) - 1)  →  aralık(1, uzunluk(l))
+                yeni = f"aralık(1, {_yaz(son)})"
                 self.den.tesh("TYD0926", l, [f"Şöyle yaz: {yeni}"], [(_yer(l), yeni, f"Şöyle yaz: {yeni}")],
                               ad=d.degisken, yontem=_yaz(x))
                 return
