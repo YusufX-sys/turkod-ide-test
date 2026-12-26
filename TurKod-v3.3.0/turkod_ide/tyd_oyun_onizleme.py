@@ -95,8 +95,10 @@ def motoru_hazirla(dosya=None):
 
 
 # Motoru görünmeden başlatır, kapanınca klasörünü siler. Paketin dışında tek başına çalışır.
-# Windows'ta motorun penceresi ilk göründüğü anda (küçültülmüşken) gizlenir: görev çubuğunda
-# da durmaz, yazı yazılan pencereden odağı almaz. Panel kapanınca motor kendisi kapanır
+# Windows'ta motorun penceresi doğduğu anda, daha gösterilmeden "yalnızca ileti" alanına
+# (HWND_MESSAGE) taşınır: ne ekranda ne görev çubuğunda bir an bile görünür, odağı da almaz.
+# Göründükten sonra gizlemek yetmez: motor açılırken isteğe yanıt vermez, simge 2 saniye kalır.
+# (Motorun kendi --wid seçeneği odağı alıyor.) Panel kapanınca motor kendisi kapanır
 # (bağlantı kopar); TürKod çökerse stdin kapanır, motor buradan durdurulur.
 BASLATICI = '''import os, shutil, subprocess, sys, threading, time
 KLASOR = os.path.dirname(os.path.abspath(__file__))
@@ -145,24 +147,31 @@ def gizle():
     u.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
     u.IsWindowVisible.argtypes = [wintypes.HWND]
     u.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
-    u.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    u.SetParent.argtypes = [wintypes.HWND, wintypes.HWND]
+    u.SetParent.restype = wintypes.HWND
+    u.GetClassNameW.argtypes = u.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
     kancasi = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
 
     def bak(pencere, _):
-        if u.IsWindowVisible(pencere):
-            sahip = wintypes.DWORD()
-            u.GetWindowThreadProcessId(pencere, ctypes.byref(sahip))
-            baslik = ctypes.create_unicode_buffer(40)
-            if sahip.value != p.pid:         # motor bir aracı programla açılmış olabilir
-                u.GetWindowTextW(pencere, baslik, 40)
-            if sahip.value == p.pid or baslik.value.startswith("TurKod oyun onizlemesi"):
-                u.ShowWindow(pencere, 0)
+        sahip = wintypes.DWORD()
+        yazi = ctypes.create_unicode_buffer(40)
+        u.GetWindowThreadProcessId(pencere, ctypes.byref(sahip))
+        if sahip.value != p.pid:             # motor bir aracı programla açılmış olabilir
+            u.GetWindowTextW(pencere, yazi, 40)
+            if not yazi.value.startswith("TurKod oyun onizlemesi"):
+                return True
+        u.GetClassNameW(pencere, yazi, 40)
+        if yazi.value == "Engine":           # Godot'nun oyun penceresi
+            u.SetParent(pencere, -3)
+            tasindi.append(pencere)
+        elif u.IsWindowVisible(pencere):
+            u.ShowWindow(pencere, 0)
         return True
     bak = kancasi(bak)
-    bas = time.time()
+    bas, tasindi = time.time(), []
     while p.poll() is None:
         u.EnumWindows(bak, 0)
-        time.sleep(0.01 if time.time() - bas < 20 else 1)
+        time.sleep(0.003 if not tasindi and time.time() - bas < 60 else 0.5)
 
 
 for islev in [aktar, panel_bekle] + ([gizle] if os.name == "nt" else []):

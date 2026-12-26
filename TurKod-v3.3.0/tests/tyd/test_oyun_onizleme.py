@@ -325,24 +325,40 @@ class Motorlu(unittest.TestCase):
                 self.assertIsNone(p.durum("hata"), p.durum("hata"))
         self.assertNotIn(b"SCRIPT ERROR", b"".join(p.cikti))
 
-    def test_pencere_gorunmez(self):
-        if os.name != "nt":
-            self.skipTest("Windows'a özgü")
+
+@unittest.skipUnless(GODOT and os.name == "nt", "Windows'a özgü, Godot gerekir")
+class Gorunmezlik(unittest.TestCase):
+    def test_pencere_acilirken_de_gorunmez(self):
+        """Motor açılırken görev çubuğunda simge belirip kayboluyordu: pencere bir an bile görünmemeli."""
         import ctypes
         from ctypes import wintypes
-        self.panel.oyna(TOP)
-        self.panel.bekle(lambda: self.panel.kareler)
-        u, gorunen = ctypes.windll.user32, []
+        u, gorunen, bitti = ctypes.windll.user32, set(), threading.Event()
 
         def bak(h, _):
             ad = ctypes.create_unicode_buffer(120)
             u.GetWindowTextW(wintypes.HWND(h), ad, 120)
-            if u.IsWindowVisible(wintypes.HWND(h)) and "TurKod oyun onizlemesi" in ad.value:
-                gorunen.append(ad.value)
+            if "TurKod oyun onizlemesi" in ad.value and u.IsWindowVisible(wintypes.HWND(h)):
+                gorunen.add(ad.value)
             return True
         kanca = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)(bak)
-        u.EnumWindows(kanca, 0)
-        self.assertEqual(gorunen, [])
+
+        def izle():
+            while not bitti.is_set():
+                u.EnumWindows(kanca, 0)
+                time.sleep(0.003)
+        izleyen = threading.Thread(target=izle)
+        izleyen.start()
+        try:
+            p = Panel("gorunmez.tyd")
+            try:
+                p.oyna(TOP)
+                p.bekle(lambda: len(p.kareler) > 5)
+            finally:
+                p.kapat()
+        finally:
+            bitti.set()
+            izleyen.join()
+        self.assertEqual(gorunen, set())
 
 
 @unittest.skipUnless(GODOT, "Godot kurulu değil")
