@@ -15,9 +15,9 @@ from .agac import Dugum
 from .alanlar import ALANLAR
 from .alanlar import TURLER as ALAN_TURLERI
 from .denetci import YERLESIKLER, YONTEMLER
-from .onarim import SOZCUKLER, _en_iyi, _girinti, _icerikli, _koseliler, _python_satiri, _Satir, _yazi_disi
+from .onarim import SOZCUKLER, degismeyen_sayac, _en_iyi, _girinti, _icerikli, _koseliler, _python_satiri, _Satir, _yazi_disi
 from .sozcuk import ANAHTAR
-from .teshis import ESANLAM, Teshis, oner
+from .teshis import ESANLAM, Teshis, iceren_ad, oner
 from .turkce import ascii_katla, kucuk, mesafe
 from .uretici import dugumler
 
@@ -443,7 +443,7 @@ def _islem(p, t):
             yield Duzeltme(p.degistir((deyim, f"{l.ad}.{yontem}({p.metin(x)})")), t.satir,
                            f"Listeye {yontem} ile eklendi: {l.ad}.{yontem}({p.metin(x)})",
                            "+ iki listeyi birleştirir; listeye tek bir öğe koymak için ekle kullanılır.", 0.93)
-        else:
+        elif tg != "sayı" and ts != "sayı" and deyim.tur != "Yazdir":      # sayılar + 1: her sayıya mı, sona mı?
             yield Duzeltme(p.degistir((x, f"liste({p.metin(x)})")), t.satir,
                            f"Eklenecek öğe listeye alındı: liste({p.metin(x)})",
                            "+ yalnızca liste ile listeyi birleştirir.", 0.8)
@@ -1143,6 +1143,12 @@ def anlasilmayan_tanim(p, ad) -> bool:
         rf"(?m)^\s*(?:(?:sabit|hesapla)\s+)?{a}\s*=(?!=)|^\s*(?:komut|tür|öğe)\s+{a}\b", p.kod) is not None
 
 
+def yazi_olabilir(p, ad) -> bool:
+    """Tırnağı unutulmuş bir yazı mı? Programda ona benzeyen ya da onu içeren bir ad varsa bilinemez."""
+    adlar_ = sorted(p.bilgi.program_degerleri - {ad})
+    return oner(ad, adlar_) is None and iceren_ad(ad, adlar_) is None
+
+
 def ayri_deger_olabilir(p, ad) -> bool:
     es, kesin = _benzer_sayac(p, ad, _baslangic(p, ad))
     return es is not None and not kesin
@@ -1288,6 +1294,8 @@ def _bilinmeyen(p, t):
     # başlangıç değeri unutulmuş
     if deger is not None and any(p.metin(p.atamalar(a)[0].deger) != deger for a in okunmayan):
         return                  # k = 100 ... x = x / 3: başlangıcı belki de adı yanlış yazılan k'dir, bilinemez
+    if deger is not None and degismeyen_sayac(p.satirlar, ad):
+        return                  # puan = 0 ... skor = skor + 5 ... yazdır puan: skor belki de puan'dır; `olasilik` anlatır
     if deger is not None and (p.atamalar(ad) or deger != '""'):
         ilk = min((p.aralik(x)[0], x) for x in p.adlar(ad))[1] if p.adlar(ad) else d
         ust = [a for a in [ilk] + list(p.atalar(ilk)) if p.baba(a) is p.agac][0]
@@ -1314,7 +1322,7 @@ def _bilinmeyen(p, t):
     # renk = mavi: yazıyla karşılaştırılan çıplak sözcük
     if baba is not None and baba.tur == "Ikili" and baba.op in ("=", "<>"):
         obur = _yalin(baba.sol if baba.sag is d else baba.sag)
-        if p.tip(obur) == "yazı" and tek_harf(ad, p.adlar_kumesi) is None:     # ard = "=": belki de ad'dır
+        if p.tip(obur) == "yazı" and tek_harf(ad, p.adlar_kumesi) is None and yazi_olabilir(p, ad):     # ard = "=": belki de ad'dır
             yield Duzeltme(p.degistir((d, f'"{ad}"')), t.satir, f"Yazı tırnağa alındı: \"{ad}\"",
                            "Yazılar çift tırnak içinde olur; tırnaksız sözcük bir değerin adı sanılır.", 0.9)
 
@@ -3387,6 +3395,10 @@ _ANLAT = {
 _ANLAT_HESAP = {
     "mantık": "doğru ve yanlış ile hesap yapılmaz; onlar bir sorunun cevabıdır. eğer ile sorup ona göre hesap yap.",
     "sözlük": "Sözlükteki bir değerle hesap yapmak için önce onu al: s.al(\"ad\")",
+    "kitaplık": "Kitaplığın kendisiyle hesap yapılmaz, içindekilerle yapılır. Kitaplığın adından sonra nokta koyup istediğini "
+                "yaz: matematik.pi",
+    "komut": "Komutun kendisiyle hesap yapılmaz, verdiği cevapla yapılır. Cevabı almak için adından sonra parantez aç ve "
+             "komuta ne vereceğini yaz: uzunluk(\"elma\")",
     "yok": "Buradaki değerlerden biri \"yok\". Cevap vermeyen bir komutun sonucu olabilir; komutun sonuna ver yaz.",
     "yazı": "Yazıyla hesap yapılmaz; tırnak içindeki \"5\" de bir yazıdır. Sayıyı tırnaksız yaz ya da yazıyı sayıya(...) ile "
             "sayıya çevir.",
@@ -3403,6 +3415,13 @@ def olasilik(p: Program, t: Teshis) -> str:
         if komut is not None and not any(k is komut for d in p.tam(t) for k in p.atalar(d)):
             return f"\"{ad}\" yalnızca {komut.ad} komutunun içinde var; dışarıdan görünmez. Komutun sonuna ver {ad} yaz, " \
                    f"dışarıda da komutun cevabını kullan: x = {komut.ad}(...)"
+        eski = degismeyen_sayac(p.satirlar, ad) if deger is not None else []
+        if eski:
+            return f"{eski[0]} hiç değişmiyor, {ad} ise hiçbir yerde kullanılmıyor. İkisi aynı değerse her yerde aynı adı yaz."
+        iceren = iceren_ad(ad, sorted(p.bilgi.program_degerleri))
+        if iceren is not None and not p.atamalar(ad):
+            return f"İki olasılık var: \"{iceren}\" demek istediysen {ad} yerine {iceren} yaz. {ad} bir yazıysa çift tırnağa " \
+                   f"al: \"{ad}\""
         es, kesin = _benzer_sayac(p, ad, deger)
         if es is not None and not kesin:
             return f"İki olasılık var: \"{es}\" demek istediysen {ad} yerine {es} yaz. \"{ad}\" ayrı bir değerse en başa " \
@@ -3506,7 +3525,7 @@ def anlat(t: Teshis) -> str:
     ad = re.match(r'"(.+?)"', t.asil_ileti)
     metin = _ANLAT.get(t.kod, "")
     if t.kod == "TYD0301" and "liste" not in t.asil_ileti:
-        metin = _ANLAT_HESAP["mantık" if "mantık" in t.asil_ileti else "sözlük" if "sözlük" in t.asil_ileti else
+        metin = _ANLAT_HESAP["kitaplık" if re.search(r"\bkitapl(ık|ığı)\b", t.asil_ileti) else "komut" if re.search(r"\bkomut\b", t.asil_ileti) else "mantık" if "mantık" in t.asil_ileti else "sözlük" if "sözlük" in t.asil_ileti else
                              "yok" if re.search(r"\byok\b", t.asil_ileti) else "yazı"]
     elif t.kod == "TYD0201" and ad and ad[1] == "bu":
         metin = "bu yalnızca bir türün içindeki komutta, o nesnenin kendisi demektir. Dışarıda önce nesneyi kur, sonra onun " \

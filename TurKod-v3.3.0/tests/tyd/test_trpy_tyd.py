@@ -56,6 +56,22 @@ class TrpyTyd(unittest.TestCase):
         self.assertEqual(hatalar, [])
         self.assertEqual(cikti.splitlines(), ["15 6 3", "TEKİR miyav miyav tekir"])
 
+    def test_ceviricinin_degistirdigi_adlar(self):
+        """Çevirici o.puan yazısını o.score yapar; .tyd türü ikisini de tanır, listenin kendi komutları bozulmaz."""
+        cikti, hatalar = self.calistir(
+            "içe_aktar oy\no = oy.Oyuncu('Ece', puan=3)\nyazdır(o.puan, o.boyut(kenar=2), oy.kur(hız=5))\no.puan = 9\n"
+            "o.puan += 1\nyazdır(o.puan, o.boyut(1), o)\nl = [1]\nl.sona_ekle(o.başlık)\nyazdır(l, o == oy.Oyuncu('Ece', puan=10))\n",
+            oy='tür Oyuncu:\n    ad: yazı\n    puan: sayı = 7\n    başlık: yazı = "b"\n    komut boyut(kenar):\n'
+               '        ver bu.puan * kenar\nkomut kur(hız):\n    ver hız + 1\n')
+        self.assertEqual(hatalar, [])
+        self.assertEqual(cikti.splitlines(), ["3 6 6", '10 10 Oyuncu(ad: "Ece", puan: 10, başlık: "b")', "[1, 'b'] Doğru"])
+
+    def test_olmayan_alan_yine_soylenir(self):
+        cikti, _ = self.calistir("içe_aktar kitap\nk = kitap.Kedi('a')\nyazdır(k.puan)\n")
+        self.assertIn("Satır Numarası: 3", cikti)
+        cikti, _ = self.calistir("içe_aktar kitap\nk = kitap.Kedi('a')\nk.puan = 3\n")
+        self.assertIn("diye bir alan yok", cikti)
+
     def test_calisma_hatasi_tyd_dosyasini_ve_satirini_soyler(self):
         cikti, _ = self.calistir("içe_aktar kitap\nyazdır(kitap.böl(1, 0))\n")
         self.assertIn("Dosya: kitap.tyd", cikti)
@@ -173,6 +189,11 @@ class KlasorTesti(unittest.TestCase):
         kod, cikti = calistir(d)
         self.assertEqual(kod, 0)
         self.assertIn("1 dosya: bütün testler geçti.", cikti)
+        with open(b, "w", encoding="utf-8") as f:
+            f.write('kullan oyun\ntest "x":\n    doğrula 1 = 1\n')
+        kod, cikti = calistir(d)                    # oyun: kalan test değil, çalıştırılamayan dosya
+        self.assertEqual(kod, 1)
+        self.assertIn("2 dosya: 1 geçti, 1 dosyanın testleri çalıştırılamadı: " + os.path.join("alt", "b.tyd"), cikti)
 
 
 if __name__ == "__main__":

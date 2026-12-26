@@ -54,6 +54,10 @@ PROGRAMLAR = {
     "buyut": 'ad = ""\nyaş = 5\npencere "Büyüt":\n    giriş ad:\n        değişince:\n'
              '            ad = ad.büyük()\n    giriş yaş:\n        değişince:\n            eğer yaş > 99:\n'
              '                yaş = 99\n',
+    "sinir": 'yaş = 5\nad = ""\npencere "Sınır":\n    giriş yaş:\n        değişince:\n'
+             '            eğer yaş > 99:\n                yaş = 99\n    giriş ad:\n        değişince:\n'
+             '            eğer uzunluk(ad) > 5:\n                ad = ad.parça(1, 5)\n',
+    "bolme": 'a = 10\nb = 2\npencere "Böl":\n    giriş b\n    yazı "{a / b}"\n',
     "yazi_bagi": 'yaş = "5"\npencere "Yaş":\n    giriş yaş\n    yazı "Kutuda: " + yaş + "!"\n',
     "kaydir": 'pencere "Kaydır" ile genişlik 360, yükseklik 400:\n'
               '    kutu ile yükseklik 200, kaydır:\n        aralık(1, 30) içindeki her n için:\n'
@@ -114,6 +118,17 @@ PROGRAMLAR["ic_zemin_rahat"] = "tema rahat\n" + PROGRAMLAR["ic_zemin"]
 PROGRAMLAR["ic_zemin_canli_rahat"] = ("tema canlı ile rahat\n"
                                       + PROGRAMLAR["ic_zemin"].replace("lacivert", "mavi"))
 PROGRAMLAR["ic_zemin_koyu"] = "tema rahat ile koyu\n" + PROGRAMLAR["ic_zemin"].replace("lacivert", "sarı")
+for _v in ("kırmızı", "turuncu", "sarı", "yeşil", "turkuaz", "mavi", "lacivert", "mor", "pembe",
+           "kahverengi", "gri", "siyah", "beyaz", "yok"):
+    PROGRAMLAR["vurgu_" + _v] = (("" if _v == "yok" else f"tema canlı ile vurgu {_v}\n")
+                                 + 'ad = ""\nk = yanlış\npencere "V":\n    yazı "düz"\n    onay k ile etiket "onay"\n'
+                                   '    giriş ad ile ipucu "ipucu1"\n    kutu:\n        yazı "kutuda"\n'
+                                   '        giriş ad ile ipucu "ipucu2"\n'
+                                 + "".join(f'    kutu ile arka {r}:\n        yazı "{r}"\n        giriş ad ile ipucu "i{r}"\n'
+                                           for r in ("sarı", "yeşil", "mavi", "pembe", "lacivert", "gri")))
+PROGRAMLAR["vurgu_rahat"] = "tema rahat\n" + PROGRAMLAR["vurgu_yok"]
+PROGRAMLAR["vurgu_koyu"] = "tema rahat ile koyu\n" + PROGRAMLAR["vurgu_yok"]
+PROGRAMLAR["vurgu_sarı_rahat"] = PROGRAMLAR["vurgu_sarı"].replace("vurgu sarı", "vurgu sarı, rahat")
 PROGRAMLAR["duz"] = PROGRAMLAR["rahat"].replace("tema canlı ile rahat\n", "")
 
 
@@ -223,6 +238,13 @@ class SayiTutanKutu(unittest.TestCase):
         self.assertEqual([_bul(x, "yazı")[0]["deger"] for x in e],
                          ["Seneye: 6", "Seneye: 8", "Seneye: 4.5", "Seneye: 4.5", "Seneye: 4.5", "Seneye: 9"])
         self.assertEqual(p.g["yaş"], 8)
+
+    def test_son_yazilan_geri_bildirilir(self):
+        """Oynatıcı 99'un eski değer mi, sınırlanmış yeni değer mi olduğunu buradan anlar."""
+        olay = lambda e: {"olay": _bul(e, "giriş")[0]["k"], "ad": "değişince"}      # noqa: E731
+        e = PythonEkrani(PROGRAMLAR["sinir"]).oyna([_yaz("500"), olay, _yaz("9999"), olay])
+        self.assertEqual([(_bul(x, "giriş")[0]["deger"], _bul(x, "giriş")[0].get("yazılan")) for x in e],
+                         [("5", None), ("500", "500"), ("99", "500"), ("9999", "9999"), ("99", "9999")])
 
     def test_yazi_yazi_kalir(self):
         p = PythonEkrani(PROGRAMLAR["yazi_bagi"])

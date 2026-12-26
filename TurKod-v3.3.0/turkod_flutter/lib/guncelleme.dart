@@ -493,6 +493,32 @@ Future<bool> _yeniSurumPaneli(
   return r == true;
 }
 
+/// Açılışta bir kez: kurulu TürKod'un dosyaları bozulmuş ya da değiştirilmişse söyler.
+/// Program yine açılır (tek bozuk dosya yüzünden kimse yazdıklarına ulaşamaz kalmasın).
+/// Aynı sorun bir kez gösterilir; Hakkında penceresi her zaman son durumu yazar.
+Future<void> imzaUyarisiGoster(BuildContext context, BackendCagri cagir) async {
+  final r = await cagir('imza_acilis');
+  if (r['uyar'] != true || !context.mounted) return;
+  final sorun = '${r['mesaj']}: ${r['detay']}';
+  final dosya = File(p.join(veriKlasoru(), 'imza_uyarisi.txt'));
+  try {
+    if (dosya.existsSync() && dosya.readAsStringSync() == sorun) return;
+  } catch (_) {}
+  await _bilgiPaneli(
+    context,
+    ikon: Icons.gpp_maybe_outlined,
+    ikonRenk: Colors.orange,
+    baslik: "TürKod'un bazı dosyaları değişmiş",
+    metin: 'Bir dosya bozulmuş ya da başka bir program tarafından değiştirilmiş olabilir. '
+        "TürKod'u resmî sayfasından indirip yeniden kurman iyi olur; dosyaların ve "
+        'ayarların silinmez.\n\n$sorun',
+  );
+  try {
+    dosya.parent.createSync(recursive: true);
+    dosya.writeAsStringSync(sorun);
+  } catch (_) {}
+}
+
 Future<void> _bilgiPaneli(
   BuildContext context, {
   required IconData ikon,

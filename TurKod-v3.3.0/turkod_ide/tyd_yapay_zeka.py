@@ -251,9 +251,18 @@ def imlece_yerlestir(mevcut, satir, kod, en_cok=4):
     return None, ilk
 
 
+def _uzun_yazilis(satir):
+    """`puan += 1` ve `puan++` satırının aynı işi yapan TYD yazılışı; başka satır olduğu gibi döner."""
+    m = re.fullmatch(r"(\s*)([\w.]+)\s*(?:([-+*/%])=\s*(.+?)|(\+\+|--))\s*;?\s*", satir)
+    if not m:
+        return satir
+    girinti, ad, op, deger, bir = m.groups()
+    return f"{girinti}{ad} = {ad} {op} {deger}" if op else f"{girinti}{ad} = {ad} {bir[0]} 1"
+
+
 def onar(core, kod, dizin=None):
     """Yanlışlı programı önce Akıllı Düzelt dener (yapay zekâsız, programı çalıştırmadan). Yalnızca
-    küçük yazım onarımları (`==` → `=`, `:` eksik) kabul edilir; satır değişmişse model yazmalıdır."""
+    küçük yazım onarımları (`==` → `=`, `:` eksik, `puan += 1`) kabul edilir; satır değişmişse model yazmalıdır."""
     try:
         from .tyd_duzeltici import TydDuzeltici
     except ImportError:  # pragma: no cover
@@ -266,6 +275,6 @@ def onar(core, kod, dizin=None):
         return kod
     eski_satirlar, satirlar = kod.strip("\n").split("\n"), yeni.strip("\n").split("\n")
     kucuk = len(eski_satirlar) == len(satirlar) and all(
-        a == b or a.count('"') == b.count('"') and difflib.SequenceMatcher(None, a, b).ratio() >= 0.7
+        a == b or a.count('"') == b.count('"') and difflib.SequenceMatcher(None, _uzun_yazilis(a), b).ratio() >= 0.7
         for a, b in zip(eski_satirlar, satirlar))
     return yeni if kucuk and not denetle(yeni, dizin) else kod

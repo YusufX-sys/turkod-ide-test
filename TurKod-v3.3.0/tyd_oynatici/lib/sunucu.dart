@@ -56,6 +56,8 @@ class UzakEkran implements EkranKaynagi {
       bag: o['bag'] == true ? (v) => gonder({'bag': k, 'deger': v}) : null,
       bagAdi: o['bagAdi'] as String?,
       yol: k,
+      uzakEkran: veri,
+      yazilan: o['yazılan'] as String?,
       satir: (o['s'] as int?) ?? 0,
       sira: sira,
     );

@@ -311,6 +311,76 @@ class CalismaAniDogrulamaTestleri(_AnahtarliTaban):
                          hashlib.sha256(b"print('a')\n").hexdigest())
         self.assertEqual(DijitalImza.hash_hesapla(str(self.kok / "yok")), "Hesaplanamadı")
 
+    def _kurulu(self):
+        """Kurulu program taklidi: backend klasörü + yanında arayüz, gömülü Python."""
+        self.dosya("_internal/python_embed/python.exe", b"py")
+        self.dosya("_internal/python_embed/Lib/os.py", b"import sys\n")
+        self.dosya("_internal/python_embed/Lib/site-packages/x.py", b"x\n")
+        (self.kok / "turkod_flutter.exe").write_bytes(b"arayuz")
+        with contextlib.redirect_stdout(io.StringIO()):
+            manifest_imzala.imzala(str(self.paket), "9.9.9", str(self.ozel_yol),
+                                   ["_internal/python_embed/*/site-packages/*"],
+                                   onbellek_yolu=self.kok / "onbellek.json", ust=True)
+        return mock.patch.object(sys, "frozen", True, create=True)
+
+    def test_arayuz_ve_gomulu_python_da_kapsanir(self):
+        with self._kurulu():
+            self.assertIsNone(DijitalImza.acilis_uyarisi())
+            with contextlib.redirect_stdout(io.StringIO()):
+                manifest_imzala.dogrula(str(self.paket))
+            (self.kok / "turkod_flutter.exe").write_bytes(b"ARAYUZ")
+            self.assertEqual(DijitalImza.acilis_uyarisi(),
+                             ("Dosya hash değeri değişmiş", "turkod_flutter.exe"))
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+                manifest_imzala.dogrula(str(self.paket))
+            (self.kok / "turkod_flutter.exe").write_bytes(b"arayuz")
+            self.dosya("_internal/python_embed/python.exe", b"PY")
+            self.assertIn("python.exe", DijitalImza.acilis_uyarisi()[1])
+
+    def test_acilis_denetimi_duz_dosyada_boyuta_bakar_tam_denetim_yakalar(self):
+        with self._kurulu():
+            self.dosya("_internal/python_embed/Lib/os.py", b"import SYS\n")
+            self.assertIsNone(DijitalImza.acilis_uyarisi())
+            self.assertFalse(self.dogrula()[0])             # hızlı sonuç tam sonucun yerine geçmez
+            self.dosya("_internal/python_embed/Lib/os.py", b"x")
+            self.assertEqual(DijitalImza.acilis_uyarisi()[0], "Dosya boyutu değişmiş")
+
+    def test_acilis_uyarisi_yalniz_kurulu_ve_imzali_pakette(self):
+        self.manifest_imzala()
+        self.dosya("a.py", b"print('A')\n")
+        self.assertIsNone(DijitalImza.acilis_uyarisi())     # kaynaktan çalışıyor
+        with mock.patch.object(sys, "frozen", True, create=True):
+            self.assertIsNotNone(DijitalImza.acilis_uyarisi())
+            (self.paket / DijitalImza.SIG_ADI).unlink()     # imzası silinmiş paket
+            self.assertIsNotNone(DijitalImza.acilis_uyarisi())
+            (self.paket / DijitalImza.MANIFEST_ADI).unlink()
+            self.assertIsNone(DijitalImza.acilis_uyarisi())  # hiç imzalanmamış deneme paketi
+
+    def test_ust_klasorun_disina_cikilamaz(self):
+        veri = json.dumps({"version": "1", "files": [self.giris("a.py")], "ust_files": [
+            {"path": "../disari.txt", "sha256": "0" * 64, "size": 1}]}).encode("utf-8")
+        (self.paket / DijitalImza.MANIFEST_ADI).write_bytes(veri)
+        (self.paket / DijitalImza.SIG_ADI).write_text(_imzala_bayt(self.anahtar, veri), encoding="utf-8")
+        self.assertIn("paket dışına", self.dogrula()[2])
+
+    def test_anahtara_parola_koymak(self):
+        def koy(*parolalar):
+            with mock.patch.object(manifest_imzala.getpass, "getpass", side_effect=parolalar), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                manifest_imzala.anahtar_parola(str(self.ozel_yol))
+        eski = self.ozel_yol.read_bytes()
+        for p in (("kısa",), ("uzun parola", "başka parola")):
+            with self.assertRaises(SystemExit):
+                koy(*p)
+            self.assertEqual(self.ozel_yol.read_bytes(), eski)
+        koy("uzun parola", "uzun parola")
+        self.assertIn(b"ENCRYPTED", self.ozel_yol.read_bytes())
+        with mock.patch.dict(os.environ, {"TURKOD_KEY_PASS": "uzun parola"}):
+            self.manifest_imzala()
+        self.assertTrue(self.dogrula()[0])
+        with self.assertRaises(SystemExit):
+            koy("uzun parola", "uzun parola")               # zaten parolalı
+
     def test_imza_dogrula_islevi(self):
         self.manifest_imzala()
         self.assertTrue(signing.imza_dogrula()[0])

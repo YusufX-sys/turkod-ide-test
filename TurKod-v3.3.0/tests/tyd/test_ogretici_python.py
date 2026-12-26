@@ -326,6 +326,24 @@ class GosterimNotu(unittest.TestCase):
             with self.subTest(kod=kod):
                 self.assertNotIn(NOTLAR["gosterim"], cevir(kod)["notlar"])
 
+    def test_kesirli_hesap_notu(self):
+        """0.1 + 0.2 Python'da 0.30000000000000004 yazar; not yalnızca böyle hesapta çıkar."""
+        for kod in ('yazdır 0.1 + 0.2\n', 'fiyat = 9.99\nadet = 3\nyazdır "Tutar: {fiyat * adet}"\n',
+                    'yazdır toplam(liste(0.1, 0.2))\n', 't = 0\nliste(0.1, 0.2) içindeki her x için:\n    t = t + x\nyazdır t\n',
+                    'toplam_ = 0\nkomut ekle_(x):\n    toplam_ = toplam_ + x\nekle_(0.1)\nyazdır toplam_\n',
+                    'tür K:\n    a: sayı\n    komut iki():\n        ver bu.a * 2\nk = K(0.1)\nyazdır k.iki()\n',
+                    'l = liste(0.1, 0.2)\nyazdır l.öğe(1) + l.son()\n',
+                    'komut kat(x):\n    ver x * 3\nyazdır kat(0.1)\n',
+                    'tür Ürün:\n    fiyat: sayı\nü = Ürün(0.1)\nyazdır ü.fiyat * 3\n'):
+            with self.subTest(kod=kod):
+                self.assertEqual(cevir(kod)["notlar"].count(NOTLAR["kesir"]), 1)
+        for kod in ('komut f(x):\n    yazdır x\nkomut g():\n    x = 5\n    yazdır x + 1\nf(0.1)\ng()\n',
+                    'tür Ürün:\n    fiyat: sayı\nü = Ürün(0.1)\nfiyat = 2\nyazdır fiyat * 3\n', 'yazdır 0.1\n', 'x = 0.1\nyazdır "x: " + x\n', 'yazdır 0.5 + 0.25\n', 'yazdır 2 * 3\n', 'yazdır 7 / 2\n',
+                    'x = 1\neğer x > 0.1:\n    yazdır x\n', 'yazdır "0.1 + 0.2"\n',
+                    'tür Ürün:\n    ad: yazı\n    fiyat: sayı\n    adet: sayı\nü = Ürün("a", 0.1, 2)\nyazdır ü.adet * 3\n'):
+            with self.subTest(kod=kod):
+                self.assertNotIn(NOTLAR["kesir"], cevir(kod)["notlar"])
+
     def test_not_tek_kez(self):
         r = cevir('yazdır doğru\nyazdır yok\nyazdır liste(1)\n')
         self.assertEqual(r["notlar"].count(NOTLAR["gosterim"]), 1)

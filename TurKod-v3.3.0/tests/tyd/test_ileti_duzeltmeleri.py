@@ -602,6 +602,33 @@ class Araclar(unittest.TestCase):
                                    **platform_katmani.gizli_surec_ayarlari())
             self.assertIn(ileti, r.stderr)
 
+    def test_baska_dosyadaki_sabit(self):
+        from turkod_ide.diller.tyd_dili import _cozumle_denetle
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "v.tyd"), "w", encoding="utf-8") as f:
+                f.write("sabit ÜST = 200\nx = 1\nhesapla iki = x * 2\n")
+            with open(os.path.join(d, "c.tydk"), "w", encoding="utf-8") as f:
+                f.write("köprü c\ngodot Line2D\ndeğer sıra: tamsayı = z_index\n")
+            t = _cozumle_denetle('kullan "v.tyd" olarak v\nv.ÜST = 5\nv.iki = 3\nv.x = 4\nyazdır v.ÜST, v.iki, v.x\n', d)[2]
+            self.assertEqual([(x.kod, x.satir) for x in t], [("TYD0125", 2), ("TYD0401", 3)])
+            t = _cozumle_denetle('kullan oyun\nkullan "c.tydk" olarak c\nyazdır c.sıra\n', d)[2]
+            self.assertNotIn("TYD0518", [x.kod for x in t])
+            self.assertIn("tamsayı", t[0].metin())
+
+    def test_python_sozlugunden_tureyen_nesne(self):
+        from collections import Counter
+        from turkod_ide.tyd import calisma
+        self.assertEqual(calisma._tyd_uye(Counter("elma"), "most_common")(1)[0][1], 1)
+        with self.assertRaises(AttributeError):
+            calisma._tyd_uye({}, "most_common")
+
+    def test_turde_dilin_sozcugu_deger_adi_olamaz(self):
+        from turkod_ide.diller.tyd_dili import _cozumle_denetle
+        kod = "tür Düğüm:\n    değer: sayı\n    sonraki: Düğüm = yok\nd = Düğüm(1)\nd.sonraki = yok\n"
+        t = _cozumle_denetle(kod, None)[2]
+        self.assertEqual([(x.kod, x.satir) for x in t], [("TYD0189", 3)])
+        self.assertIn('"sonraki" TYD\'nin kendi sözcüklerinden', t[0].metin())
+
 
 if __name__ == "__main__":
     unittest.main()

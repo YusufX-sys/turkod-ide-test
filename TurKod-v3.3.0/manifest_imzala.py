@@ -9,10 +9,13 @@ Anahtar çifti (bir kez; public key'i signing.py'deki TURKOD_PUBLIC_KEY'e koy):
 Anahtar ile signing.py'deki public key eşleşiyor mu (uzun derlemeden önce):
     python manifest_imzala.py --anahtar-kontrol D:\\gizli\\turkod_private.pem
 
+Parolasız bir özel anahtara parola koy (anahtar aynı kalır, eski imzalar geçerli kalır):
+    python manifest_imzala.py --anahtar-parola D:\\gizli\\turkod_private.pem
+
 İmzalama (Authenticode imzasından SONRA çalıştır; hash'ler o zaman değişir):
     python manifest_imzala.py --dizin dist\\TurKod\\backend --surum 3.1.0 ^
-        --ozel-anahtar D:\\gizli\\turkod_private.pem ^
-        --haric "_internal/python_embed/*"
+        --ozel-anahtar D:\\gizli\\turkod_private.pem --ust ^
+        --haric "_internal/python_embed/Lib/site-packages/*"
 
 Mevcut bir paketin manifestini anahtarsız doğrulama (signing.py ile aynı kural):
     python manifest_imzala.py --dogrula dist\\TurKod\\backend
@@ -70,6 +73,33 @@ def anahtar_uret(onek: str):
         serialization.Encoding.PEM,
         serialization.PublicFormat.SubjectPublicKeyInfo))
     print(f"Yazıldı: {onek}_private.pem (GİZLİ, repoya koyma) ve {onek}_public.pem")
+
+
+def anahtar_parola(yol: str):
+    """Parolasız özel anahtarı parolayla şifreler. Anahtar aynı kalır: imzalar ve
+    signing.py'deki public key değişmez. Dosya ancak yenisi açılabildikten sonra değişir."""
+    hedef = Path(yol)
+    try:
+        anahtar = serialization.load_pem_private_key(hedef.read_bytes(), password=None)
+    except TypeError:
+        sys.exit("Bu anahtarın zaten parolası var.")
+    parola = getpass.getpass("Yeni parola: ")
+    if len(parola) < 8:
+        sys.exit("Parola en az 8 karakter olmalı. Dosya değişmedi.")
+    if getpass.getpass("Yeni parola (bir daha): ") != parola:
+        sys.exit("İki parola aynı değil. Dosya değişmedi.")
+    gecici = hedef.with_name(hedef.name + ".yeni")
+    gecici.write_bytes(anahtar.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+        serialization.BestAvailableEncryption(parola.encode("utf-8"))))
+    yeni = serialization.load_pem_private_key(gecici.read_bytes(), password=parola.encode("utf-8"))
+    if yeni.private_numbers() != anahtar.private_numbers():
+        gecici.unlink()
+        sys.exit("Şifrelenen anahtar geri okunamadı. Dosya değişmedi.")
+    os.replace(gecici, hedef)
+    print(f"Anahtar artık parolalı: {hedef}\n"
+          "Parolayı unutursan anahtar geri gelmez: parolayı ve anahtarın bir yedeğini ayrı yerlerde sakla.\n"
+          "Anahtarın eski, parolasız kopyaları varsa onları da sil.")
 
 
 def _ozel_anahtar_yukle(yol: str):
@@ -213,8 +243,9 @@ def hashleri_hesapla(dosyalar, onbellek, isci_sayisi):
 # İmzalama / doğrulama
 # ----------------------------------------------------------------------------
 def imzala(dizin, surum, ozel_anahtar, haric, tam=False, isci=None,
-           onbellek_yolu=ONBELLEK_VARSAYILAN, kuru=False, yalniz_liste=False):
-    """yalniz_liste: anahtar kullanılmaz; imzasız manifest yazılır, eski imza silinir.
+           onbellek_yolu=ONBELLEK_VARSAYILAN, kuru=False, yalniz_liste=False, ust=False):
+    """ust: dizinin yanındaki dosyalar da (arayüzün .exe'si, belgeler) "ust_files" olarak
+    listeye girer. yalniz_liste: anahtar kullanılmaz; imzasız manifest yazılır, eski imza silinir.
     İmza sonra başka bir bilgisayarda --imza-uret ile atılır (CI'da derleme,
     anahtarın durduğu bilgisayarda imza: anahtar hiç CI'a gitmez)."""
     t0 = time.perf_counter()
@@ -234,6 +265,9 @@ def imzala(dizin, surum, ozel_anahtar, haric, tam=False, isci=None,
     dosyalar = dosyalari_topla(kok, desenler)
     if not dosyalar:
         sys.exit("Manifest'e girecek dosya bulunamadı.")
+    paket_sayisi = len(dosyalar)
+    if ust:
+        dosyalar += dosyalari_topla(kok.parent, HER_ZAMAN_HARIC + [kok.name + "/*"])
     t1 = time.perf_counter()
 
     onbellek = {} if tam else _onbellek_oku(onbellek_yolu)
@@ -242,9 +276,10 @@ def imzala(dizin, surum, ozel_anahtar, haric, tam=False, isci=None,
     t2 = time.perf_counter()
 
     # İmzalanan bayt dizisi, diske yazılan bayt dizisiyle birebir aynı olmalı.
-    manifest_bayt = json.dumps(
-        {"version": surum, "files": girisler}, ensure_ascii=False, indent=2
-    ).encode("utf-8")
+    veri = {"version": surum, "files": girisler[:paket_sayisi]}
+    if ust:
+        veri["ust_files"] = girisler[paket_sayisi:]
+    manifest_bayt = json.dumps(veri, ensure_ascii=False, indent=2).encode("utf-8")
 
     toplam_mb = sum(g["size"] for g in girisler) / 1e6
     ozet = (f"{len(girisler)} dosya ({toplam_mb:.1f} MB); {yeniden} önbellekten, "
@@ -322,10 +357,12 @@ def dogrula(dizin):
                       bayt, _PSS, hashes.SHA256())
     except Exception as e:
         sys.exit(f"İMZA GEÇERSİZ: {e}")
-    girisler = json.loads(bayt.decode("utf-8"))["files"]
+    veri = json.loads(bayt.decode("utf-8"))
+    girisler = [(kok, g) for g in veri["files"]] + [(kok.parent, g) for g in veri.get("ust_files", [])]
 
-    def _kontrol(g):
-        yol = kok / g["path"]
+    def _kontrol(giris):
+        ana, g = giris
+        yol = ana / g["path"]
         if not yol.is_file():
             return g["path"], "eksik"
         if yol.stat().st_size != int(g["size"]):
@@ -347,12 +384,15 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="TürKod manifest üretici/imzalayıcı")
     ap.add_argument("--anahtar-uret", metavar="ONEK")
     ap.add_argument("--anahtar-kontrol", metavar="PEM")
+    ap.add_argument("--anahtar-parola", metavar="PEM", help="parolasız özel anahtara parola koy")
     ap.add_argument("--dogrula", metavar="DIZIN", help="mevcut manifesti anahtarsız doğrula")
     ap.add_argument("--dizin")
     ap.add_argument("--surum", default="0.0.0")
     ap.add_argument("--ozel-anahtar")
     ap.add_argument("--haric", action="append", default=[],
                     help="posix yolu üzerinde fnmatch deseni; birden fazla verilebilir")
+    ap.add_argument("--ust", action="store_true",
+                    help="--dizin'in yanındaki dosyaları da (arayüz, belgeler) listeye ekle")
     ap.add_argument("--tam", action="store_true", help="önbelleği yok say, her şeyi yeniden hash'le")
     ap.add_argument("--is-parcacigi", type=int, default=None, help="paralel hash iş parçacığı sayısı")
     ap.add_argument("--onbellek", default=str(ONBELLEK_VARSAYILAN), help="hash önbellek dosyası")
@@ -369,6 +409,8 @@ if __name__ == "__main__":
         anahtar_uret(a.anahtar_uret)
     elif a.anahtar_kontrol:
         anahtar_kontrol(a.anahtar_kontrol)
+    elif a.anahtar_parola:
+        anahtar_parola(a.anahtar_parola)
     elif a.dogrula:
         dogrula(a.dogrula)
     elif a.imza_uret:
@@ -377,9 +419,9 @@ if __name__ == "__main__":
         imza_uret(a.imza_uret, a.ozel_anahtar, a.cikti)
     elif a.dizin and a.liste_yaz:
         imzala(a.dizin, a.surum, None, a.haric, tam=a.tam, isci=a.is_parcacigi,
-               onbellek_yolu=Path(a.onbellek), yalniz_liste=True)
+               onbellek_yolu=Path(a.onbellek), yalniz_liste=True, ust=a.ust)
     elif a.dizin and (a.ozel_anahtar or a.kuru):
         imzala(a.dizin, a.surum, a.ozel_anahtar, a.haric, tam=a.tam, isci=a.is_parcacigi,
-               onbellek_yolu=Path(a.onbellek), kuru=a.kuru)
+               onbellek_yolu=Path(a.onbellek), kuru=a.kuru, ust=a.ust)
     else:
         ap.error("--anahtar-uret, --anahtar-kontrol, --dogrula ya da (--dizin ve --ozel-anahtar) gerekli")

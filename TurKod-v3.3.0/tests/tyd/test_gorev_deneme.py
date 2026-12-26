@@ -93,6 +93,24 @@ class GorevDeneme(unittest.TestCase):
             ("güneş", "oyun", coz("oyun", ("top = ", "güneş = oyun.daire(350, 50, yarıçap: 30)\ntop = "))),
             ("havaya atılan", "oyun", OYUN + "hız = -300\ntop = oyun.daire(200, 300)\nkomut her_kare(süre):\n"
                                              "    hız = hız + 600 * süre\n    top.y = top.y + hız * süre\n"),
+            ("saniyede bir adım", "oyun", OYUN + "top = oyun.daire(200, 0)\ngeçen = 0\nkomut her_kare(süre):\n"
+                                                 "    geçen = geçen + süre\n    eğer geçen >= 1:\n        geçen = 0\n"
+                                                 "        top.y = top.y + 20\n"),
+            ("alttan yukarı", "oyun", coz("oyun", ("150 * süre", "600 * süre\n    eğer top.y > 400:\n        top.y = 0"))),
+            ("zıplayan", "oyun", OYUN + "top = oyun.daire(200, 0)\nhız = 0\nkomut her_kare(süre):\n    hız = hız + 900 * süre\n"
+                                        "    top.y = top.y + hız * süre\n    eğer top.y > 380:\n        hız = -hız * 0.8\n        top.y = 380\n"),
+            ("kar tanesi", "oyun", coz("oyun", ("150 * süre", "rastgele(-2, 5)"))),
+            ("hızlı, başa dönen", "oyun", coz("oyun", ("150 * süre", "2400 * süre\n    eğer top.y > 400:\n        top.y = 0"))),
+            ("çok hızlı, başa dönen", "oyun", coz("oyun", ("150 * süre", "6000 * süre\n    eğer top.y > 400:\n        top.y = -20"))),
+            ("adım adım, başa dönen", "oyun", OYUN + "top = oyun.daire(200, 0)\ngeçen = 0\nkomut her_kare(süre):\n"
+                                              "    geçen = geçen + süre\n    eğer geçen > 0.3:\n        geçen = 0\n"
+                                              "        top.y = top.y + 20\n        eğer top.y > 60:\n            top.y = 0\n"),
+            ("hızlı inip dipte duran", "oyun", coz("oyun", ("    top.y = top.y + 150 * süre",
+                                                            "    eğer top.y < 380:\n        top.y = top.y + 3000 * süre"))),
+            ("öbür kenardan giren hızlı sepet", "oyun_tus", coz("oyun_tus", (
+                "sepet.x - 400 * süre", "sepet.x - 1500 * süre\n        eğer sepet.x < 0:\n            sepet.x = 600"))),
+            ("çok yavaş", "oyun", coz("oyun", ("150 * süre", "5 * süre"))),
+            ("geçen zamanla", "oyun", OYUN + "top = oyun.daire(200, 0)\nt = 0\nkomut her_kare(süre):\n    t = t + süre\n    top.y = 150 * t\n"),
             ("boşlukla başlar", "oyun", OYUN + "top = oyun.daire(200, 0)\nbaşladı = yanlış\nkomut her_kare(süre):\n"
                                                '    eğer oyun.tuş("boşluk"):\n        başladı = doğru\n'
                                                "    eğer başladı:\n        top.y = top.y + 150 * süre\n"),
@@ -137,14 +155,56 @@ class GorevDeneme(unittest.TestCase):
                             "    eğer top.y < 0:\n        top.y = 400\n", "yukarı gidiyor"),
             ("oyun", OYUN + 'top = oyun.daire(200, 0)\nkomut her_kare(süre):\n    eğer oyun.tuş("aşağı"):\n'
                             "        top.y = top.y + 150 * süre\n", "düşmüyor"),
+            ("oyun", coz("oyun", ("top.y = top.y + 150 * süre", "top.y = 150 * süre")), "devam etmiyor"),
+            ("oyun", OYUN + "top = oyun.daire(200, 0)\nn = 0\nkomut her_kare(süre):\n    n = n + 1\n    eğer n <= 2:\n"
+                            "        top.y = top.y + 5\n", "devam etmiyor"),
+            ("oyun", OYUN + "top = oyun.daire(200, 0)\nkomut her_kare(süre):\n    top.y = (top.y + 1) % 4\n", "devam etmiyor"),
+            ("oyun", coz("oyun", ("top.y = top.y + 150 * süre", "top.y = rastgele(0, 400)")), "devam etmiyor"),
+            ("oyun", coz("oyun", ("top.y = top.y + 150 * süre", "top.y = 200 + rastgele(-3, 3)")), "devam etmiyor"),
+            ("oyun_tus", coz("oyun_tus", ("sepet.x = sepet.x -", "sepet.x = 300 -"), ("sepet.x = sepet.x +", "sepet.x = 300 +")),
+             "bir kez kıpırdayıp durdu"),
             ("oyun_tus", coz("oyun_tus", ("400 * süre", "400")), "çok hızlı"),
             ("oyun_tus", coz("oyun_tus", ("sepet.x + 400", "sepet.x + 0")), "`sağ` tuşunu basılı tuttum"),
             ("oyun_puan", coz("oyun_puan", ("çarpıştı_mı(sepet)", "çarpıştı_mı(sepet) veya top.y > 300")), "değmeden"),
             ("oyun_puan", coz("oyun_puan", ("puan = puan + 1", "puan = 1")), "2. kez değdi"),
             ("oyun_puan", coz("oyun_puan", ("top.git(rastgele(20, 580), 0)", "top.git(rastgele(20, 580), 360)")), "yukarı dönmedi"),
             ("oyun_uzaklik", coz("oyun_uzaklik", ("< 40", "< 50")), "50 uzaktayken"),
+            ("oyun_uzaklik", coz("oyun_uzaklik", ("< 40", "< 43")), "uzaktayken"),
+            ("oyun_uzaklik", coz("oyun_uzaklik", ("< 40", "< 33")), "39 kadar"),
             ("oyun_rekor", coz("oyun_rekor", ('kaydet("rekor"', 'kaydet("rekr"')), "adı aynı olmalı"),
             ("oyun_rekor", coz("oyun_rekor", ("        rekor = puan\n", ""), (', rekor)', ', puan)')), "önce `rekor = puan` yaz"))
+
+    def test_harika_yazisi_degerde_tutulabilir(self):
+        mesajli = ('puan = 0\nmesaj = ""\nkomut güncelle():\n    eğer puan >= 5:\n        mesaj = "Harika!"\n'
+                   '    değilse:\n        mesaj = ""\npencere "Sayaç":\n    yazı "Puan: " + puan\n    yazı mesaj\n'
+                   '    düğme "Artır":\n        tıklanınca:\n            puan = puan + 1\n            güncelle()\n'
+                   '    düğme "Sıfırla":\n        tıklanınca:\n            puan = 0\n            güncelle()\n')
+        self.dogru(("değerde", "harika", mesajli))
+        self.yanlis(("harika", mesajli.replace("    yazı mesaj\n", ""), "`Harika!` görünmüyor"),
+                    ("harika", mesajli.replace("puan >= 5", "puan >= 4"), "Puan 4 iken"),
+                    ("harika", mesajli.replace('"Harika!"', '"Süper!"'), "`Harika!` görünmüyor"))
+
+    def test_sinirin_hemen_yani_da_denenir(self):
+        self.yanlis(
+            ("karne", coz("karne", (">= 90", ">= 86")), "puan 89 olunca"),
+            ("karne", coz("karne", (">= 70", ">= 65")), "puan 69 olunca"),
+            ("kulup", coz("kulup", (">= 7", ">= 6")), "yaş 6 olunca"),
+            ("sabit", coz("sabit", ("GEÇME_NOTU = 50", "GEÇME_NOTU = 45")), "puan 49 olunca"),
+            ("sicaklik", coz("sicaklik", ("> 30", "> 33")), "sıcaklık 31 olunca"),
+            ("katlar", coz("katlar", ("<= 1000", "<= 2000")), "sayı 1001 olunca"),
+            ("katlar", coz("katlar", ("<= 1000", "< 1000")), "sayı 1000 olunca"),
+            ("suz", coz("suz", (">= 50", ">= 48")), "49"),
+            ("suz", coz("suz", (">= 50", "> 50")), "50"),
+            ("py_if", coz("py_if", (">= 50", ">= 45")), "puan 49 olunca"),
+            ("py_tamamla", coz("py_tamamla", (">= 70", ">= 60")), "[69, 69]"))
+        self.dogru(
+            ("sınır öbür yandan", "sicaklik", coz("sicaklik", ("> 30", ">= 31"))),
+            ("tersinden", "kulup", 'yaş = 9\neğer yaş > 6 ve yaş < 13:\n    yazdır "Kulübe hoş geldin!"\ndeğilse:\n    yazdır "Üzgünüm"\n'),
+            ("başka adla", "suz", coz("suz", ("notlar", "puanlar"))),
+            ("tek satırda", "suz", "komut geçti_mi(n):\n    ver n > 49\nyazdır liste(70, 30, 90, 45).süz(geçti_mi)\n"),
+            ("liste bölünmüş", "suz", coz("suz", ("liste(70, 30, 90, 45)", "liste(70, 30,\n    90, 45)"))),
+            ("başka adla", "katlar", coz("katlar", ("sayı", "s"))),
+            ("adım adım", "katlar", "sayı = 1\nsayı < 1001 iken:\n    sayı = 3 * sayı\nyazdır sayı\n"))
 
     def test_uzun_sayimda_ileti_celismez(self):
         r = ogrenme.denetle("geri_sayim", coz("geri_sayim", ("kalan = 10", "kalan = 100000")), kaydet=False)

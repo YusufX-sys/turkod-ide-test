@@ -6,11 +6,13 @@ aktarılınca `_tyd_` önekli yardımcıları Python'un yerleşiklerine kaydeder
 TYD'den üretilen Python kodu bunları doğrudan çağırır.
 """
 import builtins
+import functools
 import importlib
 import math
 import os
 import random
 import sys
+import types
 
 _KUCUGE = str.maketrans({"I": "ı", "İ": "i"})
 _BUYUGE = str.maketrans({"i": "İ", "ı": "I"})
@@ -111,7 +113,7 @@ _TUR_ADLARI = {
     "int": "sayı", "float": "sayı", "complex": "sayı", "str": "yazı", "list": "liste",
     "tuple": "liste", "range": "liste", "dict": "sözlük", "bool": "doğru/yanlış",
     "NoneType": "yok", "function": "komut", "method": "komut", "builtin_function_or_method": "komut",
-    "Kayit": "kayıt", "Zaman": "zaman", "Veritabani": "veritabanı",
+    "Kayit": "kayıt", "_JSNesne": "kayıt", "Zaman": "zaman", "Veritabani": "veritabanı",
 }
 _ISLEM_ADLARI = {"+": "toplama", "-": "çıkarma", "*": "çarpma", "/": "bölme", "//": "bölme",
                  "%": "kalan", "**": "üs alma", "** or pow()": "üs alma"}
@@ -382,6 +384,49 @@ class _TydTur:
             f"{a}: {_ic_yazi(getattr(self, a))}" for a, _v in self._tyd_alanlar) + ")"
 
     __str__ = __repr__ = _tyd_yazi
+
+
+def _tyd_trpy_adlari(genel, takma):
+    """.tyd dosyası .trpy programından kullanılınca: çevirici o.puan yazısını o.score yapar. takma
+    ({"score": "puan"}) ile türlerin alanları, komutları ve adlı girdiler iki adla da bulunur."""
+    def cevir(adli, adlar):
+        return {(takma[a] if a not in adlar and takma.get(a) in adlar else a): v for a, v in adli.items()}
+
+    def sar(f):
+        k = f.__code__
+        adlar = k.co_varnames[:k.co_argcount + k.co_kwonlyargcount]
+        if not any(n in adlar for n in takma.values()):
+            return f
+
+        @functools.wraps(f)
+        def g(*girdiler, **adli):
+            return f(*girdiler, **cevir(adli, adlar)) if adli else f(*girdiler)
+        return g
+
+    def tur_adlari(tur):
+        alanlar = [a for a, _v in tur._tyd_alanlar]
+        kur, koy = tur.__init__, tur.__setattr__
+        for ad, d in list(vars(tur).items()):
+            if isinstance(d, types.FunctionType):
+                setattr(tur, ad, sar(d))
+        for t, ad in takma.items():
+            if t in alanlar or t in vars(tur):
+                continue
+            if ad in alanlar:
+                setattr(tur, t, property(lambda bu, _a=ad: getattr(bu, _a)))
+            elif isinstance(vars(tur).get(ad), types.FunctionType):
+                setattr(tur, t, vars(tur)[ad])
+        tur.__init__ = lambda bu, /, *girdiler, **adli: kur(bu, *girdiler, **cevir(adli, alanlar))
+        tur.__setattr__ = lambda bu, ad, deger: koy(
+            bu, takma[ad] if ad not in alanlar and takma.get(ad) in alanlar else ad, deger)
+
+    for ad, d in list(genel.items()):
+        if getattr(d, "__module__", None) != genel["__name__"]:
+            continue
+        if isinstance(d, type) and issubclass(d, _TydTur):
+            tur_adlari(d)
+        elif isinstance(d, types.FunctionType):
+            genel[ad] = sar(d)
 
 
 _TEST_KIPI = os.environ.get("TYD_TEST") == "1"     # turkod test: programın çıktısı gizlenir
@@ -916,6 +961,8 @@ def _tyd_uye(nesne, ad):
     if isinstance(nesne, dict):
         if ad in _SOZLUK:
             return _SOZLUK[ad](nesne)
+        if type(nesne) is not dict and hasattr(nesne, ad):
+            return getattr(nesne, ad)           # Python'un sözlükten türemiş nesnesi (Counter.most_common)
         raise AttributeError(f"sözlük türünde \"{ad}\" diye bir şey yok.")
     if isinstance(nesne, _TydTur):
         try:
@@ -928,6 +975,8 @@ def _tyd_uye(nesne, ad):
     if tablo is not None:
         if ad in tablo:
             return tablo[ad](nesne)
+        if type(nesne) not in (list, str) and hasattr(nesne, ad):
+            return getattr(nesne, ad)
         tur = "liste" if isinstance(nesne, list) else "yazı"
         raise AttributeError(f"{tur} türünde \"{ad}\" diye bir şey yok.")
     try:
@@ -1375,6 +1424,10 @@ async function isle(m) {
       sonuc = son === null ? d(...coz(m.args)) : d.apply(ust, coz(m.args));
     } else if (m.op === "yeni") sonuc = new d(...coz(m.args));
     else if (m.op === "yazi") sonuc = yazi(d);
+    else if (m.op === "uye") {        // komut, sahibini (this) yitirmesin diye yoluyla kalır
+      if (typeof d === "function") { yaz({ s: { $f: true } }); return; }
+      sonuc = d;
+    }
     if (sonuc && typeof sonuc.then === "function") sonuc = await sonuc;
     yaz({ s: kodla(sonuc) });
   } catch (e) {
@@ -1474,6 +1527,10 @@ class _JSNesne:
     def __getattr__(self, ad):
         if ad.startswith("__"):
             raise AttributeError(ad)
+        if self._n and not self._yol:       # JavaScript'in verdiği nesne: içindeki sayı, liste hemen okunur
+            deger = self._k.istek({"op": "uye", "n": self._n, "yol": ad})
+            if not (isinstance(deger, dict) and "$f" in deger):
+                return deger
         return _JSNesne(self._k, self._n, f"{self._yol}.{ad}" if self._yol else ad)
 
     def __setattr__(self, ad, deger):
@@ -2082,6 +2139,7 @@ def _tyd_arayuz_baslat(ekran, oynatici, dizin):
 
     program_dosyasi = ekran.__code__.co_filename
     isleyiciler = {}
+    yazilanlar = {}             # kutunun kimliği: oynatıcıdan son gelen yazı (geri bildirilir)
     durdurulan = set()          # bloğunda hata çıkan zamanlayıcılar (satır)
 
     def kur():
@@ -2104,6 +2162,8 @@ def _tyd_arayuz_baslat(ekran, oynatici, dizin):
                     "cocuklar": hepsi(o.cocuklar, yol + "/")}
             if o.bag is not None:
                 veri["bagAdi"] = o.bag
+                if yol in yazilanlar:
+                    veri["yazılan"] = yazilanlar[yol]
                 if isinstance(o.deger, (int, float)) and not isinstance(o.deger, bool):
                     veri["sayı"] = True         # kutu sayı tutuyor (yazılanı _tyd_bag çevirir)
             return veri
@@ -2214,6 +2274,8 @@ def _tyd_arayuz_baslat(ekran, oynatici, dizin):
             continue
         try:
             if "bag" in m and o.bag:
+                if isinstance(m.get("deger"), str):
+                    yazilanlar[m["bag"]] = m["deger"]
                 o.degerler[o.bag] = _tyd_bag(o.degerler.get(o.bag), m.get("deger"))
             elif "olay" in m and m.get("ad") in o.olaylar:
                 o.olaylar[m["ad"]]()

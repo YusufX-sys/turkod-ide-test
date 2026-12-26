@@ -13,18 +13,18 @@
     },
     {
       "path": "akilli_duzeltici.py",
-      "sha256": "2f9dbe093e1dcc18f572d4ffa13d34fcca09ac0e998325c232f799b790df50f3",
-      "size": 158875
+      "sha256": "37b225324f4fc31841dc1a0938937673139ed588b5aa3d064d2ed9b4aed8aeec",
+      "size": 158983
     },
     {
       "path": "ast_katmani.py",
-      "sha256": "7b9940759f430cb52e3bb157671bd1efd43323a8b2064c84a15397518a69628b",
-      "size": 19264
+      "sha256": "71a262795995edb39222b4e10ca6f32b154a9658b8e2734fe04a0fa2156d1e30",
+      "size": 22026
     },
     {
       "path": "calistirici.py",
-      "sha256": "ad65e0052789bbf54cdcda696c3995f14bc1d01c47a345bbbfe8fe64570b3b85",
-      "size": 58098
+      "sha256": "77bc76d3ad89f1b53032de4d1655a8d5e74af8255c4fd784850e72f4da2d77ca",
+      "size": 64022
     },
     {
       "path": "cikti_cevirici.py",
@@ -33,13 +33,13 @@
     },
     {
       "path": "converter.py",
-      "sha256": "3edace3232595e1d914116e855fa2bd88f93b08cb76c39248934db1b81ee1c52",
-      "size": 158634
+      "sha256": "7f81fd901602eb054432fb91c38f62f088439005619f756f59f44b89a1c5b3e7",
+      "size": 167477
     },
     {
       "path": "debugger.py",
-      "sha256": "48edf0515ddd8d0b5c4bbf07362b513c55ee1fbb105f30ffdff5d5297992f920",
-      "size": 31447
+      "sha256": "4bac07c66045b791f6e0b800028fb00933872301147bdc778e2d0fcbd3383e78",
+      "size": 35675
     },
     {
       "path": "deger_sozlugu.py",
@@ -48,8 +48,28 @@
     },
     {
       "path": "dictionary.py",
-      "sha256": "462e2ce6f772b3252d29070807279adcccf87d2d20eeb0081f0b7ff4c5954e9f",
-      "size": 62744
+      "sha256": "890588e46b36bccf37035a6402c1f3490ac9c95e337dfbbda5d12f46e9ff52a7",
+      "size": 62989
+    },
+    {
+      "path": "diller/__init__.py",
+      "sha256": "8c2eb8ee2ea2f97cbc5fbd9bd8ab6d8cd18d61e740591ab903c3630dc227d4e0",
+      "size": 2486
+    },
+    {
+      "path": "diller/python_dili.py",
+      "sha256": "60e400987a8ccf0358b685a8615d3c0481a74977b246c52a797a58dc078ef1b4",
+      "size": 921
+    },
+    {
+      "path": "diller/turkod_dili.py",
+      "sha256": "002cdc71a050900e875b2fbcb955e2e1fb01fe4202e510e03bd21091f0bf902a",
+      "size": 1529
+    },
+    {
+      "path": "diller/tyd_dili.py",
+      "sha256": "dbe7baf161d6e010b0bee98f3ca7ae6f88622ff25265d2798f8b667651833b8f",
+      "size": 31987
     },
     {
       "path": "editor-logo.ico",
@@ -63,13 +83,18 @@
     },
     {
       "path": "exe_donusturucu.py",
-      "sha256": "a7eb8351de85aa2565352f6686b1efbe46aa5441f7be585314d7316b439345db",
-      "size": 63302
+      "sha256": "300d7cc5fca1bc1937a010722957806c251cad166f02e905d565cc86a3f87041",
+      "size": 67142
     },
     {
       "path": "exe_terminali.py",
       "sha256": "701136fcbf6eecc3d8b1828db9ed60d7a91600b045a8a2a347640059c39ffa6a",
       "size": 26012
+    },
+    {
+      "path": "godot_yoneticisi.py",
+      "sha256": "4048fbf054b3766682dffe193405eaeb520b777ec4606d91b5be991c50cc5e96",
+      "size": 16625
     },
     {
       "path": "hayalet_tamamlama.py",
@@ -78,13 +103,13 @@
     },
     {
       "path": "ide_core.py",
-      "sha256": "f9b6d307ee6730648ebfa729bdfd079b5af4d56af955656abcc27568e39c27cc",
-      "size": 284227
+      "sha256": "6a6848e01f072a66a24a2354ee629198e8e43813e473785fba124a332b23442b",
+      "size": 297496
     },
     {
       "path": "kabuk.py",
-      "sha256": "0140c1fc719756ba4f26b66e61492c3b1066ab706aca4787027221ae5fcca6bc",
-      "size": 30271
+      "sha256": "36d40ddf8abb5578dba19d6f7ae05b0c6235953227e9ea656d2f5b4ef1d459ab",
+      "size": 32521
     },
     {
       "path": "kod_adlari.py",
@@ -98,8 +123,8 @@
     },
     {
       "path": "kodi.py",
-      "sha256": "4956776e312dc4ad91f8e9ba7e8400218584245cd827552fa5d9db3aba91c1d9",
-      "size": 57137
+      "sha256": "93780602b8c4aa170fa9c9042f64785670273fef7a4f66aa46d005b2bc0e7518",
+      "size": 58726
     },
     {
       "path": "kodi_goruntu.py",
@@ -113,8 +138,8 @@
     },
     {
       "path": "kodi_kilavuz.py",
-      "sha256": "da2e016b0b5c53f9c511faa3fe021263cb357b0eeb442eb4b445efce5be7a1aa",
-      "size": 88280
+      "sha256": "d9bd48a958741026511b0f889ba4dc8f3cd0236370035b6d63931816d48e2e68",
+      "size": 143567
     },
     {
       "path": "kodi_ses.ps1",
@@ -128,8 +153,8 @@
     },
     {
       "path": "kodi_yerel.py",
-      "sha256": "1b9094f870624174ecbfbaee4af8ac678eb18227ce333fb313fef62a53494e5c",
-      "size": 17554
+      "sha256": "72697d7ea7c41616f211465f3a2a4140fa74a82e223e41d87a0f539dcc852474",
+      "size": 17607
     },
     {
       "path": "kutuphane_aciklamalari.py",
@@ -138,8 +163,8 @@
     },
     {
       "path": "kutuphane_rehberi.py",
-      "sha256": "3738d9cf240b1bc7db32a966640a497679e047a8cb7b556e9db61c3ab05f66df",
-      "size": 11283
+      "sha256": "45b6bb05dfd88b64312f30f56f89190c4a25a5d020fcc64e3b8b3ae9005f62d8",
+      "size": 21499
     },
     {
       "path": "logo_ascii.py",
@@ -153,8 +178,13 @@
     },
     {
       "path": "modul_sozlugu.py",
-      "sha256": "10cb0f7534f8188f4791d5ffd40fc1b1be977de5a964581bbe53cfb185ce4666",
-      "size": 1852184
+      "sha256": "23cb6facbe75cd103688bc6c965618712c338cc9416d1d2cb096a311867a3e85",
+      "size": 1887593
+    },
+    {
+      "path": "ogrenme.py",
+      "sha256": "fda2d499daf58ecb6a0302f8c8cf4c2c46d0c855adbdf149fe73c5e299b0ba60",
+      "size": 84247
     },
     {
       "path": "paths.py",
@@ -168,8 +198,8 @@
     },
     {
       "path": "platform_katmani/__init__.py",
-      "sha256": "3e9b9c7a1a2f0f736a95395a465297190d3efb1e01fd53323d57692f222bfaab",
-      "size": 9188
+      "sha256": "60381257a0182f0d41c3c68346991beb4a0849239da29cecabd23e38619d9393",
+      "size": 14513
     },
     {
       "path": "platform_katmani/_ortak.py",
@@ -183,18 +213,18 @@
     },
     {
       "path": "platform_katmani/linux.py",
-      "sha256": "3632a19ff790ca0d07535a01cb94d522b6de870bc3e040de46de6d742fd88df0",
-      "size": 13074
+      "sha256": "e9dcc80cacbb91f0c8f1766561389224d253286089733efd90ade3759c00ef1b",
+      "size": 14029
     },
     {
       "path": "platform_katmani/macos.py",
-      "sha256": "bcb1927770ec10476df9cf11969b59755aecd1ebe708eb8c4e6d03ec47cc7367",
-      "size": 11780
+      "sha256": "d6036a2179e3c0393e61537880d05f3c26fc1c3ee88a1522b74119f0ab4ecba8",
+      "size": 12489
     },
     {
       "path": "platform_katmani/windows.py",
-      "sha256": "d39424817bb23cf3b1856f6182c60f708366efd933cbd2abbf02b9fa3174aecf",
-      "size": 19608
+      "sha256": "2aebb239adf949925b97660267ca907d956826ffd2a17d9847b08a7eda157fea",
+      "size": 21364
     },
     {
       "path": "program-logo.ico",
@@ -208,13 +238,13 @@
     },
     {
       "path": "runner.py",
-      "sha256": "a982dc61e6da471ce38a7b0685bf1211cf894287031e3dd7a0ca994819c41221",
-      "size": 88813
+      "sha256": "39cc759a70e3dbdc12babeed2cfdb8fc535dfa8e59dba845ca62b946244a08c5",
+      "size": 91403
     },
     {
       "path": "server.py",
-      "sha256": "043aef7a823837f5eb7a2cbc866da170d8ccaf842337173d5c8740946d4afaad",
-      "size": 34956
+      "sha256": "b4bceb927162e0f5ca2c13badaf7282b9cf55430d8c46c5d0b7b39f9ac2ac2cd",
+      "size": 40603
     },
     {
       "path": "settings.py",
@@ -223,8 +253,8 @@
     },
     {
       "path": "signing.py",
-      "sha256": "bb55e17d69864212d8debb35828b8bb940e221ff6835e76b19d1dfca97bc661e",
-      "size": 11675
+      "sha256": "654ae5c36252ea4bc7bc839cdcb6d23cd1f398533d9cedc75e2b3b3978390764",
+      "size": 13397
     },
     {
       "path": "surec_izleyici.py",
@@ -258,8 +288,238 @@
     },
     {
       "path": "TurKod_Sozluk.txt",
-      "sha256": "32cf888e86e631e226e4ef255679c29a5f1731f89a5e445890f4b5c38f567cec",
-      "size": 276882
+      "sha256": "30fcdee0a85e68af06fa59ffacd7cc9a782413e1656ca4af9c66167ecd0e2f6f",
+      "size": 286352
+    },
+    {
+      "path": "tyd/__init__.py",
+      "sha256": "267d4c5562874c45f7b1c07a3d8fffd633b1b10e06b476792c906282a5cc7e29",
+      "size": 313
+    },
+    {
+      "path": "tyd/agac.py",
+      "sha256": "129b594b22c027e29c1efb9e3929d052a59681b09151eef5b4fa3d3b4ac46ca0",
+      "size": 2548
+    },
+    {
+      "path": "tyd/alanlar.py",
+      "sha256": "523d4364f9e24a2ef5b5ec995166a3b28dfa01899a9fa2ab80ed12cdd77eb910",
+      "size": 11066
+    },
+    {
+      "path": "tyd/ara_temsil.py",
+      "sha256": "ab4dbfecd6a669280a602d50d40a3116285687a5acaa9c6b6d5c71f7700f8e81",
+      "size": 14644
+    },
+    {
+      "path": "tyd/arayuz_sozluk.py",
+      "sha256": "067958cdbe74a178abed10d148524b3eb9644ab31c0c933b699f1de66488295f",
+      "size": 3666
+    },
+    {
+      "path": "tyd/bicimleyici.py",
+      "sha256": "dd0f47b06bc593bcae138939ecd498749291dec4aec0635e68da110a35375b12",
+      "size": 5546
+    },
+    {
+      "path": "tyd/birlestir.py",
+      "sha256": "f2a62cd94fffa30eb270d9ca71ee26431124bfdf26cd4e8dc325f5e4814a497d",
+      "size": 19975
+    },
+    {
+      "path": "tyd/calisma.py",
+      "sha256": "01d8b0bb4c3e33d59bd3487c1daadca6f14c7d2b6bab7ea40d5a64d0445a92bc",
+      "size": 92844
+    },
+    {
+      "path": "tyd/cozumleyici.py",
+      "sha256": "3c834a72f7014ab882ce8b8f7194193cc7a4426db929b5af02e649b7f63587c8",
+      "size": 45372
+    },
+    {
+      "path": "tyd/dart_uretici.py",
+      "sha256": "0631c5b9970d1bdd1c2be94d5be2cc52f780cc38281ede6f12aed380587df696",
+      "size": 46137
+    },
+    {
+      "path": "tyd/denetci.py",
+      "sha256": "a5180705584a43bacf76aa78eda68ea1736302350c00293bea5bb6501d6085c2",
+      "size": 182217
+    },
+    {
+      "path": "tyd/disa_aktar.py",
+      "sha256": "133fe12fe396363280ac4602e8c3f59e64543bd3c7a079984dc5dc172e71f685",
+      "size": 43837
+    },
+    {
+      "path": "tyd/duzeltmeler.py",
+      "sha256": "ebda7f1431fc9970c8ea5d6b53feea4a602a9658416f346a3e08f9e96bd44ba5",
+      "size": 194906
+    },
+    {
+      "path": "tyd/eszamansiz.py",
+      "sha256": "476731e2fd89157a004b120470a7cb514873d9b0dd3c88ff8343fc353ba6ba02",
+      "size": 9566
+    },
+    {
+      "path": "tyd/gdscript_uretici.py",
+      "sha256": "20f8b135849c496a53d560ccee4223bb72af458e21a35dc74141f39b7f3fd949",
+      "size": 27524
+    },
+    {
+      "path": "tyd/js_uretici.py",
+      "sha256": "d288b8fe4910ea38711e8a198122361992d99952dbde0570d8728077040efb76",
+      "size": 21737
+    },
+    {
+      "path": "tyd/kitaplik/gorev_deneme.py",
+      "sha256": "9870aca82ca85485d62412e5dbccb726f7c92240c82eeb874ff5ff97dfd6aee7",
+      "size": 31591
+    },
+    {
+      "path": "tyd/kitaplik/oyun/tyd.gd",
+      "sha256": "fb4933d0504fb8c5a72995f1b87899283c034819c1fee5cfffb45dd514005e56",
+      "size": 41663
+    },
+    {
+      "path": "tyd/kitaplik/oyun/tyd_hazir.gd",
+      "sha256": "33c337e0c63dc765d14816dbe4af05f4d8eec9651f8941f775dd5656def88eae",
+      "size": 21377
+    },
+    {
+      "path": "tyd/kitaplik/oyun/tyd_onizleme.gd",
+      "sha256": "a883d556f46211304ec9b60311a1564b9efdad6b6cb8363de88a3643fcab359a",
+      "size": 8525
+    },
+    {
+      "path": "tyd/kitaplik/oyun/tyd_oyun.gd",
+      "sha256": "302578ed917e5f1aaae3d30a1bec06f5d878a80a6f5c47f512273d41e04eed9e",
+      "size": 23425
+    },
+    {
+      "path": "tyd/kitaplik/oyun/tyd_oyun3b.gd",
+      "sha256": "087d7cb19f3358718b476d45ab5d609ec3455508a9822905baac24e46c880a6d",
+      "size": 6889
+    },
+    {
+      "path": "tyd/kitaplik/standart.py",
+      "sha256": "0483df3afadbe7297c2217dec27aedc2c5b215e5b1a4338331e3088282902982",
+      "size": 22654
+    },
+    {
+      "path": "tyd/kitaplik/tyd_calisma.js",
+      "sha256": "ba7ff6c4ffb61aa587dac003249ef6de6a26f0ceb9627ab111448a0fbcb78b8e",
+      "size": 41876
+    },
+    {
+      "path": "tyd/kitaplik/yapay_zeka.py",
+      "sha256": "c23474a1979d90f0c3bcf07738a4774d8c593b85354f7acd45a635663b74c6a3",
+      "size": 25981
+    },
+    {
+      "path": "tyd/kopru.py",
+      "sha256": "ceb7c162ae7ad7015b5852263aa274030af2bb74584aab91c368e08b26042fea",
+      "size": 24174
+    },
+    {
+      "path": "tyd/kopru_cikar.py",
+      "sha256": "a7743afc23dcfcadac06ec34a7bac17ddf355a0f1c48ccaeb2f6750569d85553",
+      "size": 84134
+    },
+    {
+      "path": "tyd/kopru_sozluk.py",
+      "sha256": "fc187d714f132ed639248ae1debc6df85426c954118399900a3a55a73f0cbca8",
+      "size": 19061
+    },
+    {
+      "path": "tyd/kopruler/istatistik.tydk",
+      "sha256": "186131c3294d5fd351d524c06bc9e31e9179fc2cbd8b8d13127bcecdc3c58870",
+      "size": 2204
+    },
+    {
+      "path": "tyd/kopruler/matematik.tydk",
+      "sha256": "423263fb7e963913f8996ff27bfd532c82dfdd395b393e6af3ff143c5eba0bb6",
+      "size": 3181
+    },
+    {
+      "path": "tyd/kopruler/rastgele.tydk",
+      "sha256": "be3c9b1f5b01d7ffdac1205798d57a399c18a9cf4f7c42aed02b5518266f58c2",
+      "size": 1320
+    },
+    {
+      "path": "tyd/kopruler/renk_donusumleri.tydk",
+      "sha256": "f66e4069b36fcceeefc83e3a7c9ebba8776699a97d12d19858c5f0de2888207d",
+      "size": 909
+    },
+    {
+      "path": "tyd/ogretici_python.py",
+      "sha256": "5ebcf19d849e96b1896adc9db3016bb5416c02d6a15e8194d2510238f3b02520",
+      "size": 76689
+    },
+    {
+      "path": "tyd/onarim.py",
+      "sha256": "d701d0fdf861c085c621721f3f591f5de752ccbcd1063e4d133d984b3e9ef010",
+      "size": 132246
+    },
+    {
+      "path": "tyd/satir_yeri.py",
+      "sha256": "178b7f2eae7a4beecf6bf53e593de9e27d630a478e185ed15453fde76fa9c696",
+      "size": 1687
+    },
+    {
+      "path": "tyd/sessiz.py",
+      "sha256": "cb4a76fc8a485514c4b12c30b6f894622e46f8b18a06d6ba23b01dc04bf664fd",
+      "size": 13368
+    },
+    {
+      "path": "tyd/sozcuk.py",
+      "sha256": "581bc9ff499a0da6fb55914139150833ba203b30cde2c69e884ec0e6271496ca",
+      "size": 10787
+    },
+    {
+      "path": "tyd/teshis.py",
+      "sha256": "4d404c708bb455736903d6f634ec63090ff4bb3df56635cd2b7c39ca23fc7c6f",
+      "size": 24382
+    },
+    {
+      "path": "tyd/turkce.py",
+      "sha256": "3c57368570a12be04658cb4445fc5e910e7a2668714f90a49e3537fc39904ce7",
+      "size": 1508
+    },
+    {
+      "path": "tyd/uretici.py",
+      "sha256": "9c3a05f0b9d576237f8a4e646d2bb5739cccf0e66a8dada04efd31f67bdf4c7e",
+      "size": 24973
+    },
+    {
+      "path": "tyd_araclari.py",
+      "sha256": "a706b4aeacba68793e33db5561f00790e6745467c58ec36325330d61c697aaa3",
+      "size": 61280
+    },
+    {
+      "path": "tyd_duzeltici.py",
+      "sha256": "14fd3a64f199c71dc4a7d047f17e6d24c32c4fb19eed85bd6928060d2d71f55e",
+      "size": 42809
+    },
+    {
+      "path": "tyd_exe.py",
+      "sha256": "72aae9fe6aefc4e5a100c0695487413e86436f4a781e3f9aa10d5bf57a180616",
+      "size": 39815
+    },
+    {
+      "path": "tyd_oyun_onizleme.py",
+      "sha256": "dc1dcf58285340ba5589d7c35a9a6158ed15de1bce7d5739fe1106dc637d740b",
+      "size": 8015
+    },
+    {
+      "path": "tyd_web.py",
+      "sha256": "dbdc7634b246a349e675bf3885f39ff0635f6701b1727e9ab6e93d69ce6bc699",
+      "size": 18223
+    },
+    {
+      "path": "tyd_yapay_zeka.py",
+      "sha256": "8687932dde1c941431870ad8c492a00de45b7f3ad7afef8d1089b38d5e3a6e6c",
+      "size": 12042
     },
     {
       "path": "ui.py",

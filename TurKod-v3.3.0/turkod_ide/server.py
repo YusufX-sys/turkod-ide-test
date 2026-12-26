@@ -466,6 +466,10 @@ def _cmd_imza_dogrula(params):
     return core.imza_dogrula()
 
 
+def _cmd_imza_acilis(params):
+    return core.imza_acilis()
+
+
 def _cmd_dosya_hash(params):
     return core.dosya_hash()
 
@@ -593,6 +597,7 @@ SYNC_COMMANDS = {
     "calistir_durdur": _cmd_calistir_durdur,
     "exe_kaynagi": _cmd_exe_kaynagi,
     "imza_dogrula": _cmd_imza_dogrula,
+    "imza_acilis": _cmd_imza_acilis,
     "dosya_hash": _cmd_dosya_hash,
     "debug_adim": _cmd_debug_adim,
     "debug_icine": _cmd_debug_icine,

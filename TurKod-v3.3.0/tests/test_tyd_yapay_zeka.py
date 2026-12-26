@@ -97,6 +97,16 @@ class TydYapayZeka(unittest.TestCase):
         self.assertEqual(e["kod"], DOGRU)
         self.assertIn("satır", self.gonderilen[1][0])
 
+    def test_kisa_yazilan_islem_modele_sorulmadan_duzelir(self):
+        """`puan += 1` düzelince satır çok değişmiş görünür ama iş aynıdır."""
+        from turkod_ide import tyd_yapay_zeka
+        for eski, yeni in (("puan += 1", "puan = puan + 1"), ("puan -= b + 1", "puan = puan - (b + 1)"),
+                           ("puan++", "puan = puan + 1"), ("puan *= 2", "puan = puan * 2")):
+            kod = f"b = 1\npuan = 3\n{eski}\nyazdır puan, b\n"
+            self.assertEqual(tyd_yapay_zeka.onar(self.core, kod), kod.replace(eski, yeni))
+        for satir in ("puan = 1", "puan += 1 yaz", "-- puan += 1", 'yazdır "a += 1"'):
+            self.assertEqual(tyd_yapay_zeka._uzun_yazilis(satir).count("="), satir.count("="))
+
     def test_hep_yanlis_yazilan_program_verilmez(self):
         bozuk = "```tyd\ndef f(x):\n    return [i for i in x]\nprint(f((1)))\n```"
         self.cagri(*[bozuk] * 3)

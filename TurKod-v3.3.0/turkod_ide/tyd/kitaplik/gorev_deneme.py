@@ -11,6 +11,7 @@ görevde istenenin olup olmadığına bakılır; emin olunamayan programa yanlı
 """
 import copy
 import json
+import math
 import os
 import re
 import sys
@@ -449,35 +450,62 @@ def oyun_ekran():
         return f"`Merhaba!` sol üst köşede değil ({_yaz(y.x)}, {_yaz(y.y)}). 20, 20 gibi küçük sayılar yaz."
 
 
-def _dususler(p, kare):
-    """Her daire için (aşağı indiği, yukarı çıktığı) kare sayıları."""
-    sayac = {}
-    for _ in range(kare):
-        once = {i: p.nesne(i).y for i in p.siralar("daire")}
-        p.kare()
-        for i, y in once.items():
-            fark = p.nesne(i).y - y
-            a, u = sayac.get(i, (0, 0))
-            sayac[i] = (a + (fark > 0), u + (fark < 0))
-    return list(sayac.values())
+def _yollar(p, kare):
+    """Her dairenin kare kare `y` değerleri."""
+    yollar = {}
+    for i in range(kare + 1):
+        if i:
+            p.kare()
+        for d in p.siralar("daire"):
+            yollar.setdefault(d, []).append(p.nesne(d).y)
+    return list(yollar.values())
+
+
+def _iniyor(yol):
+    """Top gerçekten aşağı iniyor mu? Yerinde titreyen, bir kez kıpırdayıp duran ya da yukarı çıkıp
+    alttan yeniden giren top inmiyordur; havaya atılıp düşen, zıplayan, yukarıdan yeniden başlayan iniyor."""
+    inis = en_uzun = 0
+    inisler = []                                   # başa her dönüşten önce kaç adım indi
+    boy = max(yol) - min(yol)
+    for a, b in zip(yol, yol[1:]):
+        if b < a:
+            inisler.append(inis if b <= min(yol) + boy / 4 else 0)
+        inis = 0 if b < a else inis + (b > a)
+        en_uzun = max(en_uzun, inis)
+    if en_uzun >= 15:
+        return True
+    if inis >= 2 and yol == sorted(yol) and (boy >= 40 or yol[-1] > yol[len(yol) // 2]):
+        return True                                # saniyede bir adım inen ya da hızla dibe varan
+    if boy >= 40 and inisler and min(inisler) >= 3:
+        return True                                # hızlı inip hep yukarıdan yeniden başlayan
+    # Kar tanesi gibi sallanarak inen: 1,5 saniye boyunca her an, az öncekinden aşağıda.
+    ust_uste = 0
+    for a, b in zip(yol, yol[20:]):
+        ust_uste = ust_uste + 1 if b > a else 0
+        if ust_uste >= 70:
+            return True
+    return False
 
 
 def oyun():
-    def dusuyor(sayac):
-        # Yukarı çıkıp alttan yeniden giren top düşüyor sayılmaz; havaya atılıp düşen sayılır.
-        return any(asagi and asagi * 10 >= yukari for asagi, yukari in sayac)
+    def dusuyor(yollar):
+        return any(_iniyor(y) for y in yollar)
     p = Program()
     if not p.siralar("daire"):
         return "Ekranda top yok: `top = oyun.daire(200, 0, yarıçap: 15)`"
-    sayac = _dususler(p, 180)
-    if dusuyor(sayac):
+    yollar = _yollar(p, 180)
+    if dusuyor(yollar) and dusuyor(_yollar(Program(), 180)):     # iki kez: rastgele gezinen top şansla inmesin
         return None
     for tus in p.oyun.sorulan + ["boşluk"]:        # "başlamak için boşluğa bas"
         yeni = Program()
         yeni.kare(1, tus)
-        if dusuyor(_dususler(yeni, 60)):
+        if dusuyor(_yollar(yeni, 60)):
             return None
-    if any(yukari for _asagi, yukari in sayac):
+    adimlar = [(sum(b > a for a, b in zip(y, y[1:])), sum(b < a for a, b in zip(y, y[1:]))) for y in yollar]
+    if any(asagi * 10 >= yukari and asagi for asagi, yukari in adimlar):
+        return ("Top kıpırdıyor ama aşağı inmeye devam etmiyor. Her karede topun eski yerine ekle: "
+                "`top.y = top.y + 150 * süre`")
+    if any(yukari for _asagi, yukari in adimlar):
         return "Top yukarı gidiyor. `y` yukarıdan uzaklıktır: aşağı inmesi için büyümeli (`+`)."
     return "Top düşmüyor. `her_kare` içinde topun `y`'sini büyüt: `top.y = top.y + 150 * süre`"
 
@@ -485,17 +513,29 @@ def oyun():
 def _tus_yonu(sira, tus, ters, yon):
     p = Program()
     p.kare(1, tus)
-    if p.nesne(sira).x == Program().nesne(sira).x:  # kenarda başlıyor olabilir: önce öteki yana gitsin
+    kipirdadi = p.nesne(sira).x != Program().nesne(sira).x
+    if not kipirdadi:                              # kenarda başlıyor olabilir: önce öteki yana gitsin
         p = Program()
         p.kare(12, ters)
     bas = p.nesne(sira).x
     p.kare(1, tus)
     ilk = abs(p.nesne(sira).x - bas)
-    p.kare(20, tus)
-    fark = p.nesne(sira).x - bas
-    if fark == 0:
+    yol = [p.nesne(sira).x]
+    for _ in range(20):
+        p.kare(1, tus)
+        yol.append(p.nesne(sira).x)
+    fark = yol[-1] - bas
+    # Kenardan çıkıp öteki kenardan girmek bir iki adımı ters gösterir; rastgele gezinen hep döner.
+    if sum((b - a) * yon < 0 for a, b in zip(yol, yol[1:])) > 2 and len({b > a for a, b in zip(yol, yol[1:])}) == 2:
+        return f"`{tus}` tuşunu basılı tuttum; sepet bir sağa bir sola gitti. Hep aynı yöne gitmeli."
+    if fark == 0 and not kipirdadi:
         return f"`{tus}` tuşunu basılı tuttum ama sepet kıpırdamadı."
-    if fark * yon < 0:
+    if len(set(yol)) == 1:
+        return (f"`{tus}` tuşunu basılı tuttum ama sepet bir kez kıpırdayıp durdu. Her karede sepetin eski "
+                f"yerine ekle: `sepet.x = sepet.x {'-' if yon < 0 else '+'} 400 * süre`")
+    # Öteki kenardan giren sepet sonunda ters yanda kalabilir: adımların çoğuna bakılır.
+    if fark * yon < 0 and sum((b - a) * yon < 0 for a, b in zip(yol, yol[1:])) * 2 > sum(
+            a != b for a, b in zip(yol, yol[1:])):
         return f"`{tus}` tuşuna basınca sepet ters yöne gidiyor. Sola gitmek için `x` küçülür, sağa gitmek için büyür."
     if ilk > 100:
         return "Sepet çok hızlı gidiyor; hızı `süre` ile çarp: `400 * süre`"
@@ -590,6 +630,8 @@ def oyun_puan():
 
 
 def oyun_uzaklik():
+    adim = 0                                       # kedinin bir karede yürüdüğü
+
     def dene(uzaklik):
         p = Program()
         kedi, fare = p.adli("kedi"), p.adli("fare")
@@ -603,7 +645,8 @@ def oyun_uzaklik():
         p.kare()
         yer = (fare.x, fare.y)
         yazilar = p.oyun.yazilar()
-        yurudu = ((kedi.x - 200) ** 2 + (kedi.y - 150) ** 2) ** 0.5
+        nonlocal adim
+        adim = yurudu = ((kedi.x - 200) ** 2 + (kedi.y - 150) ** 2) ** 0.5
         p.kare()
         return any("Yakalandın!" in y for y in yazilar + p.oyun.yazilar()), yer, yurudu
 
@@ -617,7 +660,9 @@ def oyun_uzaklik():
         return "Kedi fareye 30 kadar yaklaştı ama yazı `Yakalandın!` olmadı."
     if not yakin_mi(yer, 500, 100, 20):
         return "Fare yakalanınca `fare.git(500, 100)` ile kaçmalı."
-    for uzaklik in (80, 50):
+    if not dene(39)[0]:
+        return "Kedi fareye 39 kadar yaklaştı ama yazı `Yakalandın!` olmadı; uzaklık 40'tan küçükken yazmalı."
+    for uzaklik in (80, 50, math.ceil(41 + 2 * adim)):     # sonuncusu: iki karede de 40'ın hemen üstünde
         yazdi, _yer, yurudu = dene(uzaklik)
         if yazdi and uzaklik - 2 * yurudu > 40:
             return (f"Kedi fareden {uzaklik} uzaktayken de `Yakalandın!` yazıyor; uzaklık 40'tan "

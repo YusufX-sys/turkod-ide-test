@@ -16,6 +16,7 @@ Ad anahtarları (bir adın hangi tanıma bağlı olduğu):
   ("hata",)             olmazsa bloğundaki hata iletisi
 """
 import os
+import re
 
 try:
     from .tyd.agac import Dugum
@@ -419,21 +420,38 @@ class Cozum:
             k = k.ust
         return ("p", ad)
 
-    def olasi_sahipler(self, ad):
+    def olasi_sahipler(self, ad, bakilan=()):
         """Türü bilinmeyen nesnenin (listeden, döngüden, komuttan gelen) .ad üyesi neyin olabilir:
         kendi türlerin adları; hazır bir değer ya da dışarıdan gelen veri de olabiliyorsa None."""
         sahipler = [t for t, d in self.bilgi.turler.items()
                     if any(x.ad == ad for x in d.alanlar + d.komutlar)]
         # Hazır kitaplıkların değerleri (oyun nesnesinin x'i, tablonun sütunu) ancak kitaplık kullanılıyorsa gelir.
-        hazir = [*YONTEMLER.values(), *(ALAN.TURLER.values() if any(
-            d.tur in ("Kullan", "KullanAlan") for d in self.agac.deyimler) else ())]
-        disaridan = any(d.tur == "Kullan" or d.tur == "KullanAlan" and
+        # Kullanılan .tyd dosyasında bu adda bir üye geçmiyorsa oradan gelen nesne de karışmaz.
+        diger = [d for d in self.agac.deyimler if d.tur == "Kullan" and self._dosyada_gecer(d, ad, bakilan)]
+        hazir = [*YONTEMLER.values(), *(ALAN.TURLER.values() if diger or any(
+            d.tur == "KullanAlan" for d in self.agac.deyimler) else ())]
+        disaridan = bool(diger) or any(d.tur == "KullanAlan" and
                         (d.python is not None or d.alan_adi not in ALAN.OYUN_ALANLARI + ("matematik", "tarih"))
                         for d in self.agac.deyimler)
         return sahipler + ([None] if disaridan or any(ad in tablo for tablo in hazir) else [])
 
+    def _dosyada_gecer(self, d, ad, bakilan):
+        """kullan "arac.tyd": o dosyadaki nesnelerde .ad üyesi olabilir mi? Dosya okunamıyorsa olabilir."""
+        yol = os.path.abspath(os.path.join(self.dizin, d.dosya)) if self.dizin else ""
+        if yol in bakilan:
+            return False
+        mc = _modul_cozumu(yol) if yol.lower().endswith(".tyd") else None
+        return mc is None or any(k[0] == "ö" and k[2] == ad for _b, k, _t in mc.refler) \
+            or bool(mc.olasi_sahipler(ad, (*bakilan, yol)))
+
     def uye_anahtari(self, d):
         tip = self.den.tipler.get(id(d.nesne))
+        if tip in (None, H) and self.den.akis is not None:
+            # Döngüden, listeden gelen nesne: akış türünü kesin biliyorsa ve ad tek türde varsa odur.
+            v = self.den.akis.sahipler.get(id(d))
+            if v and v.tur in self.bilgi.turler and [d.ad] == [
+                    x.ad for t in self.bilgi.turler.values() for x in t.alanlar + t.komutlar if x.ad == d.ad]:
+                tip = v.tur
         if tip in self.bilgi.turler:
             return ("u", tip, d.ad)
         if tip == "modül" and d.nesne.tur == "Ad":
@@ -807,6 +825,22 @@ def _deyimler(dugum):
             yield from _deyimler(c)
 
 
+def _ayar_yeri(once):
+    """İmleç bir öğenin ayar adı yazılacak yerindeyse (yazı "x" ile kalın, |) o öğenin henüz
+    yazılmamış ayarları; değilse None."""
+    sade = re.sub(r'"[^"]*"', '""', once)
+    m = re.match(r"\s*(\w+)\b(?:.*?\s)?ile\s+(.*)$", sade)
+    if not m or sade.count('"') % 2 or "--" in sade:
+        return None
+    tablo = {"pencere": AS.PENCERE_AYARLARI, "tema": AS.TEMA_AYARLARI}.get(m.group(1))
+    tablo = tablo or AS.OGELER.get(m.group(1), (None, None, None))[2]
+    yazilan = m.group(2).split(",")
+    if tablo is None or yazilan[-1].strip() or m.group(2).count("(") != m.group(2).count(")"):
+        return None
+    var = {y.split()[0] for y in yazilan if y.strip()}
+    return [a for a in tablo if a not in var]
+
+
 def tamamlama_onerileri(kelime, kod, once="", satir=None, dosya=None):
     kelime = kelime or ""
     kod = kod or ""
@@ -833,6 +867,10 @@ def tamamlama_onerileri(kelime, kod, once="", satir=None, dosya=None):
                 gorulen.add(ad)
                 oneriler.append({"ikon": ikon, "kelime": ad})
         return {"ok": True, "oneriler": oneriler[:30]}
+
+    ayarlar = _ayar_yeri(once)
+    if ayarlar is not None:
+        return {"ok": True, "oneriler": [{"ikon": "📚", "kelime": a} for a in ayarlar if _eslesir(a, kelime)]}
 
     if len(kelime) < 2:
         return {"ok": True, "oneriler": []}
@@ -974,7 +1012,7 @@ def _yasak_ad(yeni):
     return None
 
 
-def ad_degistir(kod, eski, yeni, satir=None, sutun=None):
+def ad_degistir(kod, eski, yeni, satir=None, sutun=None, dosya=None):
     eski, yeni = (eski or "").strip(), (yeni or "").strip()
     if not ad_gecerli_mi(eski):
         return {"ok": False, "hata": "Değiştirilecek ad geçersiz."}
@@ -985,7 +1023,7 @@ def ad_degistir(kod, eski, yeni, satir=None, sutun=None):
     if yasak:
         return {"ok": False, "hata": yasak}
     kod = kod or ""
-    cozum = Cozum(kod)
+    cozum = _coz(kod, dosya)
     r = _konum_anahtari(cozum, eski, _int(satir), _int(sutun))
     anahtar = _turunu_bul(cozum, r[1]) if r else cozum.ada_gore(eski)
     # Listeden, döngüden ya da komuttan gelen nesnenin üyesi: kedi.can hangi türün?

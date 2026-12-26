@@ -35,6 +35,8 @@ except ImportError:  # pragma: no cover
 #             "uye:ekle", "alan:oyun", "komut:her_kare", "oge:düğme:Artır", "baslik:Sayaç",
 #             "yazi:sol" (kodda bu yazı geçmeli)
 #   en_cok: {"Yazdir": 1} gibi en çok sayılar      degistir: [({ad: değer}, [çıktı]), ...]
+#             (metinde sınır varsa sınır ve hemen altı / üstü de denenir)
+#   degistir_varsa: aynısı; kodda `ad = ...` satırı yoksa ya da deneme çalışmazsa sorulmaz
 #   calistirma: False → çıktıya bakılmaz (pencere, oyun; Godot gerekmez): yapı denetlenir, sonra
 #               program _dene ile penceresiz denenir
 #   davranis: "kullanir"dakilerden yalnızca yolu söyleyenler ("Eger" gibi): program denenince
@@ -125,7 +127,8 @@ GOREVLER = [
         "kurallar": {"kullanir": ["Eger"],
                      "degistir": [({"sıcaklık": "35"}, ["Çok sıcak!"]),
                                   ({"sıcaklık": "20"}, ["Güzel hava"]),
-                                  ({"sıcaklık": "30"}, ["Güzel hava"])]},
+                                  ({"sıcaklık": "30"}, ["Güzel hava"]),
+                                  ({"sıcaklık": "31"}, ["Çok sıcak!"])]},
         "ipuclari": ["`eğer sıcaklık > 30:` ile başla; alt satırı 4 boşluk içeriden yaz.",
                      "Sonra en başa `değilse:` yaz ve altına öbür cevabı."],
         "cozum": "sıcaklık = 35\neğer sıcaklık > 30:\n    yazdır \"Çok sıcak!\"\ndeğilse:\n"
@@ -143,7 +146,8 @@ GOREVLER = [
         "kurallar": {"kullanir": ["Eger"],
                      "degistir": [({"puan": "95"}, ["Pekiyi"]), ({"puan": "90"}, ["Pekiyi"]),
                                   ({"puan": "85"}, ["İyi"]), ({"puan": "70"}, ["İyi"]),
-                                  ({"puan": "40"}, ["Çalışmalısın"])]},
+                                  ({"puan": "40"}, ["Çalışmalısın"]),
+                                  ({"puan": "89"}, ["İyi"]), ({"puan": "69"}, ["Çalışmalısın"])]},
         "ipuclari": ["\"Ya da üstü\" demek `>=` demektir: `puan >= 90`.",
                      "Sıra önemli: önce `eğer puan >= 90:`, sonra `değilse eğer puan >= 70:`, "
                      "en son `değilse:`."],
@@ -163,7 +167,8 @@ GOREVLER = [
                      "degistir": [({"yaş": "9"}, ["Kulübe hoş geldin!"]),
                                   ({"yaş": "7"}, ["Kulübe hoş geldin!"]),
                                   ({"yaş": "12"}, ["Kulübe hoş geldin!"]),
-                                  ({"yaş": "13"}, ["Üzgünüm"]), ({"yaş": "5"}, ["Üzgünüm"])]},
+                                  ({"yaş": "13"}, ["Üzgünüm"]), ({"yaş": "5"}, ["Üzgünüm"]),
+                                  ({"yaş": "6"}, ["Üzgünüm"])]},
         "ipuclari": ["İki soru: `yaş >= 7` ve `yaş <= 12`.",
                      "`eğer yaş >= 7 ve yaş <= 12:`"],
         "cozum": "yaş = 9\neğer yaş >= 7 ve yaş <= 12:\n    yazdır \"Kulübe hoş geldin!\"\n"
@@ -179,7 +184,7 @@ GOREVLER = [
         "baslangic": "puan = 65\n",
         "kurallar": {"kullanir": ["Sabit", "ad:GEÇME_NOTU", "Eger"],
                      "degistir": [({"puan": "65"}, ["Geçti"]), ({"puan": "50"}, ["Geçti"]),
-                                  ({"puan": "30"}, ["Kaldı"])]},
+                                  ({"puan": "30"}, ["Kaldı"]), ({"puan": "49"}, ["Kaldı"])]},
         "ipuclari": ["En üste `sabit GEÇME_NOTU = 50` yaz.",
                      "`eğer puan >= GEÇME_NOTU:` ve altına `yazdır \"Geçti\"`; sonra `değilse:`."],
         "cozum": "sabit GEÇME_NOTU = 50\npuan = 65\neğer puan >= GEÇME_NOTU:\n    yazdır \"Geçti\"\n"
@@ -222,7 +227,8 @@ GOREVLER = [
                    "başla; sayı 1000 ya da daha küçük olduğu sürece onu 3 ile çarp. Döngü bitince "
                    "sayıyı yazdır.",
         "baslangic": "sayı = 1\n",
-        "kurallar": {"cikti": ["2187"], "kullanir": ["Iken"]},
+        "kurallar": {"cikti": ["2187"], "kullanir": ["Iken"],
+                     "degistir_varsa": [({"sayı": "1000"}, ["3000"]), ({"sayı": "1001"}, ["1001"])]},
         "ipuclari": ["`sayı <= 1000 iken:`",
                      "Döngünün içinde `sayı = sayı * 3`; `yazdır sayı` döngünün dışında (başta) olsun."],
         "cozum": "sayı = 1\nsayı <= 1000 iken:\n    sayı = sayı * 3\nyazdır sayı\n",
@@ -393,7 +399,8 @@ GOREVLER = [
                    "listede `geçti_mi`'nin doğru dediklerini tutar.\n\n**Görev:** `geçti_mi` "
                    "komutunu yaz (50 ve üstü geçer) ve geçen notları yazdır: `liste(70, 90)`.",
         "baslangic": "notlar = liste(70, 30, 90, 45)\n",
-        "kurallar": {"cikti": ["liste(70, 90)"], "kullanir": ["Islev", "uye:süz"]},
+        "kurallar": {"cikti": ["liste(70, 90)"], "kullanir": ["Islev", "uye:süz"],
+                     "degistir_varsa": [({"notlar": "liste(50, 49, 51)"}, ["liste(50, 51)"])]},
         "ipuclari": ["`komut geçti_mi(not_):` ve içinde `ver not_ >= 50`.",
                      "Komut, kullanıldığı satırdan yukarıda olmalı. Sonra `yazdır notlar.süz(geçti_mi)`."],
         "cozum": "komut geçti_mi(not_):\n    ver not_ >= 50\n\nnotlar = liste(70, 30, 90, 45)\n"
@@ -444,7 +451,7 @@ GOREVLER = [
         "kurallar": {"calistirma": False,
                      "kullanir": ["Pencere", "oge:düğme:Artır", "oge:düğme:Sıfırla", "EkranEger",
                                   "oge:yazı:Harika!"],
-                     "davranis": ["EkranEger"]},
+                     "davranis": ["EkranEger", "oge:yazı:Harika!"]},
         "ipuclari": ["`düğme \"Sıfırla\":` → `tıklanınca:` → `puan = 0`.",
                      "Pencerenin içinde: `eğer puan >= 5:` ve altında `yazı \"Harika!\"`."],
         "cozum": "puan = 0\npencere \"Sayaç\":\n    yazı \"Puan: \" + puan\n    düğme \"Artır\":\n"
@@ -694,7 +701,8 @@ GOREVLER = [
                      "#       yazdır \"Biraz daha çalış\"\n#\n# Python'da:\npuan = 70\n",
         "kurallar": {"kullanir": ["If"],
                      "degistir": [({"puan": "70"}, ["Geçtin!"]), ({"puan": "50"}, ["Geçtin!"]),
-                                  ({"puan": "30"}, ["Biraz daha çalış"])]},
+                                  ({"puan": "30"}, ["Biraz daha çalış"]),
+                                  ({"puan": "49"}, ["Biraz daha çalış"])]},
         "ipuclari": ["`eğer` → `if`, `değilse` → `else`, `yazdır` → `print(...)`.",
                      "`if puan >= 50:` ve altına 4 boşluk içeriden `print(\"Geçtin!\")`; sonra en "
                      "başa `else:`."],
@@ -751,7 +759,9 @@ GOREVLER = [
         "kurallar": {"kullanir": ["If"],
                      "degistir": [({"notlar": "[70, 95, 82, 60]"}, ["Ortalama: 76.75", "Aferin!"]),
                                   ({"notlar": "[40, 50, 60]"},
-                                   ["Ortalama: 50.0", "Biraz daha çalış"])]},
+                                   ["Ortalama: 50.0", "Biraz daha çalış"]),
+                                  ({"notlar": "[70, 70]"}, ["Ortalama: 70.0", "Aferin!"]),
+                                  ({"notlar": "[69, 69]"}, ["Ortalama: 69.0", "Biraz daha çalış"])]},
         "ipuclari": ["`eğer ortalama >= 70:` → `if ortalama >= 70:`",
                      "`if` ve `else` en başta; içlerindeki `print` 4 boşluk içeride olmalı."],
         "cozum": "notlar = [70, 95, 82, 60]\nortalama = sum(notlar) / len(notlar)\n"
@@ -1226,13 +1236,19 @@ def _calistir_ve_karsilastir(kod, k, eksik, uzanti):
     for parca in k.get("icerir", ()):
         if not any(parca in s for s in cikti):
             eksik.insert(0, f"Çıktıda \"{parca}\" görünmeli.")
-    for degerler, beklenen in k.get("degistir", ()):
+    # Çıktısı zaten yanlış olan program sınır değerleriyle ayrıca denenmez.
+    sinirlar = () if eksik else k.get("degistir_varsa", ())
+    for degerler, beklenen in (*k.get("degistir", ()), *sinirlar):
         deneme = _degistir(kod, degerler)
         ad, deger = next(iter(degerler.items()))
+        if deneme is None and sinirlar:
+            break
         if deneme is None:
             eksik.insert(0, f"Kodda `{ad} = ...` satırı kalmalı; TürKod onu değiştirip deniyor.")
             break
         c2, h2 = _calistir(deneme, uzanti=uzanti)
+        if h2 and sinirlar:
+            break
         if h2 or c2 != beklenen:
             yazim = "" if h2 or len(c2) != len(beklenen) else next(
                 (y for b, c in zip(beklenen, c2) if (y := _yazim_farki(b, c))), "")

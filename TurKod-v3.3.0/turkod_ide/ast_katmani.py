@@ -153,6 +153,12 @@ def _hata_mesajini_cevir(mesaj: str) -> str:
     if m:
         ek = f" (satır {m.group(3)})" if m.group(3) else ""
         return f"kapatma '{m.group(1)}' açma '{m.group(2)}'{ek} ile eşleşmiyor"
+    m = re.match(r"Missing parentheses in call to '(\w+)'", mesaj)
+    if m:
+        ad = {"print": "yazdır"}.get(m.group(1), m.group(1))
+        return f"'{ad}' parantezle yazılır: {ad}(...)"
+    mesaj = re.sub(r"\.? Did you mean .*$", "", mesaj)
+    kucuk = mesaj.lower()
     for ingilizce, turkce in _SIRALI_CEVIRILER:
         anahtar = ingilizce.lower()
         if kucuk.startswith(anahtar):
@@ -180,6 +186,54 @@ _KELIME_IPUCLARI = [
     (re.compile(r"^\s*(?:için|döngü|eğer|değilse_eğer|fonksiyon|sınıf)\b[^#]*[^:\s#]\s*(?:#.*)?$"),
      "satırın sonuna ':' konmalı"),
 ]
+
+
+# Yalnızca TYD'de olan yazılışlar ve yalnızca TürKod'da olanlar. Bir dilin kodu öbür dilin dosyasına
+# yazılınca (yazdır "a" .trpy'de, fonksiyon f(): .tyd'de) hata iletisine bir cümle eklenir.
+_TYD_YAZILISI = re.compile(
+    r"^[ \t]*(?:komut\s+\w+\s*\(.*:|.*\S\s+kez\s+tekrarla\s*:|.*\S\s+içindeki\s+her\s+\w+\s+için\s*:|.*\S\s+iken\s*:|"
+    r"pencere(?:\s+\"[^\"]*\".*)?:|tür\s+\w+\s*:|kullan\s+(?:oyun|oyun3b|matematik|tarih|dosya|internet|veritabanı)\b)"
+    r"\s*(?:--.*)?", re.M)
+_TURKOD_YAZILISI = re.compile(
+    r"^[ \t]*(?:(?:fonksiyon|sınıf|döngü|değilse_eğer|hata_yakala)\b.*:|içe_aktar\b|den\s+\S+\s+içe_aktar\b)", re.M)
+# TYD yazan da alışkanlıkla kullanabilir: bunlar varsa iki dilden de söz edilmez.
+_KARISIK_YAZILIS = re.compile(r"^[ \t]*(?:döndür|kır)\b|==|!=", re.M)
+
+
+def _yazilar_siz(kod: str) -> str:
+    """Tırnak içindekiler ve açıklama satırları atılır: "komut f():" yazan bir yazı kod sayılmasın."""
+    kod = re.sub(r"(?s)\"\"\".*?\"\"\"|'''.*?'''", '""', kod)
+    return re.sub(r"#.*|--.*", "", re.sub(r"\"[^\"\n]*\"|'[^'\n]*'", '""', kod))
+
+
+def tyd_ye_benziyor(kod: str) -> bool:
+    """Hatalı .trpy dosyası aslında TYD ile mi yazılmış? Emin olunmadıkça hayır."""
+    sade = _yazilar_siz(kod)
+    if _TURKOD_YAZILISI.search(sade) or _KARISIK_YAZILIS.search(sade):
+        return False
+    if _TYD_YAZILISI.search(sade):
+        return True
+    if not re.search(r"^[ \t]*yazdır[ \t]+[^\s(=]", sade, re.M):
+        return False
+    try:                                   # yalnızca parantezsiz yazdır var: bütünü doğru bir TYD programıysa
+        from .diller.tyd_dili import dogrula as tyd_dogrula
+    except ImportError:  # pragma: no cover
+        from diller.tyd_dili import dogrula as tyd_dogrula  # type: ignore
+    try:
+        return tyd_dogrula(kod).basarili
+    except Exception:  # noqa: BLE001 - ipucu verilemezse yalnızca hata söylenir
+        return False
+
+
+def turkod_a_benziyor(kod: str) -> bool:
+    """Hatalı .tyd dosyası aslında doğru bir TürKod programı mı? Emin olunmadıkça hayır."""
+    sade = _yazilar_siz(kod)
+    if not _TURKOD_YAZILISI.search(sade) or _TYD_YAZILISI.search(sade):
+        return False
+    try:
+        return dogrula(kod).basarili
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _kelime_ipucu(kod: str, satir: Optional[int]) -> Optional[str]:
@@ -267,6 +321,8 @@ def dogrula(kod: str) -> DogrulamaSonucu:
         ipucu = _kelime_ipucu(kod, satir) or _kelime_ipucu(kod, (satir or 0) - 1)
         if ipucu and not ("':'" in ipucu and "':'" in mesaj) and "==" not in mesaj:
             mesaj = f"{mesaj} (ipucu: {ipucu})"
+        if tyd_ye_benziyor(kod):
+            mesaj += ". Bu program TYD diliyle yazılmışa benziyor; öyleyse onu .tyd uzantılı bir dosyaya koy."
         return DogrulamaSonucu(
             basarili=False,
             hatalar=[DogrulamaHatasi(mesaj, satir, sutun)],

@@ -91,6 +91,8 @@ ILETILER = {
     "TYD0167": "Bölme işareti eğik çizgidir: /  Şöyle yaz: {dogru}",
     "TYD0168": "Ayarlardan önce ile yazılır: {dogru}",
     "TYD0169": "Kendine not yazarken satırın başına -- konur: {dogru}",
+    "TYD0189": "\"{ad}\" TYD'nin kendi sözcüklerinden, bu yüzden türün içinde değer adı olamaz. "
+               "Başka bir ad seç; örneğin {ad}_değer.",
     "TYD0202": "\"{ad}\" TYD'nin kendi sözcüklerinden; başka bir ad seçin.",
     "TYD0203": "\"{ad}\" yalnızca bir komutun içinde kullanılabilir.",
     "TYD0204": "\"{ad}\" TYD'de ileride kullanılacak bir sözcük; şimdilik başka bir ad seçin.",
@@ -105,6 +107,7 @@ ILETILER = {
     "TYD0212": "\"{dosya}\" kitaplığında pencere var ({satir}. satırında); kullan ile gelen kitaplıkta "
                "pencere olamaz. Pencereyi programın kendisine yaz; kitaplıkta öğe, stil ve tema olabilir.",
     "TYD0213": "\"{kitaplik}\" kitaplığında \"{ad}\" diye bir şey yok.",
+    "TYD0216": "{yazilan} gerekmez; {neden}",
     "TYD0214": "\"{ad}\" bir kitaplık; tek başına kullanılamaz. İçindekileri adıyla kullan: {ad}.komutun_adı(...)",
     # 03xx — türler
     "TYD0301": "{sol} ile {sag} arasında {islem} yapamam.",
@@ -123,6 +126,8 @@ ILETILER = {
     "TYD0313": "\"{ad}\" bir yöntem; değer verilemez, çağrılır: {ad}(...).",
     "TYD0312": "\"{islev}\" için \"{ad}\" girdisi verilmedi.",
     "TYD0311": "\"{deger}\" diye bir seçenek yok; şunlardan biri olabilir: {liste}.",
+    "TYD0321": "\"{ad}\" {beklenen} ister; burada {verilen} var.",
+    "TYD0322": "Hiçbir sayı sıfıra bölünmez; program buraya gelince durur. {islem} işaretinin sağındaki sayıyı değiştir.",
     # 04xx — hesaplanan değerler
     "TYD0401": "\"{ad}\" hesaplanan bir değer; kendiliğinden hesaplanır, elle değiştirilemez.",
     "TYD0402": "Hesaplanan değerin içinde {ad} kullanılamaz; yalnızca hesap yapılabilir.",
@@ -223,11 +228,16 @@ ILETILER = {
     "TYD0924": "\"{ad}\" burada kendini durmadan çağırır; program bir süre sonra hata verip durur.",
     "TYD0925": "{yazilan} boştur, içinde hiç sayı yok; küçük sayı önce yazılır.",
     "TYD0926": "\"{ad}\" 0'dan başlıyor ama listede sıra 1'den başlar; {yontem} ilk turda hata verir.",
+    "TYD0931": "Burada sayılar toplanmaz, yan yana yazılır: \"40\" ile 1 yan yana gelince 401 olur.",
+    "TYD0932": "Bu döngüdeki iş {n} kez yapılır. Bitene kadar pencere donar; düğmeler çalışmaz, ekran yenilenmez.",
+    "TYD0933": "{yazilan} boştur, içinde hiç sayı yok; - işareti burada çıkarma yapar.",
     "TYD0920": "\"{ad}\" bir tür, yani kalıp; ondan yeni bir nesne yapmak için parantez gerekir: {dogru}",
     "TYD0919": "Burada \"{ad}\", komut bitince unutulan yeni bir değer olur; {tur} türünün kendi \"{ad}\" değeri "
                "değişmez. Onu değiştirmek için şöyle yaz: bu.{ad} = {deger}",
     "TYD0320": "Oyun \"{ad}\" komutuna yalnızca {n} değer verir, burada {verilen} girdi var. Şöyle yaz: {dogru}",
     "TYD0928": "{oge} kutusu {ne} tutar. Programın başında şöyle yaz: {dogru}",
+    "TYD0934": "\"{ad}\" her bakıldığında yeniden hesaplanır, o yüzden buradaki değişiklik kaybolur. Değişiklik "
+               "kalsın istiyorsan \"{ad}\" değerinin başındaki hesapla sözcüğünü sil.",
     "TYD0918": "Oyun \"{ad}\" adlı komutu çağırmaz, içindekiler hiç çalışmaz. Kendiliğinden çalışması için adı "
                "\"{dogru}\" olmalı.",
 }
@@ -296,6 +306,27 @@ def yakinlar(ad: str, adaylar: Sequence[str]) -> List[str]:
     puanli = [(turkce.mesafe(katli, turkce.ascii_katla(turkce.kucuk(a))), i, a)
               for i, a in enumerate(adaylar) if a != ad and _uygun(ad, a)]
     return [a for _puan, _i, a in sorted(puanli)]
+
+
+# Python'da pencere yapanların alışkanlıkları: TYD'de bunların hiçbiri yazılmaz.
+_DIZER = "öğeler pencerede yazdığın sırayla kendiliğinden dizilir. Bu satırı sil."
+_ACAR = "pencere şöyle açılır: pencere \"Başlık\":  Onu zaten yazdıysan bu satırı sil."
+GEREKMEZ = {"mainloop": "pencere kendiliğinden açık kalır. Bu satırı sil.", "pack": _DIZER, "grid": _DIZER, "place": _DIZER,
+            "Tk": _ACAR, "tkinter": _ACAR, "Tkinter": _ACAR,
+            "geometry": "pencerenin boyu başlığın yanına yazılır: pencere \"Başlık\" ile genişlik 300, yükseklik 200:",
+            "Label": "yazı göstermek için pencerenin içine şöyle yaz: yazı \"Merhaba\"",
+            "Button": "düğme koymak için pencerenin içine şöyle yaz: düğme \"Tamam\":",
+            "Entry": "yazı kutusu için önce ad = \"\" yaz, sonra pencerenin içine şöyle yaz: giriş ad"}
+
+
+def iceren_ad(ad: str, adaylar: Sequence[str]) -> Optional[str]:
+    """kazanan → kazanan_isim: aynı sözcükleri taşıyan, daha uzun ya da daha kısa ad."""
+    def parcala(a):
+        return {x for x in turkce.ascii_katla(turkce.kucuk(a)).split("_") if x}
+    p = parcala(ad)
+    if max(map(len, p), default=0) < 2:
+        return None
+    return next((a for a in adaylar if parcala(a) and (p < parcala(a) or parcala(a) < p)), None)
 
 
 def oner(ad: str, adaylar: Sequence[str]) -> Optional[str]:

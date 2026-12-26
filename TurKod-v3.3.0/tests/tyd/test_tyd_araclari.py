@@ -71,6 +71,22 @@ class Tamamlama(unittest.TestCase):
         return kelimeler(Cekirdek.core().tamamlama_onerileri(
             kelime, tam, ifade + ".", dil="tyd", satir=len(satirlar) + 1))
 
+    def test_ile_den_sonra_ogenin_ayarlari(self):
+        def oner(once, kelime=""):
+            kod = f'ad = ""\npencere "P":\n    yazı "a"\n{once}{kelime}\n'
+            return kelimeler(Cekirdek.core().tamamlama_onerileri(kelime, kod, once, dil="tyd", satir=4))
+        for ad in ("kalın", "renk", "boyut", "arka"):
+            self.assertIn(ad, oner('    yazı "x" ile '))
+        self.assertEqual(oner('    yazı "biri, ile kalın" ile ', "ka"), ["kalın"])
+        self.assertEqual(oner('    yazı "x" ile boyut 20, kalın, ', "bo"), [])       # boyut yazılmış
+        self.assertEqual(oner("    giriş ad ile ", "ip"), ["ipucu"])
+        self.assertEqual(oner('    düğme "Ekle" ile renk mavi, ', "kö"), ["köşe"])
+        self.assertNotIn("kalın", oner("    kutu ile "))
+        self.assertEqual(oner('pencere "P" ile ', "ge"), ["genişlik"])
+        self.assertEqual(oner("tema canlı ile ", "vu"), ["vurgu"])
+        for once in ('    yazı "x ile ', '    yazı "x" ile boyut ', '    yazdır "x" ile ', "    -- yazı ile "):
+            self.assertNotIn("kalın", oner(once, "ka"), once)
+
     def test_liste_uyeleri(self):
         oneriler = self.nokta("notlar")
         for ad in ("ekle", "süz", "dönüştür", "sırala", "içerir"):
@@ -301,6 +317,35 @@ class AdiDegistir(unittest.TestCase):
             self.assertTrue(r["ok"], r)
             self.assertEqual(r["kod"], self.LISTEDE.replace("can", "sağlık"))
             self.assertEqual(r["sayi"], 5)
+
+    def test_baska_dosya_kullanan_programda_da_alan_bulunur(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        yol = os.path.join(d, "ana.tyd")
+        komutlu = self.LISTEDE + "komut besle(k):\n    k.can = k.can + 1\nbesle(kediler.ilk())\n"
+
+        def yaz(metin):
+            with open(os.path.join(d, "arac.tyd"), "w", encoding="utf-8") as f:
+                f.write(metin)
+        yaz("tür Araba:\n    hız: sayı\n\nkomut kat(x):\n    ver x * 2\n")
+        core = Cekirdek.core()
+        for govde in (self.LISTEDE, komutlu):
+            kod = 'kullan "arac.tyd" olarak arac\n' + govde
+            s, c = satir_sutun(kod, "can\n    kedi")
+            r = core.tanim_bul(kod, "can", yol, satir=s, sutun=c)
+            self.assertEqual((r.get("satir"), r.get("sutun")), satir_sutun(kod, "can: sayı"), r)
+            r = core.ad_degistir(kod, "can", "sağlık", s, c, dosya=yol)
+            self.assertEqual(r.get("kod"), kod.replace("can", "sağlık"), r)
+        # Akışta türü kesin bilinen nesne: dosya kaydedilmemiş, arac.tyd okunamıyor olsa da.
+        kod = 'kullan "arac.tyd" olarak arac\n' + self.LISTEDE
+        s, c = satir_sutun(kod, "can\n    kedi")
+        self.assertEqual(core.ad_degistir(kod, "can", "sağlık", s, c, dil="tyd").get("kod"), kod.replace("can", "sağlık"))
+        # O dosyada da .can geçiyor: k onun nesnesi olabilir, emin olunmadan dokunulmaz.
+        for metin in ("tür Araba:\n    can: sayı\n", "komut iyileştir(k):\n    k.can = 9\n"):
+            yaz(metin + "-- ikinci\n" * len(metin))
+            os.utime(os.path.join(d, "arac.tyd"), (len(metin), len(metin)))
+            r = core.ad_degistir('kullan "arac.tyd" olarak arac\n' + komutlu, "can", "sağlık", s, c, dosya=yol)
+            self.assertFalse(r["ok"], r)
 
     def test_alan_hangi_turun_belli_degilse_dokunulmaz(self):
         """Yarım ad değiştirme programı bozar: emin olunmayan yer varsa hiçbir şey değişmez."""

@@ -1452,6 +1452,277 @@
    }
   ]
  },
+ "sinir": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "yaş"
+  ],
+  "govde": [
+   {
+    "t": "atama",
+    "s": 1,
+    "hedef": {
+     "t": "ad",
+     "ad": "yaş",
+     "s": 1
+    },
+    "deger": {
+     "t": "sayı",
+     "v": 5
+    }
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 3,
+    "baslik": {
+     "t": "yazı",
+     "v": "Sınır"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 4,
+      "ad": "giriş",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {
+       "değişince": [
+        {
+         "t": "eğer",
+         "s": 6,
+         "kollar": [
+          [
+           {
+            "t": "ikili",
+            "op": ">",
+            "sol": {
+             "t": "ad",
+             "ad": "yaş",
+             "s": 6
+            },
+            "sag": {
+             "t": "sayı",
+             "v": 99
+            }
+           },
+           [
+            {
+             "t": "atama",
+             "s": 7,
+             "hedef": {
+              "t": "ad",
+              "ad": "yaş",
+              "s": 7
+             },
+             "deger": {
+              "t": "sayı",
+              "v": 99
+             }
+            }
+           ]
+          ]
+         ]
+        }
+       ]
+      },
+      "deger": {
+       "t": "ad",
+       "ad": "yaş",
+       "s": 4
+      },
+      "bag": "yaş"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "giriş",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {
+       "değişince": [
+        {
+         "t": "eğer",
+         "s": 10,
+         "kollar": [
+          [
+           {
+            "t": "ikili",
+            "op": ">",
+            "sol": {
+             "t": "çağrı",
+             "hedef": {
+              "t": "ad",
+              "ad": "uzunluk",
+              "s": 10
+             },
+             "arg": [
+              {
+               "t": "ad",
+               "ad": "ad",
+               "s": 10
+              }
+             ],
+             "s": 10
+            },
+            "sag": {
+             "t": "sayı",
+             "v": 5
+            }
+           },
+           [
+            {
+             "t": "atama",
+             "s": 11,
+             "hedef": {
+              "t": "ad",
+              "ad": "ad",
+              "s": 11
+             },
+             "deger": {
+              "t": "çağrı",
+              "hedef": {
+               "t": "üye",
+               "nesne": {
+                "t": "ad",
+                "ad": "ad",
+                "s": 11
+               },
+               "ad": "parça"
+              },
+              "arg": [
+               {
+                "t": "sayı",
+                "v": 1
+               },
+               {
+                "t": "sayı",
+                "v": 5
+               }
+              ],
+              "s": 11
+             }
+            }
+           ]
+          ]
+         ]
+        }
+       ]
+      },
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 8
+      },
+      "bag": "ad"
+     }
+    ]
+   }
+  ]
+ },
+ "bolme": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "a",
+   "b"
+  ],
+  "govde": [
+   {
+    "t": "atama",
+    "s": 1,
+    "hedef": {
+     "t": "ad",
+     "ad": "a",
+     "s": 1
+    },
+    "deger": {
+     "t": "sayı",
+     "v": 10
+    }
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "b",
+     "s": 2
+    },
+    "deger": {
+     "t": "sayı",
+     "v": 2
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 3,
+    "baslik": {
+     "t": "yazı",
+     "v": "Böl"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 4,
+      "ad": "giriş",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "b",
+       "s": 4
+      },
+      "bag": "b"
+     },
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "biçimli",
+       "parcalar": [
+        {
+         "t": "ikili",
+         "op": "/",
+         "sol": {
+          "t": "ad",
+          "ad": "a",
+          "s": 5
+         },
+         "sag": {
+          "t": "ad",
+          "ad": "b",
+          "s": 5
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
  "yazi_bagi": {
   "tyd": 1,
   "dosya": "",
@@ -4873,6 +5144,8137 @@
          }
         ],
         "olaylar": {}
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_kırmızı": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "kırmızı",
+       "s": 1
+      },
+      "sabit": "kırmızı"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_turuncu": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "turuncu",
+       "s": 1
+      },
+      "sabit": "turuncu"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_sarı": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "sarı",
+       "s": 1
+      },
+      "sabit": "sarı"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_yeşil": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "yeşil",
+       "s": 1
+      },
+      "sabit": "yeşil"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_turkuaz": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "turkuaz",
+       "s": 1
+      },
+      "sabit": "turkuaz"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_mavi": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "mavi",
+       "s": 1
+      },
+      "sabit": "mavi"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_lacivert": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "lacivert",
+       "s": 1
+      },
+      "sabit": "lacivert"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_mor": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "mor",
+       "s": 1
+      },
+      "sabit": "mor"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_pembe": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "pembe",
+       "s": 1
+      },
+      "sabit": "pembe"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_kahverengi": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "kahverengi",
+       "s": 1
+      },
+      "sabit": "kahverengi"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_gri": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "gri",
+       "s": 1
+      },
+      "sabit": "gri"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_siyah": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "siyah",
+       "s": 1
+      },
+      "sabit": "siyah"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_beyaz": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "beyaz",
+       "s": 1
+      },
+      "sabit": "beyaz"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_yok": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "atama",
+    "s": 1,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 1
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 2
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 3,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 4,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 5
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 6
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 8,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 9
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 10,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 10
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 11,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 12
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 13,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 13
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 14,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 15
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 16,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 16
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 17,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 18
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 19,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 19
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 20,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 21
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 22,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 22
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 23,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 24
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 25,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 25
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 26,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 27
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_rahat": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "rahat",
+    "ayarlar": []
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_koyu": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "rahat",
+    "ayarlar": [
+     {
+      "ad": "koyu"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     }
+    ]
+   }
+  ]
+ },
+ "vurgu_sarı_rahat": {
+  "tyd": 1,
+  "dosya": "",
+  "program": [
+   "ad",
+   "k"
+  ],
+  "govde": [
+   {
+    "t": "tema",
+    "s": 1,
+    "ad": "canlı",
+    "ayarlar": [
+     {
+      "ad": "vurgu",
+      "deger": {
+       "t": "ad",
+       "ad": "sarı",
+       "s": 1
+      },
+      "sabit": "sarı"
+     },
+     {
+      "ad": "rahat"
+     }
+    ]
+   },
+   {
+    "t": "atama",
+    "s": 2,
+    "hedef": {
+     "t": "ad",
+     "ad": "ad",
+     "s": 2
+    },
+    "deger": {
+     "t": "yazı",
+     "v": ""
+    }
+   },
+   {
+    "t": "atama",
+    "s": 3,
+    "hedef": {
+     "t": "ad",
+     "ad": "k",
+     "s": 3
+    },
+    "deger": {
+     "t": "sabit",
+     "v": false
+    }
+   },
+   {
+    "t": "pencere",
+    "s": 4,
+    "baslik": {
+     "t": "yazı",
+     "v": "V"
+    },
+    "ayarlar": [],
+    "govde": [
+     {
+      "t": "öğe",
+      "s": 5,
+      "ad": "yazı",
+      "ayarlar": [],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "yazı",
+       "v": "düz"
+      }
+     },
+     {
+      "t": "öğe",
+      "s": 6,
+      "ad": "onay",
+      "ayarlar": [
+       {
+        "ad": "etiket",
+        "deger": {
+         "t": "yazı",
+         "v": "onay"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "k",
+       "s": 6
+      },
+      "bag": "k"
+     },
+     {
+      "t": "öğe",
+      "s": 7,
+      "ad": "giriş",
+      "ayarlar": [
+       {
+        "ad": "ipucu",
+        "deger": {
+         "t": "yazı",
+         "v": "ipucu1"
+        }
+       }
+      ],
+      "cocuklar": [],
+      "olaylar": {},
+      "deger": {
+       "t": "ad",
+       "ad": "ad",
+       "s": 7
+      },
+      "bag": "ad"
+     },
+     {
+      "t": "öğe",
+      "s": 8,
+      "ad": "kutu",
+      "ayarlar": [],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 9,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "kutuda"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 10,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipucu2"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 10
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 11,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "sarı",
+         "s": 11
+        },
+        "sabit": "sarı"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 12,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "sarı"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 13,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "isarı"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 13
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 14,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "yeşil",
+         "s": 14
+        },
+        "sabit": "yeşil"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 15,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "yeşil"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 16,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "iyeşil"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 16
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 17,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "mavi",
+         "s": 17
+        },
+        "sabit": "mavi"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 18,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "mavi"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 19,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "imavi"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 19
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 20,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "pembe",
+         "s": 20
+        },
+        "sabit": "pembe"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 21,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "pembe"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 22,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ipembe"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 22
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 23,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "lacivert",
+         "s": 23
+        },
+        "sabit": "lacivert"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 24,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "lacivert"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 25,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "ilacivert"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 25
+        },
+        "bag": "ad"
+       }
+      ],
+      "olaylar": {}
+     },
+     {
+      "t": "öğe",
+      "s": 26,
+      "ad": "kutu",
+      "ayarlar": [
+       {
+        "ad": "arka",
+        "deger": {
+         "t": "ad",
+         "ad": "gri",
+         "s": 26
+        },
+        "sabit": "gri"
+       }
+      ],
+      "cocuklar": [
+       {
+        "t": "öğe",
+        "s": 27,
+        "ad": "yazı",
+        "ayarlar": [],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "yazı",
+         "v": "gri"
+        }
+       },
+       {
+        "t": "öğe",
+        "s": 28,
+        "ad": "giriş",
+        "ayarlar": [
+         {
+          "ad": "ipucu",
+          "deger": {
+           "t": "yazı",
+           "v": "igri"
+          }
+         }
+        ],
+        "cocuklar": [],
+        "olaylar": {},
+        "deger": {
+         "t": "ad",
+         "ad": "ad",
+         "s": 28
+        },
+        "bag": "ad"
        }
       ],
       "olaylar": {}

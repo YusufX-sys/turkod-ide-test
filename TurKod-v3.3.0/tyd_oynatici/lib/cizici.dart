@@ -50,25 +50,38 @@ class Belirtecler {
   final double kose;
   final Color yazi;
 
-  /// İçinde bulunulan kutunun kendi zemini (arka ayarı); yoksa temanınki.
-  final Color? zemin;
+  /// Yazının altındaki zemin: içinde bulunulan kutununki ya da temanınki. Canlı temada iki
+  /// renktir (geçişin iki ucu); yazı ikisinin de üstünde okunmalıdır.
+  final List<Color>? _zeminler;
+  List<Color> get zeminler => _zeminler ?? (canli ? gecis : [arka]);
   Belirtecler({required this.canli, required this.rahat, required this.koyu,
-      required this.vurgu, required this.kose, Color? yazi, this.zemin})
+      required this.vurgu, required this.kose, Color? yazi, this._zeminler})
       : yazi = yazi ?? (canli || koyu ? Colors.white : const Color(0xFF111111));
 
   double get yaziBoyu => rahat ? 22 : 16;
   double get dokunma => rahat ? 56 : 44;
 
-  Color _ustunde(Color zemin) => Color.alphaBlend(
-      zemin, this.zemin ?? (canli ? Color.lerp(gecis[0], gecis[1], 0.5)! : arka));
+  /// Rengin, zeminin üstüne sürülen boyada en kötü yerdeki karşıtlığı.
+  double okunma(Color renk, [Color boya = Colors.transparent]) => zeminler.map((z) {
+        final alt = Color.alphaBlend(boya, z);
+        return karsitlik(alt, Color.alphaBlend(renk, alt));
+      }).reduce(math.min);
 
   /// Zeminin üstündeki yazının rengi: istenen renk okunuyorsa o, okunmuyorsa koyu ya da
   /// beyazdan daha iyi okunanı. Yalnızca programı yazanın renk seçmediği yazılar içindir.
   Color okunan(Color zemin, Color istenen) {
-    final z = _ustunde(zemin);
-    if (karsitlik(z, istenen) >= (rahat ? 4.5 : 3)) return istenen;
+    if (okunma(istenen, zemin) >= (rahat ? 4.5 : 3)) return istenen;
     const koyuYazi = Color(0xFF111111);
-    return karsitlik(z, koyuYazi) > karsitlik(z, Colors.white) ? koyuYazi : Colors.white;
+    return okunma(koyuYazi, zemin) > okunma(Colors.white, zemin) ? koyuYazi : Colors.white;
+  }
+
+  /// Silik yazı (ipucu, etiket): yazı renginin, zeminde yine de okunan en silik hâli.
+  Color silik(double saydamlik) {
+    for (var s = saydamlik; s < 1; s += 0.05) {
+      final c = yazi.withValues(alpha: s);
+      if (okunma(c) >= 3) return c;
+    }
+    return yazi;
   }
 
   /// `renk mor`: adıyla seçilen renk, üstünde durduğu zeminde okunmuyorsa aynı rengin okunan en
@@ -76,8 +89,6 @@ class Belirtecler {
   Color? tonu(Object? ad) {
     final c = renkCoz(ad);
     if (c == null || !renkler.containsKey(ad) || const {'siyah', 'beyaz', 'şeffaf'}.contains(ad)) return c;
-    final zeminler = zemin != null ? [zemin!] : canli ? gecis : [arka];
-    double okunma(Color x) => zeminler.map((z) => karsitlik(z, x)).reduce(math.min);
     final en = rahat ? 4.5 : 3.0;
     if (okunma(c) >= en) return c;
     final h = HSLColor.fromColor(c);
@@ -88,29 +99,33 @@ class Belirtecler {
         if (okunma(x) >= en) return x;
       }
     }
-    return okunan(zemin ?? Colors.transparent, c);
+    return okunan(Colors.transparent, c);
   }
 
   /// Zemini dolu kutunun içi: temanın yazı rengi orada okunmuyorsa değişir.
   Belirtecler zeminde(Color? zemin) => zemin == null
       ? this
       : Belirtecler(canli: canli, rahat: rahat, koyu: koyu, vurgu: vurgu, kose: kose,
-          yazi: okunan(zemin, yazi), zemin: _ustunde(zemin));
+          yazi: okunan(zemin, yazi),
+          zeminler: [for (final z in zeminler) Color.alphaBlend(zemin, z)]);
   Color get arka => koyu ? const Color(0xFF000000) : const Color(0xFFFFFDF8);
 
   /// Arka rengi verilmemiş kutunun ve girişin zemini.
   Color get kutuZemini =>
       canli ? cam(0.14) : (koyu ? const Color(0xFF111111) : Colors.white);
-  Color get girisZemini => canli ? cam(0.16) : arka;
+  Color get girisZemini => canli ? cam(0.16, 3.4) : arka;     // silik ipucuna da pay kalır
 
-  /// Arka rengi verilmemiş kutunun ve girişin içi. Cam, altındaki zemini az değiştirir: yazının
-  /// rengi aynı kalır. Yalnızca rahat kipin koyu camı renkli bir kutunun içinde değiştirebilir.
-  Belirtecler icinde(Color yeni) => canli && (zemin == null || !rahat) ? this : zeminde(yeni);
+  /// Canlı temada kutunun saydam zemini: beyaz cam. Üstünde yazı okunmaz olacaksa ([enAz])
+  /// cam koyulaşır; rahat kipte her zaman yazının karşıt rengindedir.
+  Color cam(double saydamlik, [double enAz = 3]) {
+    final acikYazi = yazi.computeLuminance() > 0.5;
+    if (rahat) return (acikYazi ? Colors.black : Colors.white).withValues(alpha: 0.35);
+    final beyaz = Colors.white.withValues(alpha: saydamlik);
+    return !acikYazi || okunma(yazi, beyaz) >= enAz
+        ? beyaz
+        : Colors.black.withValues(alpha: saydamlik);
+  }
 
-  /// Canlı temada kutunun saydam zemini. Yazı beyazdır: rahat kipte zemin açılmaz, koyulaşır.
-  Color cam(double saydamlik) => rahat
-      ? Colors.black.withValues(alpha: 0.35)
-      : Colors.white.withValues(alpha: saydamlik);
   List<Color> get gecis {
     final h = HSLColor.fromColor(vurgu);
     // İkinci renk vurgunun tonundan 45° ileride; sarı-yeşil bölgeye (55°-160°)
@@ -152,11 +167,16 @@ class SanalOge {
   final int satir;
   final int sira;
 
+  /// Program Python'da çalışıyorsa son gelen ekran (nesnenin kendisi) ve bu kutudan Python'a
+  /// son ulaşan yazı: gelen değerin yazılandan önceki değer olup olmadığı buradan anlaşılır.
+  final Object? uzakEkran;
+  final String? yazilan;
+
   /// Kimliği: ekrandaki sırasına değil, programda yazıldığı yere (ve döngü turuna) bağlıdır.
   final String yol;
   SanalOge(this.ad, this.deger, this.ayarlar,
       {this.cocuklar = const [], this.olaylar = const {}, this.bag, this.bagAdi, this.satir = 0,
-      this.sira = 0, String? yol})
+      this.sira = 0, this.uzakEkran, this.yazilan, String? yol})
       : yol = yol ?? [...ekranIzi, satir].join('.');
 }
 
@@ -210,6 +230,11 @@ class TydPencere extends StatefulWidget {
 class _TydPencereState extends State<TydPencere> {
   TydHata? _hata;
 
+  /// Son çizilebilen ekran. Yeni ekran kurulamazsa (kutuya yazılan 0 ile bölme) bu kalır:
+  /// yanlış yazılan kutu kaybolmaz, düzeltilebilir.
+  ({Map<String, Object?> ayar, List<SanalOge> ogeler})? _sonEkran;
+  bool _eskiEkran = false;
+
   /// Kabın anahtarı (pencerenin kendisi: 0) → içindeki öğelerin son çizimdeki yerleri.
   Map<int, List<_Yer>> _yerler = {}, _yeniYerler = {};
   int _sonAnahtar = 0;
@@ -223,7 +248,7 @@ class _TydPencereState extends State<TydPencere> {
       koyu: ayar['koyu'] == true,
       vurgu: renkCoz(ayar['vurgu']) ?? (canli ? const Color(0xFF6A11CB) : const Color(0xFF1A237E)),
       kose: ((ayar['köşe'] as num?) ?? (canli ? 20 : 12)).toDouble(),
-    );
+    ).zeminde(Colors.transparent);     // yazının rengi vurgudan gelen zeminde okunan renktir
   }
 
   void _olay(void Function() f) {
@@ -245,7 +270,7 @@ class _TydPencereState extends State<TydPencere> {
   }
 
   void _olayHatasi(Object e) {
-    final h = e is TydHata ? e : TydHata('Beklenmedik bir sorun: $e');
+    final h = e is TydHata ? e : TydHata(tydHataMetni(e));
     if (h.satir == 0) h.satir = tydSatir;
     widget.hataBildir(h);
   }
@@ -329,52 +354,74 @@ class _TydPencereState extends State<TydPencere> {
       for (final z in _zamanlayicilar.values) {
         z.hatali = false;       // yeni kod (önizleme): hatalı zamanlayıcı yeniden denenir
       }
+      // Başka programın ekranı gösterilmez; Python'dan gelen her ekran ise yeni bir kaynaktır.
+      if (_sonEkran?.ogeler.every((s) => s.uzakEkran == null) ?? false) _sonEkran = null;
     }
+  }
+
+  Widget _govde(Map<String, Object?> ayar, List<SanalOge> ogeler, Belirtecler b) {
+    _yeniYerler = {};
+    final cocuklar = _ogeler(
+        [for (final s in ogeler) if (s.ad != zamanlayiciOgesi) s], 0, b, false, true);
+    _yerler = _yeniYerler;
+    final bosluk = ((ayar['iç_boşluk'] as num?) ?? 24).toDouble();
+    final govde = Padding(
+      padding: EdgeInsets.all(bosluk),
+      child: Column(
+        crossAxisAlignment: _capraz(ayar['hizala'] ?? 'orta'),
+        mainAxisAlignment: _ana(ayar['dikey'] ?? 'üst'),
+        spacing: ((ayar['boşluk'] as num?) ?? 14).toDouble(),
+        children: cocuklar,
+      ),
+    );
+    return ayar['kaydır'] != false ? SingleChildScrollView(child: govde) : govde;
   }
 
   @override
   Widget build(BuildContext context) {
     final b = _belirtecler();
     Widget govde;
+    _eskiEkran = false;
     try {
       final ayar = widget.kaynak.pencereAyarlari();
       final ogeler = widget.kaynak.ogeler();
       _zamanlayicilariKur(ogeler);
-      _yeniYerler = {};
-      final cocuklar = _ogeler(
-          [for (final s in ogeler) if (s.ad != zamanlayiciOgesi) s], 0, b, false, true);
-      _yerler = _yeniYerler;
-      final bosluk = ((ayar['iç_boşluk'] as num?) ?? 24).toDouble();
-      govde = Column(
-        crossAxisAlignment: _capraz(ayar['hizala'] ?? 'orta'),
-        mainAxisAlignment: _ana(ayar['dikey'] ?? 'üst'),
-        spacing: ((ayar['boşluk'] as num?) ?? 14).toDouble(),
-        children: cocuklar,
-      );
-      govde = Padding(padding: EdgeInsets.all(bosluk), child: govde);
-      if (ayar['kaydır'] != false) {
-        govde = SingleChildScrollView(child: govde);
-      }
+      govde = _govde(ayar, ogeler, b);
+      _sonEkran = (ayar: ayar, ogeler: ogeler);
       _hata = null;
     } catch (e) {
-      final h = e is TydHata ? e : TydHata('Beklenmedik bir sorun: $e');
+      final h = e is TydHata ? e : TydHata(tydHataMetni(e));
       if (h.satir == 0) h.satir = tydSatir;
       if (_hata?.mesaj != h.mesaj) {
         _hata = h;
         widget.hataBildir(h);
       }
-      govde = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text('Ekran çizilemedi.\n$h', style: TextStyle(color: b.yazi, fontSize: 16)),
-        ),
-      );
+      final son = _sonEkran;
+      _eskiEkran = son != null;
+      govde = son != null
+          ? _govde(son.ayar, son.ogeler, b)
+          : Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text('Ekran çizilemedi.\n$h', style: TextStyle(color: b.yazi, fontSize: 16)),
+              ),
+            );
     }
+    // İleti gelip gidince üstteki öğelerin yeri değişmez: kutu odağını korur.
+    govde = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(child: govde),
+      if (_eskiEkran)
+        Container(
+          color: const Color(0xFFFFF3E0),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Text('$_hata', style: const TextStyle(color: Color(0xFF111111), fontSize: 14)),
+        ),
+    ]);
     final tema = ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
         seedColor: b.vurgu,
-        brightness: b.canli || b.koyu ? Brightness.dark : Brightness.light,
+        brightness: b.yazi.computeLuminance() > 0.5 ? Brightness.dark : Brightness.light,
       ),
       textTheme: Typography.material2021().englishLike.apply(
             bodyColor: b.yazi, displayColor: b.yazi, fontSizeFactor: 1),
@@ -503,18 +550,19 @@ class _TydPencereState extends State<TydPencere> {
           ),
           child: Text(yaziya(deger)),
         );
+        w = _OdakHalkasi(renk: b.yazi, kose: _sayi(a, 'köşe') ?? b.dokunma / 2, child: w);
       case 'giriş':
         final bag = s.bag;
         final zemin = renkCoz(a['arka']);
-        final bk = zemin == null ? b.icinde(b.girisZemini) : b.zeminde(zemin);
+        final bk = b.zeminde(zemin ?? b.girisZemini);
         final kose = _sayi(a, 'köşe') ?? b.kose * 0.7;
         final cerceve = OutlineInputBorder(
           borderRadius: BorderRadius.circular(kose),
           borderSide: b.canli
-              ? BorderSide(color: Colors.white.withValues(alpha: 0.35))
+              ? BorderSide(color: b.yazi.withValues(alpha: 0.35))
               : BorderSide(color: b.yazi, width: 2),
         );
-        w = _YaziKutusu(deger: deger, kur: (c, odak, yazildi) => TextField(
+        w = _YaziKutusu(oge: s, donuk: _eskiEkran, kur: (c, odak, yazildi) => TextField(
           controller: c,
           focusNode: odak,
           enabled: etkin,
@@ -525,15 +573,15 @@ class _TydPencereState extends State<TydPencere> {
           decoration: InputDecoration(
             hintText: a['ipucu'] == null ? null : yaziya(a['ipucu']),
             labelText: a['etiket'] == null ? null : yaziya(a['etiket']),
-            hintStyle: TextStyle(color: bk.yazi.withValues(alpha: 0.6)),
-            labelStyle: TextStyle(color: bk.yazi.withValues(alpha: 0.8)),
-            floatingLabelStyle: TextStyle(color: b.yazi.withValues(alpha: 0.8)),
+            hintStyle: TextStyle(color: bk.silik(0.6)),
+            labelStyle: TextStyle(color: bk.silik(0.8)),
+            floatingLabelStyle: TextStyle(color: b.silik(0.8)),
             filled: true,
             fillColor: zemin ?? b.girisZemini,
             border: cerceve,
             enabledBorder: cerceve,
             focusedBorder: cerceve.copyWith(
-                borderSide: BorderSide(color: b.canli ? Colors.white : b.vurgu, width: 2)),
+                borderSide: BorderSide(color: b.canli ? b.yazi : b.vurgu, width: 2)),
             contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: b.rahat ? 18 : 14),
           ),
           onChanged: (v) {
@@ -583,7 +631,7 @@ class _TydPencereState extends State<TydPencere> {
                   value: secili,
                   onChanged: etkin ? degis : null,
                   side: BorderSide(color: b.yazi, width: 2),
-                  checkColor: b.canli ? b.gecis.first : Colors.white,
+                  checkColor: b.canli ? b.okunan(Colors.white, b.gecis.first) : Colors.white,
                   fillColor: WidgetStateProperty.resolveWith((s) =>
                       s.contains(WidgetState.selected)
                           ? (renkCoz(a['renk']) ?? (b.canli ? Colors.white : b.vurgu))
@@ -615,7 +663,7 @@ class _TydPencereState extends State<TydPencere> {
         final yatay = ad == 'satır';
         final kaydir = a['kaydır'] == true;
         final zemin = renkCoz(a['arka']);
-        final ic = ad != 'kutu' ? b : zemin == null ? b.icinde(b.kutuZemini) : b.zeminde(zemin);
+        final ic = ad != 'kutu' ? b : b.zeminde(zemin ?? b.kutuZemini);
         final cocuklar = _ogeler(s.cocuklar, anahtar, ic, yatay && !kaydir, etkin);
         final bosluk = _sayi(a, 'boşluk') ?? 12;
         if (yatay) {
@@ -722,7 +770,7 @@ class _TydPencereState extends State<TydPencere> {
         borderRadius: kose,
         border: Border.all(
             color: kenar ??
-                (b.canli ? Colors.white.withValues(alpha: 0.3) : b.yazi),
+                (b.canli ? b.yazi.withValues(alpha: 0.3) : b.yazi),
             width: b.canli ? 1 : 2),
         boxShadow: a['gölge'] == true
             ? [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24,
@@ -752,15 +800,18 @@ class _TydPencereState extends State<TydPencere> {
 
 /// Yazı kutusunun durumu: yazılan metin, imleç ve odak.
 class _YaziKutusu extends StatefulWidget {
-  final Object? deger;
+  final SanalOge oge;
+
+  /// Yeni ekran kurulamadı, önceki ekran duruyor: değeri eskidir, yazılana dokunulmaz.
+  final bool donuk;
   final Widget Function(TextEditingController, FocusNode, void Function(String) yazildi) kur;
-  const _YaziKutusu({required this.deger, required this.kur});
+  const _YaziKutusu({required this.oge, required this.donuk, required this.kur});
   @override
   State<_YaziKutusu> createState() => _YaziKutusuState();
 }
 
 class _YaziKutusuState extends State<_YaziKutusu> {
-  late final _metin = TextEditingController(text: yaziya(widget.deger));
+  late final _metin = TextEditingController(text: yaziya(widget.oge.deger));
   final _odak = FocusNode();
 
   /// Sayı tutan kutuda son yazılandan sonra değerin olması gereken hâli. Değer buysa kutuda
@@ -771,24 +822,39 @@ class _YaziKutusuState extends State<_YaziKutusu> {
   /// programda değer gecikmeli gelir, yazılırken kutuyu ezmemeli.
   late String _son = _metin.text;
   final _bekleyen = <String>{};
+  Object? _yazarkenEkran;
 
   void _yazildi(String v) {
-    final d = widget.deger;
+    final d = widget.oge.deger;
+    _yazarkenEkran = widget.oge.uzakEkran;
     _beklenen = d is num ? tydBag(_beklenen ?? d, v) : null;
     _bekleyen.add(yaziya(_beklenen ?? v));
   }
 
+  /// Gelen değer yazılandan sonraki değer mi: program burada çalışıyorsa her zaman öyledir.
+  bool get _guncel => widget.oge.uzakEkran == null
+      ? widget.oge.bag != null
+      : widget.oge.yazilan == _metin.text && !identical(widget.oge.uzakEkran, _yazarkenEkran);
+
+  /// İmleç yerinde kalır; sondaysa ya da yazı kısaldıysa yeni yazının sonuna gelir.
+  TextSelection _imlec(String yeni) {
+    final eski = _metin.text.length, s = _metin.selection;
+    if (!s.isValid) return TextSelection.collapsed(offset: yeni.length);
+    int yer(int i) => i >= eski ? yeni.length : math.min(i, yeni.length);
+    return s.copyWith(baseOffset: yer(s.baseOffset), extentOffset: yer(s.extentOffset));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final metin = yaziya(widget.deger);
+    if (widget.donuk) return widget.kur(_metin, _odak, _yazildi);
+    final metin = yaziya(widget.oge.deger);
     if (_metin.text == metin || (_beklenen != null && yaziya(_beklenen) == metin)) {
       _bekleyen.clear();
-    } else if (!_odak.hasFocus || (metin != _son && !_bekleyen.contains(metin))) {
+    } else if (_guncel || !_odak.hasFocus || (metin != _son && !_bekleyen.contains(metin))) {
       // Değeri program değiştirdi (ör. gönderilince: yeni = ""): kutu da değişir.
       _beklenen = null;
       _bekleyen.clear();
-      _metin.value = TextEditingValue(
-          text: metin, selection: TextSelection.collapsed(offset: metin.length));
+      _metin.value = TextEditingValue(text: metin, selection: _imlec(metin));
     }
     _son = metin;
     return widget.kur(_metin, _odak, _yazildi);
@@ -853,6 +919,31 @@ class _TiklananState extends State<_Tiklanan> {
       ),
     );
   }
+}
+
+/// Düğmenin halkası: odağı düğmenin kendisi yönetir, burada yalnızca görünür kılınır.
+class _OdakHalkasi extends StatefulWidget {
+  final Color renk;
+  final double kose;
+  final Widget child;
+  const _OdakHalkasi({required this.renk, required this.kose, required this.child});
+  @override
+  State<_OdakHalkasi> createState() => _OdakHalkasiState();
+}
+
+class _OdakHalkasiState extends State<_OdakHalkasi> {
+  bool _odakta = false;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        includeSemantics: false,
+        onFocusChange: (v) => setState(() => _odakta = v),
+        child: CustomPaint(
+            foregroundPainter: _odakta ? _Halka(widget.renk, widget.kose) : null,
+            child: widget.child),
+      );
 }
 
 /// Klavye odağının halkası: yan yana açık ve koyu iki çizgi, her zeminde görünür.

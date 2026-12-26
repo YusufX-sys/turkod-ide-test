@@ -140,7 +140,7 @@ class OyundaDeneUretimi(unittest.TestCase):
     def test_dene_kullanmayan_oyun_degismez(self):
         """dene yoksa hiçbir ek denetim üretilmez (oyunun GDScript'i önceki gibi)."""
         for kod in (OYUN, BOLUMLU, UC_BOYUT,
-                    "kullan oyun\nkomut f(a):\n    ver a / 0\nyazdır f(1)\nhata_ver(\"x\")\n"):
+                    "kullan oyun\nkomut f(a):\n    ver 1 / a\nyazdır f(0)\nhata_ver(\"x\")\n"):
             gd = _uret(kod)
             for parca in ("bekleyen", "dene_derinligi", "hata_al"):
                 self.assertNotIn(parca, gd)

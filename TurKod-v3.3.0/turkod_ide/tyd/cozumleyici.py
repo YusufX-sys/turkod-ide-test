@@ -524,6 +524,12 @@ class Cozumleyici:
                         alanlar.append(a)
                         gc.append(a)
                         continue
+                    if self.simdi.tur == ANAHTAR and self.isaret_mi(":", self.bak()):   # sonraki: Düğüm = yok
+                        b = self.al()
+                        self.tesh("TYD0189", self.b_aralik(b), ad=b.metin)
+                        alanlar.append(Dugum("Alan", [b], ad=b.metin, ad_b=b, tip="herhangi", tip_b=b, ogeler=None,
+                                             varsayilan=Dugum("Hata", [b])))
+                        raise _Kurtar()
                     self.tesh("TYD0117", self.b_aralik(self.simdi))
                     # can, ad  /  can = 3: adları bilinsin ki her kullanıldıkları yerde ayrıca hata çıkmasın
                     while self.simdi.tur == AD:

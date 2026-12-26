@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -146,18 +147,22 @@ xvvIld3r3ekTlqCvBE0ueTZN2LAmwxJ8fxR+pxYqvSMr4z/zSUC6CEZXur4bfH7/
         
         return "Manifest bulunamadı"
     @classmethod
-    def dogrula(cls, zorla=False):
+    def dogrula(cls, zorla=False, hizli=False):
         """Manifest imzasını ve dosya bütünlüğünü doğrular.
+
+        ``hizli=True`` (açılış denetimi): gömülü Python'un çalıştırılabilir olmayan
+        dosyalarında (binlerce .py) yalnızca varlık ve boyuta bakılır; yavaş diskte
+        açılışı bekletmesin. Tam denetim Hakkında penceresindedir.
 
         Eşzamanlı çağrılar tek doğrulamayı paylaşır (kilit); hiçbir dosya
         değişmediyse sonuç önbellekten anında döner. ``zorla=True`` önbelleği
         atlar.
         """
         with cls._kilit:
-            return cls._dogrula_kilitli(zorla)
+            return cls._dogrula_kilitli(zorla, hizli)
 
     @classmethod
-    def _dogrula_kilitli(cls, zorla):
+    def _dogrula_kilitli(cls, zorla, hizli=False):
         try:
             from cryptography.hazmat.primitives import hashes
             from cryptography.hazmat.primitives.asymmetric import padding
@@ -225,13 +230,15 @@ xvvIld3r3ekTlqCvBE0ueTZN2LAmwxJ8fxR+pxYqvSMr4z/zSUC6CEZXur4bfH7/
         files = manifest.get("files")
         if not isinstance(files, list) or not files:
             return False, "Manifest geçersiz", "files listesi boş veya hatalı"
-
-        base_resolved = base.resolve()
+        # Paketin bir üst klasörü: arayüz (turkod_flutter.exe), kitaplıkları, belgeler.
+        ust_files = manifest.get("ust_files", [])
+        if not isinstance(ust_files, list):
+            return False, "Manifest geçersiz", "ust_files listesi hatalı"
 
         # 1) Ucuz geçiş: yol, varlık ve boyut denetimi. Hash'lemeden önce
         #    yapılır; bozuk/eksik paket hemen yakalanır.
         hedefler = []
-        for entry in files:
+        for kok, entry in [(base, e) for e in files] + [(base.parent, e) for e in ust_files]:
             if not isinstance(entry, dict):
                 return False, "Manifest geçersiz", "files içinde hatalı giriş var"
 
@@ -242,10 +249,10 @@ xvvIld3r3ekTlqCvBE0ueTZN2LAmwxJ8fxR+pxYqvSMr4z/zSUC6CEZXur4bfH7/
             if not rel_path or not expected_sha256:
                 return False, "Manifest geçersiz", "path veya sha256 eksik"
 
-            target = (base / rel_path).resolve()
+            target = (kok / rel_path).resolve()
 
             try:
-                if not target.is_relative_to(base_resolved):
+                if not target.is_relative_to(kok.resolve()):
                     return (
                         False,
                         "Manifest geçersiz",
@@ -271,6 +278,9 @@ xvvIld3r3ekTlqCvBE0ueTZN2LAmwxJ8fxR+pxYqvSMr4z/zSUC6CEZXur4bfH7/
 
             hedefler.append((rel_path, target, st, expected_sha256))
 
+        if hizli:
+            hedefler = [h for h in hedefler if not cls._yavas_ve_zararsiz(h[0])]
+
         # 2) Hash geçişi: çok dosyada paralel (hashlib GIL'i bırakır).
         def _kontrol(item):
             rel, target, st, beklenen = item
@@ -294,8 +304,10 @@ xvvIld3r3ekTlqCvBE0ueTZN2LAmwxJ8fxR+pxYqvSMr4z/zSUC6CEZXur4bfH7/
         sonuc = (
             True,
             "Manifest ve dosya bütünlüğü doğrulandı",
-            f"version={version}, file_count={len(files)}",
+            f"version={version}, file_count={len(files) + len(ust_files)}",
         )
+        if hizli:
+            return sonuc            # eksik denetim tam sonucun yerine önbelleğe girmez
         # Yalnızca başarılı sonuç önbelleğe alınır; hata durumunda her
         # çağrıda yeniden denetlenir.
         cls._sonuc_onbellek = (
@@ -304,6 +316,24 @@ xvvIld3r3ekTlqCvBE0ueTZN2LAmwxJ8fxR+pxYqvSMr4z/zSUC6CEZXur4bfH7/
             [(t, st.st_size, st.st_mtime_ns) for _, t, st, _ in hedefler],
         )
         return sonuc
+
+    @staticmethod
+    def _yavas_ve_zararsiz(rel):
+        """Gömülü Python'un program / kitaplık (.exe, .dll, .pyd, .so ...) olmayan dosyası."""
+        return "/python_embed/" in "/" + rel and not re.search(
+            r"\.(exe|dll|pyd|so[\d.]*|dylib|cmd|pth)$|/bin/", rel.lower())
+
+    @classmethod
+    def acilis_uyarisi(cls):
+        """Kurulu programın dosyaları değişmiş ya da eksikse (mesaj, ayrıntı), değilse None.
+        Kaynaktan çalıştırırken ve hiç imzalanmamış deneme paketinde uyarı çıkmaz."""
+        if not getattr(sys, "frozen", False):
+            return None
+        if not any((d / a).is_file() for d in cls._candidate_dirs()
+                   for a in (cls.MANIFEST_ADI, cls.SIG_ADI)):
+            return None
+        basarili, mesaj, detay = cls.dogrula(hizli=True)
+        return None if basarili else (mesaj, detay)
 
     @staticmethod
     def _dosyalar_ayni(dosya_izleri):
@@ -318,9 +348,9 @@ xvvIld3r3ekTlqCvBE0ueTZN2LAmwxJ8fxR+pxYqvSMr4z/zSUC6CEZXur4bfH7/
 
     @classmethod
     def arka_planda_isit(cls):
-        """Açılışta doğrulamayı arka planda yapıp önbelleği ısıtır; Hakkında /
-        İmza penceresi açıldığında sonuç anında hazır olur."""
-        t = threading.Thread(target=cls.dogrula, daemon=True,
+        """Açılışta hızlı doğrulamayı arka planda yapıp özet önbelleğini ısıtır; açılış
+        uyarısı ve Hakkında penceresi daha çabuk hazır olur."""
+        t = threading.Thread(target=cls.dogrula, kwargs={"hizli": True}, daemon=True,
                              name="imza-dogrulama")
         t.start()
         return t

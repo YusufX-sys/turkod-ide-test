@@ -21,13 +21,13 @@ from turkod_ide.tyd_exe import sdk_bul  # noqa: E402
 
 KITAP = ("-- kitaplık\nkomut böl(a, b):\n    c = a\n    ver c / b\n\ntür Kasa:\n    para: sayı = 0\n"
          "    komut pay(n):\n        ver bu.para / n\n")
-# (ad, program, beklenen yer)
+# (ad, program, beklenen yer). Bölen açıkça 0 yazılmaz: denetçi onu çalışmadan söyler (TYD0322).
 VAKALAR = [
     ("kitaplıkta", 'kullan "kitap.tyd" olarak k\nyazdır "a"\n\n\n\nyazdır k.böl(4, 0)\n', ("kitap.tyd", 4)),
     ("kitaplıktaki türde", 'kullan "kitap.tyd" olarak k\nx = k.Kasa(5)\nyazdır x.pay(0)\n', ("kitap.tyd", 9)),
-    ("kitaplıktan dönünce", 'kullan "kitap.tyd" olarak k\nyazdır "a"\nyazdır k.böl(4, 2) / 0\n', (None, 3)),
-    ("komuttan dönünce", "komut iki(x):\n    y = x\n    ver y\n\nyazdır iki(1) / 0\n", (None, 5)),
-    ("versiz komuttan dönünce", 'n = 0\nkomut yap():\n    n = n + 1\n\nyazdır liste(yap(), 1 / 0)\n', (None, 5)),
+    ("kitaplıktan dönünce", 'kullan "kitap.tyd" olarak k\nyazdır "a"\nyazdır k.böl(4, 2) / k.böl(0, 2)\n', (None, 3)),
+    ("komuttan dönünce", "komut iki(x):\n    y = x\n    ver y\n\nyazdır iki(1) / iki(0)\n", (None, 5)),
+    ("versiz komuttan dönünce", 'n = 0\nkomut yap():\n    n = n + 1\n\nyazdır liste(yap(), 1 / uzunluk(""))\n', (None, 5)),
     ("programda", "a = 0\nyazdır 1\nyazdır 5 / a\n", (None, 3)),
 ]
 
@@ -71,6 +71,17 @@ class HataSatiri(unittest.TestCase):
                 if hedef == "önizleme":
                     bas = f"{yer[0]} {yer[1]}. satırında: " if yer[0] else f"{yer[1]}. satırda: "
                     self.assertIn("\n" + bas + "Sıfıra bölünemez.", err)
+
+    @unittest.skipUnless(sdk_bul("dart"), "Dart SDK yok")
+    def test_exe_cok_derin_cagriyi_turkce_soyler(self):
+        for ad in ("yorumlayici.dart", "c_kopru.dart", "hazir_kitapliklar.dart"):
+            shutil.copy2(os.path.join(KOK, "tyd_oynatici", "lib", ad), self.klasor)
+        agac, bilgi = self.coz("komut s(n):\n    eğer n = 0:\n        ver 0\n    ver 1 + s(n - 1)\nyazdır s(1000000)\n")
+        _yaz(self.klasor, "derin.dart", darta(agac, bilgi))
+        r = subprocess.run([sdk_bul("dart"), "run", "derin.dart"], cwd=self.klasor, capture_output=True,
+                           encoding="utf-8", errors="replace", timeout=180, **platform_katmani.gizli_surec_ayarlari())
+        self.assertIn("Komutlar birbirini iç içe çok fazla çağırdı", r.stderr)
+        self.assertNotIn("Stack Overflow", r.stderr)
 
     @unittest.skipUnless(platform_katmani.godot_bul(), "Godot 4 bulunamadı")
     def test_oyun(self):

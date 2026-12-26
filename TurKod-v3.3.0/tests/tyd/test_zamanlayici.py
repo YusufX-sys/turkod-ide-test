@@ -79,7 +79,7 @@ pencere "Hata":
     yazı "n: " + n
     her 0.5 saniyede:
         n = n + 1
-        yazdır 1 / 0
+        yazdır 1 / uzunluk("")
 '''
 
 DENE_ICINDE = '''durum = "bekle"
@@ -87,7 +87,7 @@ pencere "Dene":
     yazı durum
     her 0.5 saniyede:
         dene:
-            yazdır 1 / 0
+            yazdır 1 / uzunluk("")
         olmazsa:
             durum = "yakalandı"
 '''

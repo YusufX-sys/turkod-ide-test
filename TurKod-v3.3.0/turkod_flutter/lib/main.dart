@@ -19732,6 +19732,10 @@ class _HomeShellState extends State<HomeShell> {
         if (!mounted) return;
         await Future.delayed(const Duration(seconds: 3));
         if (!mounted) return;
+        try {
+          await imzaUyarisiGoster(context, backend.call);
+        } catch (_) {}
+        if (!mounted) return;
         await guncellemeKontrolEt(context, backend.call, kaydet: context.read<EditorProvider>().saveAllForExit);
       } catch (_) {}
     });

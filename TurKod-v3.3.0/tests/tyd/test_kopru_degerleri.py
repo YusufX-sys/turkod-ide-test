@@ -51,6 +51,19 @@ class JavaScript(Ortak):
         self.assertEqual(cikti, ['kayıt(ad: "x", sayilar: liste(1, 0.3), ic: kayıt(var: doğru, yok: yok))',
                                  "liste(1, 0.3)", "x"])
 
+    def test_nesnenin_icindeki_deger_kullanilir(self):
+        self.yaz("node_modules/stok/package.json", '{"name": "stok", "main": "index.js"}')
+        self.yaz("node_modules/stok/index.js",
+                 'module.exports = {hepsi: () => [{ad: "kalem", adet: 3, etiket: ["a", "b"], ic: {renk: "mavi", n: 2},\n'
+                 '  iki() { return this.adet * 2; }}]};\n')
+        self.yaz("stok.tydk", "köprü stok\njavascript stok\nkomut hepsi() -> liste = hepsi\n")
+        cikti, hata = self.calistir(
+            'kullan "stok.tydk" olarak s\nk = s.hepsi().öğe(1)\nyazdır k.adet + 4, k.ic.n * 5, k.iki()\n'
+            "yazdır uzunluk(k.etiket)\nk.etiket içindeki her e için:\n    yazdır e\n"
+            "k.adet = 10\nyazdır k.iki(), k.ic.renk, k.adet > 9\nyazdır k + 1\n")
+        self.assertEqual(cikti[:5], ["7 10 6", "2", "a", "b", "20 mavi doğru"], hata)
+        self.assertNotIn("_JSNesne", "\n".join(cikti) + hata)
+
     def test_npm_paketinde_de(self):
         kitaplik = os.path.join(KOK, "turkod_ide", "tyd", "kitaplik", "tyd_calisma.js")
         shutil.copyfile(kitaplik, os.path.join(self.dizin, "tyd_calisma.mjs"))
@@ -72,6 +85,20 @@ class Godot(Ortak):
                            capture_output=True, encoding="utf-8", timeout=120,
                            **platform_katmani.gizli_surec_ayarlari())
         return [s for s in r.stdout.splitlines() if s and not s.startswith("Godot Engine")], r.stdout + r.stderr
+
+    def test_renk(self):
+        self.yaz("c.tydk", "köprü c\ngodot Line2D\ndeğer renk: herhangi = default_color\n")
+        dene = "dene:\n    c.renk = %s\nolmazsa:\n    yazdır hata\n"
+        satirlar, hepsi = self.oyunu_calistir(
+            'kullan oyun\nkullan "c.tydk" olarak c\n'
+            + "".join(f"c.renk = {r}\nyazdır c.renk\n" for r in ('"kırmızı"', "liste(1, 0, 0)", '"blue"', '"#00FF00"'))
+            + dene % '"olmayan"' + dene % "liste(255, 0, 0)" + "yazdır c.renk\n"
+            "komut her_kare(süre):\n    oyun.bitir()\n")
+        self.assertEqual(satirlar[-7:], [
+            "#E53935", "#FF0000", "#0000FF", "#00FF00",
+            '"default_color" değeri renk olmalı ("kırmızı" ya da "#E53935" gibi); "olmayan" verildi.',
+            '"default_color" değeri renk olmalı ("kırmızı" ya da "#E53935" gibi); liste(255, 0, 0) verildi.',
+            "#00FF00"], hepsi)
 
     def test_nokta_listesi_ve_bos_nesne(self):
         self.yaz("çizgi.tydk", "köprü çizgi\ngodot Line2D\ndeğer noktalar: herhangi = points\n"

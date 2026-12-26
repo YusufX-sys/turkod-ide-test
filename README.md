@@ -125,7 +125,8 @@ python tools\tablo_tutarlilik.py     # sözlük tutarlılık denetimi
 ## Güvenlik ve bütünlük
 
 - Paketlenmiş uygulama, `turkod_ide.manifest.json` içindeki dosya listesi ve SHA-256
-  özetleriyle kendi bütünlüğünü doğrular; manifest RSA-PSS ile imzalıdır
+  özetleriyle kendi bütünlüğünü doğrular ve bir dosya değişmişse açılışta uyarır; manifest
+  RSA-PSS ile imzalıdır
   (bkz. `turkod_ide/signing.py`).
 - Kaynak kod da aynı yöntemle imzalıdır. Deponun bu hâlinin geliştirici tarafından
   onaylandığını özel anahtar olmadan doğrulayabilirsin:

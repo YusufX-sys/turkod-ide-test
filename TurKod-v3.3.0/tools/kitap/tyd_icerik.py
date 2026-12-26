@@ -418,11 +418,14 @@ SAYFALAR = [
                      "neden çalışmıyor?\" TYD bunları da yazarken yakalar ve satırın altını **turuncu** çizer. Program yine "
                      "çalışır, ama önce bir oku!"),
         ("tablo", ["Sen yazarsın", "TYD der ki"], [
-            ["puan + 1", "Bu satır hiçbir şeyi değiştirmez. \"puan\" değişsin istiyorsan: puan = puan + 1"],
-            ["oyunda: komut her_karee(sn):", "Oyun \"her_karee\" adlı komutu çağırmaz; adı \"her_kare\" olmalı."],
-            ["i < 5 iken: ama i hiç değişmiyor", "Bu döngü hiç bitmez. Sonuna şöyle bir satır ekle: i = i + 1"],
-            ["türün komutunda: can = 0", "Kedi türünün kendi \"can\" değeri değişsin istiyorsan: bu.can = 0"],
+            ["puan + 1", "Hiçbir şeyi değiştirmez. Şöyle yaz: puan = puan + 1"],
+            ["oyunda: komut her_karee(sn):", "Oyun bunu çağırmaz; adı \"her_kare\" olmalı."],
+            ["i < 5 iken: ama i hiç değişmiyor", "Bu döngü hiç bitmez. Sonuna ekle: i = i + 1"],
+            ["türün komutunda: can = 0", "Kedinin kendi canı değişsin istiyorsan: bu.can = 0"],
             ["ver sonuç satırının altına yazılan satır", "Bu satır hiç çalışmaz: \"ver\" komutu bitirir."],
+            ["kilo = girdi(\"Kilon? \") ve sonra: kilo + 1", "40 ile 1 yan yana gelir, 401 olur! Şöyle yaz: kilo = "
+                                                        "sayıya(girdi(\"Kilon? \"))"],
+            ["düğmede: 50000000 kez tekrarla:", "Bitene kadar pencere donar. Sayıyı küçült."],
         ], [2.3, 3.1]),
         ("baslik", "Ancak çalışırken belli olanlar"),
         ("tablo", ["Sen yazarsın", "TYD der ki"], [

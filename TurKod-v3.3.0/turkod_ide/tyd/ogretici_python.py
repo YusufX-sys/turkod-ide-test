@@ -14,6 +14,7 @@ satırı) satır aralığı ile ürettiği Python satır aralığı; 1 tabanlı,
 import keyword
 import os
 import re
+from fractions import Fraction
 from typing import Dict, List, Optional, Tuple
 
 from .agac import Dugum
@@ -101,6 +102,9 @@ NOTLAR = {
     "tarih": "Python tarihleri TYD'den farklı yazdırır (16.12.2026 yerine 2026-12-16 gibi).",
     "veritabani": "Python'un sqlite3 kitaplığında satırlar demet (tuple) olarak gelir: "
                   "satır.ad yerine satır[0] gibi sırayla okunur.",
+    "kesir": "Python 0.1 ile 0.2'yi toplayınca 0.3 yerine 0.30000000000000004 yazar: bilgisayar 0.1 gibi "
+             "ondalıklı sayıları tam tutamaz. TYD bu küçük farkı göstermez. Python'da güzel görünsün "
+             "istersen round(sayı, 2) yaz.",
     "aci": "TYD'de açılar derecedir, Python'da radyan: math.radians dereceyi radyana çevirir. "
            "Sonuç 0.5 yerine 0.49999999999999994 gibi görünebilir.",
     "dosya_ekle": "TYD'nin dosya.ekle komutu yazıyı hep yeni bir satıra koyar. Python koymaz: "
@@ -323,6 +327,64 @@ class _Cevirmen:
             d.tur == "Ad" and d.ad in bolum) or d.tur == "Cagri" and d.hedef.tur == "Ad" and d.hedef.ad in bolum \
             or any(_Cevirmen._ondalikli(x, bolum) for x in d.cocuklar if isinstance(x, Dugum))
 
+    def _kesirli_hesap(self) -> bool:
+        """Program 0.1 gibi bilgisayarın tam tutamadığı sayılarla hesap yapıyor mu? (0.5 tam tutulur.)"""
+        adlar, verilenler, yer = set(), [], {}
+        for i in [*self.b.islevler.values(), *(k for t in self.b.turler.values() for k in t.komutlar)]:
+            # Komutun girdisi ve kendi değeri, başka yerdeki aynı adla karışmasın.
+            icindekiler = list(_dugumler(i.govde))
+            kendi = {x.hedef.ad for x in icindekiler if x.tur == "Atama" and x.hedef.tur == "Ad"}
+            kendi = kendi.union(x.degisken for x in icindekiler if x.tur == "Her")
+            kendi = kendi.difference(self.b.islev_globalleri.get(id(i), ())).union(g.ad for g in i.girdiler)
+            yer.update((id(x), (id(i), kendi)) for x in icindekiler)
+
+        def anahtar(d, ad):
+            islev, kendi = yer.get(id(d), (None, ()))
+            return (islev, ad) if ad in kendi else ad
+
+        def kesirli(d):
+            if d.tur == "Sayi":
+                return isinstance(d.deger, float) and Fraction(repr(d.deger)) != Fraction(d.deger)
+            if d.tur == "Ad":
+                return anahtar(d, d.ad) in adlar
+            if d.tur == "Uye":
+                return (".", d.ad) in adlar
+            if d.tur == "Cagri" and d.hedef.tur == "Uye":
+                return ("()", d.hedef.ad) in adlar or d.hedef.ad in ("öğe", "ilk", "son") and kesirli(d.hedef.nesne)
+            if d.tur == "Cagri" and d.hedef.tur == "Ad":
+                return ("()", d.hedef.ad) in adlar or d.hedef.ad in (
+                    "liste", "toplam", "en_büyük", "en_küçük", "mutlak") and any(map(kesirli, d.argumanlar))
+            return d.tur in ("Paren", "Tekli") and kesirli(d.ic) or d.tur == "Ikili" and hesap(d)
+
+        def hesap(d):
+            return d.op in ("+", "-", "*", "/", "%") and "yazı" not in (self.tip(d.sol), self.tip(d.sag)) \
+                and (kesirli(d.sol) or kesirli(d.sag))
+
+        dugumler = list(_dugumler(self.agac))
+        for d in dugumler:
+            if d.tur == "Atama":
+                verilenler.append(((".", d.hedef.ad) if d.hedef.tur == "Uye" else anahtar(d, d.hedef.ad), d.deger))
+            elif d.tur == "Hesapla":
+                verilenler.append((d.ad, d.deger))
+            elif d.tur == "Her":
+                verilenler.append((anahtar(d, d.degisken), d.liste))
+            elif d.tur == "Alan" and d.alan.get("varsayilan") is not None:
+                verilenler.append(((".", d.ad), d.varsayilan))
+            elif d.tur == "Islev":
+                verilenler += [(("()", d.ad), x.deger) for x in _dugumler(d.govde)
+                               if x.tur == "Dondur" and x.deger is not None]
+            elif d.tur == "Cagri" and d.hedef.tur == "Ad" and d.hedef.ad in self.b.islevler:
+                f = self.b.islevler[d.hedef.ad]
+                verilenler += zip([(id(f), g.ad) for g in f.girdiler], d.argumanlar)
+            elif d.tur == "Cagri" and d.hedef.tur == "Ad" and d.hedef.ad in self.b.turler:
+                verilenler += zip([(".", x.ad) for x in self.b.turler[d.hedef.ad].alanlar], d.argumanlar)
+            elif d.tur == "Cagri" and d.hedef.tur == "Uye" and d.hedef.ad == "ekle" and d.hedef.nesne.tur == "Ad":
+                verilenler += [(anahtar(d, d.hedef.nesne.ad), a) for a in d.argumanlar]
+        while yeni := {ad for ad, v in verilenler if ad not in adlar and kesirli(v)}:
+            adlar |= yeni
+        return any(d.tur == "Ikili" and hesap(d) or d.tur == "Cagri" and d.hedef.tur == "Ad"
+                   and d.hedef.ad == "toplam" and any(map(kesirli, d.argumanlar)) for d in dugumler)
+
     @staticmethod
     def _kendi_hatasi_var_mi(agac) -> bool:
         """Program "hata" adını kendi değeri için de kullanıyor mu (olmazsa bloğunun dışında)?"""
@@ -505,6 +567,8 @@ class _Cevirmen:
         kayma = len(bas)
         for p in self.parcalar:
             p["python"] = [p["python"][0] + kayma, p["python"][1] + kayma]
+        if self._kesirli_hesap():
+            self.notla("kesir")
         notlar = [NOTLAR[a] for a in self.not_anahtarlari] + self.ek_notlar
         return {"basarili": True, "python": "\n".join(bas + self.satirlar) + "\n",
                 "parcalar": self.parcalar, "notlar": notlar, "hata": None}

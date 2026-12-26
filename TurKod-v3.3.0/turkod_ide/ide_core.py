@@ -1225,7 +1225,7 @@ class IDECore:
         değiştirilir. TYD dosyasında TYD'nin çözümleyicisiyle."""
         if self._tyd_mi(dosya, dil):
             try:
-                return self._tyd_araclari().ad_degistir(kod, eski, yeni, satir, sutun)
+                return self._tyd_araclari().ad_degistir(kod, eski, yeni, satir, sutun, dosya)
             except Exception as e:
                 return {"ok": False, "hata": f"Kod çözümlenemedi: {e}"}
         try:
@@ -6202,6 +6202,16 @@ class IDECore:
                 "ok": False,
                 "hata": str(e),
             }
+
+    def imza_acilis(self):
+        """Açılışta bir kez sorulur: kurulu programın dosyaları değişmişse uyarı."""
+        try:
+            u = DijitalImza.acilis_uyarisi()
+        except Exception as e:  # noqa: BLE001 - denetim açılışı bozmasın
+            return {"ok": True, "uyar": False, "detay": str(e)}
+        if u is None:
+            return {"ok": True, "uyar": False}
+        return {"ok": True, "uyar": True, "mesaj": u[0], "detay": u[1]}
 
     def dosya_hash(self):
         try:

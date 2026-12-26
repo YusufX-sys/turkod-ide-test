@@ -495,20 +495,26 @@ def testleri_calistir(yollar):
               '  test "toplama":\n      doğrula 2 + 2 = 4')
         return 2
     os.environ["TYD_TEST"] = "1"
-    kalan = []
+    kalan, acilmayan = [], []
     for yol in dosyalar:
         ad = os.path.relpath(yol, yollar[0]) if len(yollar) == 1 else os.path.normpath(yol)
         print(f"── {ad}", flush=True)
-        if konsolda_calistir(yol):
+        kod = konsolda_calistir(yol, hazirlanamazsa=None)
+        if kod is None:                 # yazım yanlışı var ya da oyun: testler hiç başlamadı
+            acilmayan.append(ad)
+        elif kod:
             kalan.append(ad)
         print(flush=True)
-    print(f"{len(dosyalar)} dosya: " + ("bütün testler geçti." if not kalan else
-                                        f"{len(dosyalar) - len(kalan)} geçti, {len(kalan)} dosyada kalan test var: "
-                                        + ", ".join(kalan)))
-    return 1 if kalan else 0
+    parcalar = [f"{len(dosyalar) - len(kalan) - len(acilmayan)} geçti"]
+    if kalan:
+        parcalar.append(f"{len(kalan)} dosyada kalan test var: " + ", ".join(kalan))
+    if acilmayan:
+        parcalar.append(f"{len(acilmayan)} dosyanın testleri çalıştırılamadı: " + ", ".join(acilmayan))
+    print(f"{len(dosyalar)} dosya: " + ("bütün testler geçti." if len(parcalar) == 1 else ", ".join(parcalar)))
+    return 1 if len(parcalar) > 1 else 0
 
 
-def konsolda_calistir(yol, argumanlar=(), konsol_hazirla=True):
+def konsolda_calistir(yol, argumanlar=(), konsol_hazirla=True, hazirlanamazsa=1):
     if konsol_hazirla:
         _konsol_hazirla()
     h = Hazirlik(yol, argumanlar)
@@ -516,7 +522,7 @@ def konsolda_calistir(yol, argumanlar=(), konsol_hazirla=True):
         renkli = sys.stderr.isatty()
         metin = _hata_metni(h.hatalar)
         sys.stderr.write(f"\x1b[91m{metin}\x1b[0m" if renkli else metin)
-        return 1
+        return hazirlanamazsa
     if platform_katmani.windows_mu():
         try:
             import ctypes

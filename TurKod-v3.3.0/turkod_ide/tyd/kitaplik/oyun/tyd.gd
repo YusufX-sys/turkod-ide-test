@@ -767,6 +767,17 @@ static func _motora(v, tur: int, ne: String):
 				return PackedVector2Array(v.map(func(n): return Vector2(n[0], n[1])))
 			return PackedVector3Array(v.map(func(n): return Vector3(n[0], n[1], n[2])))
 		hata("%s liste(%s, ...) olmalı; %s verildi." % [ne, "liste(x, y)" if boy == 2 else "liste(x, y, z)", ic_yazi(v)])
+	elif tur == TYPE_COLOR and typeof(v) != tur:
+		# "kırmızı", "#E53935", "red" ya da liste(1, 0.5, 0): Godot uymayanı sessizce siyah yapıyordu.
+		if v is String:
+			if RENKLER.has(v):
+				return RENKLER[v]
+			var c = Color.from_string(v, Color(-1, 0, 0))
+			if c.r >= 0:
+				return c
+		elif v is Array and (v.size() == 3 or v.size() == 4) and v.all(func(s): return (typeof(s) == TYPE_INT or typeof(s) == TYPE_FLOAT) and s >= 0 and s <= 1):
+			return Color(v[0], v[1], v[2], v[3] if v.size() == 4 else 1.0)
+		hata("%s renk olmalı (\"kırmızı\" ya da \"#E53935\" gibi); %s verildi." % [ne, ic_yazi(v)])
 	elif (tur == TYPE_INT or tur == TYPE_FLOAT) and not sayi:
 		hata("%s sayı olmalı; %s verildi." % [ne, ic_yazi(v)])
 	elif tur == TYPE_STRING and typeof(v) != TYPE_STRING:
@@ -781,6 +792,7 @@ static func _motordan(v):
 	match typeof(v):
 		TYPE_VECTOR2, TYPE_VECTOR2I: return [v.x, v.y]
 		TYPE_VECTOR3, TYPE_VECTOR3I: return [v.x, v.y, v.z]
+		TYPE_COLOR: return "#" + v.to_html(v.a < 1).to_upper()
 		TYPE_STRING_NAME, TYPE_NODE_PATH: return str(v)
 		TYPE_PACKED_STRING_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, \
 		TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY: return Array(v)

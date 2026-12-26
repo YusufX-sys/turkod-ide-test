@@ -103,6 +103,97 @@ void main() {
       expect((y.program['yaş'], _kutudaki(t, 1)), (99, '99'));
     });
 
+    testWidgets('program değeri sınırlarsa kutu hep programdaki değeri gösterir', (t) async {
+      final y = await _ac(t, 'sinir');
+      Future<void> yaz(int kutu, String s) async {
+        await t.enterText(find.byType(TextField).at(kutu), s);
+        await t.pump();
+      }
+
+      for (final s in ['500', '9999', '991']) {
+        await yaz(0, s);
+        expect((y.program['yaş'], _kutudaki(t, 0)), (99, '99'), reason: s);
+      }
+      // Yarım kalan sayıya dokunulmaz.
+      for (final s in ['', '-', '1,', '1,5']) {
+        await yaz(0, s);
+        expect(_kutudaki(t, 0), s);
+      }
+      for (final s in ['abcdefgh', 'abcdef', 'abcdeyz']) {
+        await yaz(1, s);
+        expect((y.program['ad'], _kutudaki(t, 1)), ('abcde', 'abcde'), reason: s);
+      }
+      await _klavyedenYaz(t, 'k');
+      expect(_kutudaki(t, 1), 'abcde');
+      expect(_odaktaki(t).controller.selection, const TextSelection.collapsed(offset: 5));
+      FocusManager.instance.primaryFocus!.unfocus();
+      await t.pumpAndSettle();
+      expect((_kutudaki(t, 0), _kutudaki(t, 1)), ('1,5', 'abcde'));
+    });
+
+    testWidgets('büyük harfe çeviren kutuda imleç yerinde kalır', (t) async {
+      final y = await _ac(t, 'buyut');
+      await t.tap(find.byType(TextField).first);
+      await t.pump();
+      await _klavyedenYaz(t, 'ayşe');
+      _odaktaki(t).controller.selection = const TextSelection.collapsed(offset: 1);
+      await _klavyedenYaz(t, 'xyz');
+      expect((y.program['ad'], _kutudaki(t, 0)), ('AXYZYŞE', 'AXYZYŞE'));
+      expect(_odaktaki(t).controller.selection.extentOffset, 4);
+    });
+
+    testWidgets('Python ekranında sınırlanan değer: iki ekran birden gelse de', (t) async {
+      Future<void> ciz(Map veri) => t.pumpWidget(MaterialApp(
+          home: TydPencere(
+              kaynak: UzakEkran(veri, (_) {}), dizin: '.', hataBildir: (h) => fail('$h'))));
+      Map ekran(String deger, [String? yazilan]) => {
+            'ogeler': [
+              {'ad': 'giriş', 'deger': deger, 'sayı': true, 'k': '1', 's': 1, 'ayarlar': {},
+                'olaylar': [], 'bag': true, 'bagAdi': 'yaş', 'cocuklar': [], 'yazılan': ?yazilan}
+            ]
+          };
+      await ciz(ekran('99'));
+      await t.tap(find.byType(TextField));
+      await t.enterText(find.byType(TextField), '9999');
+      await t.pump();
+      expect(_kutudaki(t, 0), '9999');        // yanıt gelmedi: yazılana dokunulmaz
+      await ciz(ekran('99', '999'));          // önceki yazılanın ekranı
+      expect(_kutudaki(t, 0), '9999');
+      final son = ekran('99', '9999');
+      await ciz(son);
+      expect(_kutudaki(t, 0), '99');
+      // Aynısı yeniden yazılırsa eski ekran yanıt sayılmaz.
+      await t.enterText(find.byType(TextField), '9999');
+      await t.pump();
+      await ciz(son);
+      expect(_kutudaki(t, 0), '9999');
+      await ciz(ekran('99', '9999'));
+      expect(_kutudaki(t, 0), '99');
+    });
+
+    testWidgets('ekran kurulamayınca önceki ekran ve kutu kalır, düzeltilebilir', (t) async {
+      final ir = ornekler['bolme'] as Map;
+      final y = Yorumlayici(ir['program'] as List, cikti: (_) {})..calistir(ir['govde'] as List);
+      final hatalar = <String>[];
+      await t.pumpWidget(MaterialApp(
+          home: TydPencere(
+              kaynak: YorumlayiciEkrani(y), dizin: '.', hataBildir: (h) => hatalar.add('$h'))));
+      await t.tap(find.byType(TextField));
+      await t.pump();
+      await t.enterText(find.byType(TextField), '0');
+      await t.pump();
+      expect(hatalar, hasLength(1));
+      expect(find.text(hatalar.single), findsOneWidget);
+      expect((_kutudaki(t, 0), _odaktaki(t).focusNode.hasFocus), ('0', true));
+      expect(find.text('5'), findsOneWidget);          // önceki sonuç
+      FocusManager.instance.primaryFocus!.unfocus();
+      await t.pumpAndSettle();
+      expect(_kutudaki(t, 0), '0');
+      await t.enterText(find.byType(TextField), '4');
+      await t.pump();
+      expect((find.text('2.5').evaluate().length, find.text(hatalar.single).evaluate().length), (1, 0));
+    });
+
     testWidgets('araya öğe girip çıkan iki kutu', (t) async {
       final y = await _ac(t, 'iki_kutu');
       await t.tap(find.byType(TextField).last);
@@ -419,7 +510,63 @@ void main() {
     });
   }
 
+  for (final ad in ornekler.keys.cast<String>().where((a) => a.startsWith('vurgu_'))) {
+    testWidgets('her vurguda ayarsız yazı ve ipucu okunur: $ad', (t) async {
+      await _ac(t, ad, boyut: const Size(420, 2400));
+      // Bir öğenin altındaki olası zeminler: kapsayan boyalar geçişin iki ucunun üstüne sürülür.
+      List<Color> zeminler(Finder f) {
+        final boyalar = <Decoration>[];
+        f.evaluate().single.visitAncestorElements((e) {
+          final w = e.widget;
+          // AnimatedContainer'ın boyasını içindeki Container sürer: bir kez sayılır.
+          if (w is Container && w.decoration != null) boyalar.add(w.decoration!);
+          return true;
+        });
+        final dis = boyalar.removeLast() as BoxDecoration;
+        var z = dis.gradient?.colors ?? [dis.color!];
+        for (final d in boyalar.reversed.cast<BoxDecoration>()) {
+          z = [for (final x in z) Color.alphaBlend(d.color!, x)];
+        }
+        return z;
+      }
+
+      void dene(String ne, Color yazi, List<Color> zemin) {
+        for (final z in zemin) {
+          expect(_karsitlik(Color.alphaBlend(yazi, z), z), greaterThanOrEqualTo(2.99), reason: '$ad: $ne');
+        }
+      }
+
+      for (final s in ['düz', 'onay', 'kutuda', 'sarı', 'yeşil', 'mavi', 'pembe', 'lacivert', 'gri']) {
+        dene(s, _renk(t, s), zeminler(find.text(s)));
+      }
+      for (final e in find.byType(TextField).evaluate()) {
+        final d = (e.widget as TextField).decoration!;
+        final z = [
+          for (final x in zeminler(find.byWidget(e.widget))) Color.alphaBlend(d.fillColor!, x)
+        ];
+        dene(d.hintText!, d.hintStyle!.color!, z);
+        dene('${d.hintText} yazılan', (e.widget as TextField).style!.color!, z);
+      }
+    });
+  }
+
   group('klavye', () {
+    testWidgets('odaktaki düğmenin halkası var, tıklananın yok', (t) async {
+      await _ac(t, 'dugme_sekme');
+      int halka(String yazi) => find
+          .ancestor(of: find.widgetWithText(FilledButton, yazi), matching: find.byType(CustomPaint))
+          .evaluate()
+          .where((e) => '${(e.widget as CustomPaint).foregroundPainter.runtimeType}' == '_Halka')
+          .length;
+      await t.tap(find.text('İç'));
+      await t.pump();
+      expect((halka('İç'), halka('Son')), (0, 0));
+      await _tus(t, LogicalKeyboardKey.tab); // kutu
+      await _tus(t, LogicalKeyboardKey.tab);
+      await t.pump();
+      expect((halka('İç'), halka('Son')), (1, 0));
+    });
+
     testWidgets('düğmede ve onayda da sekme bir kez durur', (t) async {
       final y = await _ac(t, 'dugme_sekme');
       for (final beklenen in [(1, 0, false), (1, 1, false), (1, 1, true), (1, 11, true), (2, 11, true)]) {

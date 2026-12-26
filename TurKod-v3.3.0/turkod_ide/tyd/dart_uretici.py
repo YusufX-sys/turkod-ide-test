@@ -808,7 +808,7 @@ void main() {
   try {
     _program();
   } catch (e) {
-    final h = e is TydHata ? e : TydHata('Beklenmedik bir sorun: $e');
+    final h = e is TydHata ? e : TydHata(tydHataMetni(e));
     if (h.satir == 0) h.satir = tydSatir;
     stderr.writeln('Hata (${h.yer}): ${h.mesaj}');
     exitCode = 1;
@@ -838,7 +838,7 @@ void main() {
   try {
     _program();
   } catch (e) {
-    final h = e is TydHata ? e : TydHata('Beklenmedik bir sorun: $e');
+    final h = e is TydHata ? e : TydHata(tydHataMetni(e));
     if (h.satir == 0) h.satir = tydSatir;
     _hataPenceresi(h.toString());
     return;

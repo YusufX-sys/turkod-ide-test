@@ -15,7 +15,7 @@ from . import kopru as KOPRU
 from . import sessiz
 from .agac import Dugum, metne_dok
 from .sozcuk import AD, ANAHTAR, ANAHTARLAR, GELECEK, SAYI, YAZI, Belirtec
-from .teshis import ESANLAM, Teshis, ileti, oner
+from .teshis import ESANLAM, GEREKMEZ, Teshis, iceren_ad, ileti, oner
 from .turkce import ascii_katla, kucuk
 
 H = "herhangi"
@@ -29,6 +29,9 @@ YERLESIKLER = {
     "en_büyük": (1, None, H), "en_küçük": (1, None, H), "toplam": (1, 1, "sayı"),
     "hata_ver": (1, 1, "yok"),
 }
+# İletide görünen tür adları: denetçinin iç adlarını kullanan bilmez.
+_TUR_ADLARI = {"yerleşik": "komut", "işlev": "komut", "yöntem": "komut", "modül": "kitaplık", "python": "kitaplık",
+               **{f"alan:{ad}": f"{ad} kitaplığı" for ad in ALAN.ALANLAR}}
 YAN_ETKILI = {"girdi", "hata_ver"}
 YONTEMLER = {
     "liste": {"ekle": (1, 1, "yok"), "çıkar": (1, 1, "yok"), "içerir": (1, 1, "mantık"),
@@ -146,13 +149,15 @@ class Denetci:
         self.yazi_yerleri: Set[int] = set()      # tırnağı unutulmuş yazı olabilecek adlar
         self.benzerler: List[Tuple[Teshis, str, str]] = []   # (teşhis, bilinmeyen ad, benzeri)
         self.cagri_kapsami = self.cagrilan = None
+        self.cagri_adi = self.tek_cagri = None   # f(...): çağrılan ad; bütün satır bir çağrıysa o çağrı
         self.tam = True
         self.ust_onceki = self.ust_deyim = None  # en üstte: önceki deyim, şu anki deyim
         self.disarida: Set[int] = set()          # komutun dışında kalmış deyimler (bir kez söylenir)
 
     # --------------------------------------------------------------- teşhis
     def tesh(self, kod, yer, notlar=(), oneriler=(), **d):
-        d = {a: self.gorunen_tur(v) if isinstance(v, str) else v for a, v in d.items()}
+        d = {a: v if not isinstance(v, str) else _TUR_ADLARI.get(v, v) if a in ("sol", "sag", "tur", "verilen", "beklenen")
+             else self.gorunen_tur(v) for a, v in ((a, self.gorunen_tur(v) if isinstance(v, str) else v) for a, v in d.items())}
         s, c, bs, bc = _konum(yer)
         self.t.append(Teshis(kod, s, c, bs, bc, ileti(kod, **d), notlar=list(notlar),
                              oneriler=list(oneriler)))
@@ -381,13 +386,57 @@ class Denetci:
             b = tanim[oneri]
             self.tesh("TYD0165", b, oneriler=[(_konum(b), ad, f"\"{ad}\" yaz")], yazilan=oneri, dogru=ad)
 
+    def gerekmez(self, ad, hedef) -> bool:
+        """mainloop(), kutu.pack(), Tk(): başka dilde pencere yapanların satırları"""
+        if ad not in GEREKMEZ or hedef.tur == "Uye" and self.kendi_nesnesi(hedef.nesne) or any(k.ad == ad for t in self.b.turler.values() for k in t.komutlar) or self.b.kopruler \
+                or any(d.python is not None for _a, d in self.b.alanlar) or self.b.moduller:
+            return False
+        c = self.tek_cagri if self.tek_cagri is not None and self.tek_cagri.hedef is hedef and "sil" in GEREKMEZ[ad] else None
+        self.tesh("TYD0216", hedef, (), [(_konum(c), "", "Bu satırı sil")] if c is not None else (),
+                  yazilan=metne_dok(c if c is not None else hedef).strip() + ("" if c is not None else "()"), neden=GEREKMEZ[ad])
+        return True
+
+    def kendi_nesnesi(self, x) -> bool:
+        """tahta = Tahta(), tahta.place(1): kendi türünün komutu yanlış yazılmış; satır silinecek bir alışkanlık değildir."""
+        return x.tur == "Ad" and any(a is not None and a.tur == "Cagri" and a.hedef.tur == "Ad" and (
+            a.hedef.ad in self.b.turler or a.hedef.ad in YERLESIKLER) for a in self.atamalari().get(x.ad, ()))
+
+    def ilk_degersiz(self, d, kapsam) -> bool:
+        """toplam = toplam + s, önce toplam = 0 denmeden: ad burada hazır komut değil, daha değer almamış bir değerdir."""
+        if d is self.cagri_adi or self.hesapla_ici is not None:
+            return False
+        if (kapsam.islev is None) != (d.ad in self.b.program_degerleri):
+            return False
+        verilen = [x for x in _alt_dugumler(kapsam.islev or self.agac) if x.tur == "Atama" and x.hedef.tur == "Ad" and x.hedef.ad == d.ad]
+        taze = any(not any(y.tur == "Ad" and y.ad == d.ad for y in _alt_dugumler(x.deger)) for x in verilen)
+        return bool(verilen) and not (taze and self.sonraki_turda(kapsam.islev or self.agac, d, False))
+
+    def sonraki_turda(self, d, aranan, dongude) -> bool:
+        """eğer i > 1: yazdır toplam ... toplam = i * 10: döngünün ilk turunda okunmayabilir; değer önceki turdan gelir."""
+        def var(x):
+            return x is not None and any(y is aranan for y in _alt_dugumler(x))
+        while d is not None and d is not aranan:
+            if d.tur in ("Tekrar", "Her", "Iken"):
+                dongude = True
+            elif dongude and (d.tur == "Eger" and not var(d.kollar[0][0]) or d.tur == "Ikili" and d.op in ("ve", "veya") and var(d.sag)):
+                return True
+            d = next((c for c in (d.parcalar if d.tur == "Bicimli" else d.cocuklar) if isinstance(c, Dugum) and var(c)), None)
+        return False
+
     def bilinmeyen_ad(self, ad, yer, kapsam):
         notlar, oneriler = [], []
+        if yer is self.cagri_adi and self.gerekmez(ad, yer):
+            return
         if self.disarida_kalmis(ad, kapsam):
             return
         satir = self.b.tanim_satiri.get(ad)
         if satir is not None and kapsam.islev is None and satir > _konum(yer)[0] \
                 and not oner(ad, [a for a, n in self.b.tanim_satiri.items() if n < _konum(yer)[0]]):
+            if ad in YERLESIKLER:                             # eğer s > en_büyük: en_büyük = s
+                self.tesh("TYD0201", yer, ["Daha bir değer almamış; bu satırdan önce ona bir başlangıç değeri ver."
+                                           + (" Döngü varsa döngüden önce yaz. Listenin ilk öğesiyle başlayabilirsin."
+                                              if ad in ("en_büyük", "en_küçük") else "")], ad=ad)
+                return
             self.tesh("TYD0129", yer, ad=ad, satir=satir)     # değer aşağıda tanımlı: sıra yanlış
             return
         for takma, d in self.b.alanlar:                       # karekök → matematik.karekök
@@ -430,7 +479,12 @@ class Denetci:
         if oneri and id(yer) in self.yazi_yerleri and kapsam.islev is None and ad[0].isupper() \
                 and self.b.tanim_satiri.get(oneri, 0) >= _konum(yer)[0]:
             oneri = None                          # ece = Öğrenci(Ece, 40): ece daha yok, "Ece" yazıdır
-        if oneri is None and id(yer) in self.yazi_yerleri:
+        iceren = None if oneri else iceren_ad(ad, sorted(adaylar - set(YERLESIKLER) - set(ANAHTARLAR)))
+        if iceren:                                # kazanan / kazanan_isim: hangisi istendi, belli değil
+            satir = self.b.tanim_satiri.get(iceren)
+            notlar.append(f"Yukarıda \"{iceren}\" var{f' ({satir}. satır)' if satir else ''}; onu istediysen burada da {iceren} yaz."
+                          + (f" Bir yazıysa çift tırnak içine al: \"{ad}\"" if id(yer) in self.yazi_yerleri else ""))
+        elif oneri is None and id(yer) in self.yazi_yerleri:
             notlar.append(f"Bir yazıysa çift tırnak içine al: \"{ad}\".")
             oneriler.append((_konum(yer), f"\"{ad}\"", f"Şöyle yaz: \"{ad}\""))
         if oneri:
@@ -511,6 +565,8 @@ class Denetci:
                 # (birlestir.py); yalnızca Python'la çalışanlar oyunda kullanılamaz.
                 if dosya.lower().endswith(".tyd"):
                     continue
+                if dosya.lower().endswith(".tydk") and id(d) not in self.b.kopru_dugumleri:
+                    continue                    # köprü dosyası yanlış yazılmış: kendi hatası söylendi
                 if id(d) in self.b.kopru_dugumleri:
                     k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
                     if "godot" in k.hedefler or "tyd" in k.hedefler:
@@ -592,6 +648,7 @@ class Denetci:
         sessiz.bak(self)
         self.etkisiz_ayarlar()
         self.cizerken_calisanlar()
+        self.hesaplanani_degistirenler()
         self.pencerede_bekleme()
 
     def carpisinca_3b(self):
@@ -701,6 +758,13 @@ class Denetci:
                 if x.tur == "Atama" and x.hedef.tur == "Ad" and x.hedef.ad not in sifirlanan \
                         and x.hedef.ad in self.b.islev_globalleri.get(id(f), ()) and okuyor(x.deger, x.hedef.ad):
                     return x.hedef.ad
+                if x.tur == "Cagri" and x.hedef.tur == "Uye" and x.hedef.ad in ("ekle", "ekle_başa", "çıkar") \
+                        and x.hedef.nesne.tur == "Ad":                          # l.ekle(1): her seferinde büyür
+                    ad = x.hedef.nesne.ad
+                    if ad in self.b.program_degerleri and ad not in sifirlanan \
+                            and not any(g.ad == ad for g in f.girdiler) \
+                            and not any(h.tur == "Her" and h.degisken == ad for h in _alt_dugumler(f.govde)):
+                        return ad
             if d.tur == "Atama" and d.hedef.tur == "Ad":
                 sifirlanan.add(d.hedef.ad)
             for _c, g in self.cagrilan_komutlar(d):
@@ -708,6 +772,35 @@ class Denetci:
                 if ad is not None and ad not in sifirlanan:
                     return ad
         return None
+
+    def hesaplanani_degistirenler(self):
+        """hesapla l = liste(a, 2); l.ekle(5): l her bakışta yeniden kurulur, eklenen kaybolur. Var olan
+        listeyi gösteren (hesapla l = kasa.liste) değerlerde değişiklik kalır; onlara bir şey denmez."""
+        def yeni_kurulan(v):
+            while v.tur == "Paren":
+                v = v.ic
+            if v.tur == "Cagri":
+                h = v.hedef
+                return h.tur == "Ad" and (h.ad in ("liste", "sözlük", "aralık") or h.ad in self.b.turler) \
+                    or h.tur == "Uye" and h.ad in ("süz", "dönüştür")
+            return v.tur == "Ikili" and v.op == "+"
+
+        adlar = {ad for ad, v in self.b.hesaplananlar.items() if yeni_kurulan(v)}
+
+        def gez(d, yerel):
+            if d.tur == "Islev":
+                yerel = yerel | {g.ad for g in d.girdiler}
+            elif d.tur in ("Her", "EkranHer"):
+                yerel = yerel | {d.degisken}
+            u = d.hedef if d.tur in ("Atama", "Cagri") else None
+            if u is not None and u.tur == "Uye" and u.nesne.tur == "Ad" and u.nesne.ad in adlar - yerel \
+                    and (d.tur == "Atama" or u.ad in ("ekle", "ekle_başa", "çıkar", "koy", "sırala", "ters")):
+                self.tesh("TYD0934", u, ad=u.nesne.ad)
+            for c in d.cocuklar:
+                if isinstance(c, Dugum):
+                    gez(c, yerel)
+        for d in self.agac.deyimler if adlar else ():
+            gez(d, frozenset())
 
     def cizerken_calisanlar(self):
         """yazı "{say()}": ekran her yenilendiğinde çağrılan komut program değerini değiştirmemeli."""
@@ -790,7 +883,7 @@ class Denetci:
         yeni, ad, n = None, d.hedef.ad if d.hedef.tur == "Ad" else None, len(d.argumanlar)
         if ad in YERLESIKLER and ad not in self.b.islevler and not d.adli:
             v = [metne_dok(a).strip() for a in d.argumanlar]
-            yeni = f"rastgele(1, {v[0]})" if ad == "rastgele" and n == 1 else \
+            yeni = f"rastgele(1, {v[0]})" if ad == "rastgele" and n == 1 and not v[0].startswith("liste(") else \
                 f"{ad}(liste({', '.join(v)}))" if ad in ("toplam", "uzunluk") and n > 1 else \
                 f"aralık({v[0]}, {v[1]}, adım: {v[2]})" if ad == "aralık" and n == 3 else None
         self.tesh("TYD0303", d, [f"Şöyle yaz: {yeni}"] if yeni else (),
@@ -1013,6 +1106,7 @@ class Denetci:
             while ilk is not None and ilk.tur in ("Cagri", "Uye", "Ikili"):    # yazdırad + "!" → yazdırad
                 ilk = {"Cagri": lambda: ilk.hedef, "Uye": lambda: ilk.nesne, "Ikili": lambda: ilk.sol}[ilk.tur]()
             self.deyim_basi = ilk
+            self.tek_cagri = d.ifade if d.ifade.tur == "Cagri" else None
             if not self.yazdir_yerine(d.ifade, kapsam):
                 self.ifade(d.ifade, kapsam)
         elif tur == "Eger":
@@ -1029,6 +1123,8 @@ class Denetci:
             self.gezilir_mi(d.liste, self.ifade(d.liste, kapsam))
             if self.sabit_mi(d.degisken, kapsam):
                 self.tesh("TYD0125", d.degisken_b, ad=d.degisken)
+            elif d.degisken in self.b.hesaplananlar and kapsam.islev is None:
+                self.tesh("TYD0401", d.degisken_b, ad=d.degisken)
             elif self.ad_kontrol(d.degisken, d.degisken_b):
                 ogeler = self.oge_turleri(d.liste, kapsam)
                 self.tanimla(d.degisken, ogeler[0] if ogeler else H, kapsam)
@@ -1131,6 +1227,8 @@ class Denetci:
                     o = oner(d.ad, list(self.b.ogeler) + list(AS.OGELER))
                     if d.ad in self.b.islevler:
                         self.tesh("TYD0520", d.ad_b, ad=d.ad)
+                    elif d.ad in GEREKMEZ:                  # pencerenin içinde pack()
+                        self.tesh("TYD0216", d.ad_b, yazilan=f"{d.ad}()", neden=GEREKMEZ[d.ad])
                     else:
                         self.tesh("TYD0502", d.ad_b, notlar=[f"\"{o}\" mu demek istediniz?"] if o else (),
                                   oneriler=self.dugme(d.ad_b, d.ad, o), ad=d.ad)
@@ -1413,6 +1511,11 @@ class Denetci:
             self.uye_nesnesi = h.nesne
             nesne_turu = self.ifade(h.nesne, kapsam)
             if nesne_turu == "modül":
+                k = self.kitapliklar.get(h.nesne.ad) if h.nesne.tur == "Ad" else None
+                for kod, adlar in (("TYD0125", "sabitler"), ("TYD0401", "hesaplananlar")):
+                    if k is not None and k.den and h.ad in getattr(k.den.b, adlar):     # v.ÜST = 5
+                        self.tesh(kod, h.ad_b, ad=h.ad)
+                        return
                 self.kitaplik_uyesi_yok(h)           # kit.puan = 0: kitaplıkta böyle bir ad var mı?
                 return
             if isinstance(nesne_turu, str) and nesne_turu.startswith("köprü#"):
@@ -1802,6 +1905,11 @@ class Denetci:
         if ad in self.b.turler:
             return "işlev"
         if ad in YERLESIKLER:
+            if self.ilk_degersiz(d, kapsam):
+                if not any(x is not None and x.tur == "Cagri" and x.hedef.tur == "Ad" and x.hedef.ad == ad
+                           for x in self.atamalari().get(ad, ())):      # toplam = toplam(l): orada söylendi (TYD0219)
+                    self.bilinmeyen_ad(ad, d, kapsam)
+                return H
             return "yerleşik"
         if ad in self.b.hesaplananlar:
             if self.hesapla_ici is not None:
@@ -1884,7 +1992,9 @@ class Denetci:
         elif sol == sag == "sayı":
             return "sayı"
         islemler = {"+": "toplama", "-": "çıkarma", "*": "çarpma", "/": "bölme", "%": "kalan"}
-        self.tesh("TYD0301", d, sol=sol, sag=sag, islem=islemler.get(op, op))
+        cagrilmayan = [metne_dok(x).strip() for x, tip in ((d.sol, sol), (d.sag, sag)) if tip in _KOMUT_TURLERI]
+        self.tesh("TYD0301", d, [f"{x} bir komut; cevabını kullanmak için parantezle çağır: {x}(...)" for x in cagrilmayan[:1]],
+                  sol=sol, sag=sag, islem=islemler.get(op, op))
         return H
 
     def cagri(self, d, kapsam):
@@ -1898,6 +2008,7 @@ class Denetci:
         komut = None
         if h.tur == "Ad":
             ad = h.ad
+            self.cagri_adi = h
             tip = self.ifade(h, kapsam)
             if ad in self.b.turler and kapsam.bul(ad) is None:
                 # Tür kurucusu: alanlar sırayla ya da adıyla verilir.
@@ -2077,7 +2188,7 @@ class Denetci:
             self.tesh("TYD0153", d, oneriler=[(_konum(d), f'"{ic}"', f'Şöyle yaz: "{ic}"')], icerik=ic)
             return H, None
         self.uye_nesnesi = d.nesne
-        if self.tur_kendisi(d, kapsam):
+        if self.tur_kendisi(d, kapsam) or d is self.cagrilan and self.gerekmez(d.ad, d):
             return H, None
         tip = self.ifade(d.nesne, kapsam)
         if tip == "modül" and d.ad.startswith("_") and d.nesne.tur == "Ad" and any(
@@ -2140,7 +2251,8 @@ class Denetci:
             if komut is None:
                 adlar = [a.ad for a in tanim.alanlar] + [k.ad for k in tanim.komutlar]
                 o = oner(d.ad, adlar)
-                self.tesh("TYD0306", d.ad_b, notlar=[f"\"{o}\" mu demek istediniz?"] if o else (),
+                self.tesh("TYD0306", d.ad_b, notlar=[f"\"{o}\" mu demek istediniz?"] if o
+                          else [f"Bu türde şunlar var: {', '.join(adlar)}."] if adlar else (),
                           oneriler=[(_konum(d.ad_b), o, f"\"{o}\" yaz")] if o else (),
                           tur=tip, uye=d.ad)
                 self.benzer(d.ad, o)
@@ -2260,6 +2372,10 @@ _VERI = {"sayı", "yazı", "mantık", "liste", "sözlük"}
 _KOMUT_TURLERI = {"işlev", "yöntem", "yerleşik"}
 _KARSILASTIRMA = ("=", "<>", "<", ">", "<=", ">=")
 _ISLEMLER = {"-": "çıkarma", "*": "çarpma", "/": "bölme", "%": "kalan"}
+# Sorusuna ya da adına bakınca cevabı sayı değil yazı olan girdi: Adın ne?, takma, kod
+_YAZI_CEVABI = re.compile(r"(?<![^\W_])(ad|adı[nm]?\w*|isi?m\w*|soyad\w*|takma|kelime\w*|sözcük\w*|harf\w*|yazı\w*|cümle\w*|metin|metn\w*"
+                          r"|mesaj\w*|telefon\w*|plaka\w*|takım\w*|meyve\w*|m[ıiuü](?=\s*\?)|şifre\w*|parola\w*|kod\w*|dosya\w*|şehi?r\w*|ülke\w*|renk|reng\w*|hayvan\w*|kullanıcı\w*)(?!\w)")
+_SAYI_ISTEYEN = {"rastgele", "aralık", "yuvarla", "mutlak"}
 _SAF_KOMUTLAR = {"uzunluk", "sayıya", "yazıya", "yuvarla", "mutlak", "en_büyük", "en_küçük", "toplam", "aralık"}
 # Listeyi yalnızca okuyan ya da öğesini ekleyen kullanımlar; başka yere verilen listeye ne konduğu bilinemez.
 _LISTEYI_OKUYANLAR = {"uzunluk", "toplam", "en_büyük", "en_küçük", "yazıya"}
@@ -2317,6 +2433,7 @@ class _Akis:
         self.donus: Dict[object, object] = {}    # komut adı ya da (tür, komut) → cevabının türü
         self.ogeler: Dict[tuple, object] = {}    # (komutun kimliği ya da None, liste adı) → öğe türü
         self.ortak: Set[str] = set(self.b.baglar).union(*self.b.islev_globalleri.values())
+        self.sahipler: Dict[int, object] = {}    # nesnenin üyesi (kedi.can) → nesnenin türü (IDE araçları bakar)
         self.moduller = {ad: den.program.turler.get(ad, H) for ad, *_ in self.b.alanlar + self.b.moduller
                          if ad not in self.b.program_degerleri}
         self.kacan: Set[tuple] = set()           # başka yere verilen listeler
@@ -2332,6 +2449,7 @@ class _Akis:
         self.nedenler: Dict[tuple, set] = {}     # TYD0301'in yeri → sayıya çevrilmesi unutulan girdi(...)'ler
         self.okunan: Set[tuple] = set()          # bu gezmede bakılan ortak türler
         self.dene_ici = 0
+        self.dene_var = None                     # programda dene var mı (bir kez bakılır)
         self.son_imza = None                     # son bakılan nesne komutunun imzası
         self.ekranda = False                     # pencere ya da hesapla: değerlerin o anki hâli bilinmez
         self.cevap_yok = self.yazi_komutu = None         # son bakılan çağrı: cevap vermiyor / yazıdan yazı yapıyor
@@ -2504,6 +2622,7 @@ class _Akis:
         v = self.kullanilan(d.deger, env, d)
         h = d.hedef
         if h.tur == "Ad":
+            self.biriken_yazi(d, env)
             self.ata(h.ad, v, env)
         elif h.tur == "Uye":
             self.alana_ata(d, h, v, env)
@@ -2526,6 +2645,7 @@ class _Akis:
 
     def alana_ata(self, d, h, v, env):
         n = self.deger(h.nesne, env)
+        self.sahipler[id(h)] = _birles(self.sahipler.get(id(h), _BOS), n)
         tanim = self.den.tur_bul(n.tur) if n else None
         if tanim is None:
             if n and n.tur in ALAN.TURLER and h.ad not in ALAN.TURLER[n.tur]:
@@ -2795,10 +2915,19 @@ class _Akis:
             for x, v in ((d.sol, sol), (d.sag, sag)):
                 self.gosterilen(x, v)
             if sol and sol.tur == "yazı" or sag and sag.tur == "yazı":
+                for x, v, w in ((d.sol, sol, sag), (d.sag, sag, sol)):
+                    if v and w and v.tur == "yazı" and v.kaynak is not None and w.tur == "sayı" and not self.yazi_cevabi(x, v):
+                        self.toplanmaz(d, x, v)
                 return _YAZI
             if sol and sag and sol.tur == sag.tur and sol.tur in ("sayı", "liste"):
                 return _Deger("liste", _birles(sol.oge, sag.oge)) if sol.tur == "liste" else _SAYI
             return None
+        bolen = d.sag
+        while bolen.tur == "Paren":
+            bolen = bolen.ic
+        if op in ("/", "%") and bolen.tur == "Sayi" and bolen.deger == 0 and (not sol or sol.tur == "sayı") \
+                and not self.hata_bekleniyor():
+            self.den.tesh("TYD0322", d, islem=op)
         if not sol or not sag:
             return None
         if sol.tur == sag.tur == "sayı":
@@ -2807,6 +2936,41 @@ class _Akis:
             self.islem_yanlisi(d, sol, sag, _ISLEMLER.get(op, op))
             return _BOS                           # program burada durur: sonuç hiç oluşmaz
         return None
+
+    def hata_bekleniyor(self) -> bool:
+        """dene'nin içinde ya da dene'den çağrılabilecek bir komutta hata bilerek bekleniyor olabilir."""
+        if self.dene_var is None:
+            self.dene_var = any(x.tur == "Dene" for x in _alt_dugumler(self.den.agac))
+        return bool(self.dene_ici) or self.dene_var and self.islev is not None
+
+    def toplanmaz(self, d, x, v):
+        """Yan yana yazmak bilerek de istenmiş olabilir (tuş takımı): çare yalnızca toplamak isteyen içindir."""
+        notlar, oneriler = self.care(x, v, "sayı")
+        self.den.tesh("TYD0931", d, [f"Toplamak istiyorsan: {n}" for n in notlar], oneriler)
+
+    def yazi_cevabi(self, x, v) -> bool:
+        """ad = girdi("Adın? ") ... ad + 1: cevap büyük olasılıkla sayı değil; yan yana yazmak istenmiş olabilir."""
+        while x.tur == "Paren":
+            x = x.ic
+        ad, sorular = x.alan.get("ad") if x.tur == "Ad" else None, []
+        if isinstance(v.kaynak, Dugum):
+            sorular = [a.deger for a in v.kaynak.argumanlar if a.tur == "Yazi"]
+            ad = ad or self.den.girdi_adlari.get(id(v.kaynak.hedef))
+        if any(re.search(r"(?<![^\W_])(kaç|sayısı)", kucuk(y)) for y in sorular):      # Kaç harf?, Takımda kaç kişi var?
+            return ad in self.yazi_gibi
+        return ad in self.yazi_gibi or any(_YAZI_CEVABI.search(kucuk(y)) for y in sorular + [ad or ""])
+
+    def biriken_yazi(self, d, env):
+        """toplam_ = 0 ... toplam_ = toplam_ + n, n = girdi(...): 0'dan başlayan toplama yazı ekleniyor"""
+        x, ad = d.deger, d.hedef.ad
+        if x.tur != "Ikili" or x.op != "+" or x.sol.tur != "Ad" or x.sol.ad != ad or x.sag.tur not in ("Ad", "Cagri"):
+            return
+        ilkler = [a for a in self.den.atamalari().get(ad, ()) if a is None or not any(
+            y.tur == "Ad" and y.ad == ad for y in _alt_dugumler(a))]
+        if ilkler and all(a is not None and a.tur == "Sayi" for a in ilkler):
+            v = self.deger(x.sag, env)
+            if v and v.tur == "yazı" and v.kaynak is not None:
+                self.toplanmaz(x, x.sag, v)
 
     def verili(self, v) -> bool:
         return v.tur in _VERI or self.den.tur_bul(v.tur) is not None
@@ -2902,6 +3066,7 @@ class _Akis:
                 v = self.kitapliktan(ad, self.den.kitapliklar[ad].den.akis.genel.get(d.ad))
                 return v._replace(oge=None) if v else None      # listesine burada başka öğe eklenebilir
         n = self.kullanilan(d.nesne, env)
+        self.sahipler[id(d)] = _birles(self.sahipler.get(id(d), _BOS), n)
         if n is None or n is _BOS:
             return n
         tip, imza = self.uye(d, n)
@@ -2918,10 +3083,27 @@ class _Akis:
         if n.tur in _VERI or n.tur in ALAN.TURLER or n.tur.startswith("alan:") or self.den.tur_bul(n.tur) is not None:
             isaret = len(self.t)
             sonuc = self.den.tur_uyesi(d, n.tur)
+            if n.tur in ("sayı", "mantık") and not self.hata_bekleniyor():
+                self.den.tesh("TYD0306", d.ad_b, [self.sayi_uyesi(d, n.tur)], tur=n.tur, uye=d.ad)
             if not self.soylenir(n):
                 del self.t[isaret:]
             return sonuc
         return H, None
+
+    @staticmethod
+    def sayi_uyesi(d, tur) -> str:
+        """x = 5, x.büyük(): sayının noktadan sonra yazılan komutu olmaz."""
+        x, ad = metne_dok(d.nesne).strip(), d.ad
+        if tur == "sayı" and ad in ("yuvarla", "mutlak", "yazıya"):
+            return f"Şöyle yaz: {ad}({x})"
+        if ad in YONTEMLER["yazı"]:
+            return f"{ad} yazılar içindir. Yazıya çevirip kullanmak için şöyle yaz: yazıya({x}).{ad}(" \
+                   + (")" if YONTEMLER["yazı"][ad][0] == 0 else "...)")
+        if ad in ("uzunluk", "boy", "length") and tur == "sayı":
+            return f"Kaç basamaklı olduğunu bulmak için şöyle yaz: uzunluk(yazıya({x}))"
+        if ad in YONTEMLER["liste"]:
+            return f"{ad} listeler içindir; {x} ise {'bir sayı' if tur == 'sayı' else 'doğru ya da yanlış'}."
+        return f"Değerin kendisi için yalnızca {x} yaz."
 
     def soylenir(self, *degerler) -> bool:
         """dene'nin içinde hata bilerek bekleniyor olabilir: yalnızca girdi(...) ve kitaplık türü söylenir."""
@@ -2972,7 +3154,83 @@ class _Akis:
             if ad in env and ad not in self.golge:
                 del env[ad]
 
+    def girdi_yanlis(self, d, ad, x, v, beklenen, notlar=(), oneriler=()):
+        if self.soylenir(v) and (v.kaynak is not None or not self.hata_bekleniyor()):
+            self.den.tesh("TYD0321", x, notlar, oneriler, ad=ad, beklenen=beklenen, verilen=v.tur)
+
+    def sayi_istenir(self, d, ad, arg, adtur=()):
+        """mutlak("-4"), aralık("1", 5), matematik.karekök("9"): bütün girdileri sayı olan komut"""
+        for x, v in list(zip(d.argumanlar, arg)) + [(a, v) for (_ab, a), v in zip(d.adli or [], adtur)]:
+            if v and v.tur != "sayı" and self.verili(v):
+                notlar, oneriler = self.care(x, v, "sayı")
+                if not notlar and v.tur == "yazı":
+                    notlar, oneriler = self.tirnaksiz_hali(x)
+                self.girdi_yanlis(d, ad, x, v, "sayı", notlar, oneriler)
+
+    def tirnaksiz_hali(self, x):
+        """x = "9", l = liste("4", "5"): tırnak içindeki sayıların tırnaksız hâli (notlar, öneriler)"""
+        def sayi_mi(y):
+            return y.tur == "Yazi" and _sayi_yazisi(y.deger)
+        while x.tur == "Paren":
+            x = x.ic
+        yer, ad = x, None
+        if x.tur == "Ad":
+            verilen = self.den.atamalari().get(x.ad, ())
+            if len(verilen) != 1 or verilen[0] is None:
+                return (), ()
+            yer, ad = verilen[0], x.ad
+        ogeler = yer.argumanlar if yer.tur == "Cagri" and yer.hedef.tur == "Ad" and yer.hedef.ad == "liste" else [yer]
+        if not ogeler or not all(map(sayi_mi, ogeler)):
+            return (), ()
+        yeni = ", ".join(y.deger.strip().replace(",", ".") for y in ogeler)
+        yeni = yeni if ogeler == [yer] else f"liste({yeni})"
+        satir = yer.ilk().satir
+        nerede = f"{satir}. satırda sayıları" if ad and satir != x.ilk().satir else "Sayıları"
+        tam = f"{ad} = {yeni}" if ad else yeni
+        return [f"{nerede} tırnaksız yaz: {tam}"], [(_konum(yer), yeni, f"Şöyle yaz: {tam}")]
+
+    def uzunluk_girdisi(self, d, x, v):
+        notlar, tanim, m = (), self.den.tur_bul(v.tur), metne_dok(x).strip()
+        if v.tur == "sayı":
+            notlar = [f"Bir sayının kaç basamaklı olduğunu bulmak için şöyle yaz: uzunluk(yazıya({m}))"]
+        elif tanim is not None:
+            olan = next((a.ad for a in tanim.alanlar if a.tip in ("yazı", "liste", "sözlük")), None)
+            notlar = [f"Bir değerini verebilirsin: uzunluk({m}.{olan})"] if olan else ()
+        elif v.tur != "mantık":
+            return
+        self.girdi_yanlis(d, "uzunluk", x, v, "yazı, liste ya da sözlük", notlar)
+
+    def daha_bos(self, x) -> bool:
+        """l = liste(), yazdır toplam(l), sonra l.ekle("a"): toplam alınırken liste boş olabilir, boş listenin toplamı 0'dır."""
+        if x.tur != "Ad":
+            return False
+        verilen = self.den.atamalari().get(x.ad, ())
+        if not any(a is not None and a.tur == "Cagri" and not a.argumanlar for a in verilen):
+            return False
+        return len(verilen) > 1 or not any(
+            c.tur == "Cagri" and c.hedef.tur == "Uye" and c.hedef.nesne.tur == "Ad" and c.hedef.nesne.ad == x.ad
+            and c.hedef.ad in ("ekle", "ekle_başa") and c.ilk().satir < x.ilk().satir for c in _alt_dugumler(self.den.agac))
+
+    def toplam_girdisi(self, d, x, v):
+        if v.tur != "liste":
+            if self.verili(v):
+                self.girdi_yanlis(d, "toplam", x, v, "sayılardan oluşan bir liste",
+                                  ["Sayıları önce listeye koy: toplam(liste(4, 5))"])
+        elif v.oge and v.oge.tur != "sayı" and self.verili(v.oge) and not self.daha_bos(x):
+            notlar, oneriler = (), ()
+            if v.oge.kaynak is not None:
+                notlar = ["girdi(...) her zaman yazı verir; listeye koyarken sayıya(...) ile çevir."]
+            elif v.oge.tur == "yazı":
+                notlar, oneriler = self.tirnaksiz_hali(x)
+                notlar = notlar or ["Bu listede yazılar var, yazılar toplanmaz. Kaç öğe olduğunu bulmak için şöyle yaz: "
+                                    f"uzunluk({metne_dok(x).strip()})"]
+            self.girdi_yanlis(d, "toplam", x, v.oge, "sayılardan oluşan bir liste", notlar, oneriler)
+
     def hazir(self, d, ad, arg, adtur):
+        if ad in _SAYI_ISTEYEN:
+            self.sayi_istenir(d, ad, arg, adtur)
+        elif ad in ("uzunluk", "toplam") and len(arg) == 1 and arg[0]:
+            (self.uzunluk_girdisi if ad == "uzunluk" else self.toplam_girdisi)(d, d.argumanlar[0], arg[0])
         if ad == "girdi":
             return _Deger("yazı", None, d)
         if ad == "liste":
@@ -3002,6 +3260,8 @@ class _Akis:
             if on:
                 return self.kitapliktan(on[:-1], self.kitaplik_donusu(on[:-1], (n.tur[len(on):], h.ad)))
             return self.bak(self.donus, (n.tur, h.ad))
+        if n.tur == "alan:matematik":
+            self.sayi_istenir(d, h.ad, arg)
         if imza[2] == "yok":
             self.cevap_yok, self.cevapsiz_tur = d, n.tur
         elif n.tur == "yazı":

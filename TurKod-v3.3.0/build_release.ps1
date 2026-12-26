@@ -254,7 +254,8 @@ if ($SadeceInno) {
                         "--dizin", (Join-Path $Cikis "backend"),
                         "--surum", $Surum,
                         "--ozel-anahtar", $OzelAnahtar,
-                        "--haric", "_internal/python_embed/*")
+                        "--ust",
+                        "--haric", "_internal/python_embed/Lib/site-packages/*")
 }
 
 # --- 7. Kurulum paketi ---------------------------------------------------

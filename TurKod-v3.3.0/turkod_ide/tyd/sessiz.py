@@ -5,6 +5,7 @@ Hiç çalışmayan satır, bitmeyen döngü, sırası gelmeyen koşul, kendini d
 """
 from .agac import Dugum, metne_dok
 
+_UZUN = 1_000_000                          # bu kadar dönen döngü pencereyi saniyelerce dondurur
 _TERS = {"<": ">", ">": "<", "<=": ">=", ">=": "<="}
 
 
@@ -56,6 +57,7 @@ class Sessiz:
                 self.ters_aralik(d)
             elif d.tur in ("Her", "EkranHer"):
                 self.sifirdan_sira(d)
+        self.donduran_dongu()
 
     def hazir_mi(self, d, ad) -> bool:
         """Hazır komut mu (programda aynı adla başka bir şey yok)?"""
@@ -165,6 +167,14 @@ class Sessiz:
 
     # ------------------------------------------------------------------ aralık
     def ters_aralik(self, d):
+        if self.hazir_mi(d, "aralık") and not d.adli and len(d.argumanlar) == 1:
+            x = d.argumanlar[0]                       # aralık(1-10): 1'den 10'a değil, 1 - 10 = -9
+            a, b = map(_sayi, (x.sol, x.sag)) if x.tur == "Ikili" and x.op == "-" else (None, None)
+            if a is not None and b is not None and a - b < 1:
+                yeni = f"aralık({_yaz(x.sol)}, {_yaz(x.sag)})"
+                self.den.tesh("TYD0933", d, [f"{_yaz(x.sol)} ile {_yaz(x.sag)} arasını saymak için virgül koy: {yeni}"],
+                              [(_yer(d), yeni, f"Şöyle yaz: {yeni}")], yazilan=_yaz(d))
+            return
         if not self.hazir_mi(d, "aralık") or d.adli or len(d.argumanlar) != 2:
             return
         a, b = map(_sayi, d.argumanlar)
@@ -172,6 +182,48 @@ class Sessiz:
             yeni = f"aralık({_yaz(d.argumanlar[0])}, {_yaz(d.argumanlar[1])}, adım: -1)"
             self.den.tesh("TYD0925", d, [f"Geriye saymak için şöyle yaz: {yeni}"],
                           [(_yer(d), yeni, f"Şöyle yaz: {yeni}")], yazilan=_yaz(d))
+
+    # ------------------------------------------------------------------ pencereyi donduran uzun döngü
+    def kac_kez(self, d):
+        """Döngünün yazılışından belli olan tur sayısı; belli değilse 1."""
+        if d.tur == "Tekrar":
+            return max(_sayi(d.sayi) or 1, 1)
+        if d.tur == "Her" and self.hazir_mi(d.liste, "aralık") and not d.liste.adli:
+            uclar = [_sayi(a) for a in d.liste.argumanlar]
+            if None not in uclar and uclar:
+                return max(uclar[-1] - (uclar[0] if len(uclar) == 2 else 1) + 1, 1)
+        return 1
+
+    def en_cok_tur(self, d):
+        """İç içe döngülerle birlikte en içtekinin kaç kez çalıştığı. Yarıda kesilebilen döngü sayılmaz."""
+        kez = self.kac_kez(d)
+        if kez > 1 and any(x.tur in ("Dur", "Dondur") or self.hazir_mi(x, "hata_ver") for x in _gez(d.govde)):
+            kez = 1
+        return kez * max((self.en_cok_tur(c) for c in d.cocuklar if isinstance(c, Dugum)), default=1)
+
+    def donduran_dongu(self):
+        """Olayda ya da olayın çağırdığı komutta milyonlarca kez dönen döngü bitene kadar pencere donar."""
+        sira = [x for d in self.den.agac.deyimler if d.tur in ("Pencere", "OgeTanim") for x in _gez(d)
+                if x.tur in ("Olay", "Zamanlayici")] if self.b.pencereler else []
+        gorulen = set()
+
+        def bak_(d):
+            if d.tur in ("Tekrar", "Her"):
+                n = self.en_cok_tur(d)
+                if n >= _UZUN:
+                    self.den.tesh("TYD0932", d.sayi if d.tur == "Tekrar" else d.liste,
+                                  ["Sayıyı küçült ya da işi parçalara böl: pencerenin içine her 0.1 saniyede: yaz, her "
+                                   "seferinde işin birazını yap."], n=f"{n / 1_000_000:.4g} milyon")
+                    return
+            for c in d.cocuklar:
+                if isinstance(c, Dugum):
+                    bak_(c)
+        while sira:
+            d = sira.pop(0)
+            if id(d) not in gorulen:
+                gorulen.add(id(d))
+                sira += [f for _c, f in self.den.cagrilan_komutlar(d)]
+                bak_(d)
 
     def ilk_turda(self, d):
         """Döngünün ilk turunda çalışacağı kesin olan düğümler (eğer i > 0: ile korunan yerler dışarıda)."""

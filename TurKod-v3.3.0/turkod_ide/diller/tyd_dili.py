@@ -1,11 +1,12 @@
 """TYD dili (.tyd) bağdaştırıcısı."""
 import filecmp
 import os
+import re
 import shutil
 import unicodedata
 
 try:
-    from ..ast_katmani import DogrulamaHatasi, DogrulamaSonucu
+    from ..ast_katmani import DogrulamaHatasi, DogrulamaSonucu, turkod_a_benziyor
     from ..tyd.cozumleyici import cozumle
     from ..tyd.denetci import denetle
     from ..tyd.onarim import acikla, onar
@@ -13,7 +14,7 @@ try:
     from ..tyd.teshis import Teshis, ileti
     from . import Dil
 except ImportError:  # paketsiz çalıştırma
-    from ast_katmani import DogrulamaHatasi, DogrulamaSonucu  # type: ignore
+    from ast_katmani import DogrulamaHatasi, DogrulamaSonucu, turkod_a_benziyor  # type: ignore
     from tyd.cozumleyici import cozumle  # type: ignore
     from tyd.denetci import denetle  # type: ignore
     from tyd.onarim import acikla, onar  # type: ignore
@@ -62,6 +63,9 @@ def _cozumle_denetle(kod, dizin=None, birlestir=True):
     teshisler.sort(key=lambda t: (t.satir, t.sutun))
     if any(t.onem == "hata" for t in teshisler):
         teshisler = acikla(kod or "", teshisler)
+        if turkod_a_benziyor(kod or ""):
+            next(t for t in teshisler if t.onem == "hata").notlar.append(
+                "Bu program TürKod diliyle yazılmışa benziyor; öyleyse onu .trpy uzantılı bir dosyaya koy.")
     return agac, bilgi, teshisler
 
 
@@ -196,6 +200,28 @@ def _yalniz_tanim_ipucu(agac, bilgi):
             f"Komutu çalıştırmak için en alta şöyle yaz: {d.ad}({', '.join(g.ad for g in d.girdiler)})")
 
 
+def _trpy_takma_adlari(kod):
+    """TürKod çeviricisinin nesne.ad ve f(ad=...) yazılışında değiştirdiği adlar: {"score": "puan"}."""
+    try:
+        from ..converter import turkce_kodu_donustur
+    except ImportError:
+        from converter import turkce_kodu_donustur  # type: ignore
+    adlar = sorted(set(re.findall(r"[^\W\d]\w*", kod)))
+    try:
+        satirlar = turkce_kodu_donustur("".join(f"n_.{a}\nf_({a}=1)\n" for a in adlar)).splitlines()
+    except Exception:  # noqa: BLE001 - çevrilemeyen sözcük varsa adlar olduğu gibi kalır
+        return {}
+    if len(satirlar) != 2 * len(adlar):
+        return {}
+    takma = {}
+    for i, a in enumerate(adlar):
+        for bicim, s in ((r"n_\.(\w+)", satirlar[2 * i]), (r"f_\((\w+)=1\)", satirlar[2 * i + 1])):
+            m = re.fullmatch(bicim, s.strip())
+            if m and m[1] != a and m[1].isidentifier():
+                takma.setdefault(m[1], a)
+    return takma
+
+
 def trpy_icin_derle(kod, yol, hedef_dizin, gorulen=None):
     """TürKod dilindeki (.trpy) programın içe aktardığı .tyd dosyası: (python, adları, hata).
     Çalışma kitaplığı ve dosyanın kullandığı öteki dosyalar hedef_dizin'e yazılır; bu öteki
@@ -214,6 +240,9 @@ def trpy_icin_derle(kod, yol, hedef_dizin, gorulen=None):
                         set() if gorulen is None else gorulen, [yol])
     except (OSError, _HazirlikHatasi) as e:
         return None, (), str(e).replace(yol, ad)
+    takma = _trpy_takma_adlari(kod)
+    if takma:
+        python = python.rstrip("\n") + f"\nfrom _tyd_calisma import _tyd_trpy_adlari\n_tyd_trpy_adlari(globals(), {takma!r})\n"
     return python, [*bilgi.islevler, *bilgi.turler, *bilgi.program_degerleri], None
 
 

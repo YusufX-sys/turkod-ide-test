@@ -323,7 +323,7 @@ class TydDuzeltici(AkilliDuzeltici):
                 self._uyari_ekle(n, ileti, oneri, "hata", "sozdizimi")
                 return self._rapor(asil, kod, {"durum": "sozdizimi", "metin": f"{n}. satır: {ileti}"},
                                    time.time() - bas)
-        kod = self._hatalari_duzelt(kod)
+        kod = self._komuta_verileni_duzelt(self._hatalari_duzelt(kod))
         if self.program(kod).hatalar:
             kod = self._ai_asamasi(kod)
         if not self.program(kod).hatalar:
@@ -615,6 +615,18 @@ class TydDuzeltici(AkilliDuzeltici):
         if not olan and len(tekler) > 1:
             olan = [d for d in yazi_girdileri(p, hepsi=True) if self._girdi_uygun_mu(p, d)]
         return self._uygula(p, olan[0], "calisma") if len(olan) == 1 else kod
+
+    def _komuta_verileni_duzelt(self, kod):
+        """toplam(notlar), notlar'da girdi(...) var: denetçi hazır komuta verilen yazıyı söyledi ama nerede sayıya
+        çevrileceği belli değil. _tirnagi_duzelt ve _girdiyi_duzelt gibi denenerek bulunur."""
+        p = self.program(kod)
+        if not p.hatalar or any(t.kod != "TYD0321" for t in p.hatalar):
+            return kod
+        for adaylar_ in (tirnakli_degerler(p), yazi_girdileri(p), yazi_girdileri(p, hepsi=True)):
+            olan = [d for d in adaylar_ if self._girdi_uygun_mu(p, d)] if len(adaylar_) <= 6 else []
+            if olan:
+                return self._uygula(p, olan[0], "anlam") if len(olan) == 1 else kod
+        return kod
 
     def _girdi_uygun_mu(self, p, d) -> bool:
         y = self.program(d.kod)

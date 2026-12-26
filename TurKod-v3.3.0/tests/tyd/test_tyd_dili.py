@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 KOK = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -42,6 +43,36 @@ class TydDili(unittest.TestCase):
         h = [t for t in s.teshisler if t["kod"] == "TYD0201"][0]
         self.assertEqual(h["oneriler"][0]["metin"], "sonuç")
         self.assertIn("mu demek istediniz", h["mesaj"])
+
+    def test_obur_dil_bos_satirlarda_yavaslamaz(self):
+        from turkod_ide import ast_katmani
+        once = time.perf_counter()
+        self.assertFalse(ast_katmani.tyd_ye_benziyor("\n" * 20000 + "yazdır(3\n"))
+        self.assertLess(time.perf_counter() - once, 5)
+
+    def test_obur_dilin_dosyasina_yazilan_kod(self):
+        def ileti(dosya, kod):
+            s = dil_bul(dosya).dogrula(kod)
+            self.assertFalse(s.basarili, kod)
+            return " ".join(h.mesaj for h in s.hatalar)
+        for kod in ('yazdır "a"\n', 'x = 5\nyazdır x\n', '3 kez tekrarla:\n    yazdır "a"\n',
+                    'komut f(x):\n    ver x\nyazdır f(3)\n', 'pencere "P":\n    yazı "a"\n'):
+            m = ileti("a.trpy", kod)
+            self.assertIn("TYD diliyle yazılmışa benziyor", m, kod)
+            self.assertNotIn("Did you mean", m)
+        self.assertIn("parantezle yazılır: yazdır(...)", ileti("a.trpy", 'yazdır "a"\n'))
+        for kod in ('fonksiyon f(x):\n    döndür x\nyazdır(f(3))\n', 'içe_aktar math\nyazdır(3)\n',
+                    'sınıf Kedi:\n    fonksiyon __init__(kendi, ad):\n        kendi.ad = ad\n'):
+            self.assertIn("TürKod diliyle yazılmışa benziyor", ileti("a.tyd", kod), kod)
+        # Emin olunamayan yerde öbür dilden söz edilmez.
+        for kod in ('fonksiyon f():\n    yazdır "a"\n', 'x = 3 5\n', 'x = "komut f():"\nyazdır(x\n',
+                    '# 3 kez tekrarla:\nyazdır(3\n', 'eğer x == 3:\n    3 kez tekrarla:\n        yazdır(x)\n', 'için i in aralık(3):\n    yazdır i\n'):
+            m = ileti("a.trpy", kod)
+            self.assertNotIn("benziyor", m, kod)
+            self.assertNotIn("Did you mean", m)
+        for kod in ('komut f(x):\n    döndür x\nyazdır f(3)\n', 'yazdır("a")\nx = [1, 2]\n',
+                    'yazdır "fonksiyon f(x):"\nyazdır y\n', 'x = 3\neğer x > 2:\n    kır\n', 'x = 3\ndöndür x\n', 'x = 3\nyazdır y\n'):
+            self.assertNotIn("benziyor", ileti("a.tyd", kod), kod)
 
     def calistir(self, ana):
         py, hata = dil_bul("a.tyd").hazirla(open(ana, encoding="utf-8").read(),

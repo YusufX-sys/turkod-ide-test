@@ -161,5 +161,31 @@ class Oneriler(Temel):
         self.assertEqual(self.tek(kod, 2, "TYD0302", "n > 5 ve n < 10").oneriler, [])
 
 
+class HesaplananDegisiyor(unittest.TestCase):
+    def bak(self, kod):
+        from turkod_ide.diller.tyd_dili import _cozumle_denetle
+        return [(t.kod, t.satir) for t in _cozumle_denetle(kod, None)[2]]
+
+    def test_kaybolan_degisiklik(self):
+        self.assertEqual(self.bak("a = 1\nhesapla l = liste(a, 2)\nl.ekle(5)\nyazdır l\n"), [("TYD0934", 3)])
+        self.assertEqual(self.bak("tür N:\n    v: sayı\na = 3\nhesapla n = N(a)\nn.v = 9\nyazdır n.v\n"),
+                         [("TYD0934", 5)])
+
+    def test_komut_listeyi_buyutur(self):
+        kod = "l = liste(1)\nkomut k():\n%s    l.ekle(1)\n    ver uzunluk(l)\nhesapla x = k()\nyazdır x, x\n"
+        self.assertEqual(self.bak(kod % ""), [("TYD0916", 5)])
+        self.assertEqual(self.bak(kod % "    l = liste()\n"), [])
+
+    def test_dongu_degiskeni(self):
+        dongu = "%sliste(4, 5) içindeki her i için:\n%s    yazdır i\n"
+        self.assertEqual(self.bak("hesapla i = 1\n" + dongu % ("", "")), [("TYD0401", 2)])
+        self.assertEqual(self.bak("hesapla i = 1\nkomut f():\n" + dongu % ("    ", "    ") + "f()\n"), [])
+
+    def test_kalici_degisiklik_sessiz(self):
+        for kod in ("tür K:\n    l: liste\nk = K(liste(1))\nhesapla l = k.l\nl.ekle(2)\nyazdır k.l\n",
+                    "hesapla l = liste(1, 2)\nkomut g(l):\n    l.ekle(3)\n    ver l\nyazdır g(liste(5)), l\n"):
+            self.assertEqual(self.bak(kod), [], kod)
+
+
 if __name__ == "__main__":
     unittest.main()
