@@ -254,8 +254,12 @@ if ($SadeceInno) {
                         "--dizin", (Join-Path $Cikis "backend"),
                         "--surum", $Surum,
                         "--ozel-anahtar", $OzelAnahtar,
-                        "--ust",
-                        "--haric", "_internal/python_embed/Lib/site-packages/*")
+                        "--ust", "--paket")
+}
+
+# İmzadan sonra değişen bir dosya bütün kullanıcılarda açılış uyarısı çıkarır: -SadeceInno'da da denetlenir.
+if (Test-Path (Join-Path $Cikis "backend\turkod_ide.manifest.json.sig")) {
+    Calistir "python" @((Join-Path $Kok "manifest_imzala.py"), "--dogrula", (Join-Path $Cikis "backend"))
 }
 
 # --- 7. Kurulum paketi ---------------------------------------------------

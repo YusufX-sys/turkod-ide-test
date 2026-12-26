@@ -372,6 +372,10 @@ begin
   Liste.Add('backend\turkod_backend.exe');
   Liste.Add('backend\turkod.exe');
   Liste.Add('turkod_flutter.exe');
+  Liste.Add('backend\turkod_ide.manifest.json');
+  Liste.Add('backend\turkod_ide.manifest.json.sig');
+  Liste.Add('backend\tyd_oynatici');
+  Liste.Add('backend\tyd_oynatici_kaynak');
   if FindFirst(ExpandConstant('{app}\*.dll'), Bul) then
   try
     repeat
@@ -412,6 +416,10 @@ begin
     Liste.Add('backend\turkod_backend.exe');
     Liste.Add('backend\turkod.exe');
     Liste.Add('turkod_flutter.exe');
+    Liste.Add('backend\turkod_ide.manifest.json');
+    Liste.Add('backend\turkod_ide.manifest.json.sig');
+    Liste.Add('backend\tyd_oynatici');
+    Liste.Add('backend\tyd_oynatici_kaynak');
     // Kenara alınmış DLL'ler (yenileri yarım kalmış olabilir).
     if FindFirst(EskiKlasoru + '\*.dll', Bul) then
     try

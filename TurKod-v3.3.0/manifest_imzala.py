@@ -14,8 +14,7 @@ Parolasız bir özel anahtara parola koy (anahtar aynı kalır, eski imzalar ge�
 
 İmzalama (Authenticode imzasından SONRA çalıştır; hash'ler o zaman değişir):
     python manifest_imzala.py --dizin dist\\TurKod\\backend --surum 3.1.0 ^
-        --ozel-anahtar D:\\gizli\\turkod_private.pem --ust ^
-        --haric "_internal/python_embed/Lib/site-packages/*"
+        --ozel-anahtar D:\\gizli\\turkod_private.pem --ust --paket
 
 Mevcut bir paketin manifestini anahtarsız doğrulama (signing.py ile aynı kural):
     python manifest_imzala.py --dogrula dist\\TurKod\\backend
@@ -50,6 +49,12 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 MANIFEST_ADI = "turkod_ide.manifest.json"
 SIG_ADI = MANIFEST_ADI + ".sig"
 HER_ZAMAN_HARIC = ["__pycache__/*", "*/__pycache__/*", "*.pyc", ".turkod_kelimeler.json"]
+# --paket: kurulumdan sonra kullanıcının (pip kur / sil, kitaba not almak) değiştirebileceği yerler.
+# Burada tek yerde durur; üç sistemin derleme betiği de bunu kullanır.
+PAKET_HARIC = [f"_internal/python_embed/{d}/*" for d in (
+    "Lib/site-packages", "lib/python*/site-packages", "Scripts", "Include", "include", "share", "Doc", "etc", "man")] + [
+    "_internal/python_embed/bin/" + d for d in ("[!p]*", "p[!y]*", "py[!t]*", "python*-config")]
+UST_HARIC = ["belgeler/*", "unins*", "_eski_surum/*"]
 KOK_DIZIN = Path(__file__).resolve().parent
 ONBELLEK_VARSAYILAN = KOK_DIZIN / "build" / "manifest_onbellek.json"
 _PSS = padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH)
@@ -79,24 +84,34 @@ def anahtar_parola(yol: str):
     """Parolasız özel anahtarı parolayla şifreler. Anahtar aynı kalır: imzalar ve
     signing.py'deki public key değişmez. Dosya ancak yenisi açılabildikten sonra değişir."""
     hedef = Path(yol)
+    gecici = hedef.with_name(hedef.name + ".yeni")
+    if gecici.exists():
+        sys.exit(f"{gecici} zaten var; önce ona bak. Dosya değişmedi.")
     try:
         anahtar = serialization.load_pem_private_key(hedef.read_bytes(), password=None)
     except TypeError:
         sys.exit("Bu anahtarın zaten parolası var.")
+    except (OSError, ValueError):
+        sys.exit("Bu dosya okunamadı ya da geçerli bir özel anahtar değil.")
     parola = getpass.getpass("Yeni parola: ")
     if len(parola) < 8:
         sys.exit("Parola en az 8 karakter olmalı. Dosya değişmedi.")
     if getpass.getpass("Yeni parola (bir daha): ") != parola:
         sys.exit("İki parola aynı değil. Dosya değişmedi.")
-    gecici = hedef.with_name(hedef.name + ".yeni")
-    gecici.write_bytes(anahtar.private_bytes(
-        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-        serialization.BestAvailableEncryption(parola.encode("utf-8"))))
-    yeni = serialization.load_pem_private_key(gecici.read_bytes(), password=parola.encode("utf-8"))
-    if yeni.private_numbers() != anahtar.private_numbers():
-        gecici.unlink()
-        sys.exit("Şifrelenen anahtar geri okunamadı. Dosya değişmedi.")
-    os.replace(gecici, hedef)
+    try:
+        with gecici.open("wb") as f:
+            f.write(anahtar.private_bytes(
+                serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                serialization.BestAvailableEncryption(parola.encode("utf-8"))))
+            f.flush()
+            os.fsync(f.fileno())
+        yeni = serialization.load_pem_private_key(gecici.read_bytes(), password=parola.encode("utf-8"))
+        if yeni.private_numbers() != anahtar.private_numbers():
+            raise ValueError
+        os.replace(gecici, hedef)
+    except (OSError, ValueError):
+        gecici.unlink(missing_ok=True)
+        sys.exit("Parolalı anahtar yazılamadı (dosya başka bir programda açık olabilir). Dosya değişmedi.")
     print(f"Anahtar artık parolalı: {hedef}\n"
           "Parolayı unutursan anahtar geri gelmez: parolayı ve anahtarın bir yedeğini ayrı yerlerde sakla.\n"
           "Anahtarın eski, parolasız kopyaları varsa onları da sil.")
@@ -176,6 +191,9 @@ def dosyalari_topla(kok: Path, desenler):
             if rel in (MANIFEST_ADI, SIG_ADI) or _haric_mi(rel, desenler):
                 continue
             yol = Path(dizin) / ad
+            # Kırık ya da paketin dışını gösteren kısayol: çalışma anında doğrulanamaz.
+            if yol.is_symlink() and not (yol.exists() and yol.resolve().is_relative_to(kok.resolve())):
+                continue
             sonuc.append((rel, yol, yol.stat()))
     # Eski sürümle aynı sıra (büyük/küçük harfe duyarsız); doğrulama sıradan
     # bağımsızdır, bu yalnızca manifestlerin karşılaştırılabilir kalması için.
@@ -267,7 +285,7 @@ def imzala(dizin, surum, ozel_anahtar, haric, tam=False, isci=None,
         sys.exit("Manifest'e girecek dosya bulunamadı.")
     paket_sayisi = len(dosyalar)
     if ust:
-        dosyalar += dosyalari_topla(kok.parent, HER_ZAMAN_HARIC + [kok.name + "/*"])
+        dosyalar += dosyalari_topla(kok.parent, HER_ZAMAN_HARIC + UST_HARIC + [kok.name + "/*"])
     t1 = time.perf_counter()
 
     onbellek = {} if tam else _onbellek_oku(onbellek_yolu)
@@ -392,7 +410,9 @@ if __name__ == "__main__":
     ap.add_argument("--haric", action="append", default=[],
                     help="posix yolu üzerinde fnmatch deseni; birden fazla verilebilir")
     ap.add_argument("--ust", action="store_true",
-                    help="--dizin'in yanındaki dosyaları da (arayüz, belgeler) listeye ekle")
+                    help="--dizin'in yanındaki dosyaları da (arayüz) listeye ekle")
+    ap.add_argument("--paket", action="store_true",
+                    help="kurulumdan sonra değişebilen yerleri (pip paketleri) listeye alma")
     ap.add_argument("--tam", action="store_true", help="önbelleği yok say, her şeyi yeniden hash'le")
     ap.add_argument("--is-parcacigi", type=int, default=None, help="paralel hash iş parçacığı sayısı")
     ap.add_argument("--onbellek", default=str(ONBELLEK_VARSAYILAN), help="hash önbellek dosyası")
@@ -404,6 +424,8 @@ if __name__ == "__main__":
     ap.add_argument("--kuru", action="store_true",
                     help="yalnızca tara ve hash'le, hiçbir şey yazma (süre ölçmek için)")
     a = ap.parse_args()
+    if a.paket:
+        a.haric += PAKET_HARIC
 
     if a.anahtar_uret:
         anahtar_uret(a.anahtar_uret)

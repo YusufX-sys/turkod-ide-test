@@ -211,14 +211,14 @@ if [ -n "$TAMAMLA" ]; then
     codesign --verify --strict --verbose=2 "$APP"
 elif [ "$IMZA_SONRA" -eq 1 ]; then
     python3 "$KOK/manifest_imzala.py" --liste-yaz --dizin "$KAYNAK/backend" --surum "$SURUM" \
-        --haric "_internal/python_embed/*/site-packages/*" --haric "_internal/python_embed/bin/[!p]*" --haric "_internal/python_embed/bin/pip*"
+        --paket
     codesign "${IMZA[@]}" --entitlements "$IZINLER_APP" "$APP"
     codesign --verify --strict --verbose=2 "$APP"
 elif [ "$IMZASIZ" -eq 1 ]; then
     echo "UYARI: --imzasiz: manifest imzalanmadı (yalnızca deneme)." >&2
 else
     python3 "$KOK/manifest_imzala.py" --dizin "$KAYNAK/backend" --surum "$SURUM" \
-        --ozel-anahtar "$OZEL_ANAHTAR" --haric "_internal/python_embed/*/site-packages/*" --haric "_internal/python_embed/bin/[!p]*" --haric "_internal/python_embed/bin/pip*"
+        --ozel-anahtar "$OZEL_ANAHTAR" --paket
     # Manifest dosyası backend/ içine yazıldı: uygulama mührü yenilenir.
     codesign "${IMZA[@]}" --entitlements "$IZINLER_APP" "$APP"
     codesign --verify --strict --verbose=2 "$APP"

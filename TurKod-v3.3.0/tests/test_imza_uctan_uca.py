@@ -356,6 +356,29 @@ class CalismaAniDogrulamaTestleri(_AnahtarliTaban):
             (self.paket / DijitalImza.MANIFEST_ADI).unlink()
             self.assertIsNone(DijitalImza.acilis_uyarisi())  # hiç imzalanmamış deneme paketi
 
+    def test_paket_haric_pip_ve_kitap_uyari_cikarmaz(self):
+        """pip sil pygame, pip sil pyinstaller, kitaba not almak: kurulum bozulmuş sayılmaz."""
+        g = "_internal/python_embed/"
+        degisen = [self.dosya(g + a) for a in (
+            "Include/pygame/a.h", "share/man/man1/isympy.1", "Scripts/pip.exe", "Lib/site-packages/x.py",
+            "lib/python3.12/site-packages/y.py", "bin/pyinstaller", "bin/pyi-makespec", "bin/pip3", "bin/f2py",
+            "bin/pview")] + [self.kok / "belgeler" / "kitap.pdf"]
+        degisen[-1].parent.mkdir()
+        degisen[-1].write_bytes(b"pdf")
+        kalan = [self.dosya(g + a) for a in ("python.exe", "Lib/os.py", "bin/python3.12", "DLLs/_ssl.pyd")]
+        with contextlib.redirect_stdout(io.StringIO()):
+            manifest_imzala.imzala(str(self.paket), "9.9.9", str(self.ozel_yol), manifest_imzala.PAKET_HARIC,
+                                   onbellek_yolu=self.kok / "onbellek.json", ust=True)
+        with mock.patch.object(sys, "frozen", True, create=True):
+            for f in degisen:
+                f.unlink()
+            self.assertIsNone(DijitalImza.acilis_uyarisi())
+            for f in kalan:
+                eski = f.read_bytes()
+                f.write_bytes(b"x")
+                self.assertIn(f.name, DijitalImza.acilis_uyarisi()[1])
+                f.write_bytes(eski)
+
     def test_ust_klasorun_disina_cikilamaz(self):
         veri = json.dumps({"version": "1", "files": [self.giris("a.py")], "ust_files": [
             {"path": "../disari.txt", "sha256": "0" * 64, "size": 1}]}).encode("utf-8")

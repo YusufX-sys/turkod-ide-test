@@ -2012,10 +2012,31 @@ def degismeyen_sayac(satirlar, ad) -> List[str]:
 
     def verilen(a, i):
         return re.match(rf"\s*{re.escape(a)}\s*=(?!=)", yalin[i])
+
+    def eklenen(a, i):
+        return re.match(rf"\s*{re.escape(a)}\s*\.\s*(ekle|ekle_başa|koy)\s*\(", yalin[i])
     kendi = gecen(ad)
-    if not kendi or not all(verilen(ad, i) for i in kendi):
+    if not kendi or not all(verilen(ad, i) or eklenen(ad, i) for i in kendi):
         return []
     r = []
+    # oyuncular = liste(...) ... oyuncu.ekle("Naz"): oyuncu hiç okunmuyor; boş bir liste daha açmak işe yaramaz
+    kap = next((m for m in (eklenen(ad, i) for i in kendi) if m), None)
+    if kap:
+        tur = "sözlük" if kap[1] == "koy" else "liste"
+        for i, s in enumerate(yalin[:kendi[0]]):
+            m = re.match(rf"\s*([^\W\d]\w*)\s*=\s*{tur}\s*\(", s)
+            if m and m[1] != ad and m[1] not in r and any(j != i and not eklenen(m[1], j) for j in gecen(m[1])):
+                r.append(m[1])
+        return r
+    if any('"' in satirlar[i] for i in kendi):                       # metin = "" ... yazı_ = yazı_ + "*"
+        for i, s in enumerate(satirlar[:kendi[0]]):
+            m = re.match(r'([^\W\d]\w*)\s*=\s*"[^"{]*"\s*$', s)
+            if m and m[1] != ad:
+                oteki = [j for j in gecen(m[1]) if j != i]
+                if any(re.match(r"\s*(yazdır|yazı)\b", yalin[j]) for j in oteki) and not set(oteki) & set(kendi) \
+                        and not any(verilen(m[1], j) or re.match(r"\s*giriş\b", yalin[j]) for j in oteki):
+                    r.append(m[1])
+        return r
     for i, s in enumerate(yalin[:kendi[0]]):
         m = re.match(r"([^\W\d]\w*)\s*=\s*-?\d+(?:\.\d+)?\s*$", s)
         if m and m[1] != ad:

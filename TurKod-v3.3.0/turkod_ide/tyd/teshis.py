@@ -326,7 +326,8 @@ def iceren_ad(ad: str, adaylar: Sequence[str]) -> Optional[str]:
     p = parcala(ad)
     if max(map(len, p), default=0) < 2:
         return None
-    return next((a for a in adaylar if parcala(a) and (p < parcala(a) or parcala(a) < p)), None)
+    return next((a for a in adaylar if parcala(a) and (p < parcala(a) or parcala(a) < p or (
+        a != ad and len(p) > 1 and p == parcala(a)))), None)      # kelime_gizli ile gizli_kelime
 
 
 def oner(ad: str, adaylar: Sequence[str]) -> Optional[str]:

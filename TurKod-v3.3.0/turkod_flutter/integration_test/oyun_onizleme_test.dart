@@ -124,7 +124,7 @@ void main() {
     await resimCek('2_oynarken');
 
     // Çalışırken hata: satırıyla söylenir, düzelince oyun sürer.
-    ed.updateContent(dogru.replaceFirst('250 * süre', '250 / 0'));
+    ed.updateContent(dogru.replaceFirst('250 * süre', '250 / (top.x - top.x)'));
     expect(
         await _kosulBekle(
             t, () => find.textContaining('Hata (9. satır)').evaluate().isNotEmpty),

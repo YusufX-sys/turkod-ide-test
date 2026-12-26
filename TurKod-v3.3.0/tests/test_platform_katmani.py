@@ -788,7 +788,7 @@ class PaketlemeBetikleriTestleri(unittest.TestCase):
         self.assertIn('cp -a "$DIST/backend" "$CIKIS/backend"', b)
         self.assertIn("turkod_flutter", b)
         self.assertIn('"$CIKIS" "$APPDIR/usr/lib/turkod"', b)     # AppRun'ın UYGULAMA'sı
-        self.assertIn('--haric "_internal/python_embed/*"', b)     # Windows ile aynı
+        self.assertEqual(b.count('--paket'), 2)     # Windows ile aynı
         self.assertIn('bash "$KOK/platformlar/python_embed_hazirla.sh"', b)
         masaustu = self._oku("platformlar", "linux", "turkod.desktop")
         self.assertIn("MimeType=text/x-turkod;", masaustu)
@@ -800,7 +800,7 @@ class PaketlemeBetikleriTestleri(unittest.TestCase):
         self.assertIn('cp -R "$DIST/backend" "$KAYNAK/backend"', b)
         self.assertIn('cp -R "$KOK/belgeler" "$KAYNAK/belgeler"', b)   # yardim.dart Resources'a bakar
         self.assertIn("Contents/MacOS/TurKod", b)
-        self.assertIn('--haric "_internal/python_embed/*"', b)
+        self.assertEqual(b.count('--paket'), 2)
         import plistlib
         izin = plistlib.loads(self._oku("platformlar", "macos",
                                         "backend.entitlements").encode("utf-8"))

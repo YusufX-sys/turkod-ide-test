@@ -260,8 +260,8 @@ class OyundaKayitDenetimi(unittest.TestCase):
 
 
 def _ortam(veri):
-    # Godot'un veri klasörü: Windows'ta APPDATA, Linux ve macOS'ta XDG_DATA_HOME.
-    return dict(os.environ, APPDATA=veri, XDG_DATA_HOME=veri)
+    # Godot'un veri klasörü: Windows'ta APPDATA, Linux'ta XDG_DATA_HOME, macOS'ta ev klasörünün içi.
+    return dict(os.environ, APPDATA=veri, XDG_DATA_HOME=veri, **({"HOME": veri} if sys.platform == "darwin" else {}))
 
 
 def _godot(test, kod, veri):
@@ -284,6 +284,8 @@ def _godot(test, kod, veri):
             satirlar.pop(0)
         while satirlar and not satirlar[-1]:
             satirlar.pop()
+        if sys.platform == "darwin" and not os.path.isdir(os.path.join(veri, "TurKod")):
+            veri = os.path.join(veri, "Library", "Application Support")
         return r, satirlar, os.path.join(veri, *ad.split("/"))
     finally:
         shutil.rmtree(hedef, ignore_errors=True)

@@ -153,12 +153,12 @@ if [ -n "$TAMAMLA" ]; then
         || hata "İmza bu paketin dosya listesiyle eşleşmiyor (başka bir derlemenin imzası olabilir)."
 elif [ "$IMZA_SONRA" -eq 1 ]; then
     python3 "$KOK/manifest_imzala.py" --liste-yaz --dizin "$CIKIS/backend" --surum "$SURUM" \
-        --ust --haric "_internal/python_embed/*/site-packages/*" --haric "_internal/python_embed/bin/[!p]*" --haric "_internal/python_embed/bin/pip*"
+        --ust --paket
 elif [ "$IMZASIZ" -eq 1 ]; then
     echo "UYARI: --imzasiz: manifest imzalanmadı (yalnızca deneme)." >&2
 else
     python3 "$KOK/manifest_imzala.py" --dizin "$CIKIS/backend" --surum "$SURUM" \
-        --ozel-anahtar "$OZEL_ANAHTAR" --ust --haric "_internal/python_embed/*/site-packages/*" --haric "_internal/python_embed/bin/[!p]*" --haric "_internal/python_embed/bin/pip*"
+        --ozel-anahtar "$OZEL_ANAHTAR" --ust --paket
 fi
 
 # --- 6. Duman testi ----------------------------------------------------------------

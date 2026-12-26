@@ -202,7 +202,7 @@ yayını: bölüm 8 (Mac ya da Linux bilgisayar gerekmez).
   Manifest imzalamayı elle çalıştırmak (Authenticode imzasından SONRA):
 
          python manifest_imzala.py --dizin dist\TurKod\backend --surum 4.0.0 `
-             --ozel-anahtar C:\gizli\turkod_private.pem --haric "_internal/python_embed/*"
+             --ozel-anahtar C:\gizli\turkod_private.pem --ust --paket
 
          --tam   önbelleği yok sayıp her şeyi yeniden hash'ler
          --kuru  hiçbir şey yazmadan yalnızca tarar/süre ölçer

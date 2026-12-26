@@ -1652,11 +1652,28 @@ def _dosya(p, t):
 
 
 # ------------------------------------------------------------------ pencere
+def _gosterilen_kutu(p, ad) -> Optional[str]:
+    """isim = "" ... giriş ad ... yazı isim: ad hiçbir yerde okunmuyor, gösterilen isim ise hiç değişmiyor."""
+    def satirlari(a):
+        return [s for s in p.satirlar if re.search(rf"(?<![\w.]){re.escape(a)}(?!\w)", " ".join(
+            [_yazi_disi(s, str)] + re.findall(r"\{[^}]*\}", s)))]
+    if any(not re.match(r"\s*giriş\b", s) for s in satirlari(ad)):
+        return None
+    for a in sorted(p.bilgi.program_degerleri - {ad}):
+        ata, oteki = p.atamalar(a), satirlari(a)
+        if len(ata) == 1 and _yalin(ata[0].deger).tur == "Yazi" and any(re.match(r"\s*yazı\b", s) for s in oteki) \
+                and not any(re.match(r"\s*(giriş|seçim)\b", s) for s in oteki):
+            return a
+    return None
+
+
 @kodlar("TYD0507", "TYD0540")
 def _giris(p, t):
     if t.kod == "TYD0507":
         m = re.search(r'"(\w+) = (.+?)" yazın', t.asil_ileti)
         ad, deger = m[1], m[2]
+        if deger == '""' and _gosterilen_kutu(p, ad):
+            return                              # `olasilik` anlatır
         kod = p.araya(p.kullan_yeri(), f"{ad} = {deger}")
         yield Duzeltme(kod, t.satir, f"Programın başına {ad} = {deger} yazıldı",
                        "Yazı kutusuna yazılan bir değerde saklanır; o değer programın başında başlangıcıyla "
@@ -3416,6 +3433,9 @@ def olasilik(p: Program, t: Teshis) -> str:
             return f"\"{ad}\" yalnızca {komut.ad} komutunun içinde var; dışarıdan görünmez. Komutun sonuna ver {ad} yaz, " \
                    f"dışarıda da komutun cevabını kullan: x = {komut.ad}(...)"
         eski = degismeyen_sayac(p.satirlar, ad) if deger is not None else []
+        if eski and deger in ("liste()", "sözlük()"):
+            return f"İki olasılık var: \"{eski[0]}\" demek istediysen {ad} yerine {eski[0]} yaz. \"{ad}\" ayrı bir " \
+                   f"{deger[:-2]} ise en başa şunu yaz: {ad} = {deger}"
         if eski:
             return f"{eski[0]} hiç değişmiyor, {ad} ise hiçbir yerde kullanılmıyor. İkisi aynı değerse her yerde aynı adı yaz."
         iceren = iceren_ad(ad, sorted(p.bilgi.program_degerleri))
@@ -3426,6 +3446,11 @@ def olasilik(p: Program, t: Teshis) -> str:
         if es is not None and not kesin:
             return f"İki olasılık var: \"{es}\" demek istediysen {ad} yerine {es} yaz. \"{ad}\" ayrı bir değerse en başa " \
                    f"şunu yaz: {ad} = {deger}"
+    k = re.search(r'"(\w+) = ""\s*" yazın', t.asil_ileti) if t.kod == "TYD0507" else None
+    kutu = _gosterilen_kutu(p, k[1]) if k else None
+    if kutu:
+        return f"İki olasılık var: kutuya yazılan \"{kutu}\" değerine gitsin istiyorsan giriş {kutu} yaz. \"{k[1]}\" ayrı " \
+               f"bir değerse en başa şunu yaz: {k[1]} = \"\""
     if t.kod == "TYD0510":
         return "Düğme satırını unuttuysan bu satırın üstüne düğme \"Artır\": yaz. Yazının kendisine tıklanacaksa üstteki " \
                "satırın sonuna : koy. İkisinde de bu satırı ve altındakileri 4 boşluk içeri al."

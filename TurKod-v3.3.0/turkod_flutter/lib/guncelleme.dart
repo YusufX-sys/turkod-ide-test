@@ -498,9 +498,16 @@ Future<bool> _yeniSurumPaneli(
 /// Aynı sorun bir kez gösterilir; Hakkında penceresi her zaman son durumu yazar.
 Future<void> imzaUyarisiGoster(BuildContext context, BackendCagri cagir) async {
   final r = await cagir('imza_acilis');
-  if (r['uyar'] != true || !context.mounted) return;
-  final sorun = '${r['mesaj']}: ${r['detay']}';
   final dosya = File(p.join(veriKlasoru(), 'imza_uyarisi.txt'));
+  if (r['uyar'] != true) {
+    // Sorun düzeldi: aynı dosya ileride yine bozulursa yeniden söylensin.
+    try {
+      if (r['uyar'] == false && r['detay'] == null && dosya.existsSync()) dosya.deleteSync();
+    } catch (_) {}
+    return;
+  }
+  if (!context.mounted) return;
+  final sorun = '${r['mesaj']}: ${r['detay']}';
   try {
     if (dosya.existsSync() && dosya.readAsStringSync() == sorun) return;
   } catch (_) {}

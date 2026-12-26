@@ -2375,6 +2375,7 @@ _ISLEMLER = {"-": "çıkarma", "*": "çarpma", "/": "bölme", "%": "kalan"}
 # Sorusuna ya da adına bakınca cevabı sayı değil yazı olan girdi: Adın ne?, takma, kod
 _YAZI_CEVABI = re.compile(r"(?<![^\W_])(ad|adı[nm]?\w*|isi?m\w*|soyad\w*|takma|kelime\w*|sözcük\w*|harf\w*|yazı\w*|cümle\w*|metin|metn\w*"
                           r"|mesaj\w*|telefon\w*|plaka\w*|takım\w*|meyve\w*|m[ıiuü](?=\s*\?)|şifre\w*|parola\w*|kod\w*|dosya\w*|şehi?r\w*|ülke\w*|renk|reng\w*|hayvan\w*|kullanıcı\w*)(?!\w)")
+_SAYI_SORUSU = re.compile(r"(?<![^\W_])(sayı(?!n\b)|kaç(?!ıncı)|rakam|yaş(?!a|gün)|kilo|fiyat|tutar)")
 _SAYI_ISTEYEN = {"rastgele", "aralık", "yuvarla", "mutlak"}
 _SAF_KOMUTLAR = {"uzunluk", "sayıya", "yazıya", "yuvarla", "mutlak", "en_büyük", "en_küçük", "toplam", "aralık"}
 # Listeyi yalnızca okuyan ya da öğesini ekleyen kullanımlar; başka yere verilen listeye ne konduğu bilinemez.
@@ -2918,6 +2919,10 @@ class _Akis:
                 for x, v, w in ((d.sol, sol, sag), (d.sag, sag, sol)):
                     if v and w and v.tur == "yazı" and v.kaynak is not None and w.tur == "sayı" and not self.yazi_cevabi(x, v):
                         self.toplanmaz(d, x, v)
+                if self.sayi_sorusu(d.sol, sol) and self.sayi_sorusu(d.sag, sag) and d.sol.alan.get("ad") != d.sag.alan.get("ad"):
+                    notlar = [n for x, v in ((d.sol, sol), (d.sag, sag)) for n in self.care(x, v, "sayı")[0]]
+                    self.den.tesh("TYD0931", d, [f"Toplamak istiyorsan: {notlar[0]}."] + [
+                        n.replace("girdi(...) her zaman yazı verir; ", "") for n in notlar[1:]])
                 return _YAZI
             if sol and sag and sol.tur == sag.tur and sol.tur in ("sayı", "liste"):
                 return _Deger("liste", _birles(sol.oge, sag.oge)) if sol.tur == "liste" else _SAYI
@@ -2947,6 +2952,11 @@ class _Akis:
         """Yan yana yazmak bilerek de istenmiş olabilir (tuş takımı): çare yalnızca toplamak isteyen içindir."""
         notlar, oneriler = self.care(x, v, "sayı")
         self.den.tesh("TYD0931", d, [f"Toplamak istiyorsan: {n}" for n in notlar], oneriler)
+
+    def sayi_sorusu(self, x, v) -> bool:
+        """a = girdi("Birinci sayı: "): değerin tek kaynağı, açıkça sayı soran bir girdi."""
+        return bool(v) and v.tur == "yazı" and isinstance(v.kaynak, Dugum) and not self.yazi_cevabi(x, v) and any(
+            a.tur == "Yazi" and _SAYI_SORUSU.search(kucuk(a.deger)) for a in v.kaynak.argumanlar)
 
     def yazi_cevabi(self, x, v) -> bool:
         """ad = girdi("Adın? ") ... ad + 1: cevap büyük olasılıkla sayı değil; yan yana yazmak istenmiş olabilir."""

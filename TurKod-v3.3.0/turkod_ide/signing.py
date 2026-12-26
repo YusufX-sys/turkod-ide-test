@@ -238,6 +238,7 @@ xvvIld3r3ekTlqCvBE0ueTZN2LAmwxJ8fxR+pxYqvSMr4z/zSUC6CEZXur4bfH7/
         # 1) Ucuz geçiş: yol, varlık ve boyut denetimi. Hash'lemeden önce
         #    yapılır; bozuk/eksik paket hemen yakalanır.
         hedefler = []
+        kokler = {k: k.resolve() for k in (base, base.parent)}
         for kok, entry in [(base, e) for e in files] + [(base.parent, e) for e in ust_files]:
             if not isinstance(entry, dict):
                 return False, "Manifest geçersiz", "files içinde hatalı giriş var"
@@ -252,7 +253,7 @@ xvvIld3r3ekTlqCvBE0ueTZN2LAmwxJ8fxR+pxYqvSMr4z/zSUC6CEZXur4bfH7/
             target = (kok / rel_path).resolve()
 
             try:
-                if not target.is_relative_to(kok.resolve()):
+                if not target.is_relative_to(kokler[kok]):
                     return (
                         False,
                         "Manifest geçersiz",
@@ -332,6 +333,9 @@ xvvIld3r3ekTlqCvBE0ueTZN2LAmwxJ8fxR+pxYqvSMr4z/zSUC6CEZXur4bfH7/
         if not any((d / a).is_file() for d in cls._candidate_dirs()
                    for a in (cls.MANIFEST_ADI, cls.SIG_ADI)):
             return None
+        eksik = [a for a in (cls.MANIFEST_ADI, cls.SIG_ADI) if not any((d / a).is_file() for d in cls._candidate_dirs())]
+        if eksik:
+            return "Eksik dosya", eksik[0]
         basarili, mesaj, detay = cls.dogrula(hizli=True)
         return None if basarili else (mesaj, detay)
 

@@ -37,5 +37,9 @@ void main() {
     await t.pumpAndSettle();
     await sor(sorun);
     expect(find.byType(Dialog), findsNothing);
+    // Düzelip yeniden bozulursa yine söylenir.
+    await sor({'uyar': false});
+    await sor(sorun);
+    expect(find.byType(Dialog), findsOneWidget);
   });
 }

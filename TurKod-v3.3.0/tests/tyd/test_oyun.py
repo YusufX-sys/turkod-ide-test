@@ -309,8 +309,10 @@ class GodotEsligi(unittest.TestCase):
             iletiler = []
             program = tyd_exe_yap(dosya, {}, iletiler.append)
             self.assertIsNotNone(program, iletiler)
-            klasor = os.path.dirname(program)
-            self.assertTrue(os.path.isfile(os.path.join(klasor, "deneme_oyun.pck")), iletiler)
+            klasor = os.path.join(kaynak, "deneme_oyun")
+            pck = os.path.join(klasor, "deneme_oyun.app", "Contents", "Resources", "Godot.pck") \
+                if sys.platform == "darwin" else os.path.join(klasor, "deneme_oyun.pck")
+            self.assertTrue(os.path.isfile(pck), iletiler)
             self.assertTrue(os.path.isfile(os.path.join(klasor, "sesler", "bip.wav")))
         finally:
             shutil.rmtree(kaynak, ignore_errors=True)

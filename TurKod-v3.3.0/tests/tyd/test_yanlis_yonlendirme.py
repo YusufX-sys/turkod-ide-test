@@ -297,6 +297,35 @@ class IncelemedeBulunan(Ortak):
             self.sessiz(f'c = girdi("{soru}")\ns = 1\nyazdır c + s\n')
         self.tek('c = girdi("Kaç harf olsun? ")\nyazdır c + 1\n', 2, "TYD0931", "Toplamak istiyorsan")
 
+    def test_bos_liste_ya_da_yazi_uydurulmaz(self):
+        """Adı farklı yazılan değer için yeni bir boş değer açmak programı susturur ama düzeltmez."""
+        for kod, ad in (('oyuncular = liste("Ela")\noyuncu.ekle("Naz")\nyazdır oyuncular\n', "oyuncular"),
+                        ('alışveriş = liste("süt")\nsepet.ekle("ekmek")\nyazdır alışveriş\n', "alışveriş"),
+                        ('notlar = sözlük("Ali": 5)\nnot_.koy("Ece", 4)\nyazdır notlar\n', "notlar"),
+                        ('metin = ""\n3 kez tekrarla:\n    yazı_ = yazı_ + "*"\nyazdır metin\n', "metin"),
+                        ('isim = "Ece"\npencere "P":\n    giriş ad\n    yazı "Merhaba {isim}"\n', "isim"),
+                        ('kelime_gizli = "elma"\nt = "elma"\neğer t = gizli_kelime:\n    yazdır 1\n', "kelime_gizli")):
+            r = duzelt(kod)
+            self.assertEqual(r["kod"], kod)
+            self.assertIn(ad, "".join(r["degisiklikler"]))
+
+    def test_unutulan_baslangic_yine_konur(self):
+        for kod, bas in (('l1.ekle("B")\nyazdır l1\n', "l1 = liste()"),
+                         ('kızlar = liste("Ela")\nerkekler.ekle("Can")\nyazdır kızlar, erkekler\n', "erkekler = liste()"),
+                         ('3 kez tekrarla:\n    y = y + "*"\nyazdır y\n', 'y = ""')):
+            self.assertIn(bas, duzelt(kod)["kod"].split("\n"))
+
+    def test_sifirdan_sayan_dongu_son_ogeyi_atlamaz(self):
+        t = self.tek('l = liste("a", "b", "c")\naralık(0, 2) içindeki her i için:\n    yazdır l.öğe(i)\n', 2, "TYD0926")
+        self.assertIn("aralık(1, uzunluk(l))", t.metin())
+
+    def test_iki_sayi_sorusunun_toplami(self):
+        kod = 'a = girdi("{}")\nb = girdi("{}")\nyazdır a + b\n'
+        t = self.tek(kod.format("Birinci sayı: ", "İkinci sayı: "), 3, "TYD0931", "1. satırda", "2. satırda")
+        self.assertIn("b = sayıya(", t.metin())
+        for x, z in (("Adın: ", "Soyadın: "), ("Birinci sayı: ", "Adın: "), ("Kelime: ", "Harf: ")):
+            self.sessiz(kod.format(x, z))
+
     def test_kucuk_iletiler(self):
         self.tek("x = 5\nyazdır x.uzunluk\n", 2, "TYD0306", "uzunluk(yazıya(x))")
         self.assertEqual(self.tek("yazdır rastgele(liste(1, 2))\n", 1, "TYD0303").oneriler, [])

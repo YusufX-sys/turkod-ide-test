@@ -250,7 +250,11 @@ class Sessiz:
                 son = l.argumanlar[1]
                 if son.tur == "Ikili" and son.op == "-" and _sayi(son.sag) == 1:
                     son = son.sol                     # aralık(0, uzunluk(l) - 1)  →  aralık(1, uzunluk(l))
-                yeni = f"aralık(1, {_yaz(son)})"
+                nesne = x.hedef.nesne if x.hedef.tur == "Uye" else None
+                if son.tur == "Sayi" and nesne is not None and nesne.tur == "Ad":
+                    yeni = f"aralık(1, uzunluk({nesne.ad}))"          # aralık(0, 2): 1'den 2'ye saymak son öğeyi atlardı
+                else:
+                    yeni = f"aralık(1, {_yaz(son)})"
                 self.den.tesh("TYD0926", l, [f"Şöyle yaz: {yeni}"], [(_yer(l), yeni, f"Şöyle yaz: {yeni}")],
                               ad=d.degisken, yontem=_yaz(x))
                 return
