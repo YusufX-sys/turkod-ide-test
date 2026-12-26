@@ -356,16 +356,23 @@ class CalismaAniDogrulamaTestleri(_AnahtarliTaban):
             (self.paket / DijitalImza.MANIFEST_ADI).unlink()
             self.assertIsNone(DijitalImza.acilis_uyarisi())  # hiç imzalanmamış deneme paketi
 
-    def test_paket_haric_pip_ve_kitap_uyari_cikarmaz(self):
+    # İki düzen ayrı denenir: macOS'ta Lib ile lib aynı klasördür.
+    def test_paket_haric_windows_duzeni(self):
+        self._paket_haric(("Include/pygame/a.h", "share/man/man1/isympy.1", "Scripts/pip.exe",
+                           "Lib/site-packages/x.py"), ("python.exe", "Lib/os.py", "DLLs/_ssl.pyd"))
+
+    def test_paket_haric_linux_macos_duzeni(self):
+        self._paket_haric(("include/pygame/a.h", "share/man/man1/isympy.1", "lib/python3.12/site-packages/y.py",
+                           "bin/pyinstaller", "bin/pyi-makespec", "bin/pip3", "bin/f2py", "bin/pview"),
+                          ("bin/python3.12", "lib/python3.12/os.py"))
+
+    def _paket_haric(self, haric, kapsanan):
         """pip sil pygame, pip sil pyinstaller, kitaba not almak: kurulum bozulmuş sayılmaz."""
         g = "_internal/python_embed/"
-        degisen = [self.dosya(g + a) for a in (
-            "Include/pygame/a.h", "share/man/man1/isympy.1", "Scripts/pip.exe", "Lib/site-packages/x.py",
-            "lib/python3.12/site-packages/y.py", "bin/pyinstaller", "bin/pyi-makespec", "bin/pip3", "bin/f2py",
-            "bin/pview")] + [self.kok / "belgeler" / "kitap.pdf"]
+        degisen = [self.dosya(g + a) for a in haric] + [self.kok / "belgeler" / "kitap.pdf"]
         degisen[-1].parent.mkdir()
         degisen[-1].write_bytes(b"pdf")
-        kalan = [self.dosya(g + a) for a in ("python.exe", "Lib/os.py", "bin/python3.12", "DLLs/_ssl.pyd")]
+        kalan = [self.dosya(g + a) for a in kapsanan]
         with contextlib.redirect_stdout(io.StringIO()):
             manifest_imzala.imzala(str(self.paket), "9.9.9", str(self.ozel_yol), manifest_imzala.PAKET_HARIC,
                                    onbellek_yolu=self.kok / "onbellek.json", ust=True)
