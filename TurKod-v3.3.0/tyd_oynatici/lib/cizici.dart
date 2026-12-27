@@ -7,12 +7,15 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kIsWeb, listEquals, precisionErrorTolerance;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, listEquals, precisionErrorTolerance;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import 'yorumlayici.dart';
+
+part 'cizici_ogeler.dart';
 
 const renkler = {
   'kırmızı': Color(0xFFE53935), 'turuncu': Color(0xFFFB8C00), 'sarı': Color(0xFFFDD835),
@@ -148,11 +151,16 @@ final List<int> ekranIzi = [];
 Iterable<T> ekranDongusu<T>(Iterable<T> gezilen) sync* {
   var i = 0;
   for (final x in gezilen) {
+    tydAdimSay();
     ekranIzi.add(i++);
     yield x;
     ekranIzi.removeLast();
   }
 }
+
+/// Yazı olarak görünen ayarlar: çok büyük tam sayı burada bütün basamaklarıyla kalır, öteki
+/// ayarlarda ölçüdür (calisma.py _json_ayarlar ile aynı).
+const yaziAyarlari = {'etiket', 'ipucu', 'başlık'};
 
 /// Ekranın sanal öğesi: yorumlayıcı da Dart'a derlenmiş program da ekranı bu
 /// biçimde verir; çizici ikisini de aynı biçimde çizer.
@@ -221,8 +229,12 @@ class TydPencere extends StatefulWidget {
   final EkranKaynagi kaynak;
   final String dizin;
   final void Function(TydHata) hataBildir;
+
+  /// IDE'nin önizleme panelinde: kısayollar ve ileti kutusu ancak odak paneldeyken klavyeyi alır.
+  final bool panelde;
   const TydPencere(
-      {super.key, required this.kaynak, required this.dizin, required this.hataBildir});
+      {super.key, required this.kaynak, required this.dizin, required this.hataBildir,
+      this.panelde = false});
   @override
   State<TydPencere> createState() => _TydPencereState();
 }
@@ -238,6 +250,23 @@ class _TydPencereState extends State<TydPencere> {
   /// Kabın anahtarı (pencerenin kendisi: 0) → içindeki öğelerin son çizimdeki yerleri.
   Map<int, List<_Yer>> _yerler = {}, _yeniYerler = {};
   int _sonAnahtar = 0;
+
+  /// cizici_ogeler.dart: açık sekmeler (öğenin anahtarı → sekmenin kimliği), bu çizimdeki açık
+  /// ileti kutuları ve kısayollar. Kutular üst üste birer katmandır (0: pencerenin kendisi).
+  final Map<int, String> _acikSekmeler = {};
+  List<SanalOge> _iletiler = [];
+  List<_KisayolIsi> _kisayollar = [];
+  int _katman = 0, _sonKatman = 0;
+  final _kok = FocusNode(canRequestFocus: false, skipTraversal: true);
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_odaksizTus);
+  }
+
+  /// Pencerede hiçbir öğe odakta değilken de kısayollar çalışır.
+  bool _odaksizTus(KeyEvent e) => !widget.panelde && !_kok.hasFocus && _kisayolCalistir(e);
 
   Belirtecler _belirtecler() {
     final ayar = widget.kaynak.temaAyarlari();
@@ -287,7 +316,8 @@ class _TydPencereState extends State<TydPencere> {
       gorulen.add(s.satir);
       final z = _zamanlayicilar.putIfAbsent(s.satir, () => _Zamanlayici(s));
       z.oge = s;
-      final sure = s.ayarlar['süre'];
+      var sure = s.ayarlar['süre'];
+      if (sure is BigInt) sure = tydCizimSayisi(sure);
       if (sure is! num || sure.isNaN) {
         throw TydHata('Zamanlayıcının süresi saniye olarak bir sayı olmalı.', s.satir);
       }
@@ -295,7 +325,7 @@ class _TydPencereState extends State<TydPencere> {
         throw TydHata('Zamanlayıcı en az 0.05 saniyede bir çalışabilir; daha kısa süre '
             'bilgisayarı çok yorar.', s.satir);
       }
-      final ms = (sure * 1000).round();
+      final ms = (math.min(sure, 1e9) * 1000).round();       // 1e9 saniye: 31 yıl; daha büyüğü taşardı
       final her = s.ayarlar['her'] == true;
       if (z.bitti || z.hatali || (z.saat != null && z.ms == ms && z.her == her)) continue;
       z.durdur();
@@ -361,9 +391,12 @@ class _TydPencereState extends State<TydPencere> {
 
   Widget _govde(Map<String, Object?> ayar, List<SanalOge> ogeler, Belirtecler b) {
     _yeniYerler = {};
-    final cocuklar = _ogeler(
-        [for (final s in ogeler) if (s.ad != zamanlayiciOgesi) s], 0, b, false, true);
-    _yerler = _yeniYerler;
+    _iletiler = [];
+    _kisayollar = [];
+    _katman = _sonKatman = 0;
+    final cocuklar = _ogeler([
+      for (final s in ogeler) if (s.ad != zamanlayiciOgesi && s.ad != 'menü') s
+    ], 0, b, false, true);
     final bosluk = ((ayar['iç_boşluk'] as num?) ?? 24).toDouble();
     final govde = Padding(
       padding: EdgeInsets.all(bosluk),
@@ -374,7 +407,12 @@ class _TydPencereState extends State<TydPencere> {
         children: cocuklar,
       ),
     );
-    return ayar['kaydır'] != false ? SingleChildScrollView(child: govde) : govde;
+    final katmanli = _katmanlar(
+        ayar['kaydır'] != false ? SingleChildScrollView(child: govde) : govde,
+        [for (final s in ogeler) if (s.ad == 'menü' && s.ayarlar['görünür'] != false) s],
+        b);
+    _yerler = _yeniYerler;
+    return katmanli;
   }
 
   @override
@@ -437,7 +475,14 @@ class _TydPencereState extends State<TydPencere> {
                       begin: Alignment.topLeft, end: Alignment.bottomRight, colors: b.gecis))
               : BoxDecoration(color: b.arka),
           child: SizedBox.expand(
-              child: Material(type: MaterialType.transparency, child: govde)),
+              child: Material(
+                  type: MaterialType.transparency,
+                  child: Focus(
+                      focusNode: _kok,
+                      onKeyEvent: (_, e) => _kisayolCalistir(e)
+                          ? KeyEventResult.handled
+                          : KeyEventResult.ignored,
+                      child: govde))),
         ),
       ),
     );
@@ -457,7 +502,15 @@ class _TydPencereState extends State<TydPencere> {
         _ => MainAxisAlignment.start,
       };
 
-  double? _sayi(Map<String, Object?> a, String ad) => (a[ad] as num?)?.toDouble();
+  double? _sayi(Map<String, Object?> a, String ad) => _sayiAyari(a, ad)?.toDouble();
+
+  num? _sayiAyari(Map<String, Object?> a, String ad) {
+    final x = a[ad];
+    if (x == null) return null;
+    if (tydSayiMi(x)) return tydCizimSayisi(x);
+    // '#tür': program ayrı çalışıyorsa değer buraya yazıya çevrilmiş gelir (program_tarafi.dart).
+    throw TydHata('"$ad" ayarı sayı ister; burada ${a['$ad#tür'] ?? turAdi(x)} var.');
+  }
 
   TextStyle _yaziStili(Map<String, Object?> a, Belirtecler b, {Color? varsayilanRenk}) =>
       TextStyle(
@@ -471,7 +524,10 @@ class _TydPencereState extends State<TydPencere> {
   /// Bir kabın öğeleri. Her öğe kimliğiyle tanınır ve anahtarını çizimden çizime taşır; bu
   /// sırada başka öğeler gelip gitse de odağı ve imleci yerinde kalır. Yeni öğe, yerine
   /// geldiği öğenin (eğer / değilse kolları) anahtarını devralır: geçiş yumuşak kalır.
-  List<Widget> _ogeler(List<SanalOge> ogeler, int kap, Belirtecler b, bool satirda, bool etkin) {
+  List<Widget> _ogeler(List<SanalOge> hepsi, int kap, Belirtecler b, bool satirda, bool etkin) {
+    // İleti kutusu yazıldığı yerde yer kaplamaz: açıksa pencerenin üstünde çizilir (_katmanlar).
+    final ogeler = kap < 0 ? hepsi : [for (final s in hepsi) if (s.ad != 'ileti') s];
+    if (kap >= 0) _iletiler.addAll(hepsi.where((s) => s.ad == 'ileti' && s.deger == true));
     final eski = _yerler[kap] ?? const <_Yer>[];
     final anahtarlar = {for (final y in eski) y.kimlik: y.anahtar};
     final sayim = <String, int>{};
@@ -485,7 +541,7 @@ class _TydPencereState extends State<TydPencere> {
         if (j < 0 || j >= eski.length) continue;
         final y = eski[j];
         if (y.oge.ad != s.ad || alinan.contains(y.anahtar)) continue;
-        if (s.ad == 'giriş' && (s.bagAdi == null || s.bagAdi != y.oge.bagAdi)) continue;
+        if (_durumlular.contains(s.ad) && (s.bagAdi == null || s.bagAdi != y.oge.bagAdi)) continue;
         alinan.add(y.anahtar);
         return y.anahtar;
       }
@@ -512,10 +568,12 @@ class _TydPencereState extends State<TydPencere> {
       return g == null ? null : () => _olay(g);
     }
 
+    final iletiSayisi = _iletiler.length, kisayolSayisi = _kisayollar.length;
+    String? kisayol;
     final etkin = kapEtkin && a['etkin'] != false;     // etkin olmayan kabın içi de etkin değildir
     // Tıklanan yazı / resim / kutu: klavyeyle de ulaşılır, Enter ve boşlukla da çalışır.
     // Düğme bunları kendisi yapar.
-    Widget tiklanan(Widget w, double kose) => ad == 'düğme' || s.olaylar['tıklanınca'] == null
+    Widget tiklanan(Widget w, double kose) => ad == 'düğme' || ad == 'tablo' || s.olaylar['tıklanınca'] == null
         ? w
         : _Tiklanan(tik: etkin ? olay('tıklanınca') : null, renk: b.yazi, kose: kose, child: w);
     Widget w;
@@ -551,6 +609,7 @@ class _TydPencereState extends State<TydPencere> {
           child: Text(yaziya(deger)),
         );
         w = _OdakHalkasi(renk: b.yazi, kose: _sayi(a, 'köşe') ?? b.dokunma / 2, child: w);
+        kisayol = _kisayolKur(s, etkin ? olay('tıklanınca') : null);
       case 'giriş':
         final bag = s.bag;
         final zemin = renkCoz(a['arka']);
@@ -672,7 +731,7 @@ class _TydPencereState extends State<TydPencere> {
               : _Satir(
                   daralan: [
                     for (final c in s.cocuklar)
-                      c.ayarlar['genişlik'] == null &&
+                      if (c.ad != 'ileti') c.ayarlar['genişlik'] == null &&
                           const {'yazı', 'onay', 'kutu', 'sütun', 'satır'}.contains(c.ad)
                   ],
                   mainAxisSize: a['hizala'] == null ? MainAxisSize.min : MainAxisSize.max,
@@ -697,6 +756,20 @@ class _TydPencereState extends State<TydPencere> {
           if (kaydir) w = SingleChildScrollView(primary: false, child: w);
         }
         if (ad == 'kutu') w = _kutu(w, a, b);
+      case 'seçim':
+        w = _secim(s, b, satirda, etkin);
+      case 'tarih_seç':
+        w = _tarihSec(s, b, satirda, etkin);
+      case 'kaydırıcı':
+        w = _kaydiriciOgesi(s, b, satirda, etkin);
+      case 'ilerleme':
+        w = _ilerleme(s, b, satirda);
+      case 'tablo':
+        w = _tablo(s, b, etkin);
+      case 'sekmeler':
+        w = _sekmeler(s, anahtar, b, etkin);
+      case 'ileti':
+        return _iletiKutusu(s, anahtar, b);
       default:
         throw TydHata('"$ad" diye bir ekran öğesi yok.', s.satir);
     }
@@ -718,8 +791,12 @@ class _TydPencereState extends State<TydPencere> {
           ? AnimatedContainer(duration: sure, curve: Curves.easeOutCubic, width: g, height: h, child: w)
           : SizedBox(width: g, height: h, child: w);
     }
-    if (a['ipucu'] != null && ad != 'giriş') {
-      w = Tooltip(message: yaziya(a['ipucu']), child: w);
+    // Yazı kutusunun, açılır listenin, tarihin ve tablonun ipucusu boşken içinde yazar.
+    if ((a['ipucu'] != null || kisayol != null) &&
+        !const {'giriş', 'seçim', 'tarih_seç', 'tablo'}.contains(ad)) {
+      w = Tooltip(
+          message: [if (a['ipucu'] != null) yaziya(a['ipucu']), if (kisayol != null) '($kisayol)'].join(' '),
+          child: w);
     }
     final olcek = _sayi(a, 'ölçek');
     if (olcek != null || canli) {
@@ -727,6 +804,11 @@ class _TydPencereState extends State<TydPencere> {
     }
     final saydam = _sayi(a, 'saydamlık');
     final gorunur = a['görünür'] != false;
+    if (!gorunur) {
+      // Görünmeyen kabın içindeki ileti kutusu açılmaz, kısayol çalışmaz.
+      _iletiler.length = iletiSayisi;
+      _kisayollar.length = kisayolSayisi;
+    }
     if (canli) {
       // Görünürlük de yumuşak: önce solar, sonra yer kaplamayı bırakır.
       w = AnimatedSize(
@@ -743,7 +825,7 @@ class _TydPencereState extends State<TydPencere> {
     } else if (saydam != null) {
       w = Opacity(opacity: saydam.clamp(0.0, 1.0), child: w);
     }
-    if (satirda && (a['genişle'] == true || (ad == 'giriş' && a['genişlik'] == null))) {
+    if (satirda && (a['genişle'] == true || (_dolduranlar.contains(ad) && a['genişlik'] == null))) {
       w = Expanded(child: w);
     }
     return w;
@@ -794,6 +876,8 @@ class _TydPencereState extends State<TydPencere> {
       z.durdur();
     }
     _zamanlayicilar.clear();
+    HardwareKeyboard.instance.removeHandler(_odaksizTus);
+    _kok.dispose();
     super.dispose();
   }
 }
@@ -827,7 +911,7 @@ class _YaziKutusuState extends State<_YaziKutusu> {
   void _yazildi(String v) {
     final d = widget.oge.deger;
     _yazarkenEkran = widget.oge.uzakEkran;
-    _beklenen = d is num ? tydBag(_beklenen ?? d, v) : null;
+    _beklenen = tydSayiMi(d) ? tydBag(_beklenen ?? d, v) : null;
     _bekleyen.add(yaziya(_beklenen ?? v));
   }
 
@@ -848,9 +932,14 @@ class _YaziKutusuState extends State<_YaziKutusu> {
   Widget build(BuildContext context) {
     if (widget.donuk) return widget.kur(_metin, _odak, _yazildi);
     final metin = yaziya(widget.oge.deger);
+    // Son yazılan programa henüz ulaşmadı: gelen değer ondan önceki hâldir, harf silmesin.
+    final yolda = widget.oge.uzakEkran != null &&
+        _bekleyen.isNotEmpty &&
+        widget.oge.yazilan != _metin.text;
     if (_metin.text == metin || (_beklenen != null && yaziya(_beklenen) == metin)) {
       _bekleyen.clear();
-    } else if (_guncel || !_odak.hasFocus || (metin != _son && !_bekleyen.contains(metin))) {
+    } else if (!yolda &&
+        (_guncel || !_odak.hasFocus || (metin != _son && !_bekleyen.contains(metin)))) {
       // Değeri program değiştirdi (ör. gönderilince: yeni = ""): kutu da değişir.
       _beklenen = null;
       _bekleyen.clear();

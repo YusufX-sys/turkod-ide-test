@@ -30,9 +30,136 @@ const y = (ad, enAz, enCok, f) => new Yerlesik(ad, enAz, enCok, f);
 export const kucuk = (s) => s.replaceAll("I", "ı").replaceAll("İ", "i").toLowerCase();
 export const buyuk = (s) => s.replaceAll("i", "İ").replaceAll("ı", "I").toUpperCase();
 
+// ------------------------------------------------------------------ sayılar
+// Beş hedefte (Python calisma.py, Dart yorumlayici.dart, GDScript, burası) aynı kurallar geçerlidir:
+// * Tam sayılar tam kalır. 2 üzeri 53'ten küçükleri number, büyükleri BigInt'tir. O sınırdan büyük
+//   number her zaman ondalık (yaklaşık) sayıdır.
+// * Ondalık sayılarda 12. basamaktan sonraki artık fark sayılmaz: 0.1 + 0.2 = 0.3. Çıkarmada
+//   geriye yalnızca artık kalıyorsa sonuç 0'dır (0.3 - 0.1 - 0.2).
+const SINIR = 2 ** 53;
+const ARTIK = 5e-13; // |a - b| <= ARTIK * |a + b| (ve 0.001'den küçük): aynı sayı
+const BSINIR = BigInt(SINIR);
+const EN_BUYUK = 1n << 100000n; // yaklaşık 30 bin basamak: durmadan büyüyen sayı dondurmasın
+const EKSI_EN_BUYUK = -EN_BUYUK;
+const BUYUDU = "Sayı çok büyüdü: 30 bin basamaktan uzun sayılarla hesap yapamam.";
+const SIGMADI = "Sayı çok büyük; hesaplanamadı.";
+
+export const sayiMi = (x) => typeof x === "number" || typeof x === "bigint";
+
+/** Tam sayı sonucu (BigInt): 2 üzeri 53'ten küçükse number, değilse BigInt. */
+function tamSayi(x) {
+  if (x < BSINIR && x > -BSINIR) return Number(x);
+  if (x >= EN_BUYUK || x <= EKSI_EN_BUYUK) throw new TydHata(BUYUDU);
+  return x;
+}
+
+/** Tam sayıysa (ya da 2.0 gibi tam değerliyse) BigInt hâli, değilse null. */
+function tamDeger(x) {
+  if (typeof x === "bigint") return x;
+  return Number.isInteger(x) && x < SINIR && x > -SINIR ? BigInt(x) : null;
+}
+
+function ondalik(x) {
+  if (typeof x === "number") return x;
+  const d = Number(x);
+  if (!Number.isFinite(d)) throw new TydHata(SIGMADI);
+  return d;
+}
+
+function yakin(a, b) {
+  const f = a - b;
+  return f < 0.001 && f > -0.001 && Math.abs(f) <= ARTIK * Math.abs(a + b);
+}
+
+/** Sıra, adet ve aşağı/yukarı yuvarlama için: 7.999999999999999 → 8. */
+function tamla(x) {
+  if (typeof x !== "number" || Number.isInteger(x) || !(x < SINIR && x > -SINIR)) return x;
+  const t = Math.floor(x + 0.5);
+  return yakin(x, t) ? t : x;
+}
+
+/** Sıra, adet ... beklenen girdi (tam kısmı); çok büyük tam sayı sınırda kalır. */
+function adet(x, ad) {
+  const t = tamla(sayiYaDaBuyuk(x, ad));
+  if (typeof t === "bigint") return t < 0n ? 1 - SINIR : SINIR - 1;
+  return Math.trunc(t);
+}
+
+/** Tam bölünmeyen çok büyük son bölüm [sonuç, a, b]: aşağı_yuvarla(a / b) tam sayıyı bundan bulur. */
+let sonBolum = null;
+
+const bitSayisi = (x) => {
+  const s = x.toString(16);
+  return s.length * 4 - Math.clz32(parseInt(s[0], 16)) + 28;
+};
+
+/** Büyük tam sayıların ondalık bölümü (Python'daki gibi doğru yuvarlanır). */
+function buyukBol(a, b) {
+  const x = a < 0n ? -a : a;
+  const z = b < 0n ? -b : b;
+  const kay = 64 - (bitSayisi(x) - bitSayisi(z));
+  if (kay < -1000) throw new TydHata(SIGMADI);
+  const pay = kay > 0 ? x << BigInt(kay) : x;
+  const payda = kay < 0 ? z << BigInt(-kay) : z;
+  let q = pay / payda;
+  if (q * payda !== pay) q |= 1n;
+  const yari = Math.trunc(kay / 2);
+  const d = Number(q) * 2 ** -yari * 2 ** (yari - kay);
+  if (!Number.isFinite(d)) throw new TydHata(SIGMADI);
+  return (a < 0n) !== (b < 0n) ? -d : d;
+}
+
+/** number ile sonucu tutulamayan (ya da BigInt'li) hesap. */
+function buyukIslem(op, a, b) {
+  const x = tamDeger(a);
+  const z = tamDeger(b);
+  const tam = x !== null && z !== null;
+  switch (op) {
+    case "+":
+      return tam ? tamSayi(x + z) : ondalik(a) + ondalik(b);
+    case "-":
+      return tam ? tamSayi(x - z) : ondalik(a) - ondalik(b);
+    case "*":
+      return tam ? tamSayi(x * z) : ondalik(a) * ondalik(b);
+    case "/": {
+      if (!tam) return ondalik(a) / ondalik(b);
+      if (x % z === 0n) return tamSayi(x / z);
+      const r = buyukBol(x, z);
+      if (r >= SINIR || r <= -SINIR) sonBolum = [r, x, z];
+      return r;
+    }
+  }
+  if (tam) {
+    const k = x % z;
+    return tamSayi(k !== 0n && (k < 0n) !== (z < 0n) ? k + z : k);
+  }
+  return kalan(ondalik(a), ondalik(b));
+}
+
+/** Kalan bölenin işaretini alır (Python'daki gibi); 0.3 % 0.1 = 0 (0.09999999999999998 değil). */
+function kalan(a, b) {
+  let k = a % b;
+  if (k !== 0 && (k < 0) !== (b < 0)) k += b;
+  if (Number.isInteger(a) && Number.isInteger(b) && Math.abs(a) < SINIR && Math.abs(b) < SINIR) return k;
+  const pay = Math.min(1e-12 * Math.abs(a), 0.001);
+  return Math.abs(k) < pay || Math.abs(b - k) < pay ? 0 : k;
+}
+
+/** Sözlük anahtarı: 0.1 + 0.2 ile 0.3 aynı anahtardır (13 basamağa yuvarlanır). */
+function anahtar(k) {
+  if (typeof k === "bigint") return tamSayi(k);
+  if (typeof k !== "number" || !Number.isFinite(k)) return k;
+  if (Number.isInteger(k)) return k < SINIR && k > -SINIR ? k : BigInt(k);
+  const m = Math.abs(k);
+  const kat = 10 ** Math.min(Math.max(12 - Math.floor(Math.log10(m)), 3), 300);
+  const d = Math.floor(m * kat + 0.5) / kat;
+  return k < 0 ? -d : d;
+}
+
 function g12(x) {
   // Python'daki "%.12g" ile aynı biçim.
   let s = x !== 0 && Math.abs(x) < 1e-4 ? x.toExponential(11) : x.toPrecision(12);
+  if (s.endsWith("e-4")) return x < 0 ? "-0.0001" : "0.0001"; // 0.0000999999999999989
   if (s.includes("e")) {
     let [m, e] = s.split("e");
     if (m.includes(".")) m = m.replace(/\.?0+$/, "");
@@ -64,12 +191,27 @@ export function yaziya(x) {
   if (x instanceof Kayit) return x.toString();
   if (x instanceof Yerlesik) return `komut ${x.ad}`;
   if (typeof x === "function") return "komut";
-  // Köprüden gelen JavaScript nesnesi: internetten gelen kayıt gibi yazılır.
-  const p = typeof x === "object" ? Object.getPrototypeOf(x) : undefined;
-  if (p === null || p === Object.prototype) {
-    return "kayıt(" + Object.entries(x).map(([k, v]) => `${k}: ${icYazi(v)}`).join(", ") + ")";
+  if (x instanceof KopruNesne) return yaziya(x.n);
+  return typeof x === "object" ? nesneYazisi(x) : String(x);
+}
+
+// Köprüden gelen JavaScript nesnesi: internetten gelen kayıt gibi yazılır, kendi sınıfı varsa onun adıyla
+// (calisma.py'deki Node aracısıyla aynı biçim). Kendini içeren nesne sonsuza kadar açılmaz.
+const yazilan = [];
+function nesneYazisi(x) {
+  if (x instanceof Set || ArrayBuffer.isView(x) && !(x instanceof DataView)) return yaziya([...x]);
+  const p = Object.getPrototypeOf(x);
+  const duz = p === null || p === Object.prototype;
+  if (!duz && !String(x).startsWith("[object ")) return String(x);
+  if (yazilan.includes(x)) return "...";
+  yazilan.push(x);
+  try {
+    const ad = duz ? "kayıt" : (x.constructor && x.constructor.name) || "kayıt";
+    return ad + "(" + Object.entries(x).filter(([k, v]) => duz || typeof v !== "function" && !k.startsWith("_"))
+      .map(([k, v]) => `${k}: ${icYazi(v)}`).join(", ") + ")";
+  } finally {
+    yazilan.pop();
   }
-  return String(x);
 }
 
 const icYazi = (e) => (typeof e === "string" ? `"${e}"` : yaziya(e));
@@ -78,6 +220,7 @@ const icYazi = (e) => (typeof e === "string" ? `"${e}"` : yaziya(e));
 export const bicim = (parcalar) => parcalar.map(yaziya).join("");
 
 export function esit(a, b) {
+  if (typeof a === "number" && typeof b === "number") return a === b || yakin(a, b);
   if (a instanceof KopruNesne) a = a.n;
   if (b instanceof KopruNesne) b = b.n;
   if (Array.isArray(a) && Array.isArray(b)) {
@@ -100,15 +243,16 @@ export function esit(a, b) {
     }
     return true;
   }
+  if (typeof a === "bigint" || typeof b === "bigint") return sayiMi(a) && sayiMi(b) && a == b; // 5n == 5
   return a === b;
 }
 
 // ------------------------------------------------------------------ sözlük
 function anahtarDenetle(k) {
-  if (typeof k !== "string" && typeof k !== "number") {
+  if (typeof k !== "string" && !sayiMi(k)) {
     throw new TydHata(`Sözlüğün anahtarı yazı ya da sayı olmalı; burada ${turAdi(k)} var.`);
   }
-  return k;
+  return anahtar(k);
 }
 
 /** sözlük("Ece": 90, "Ali": 75): [anahtar, değer, anahtar, değer ...] → Map (sıra korunur). */
@@ -210,7 +354,7 @@ export function hataMetni(h) {
 
 export function turAdi(x) {
   if (typeof x === "boolean") return "doğru/yanlış";
-  if (typeof x === "number") return "sayı";
+  if (sayiMi(x)) return "sayı";
   if (typeof x === "string") return "yazı";
   if (Array.isArray(x)) return "liste";
   if (x instanceof Map) return "sözlük";
@@ -229,7 +373,7 @@ export function kosul(v) {
 }
 
 export function eksi(v) {
-  if (typeof v !== "number") throw new TydHata(`${turAdi(v)} eksi yapılamaz.`);
+  if (!sayiMi(v)) throw new TydHata(`${turAdi(v)} eksi yapılamaz.`);
   return -v;
 }
 
@@ -239,8 +383,8 @@ export function degil(v) {
 }
 
 export function kez(n) {
-  if (typeof n !== "number") throw new TydHata("Tekrar sayısı bir sayı olmalı.");
-  return Math.max(0, Math.trunc(n));
+  if (!sayiMi(n)) throw new TydHata("Tekrar sayısı bir sayı olmalı.");
+  return Math.max(0, adet(n, "tekrar"));
 }
 
 export function gez(l) {
@@ -276,6 +420,42 @@ function karsilastir(a, b) {
 }
 
 export function islem(op, a, b) {
+  if (typeof a === "number" && typeof b === "number") {
+    let r;
+    switch (op) {
+      case "+":
+        r = a + b;
+        if (r < 0.001 && r > -0.001) return Math.abs(r) <= ARTIK * Math.abs(a - b) ? 0 : r;
+        break;
+      case "-":
+        r = a - b;
+        if (r < 0.001 && r > -0.001) return Math.abs(r) <= ARTIK * Math.abs(a + b) ? 0 : r;
+        break;
+      case "*":
+        r = a * b;
+        break;
+      case "/":
+        if (b === 0) throw new TydHata("Sıfıra bölünemez.");
+        r = a / b;
+        break;
+      case "%":
+        if (b === 0) throw new TydHata("Sıfıra bölünemez.");
+        return kalan(a, b);
+      case "=":
+        return a === b || yakin(a, b);
+      case "<>":
+        return a !== b && !yakin(a, b);
+      case "<":
+        return a < b && !yakin(a, b);
+      case ">":
+        return a > b && !yakin(a, b);
+      case "<=":
+        return a <= b || yakin(a, b);
+      case ">=":
+        return a >= b || yakin(a, b);
+    }
+    return r < SINIR && r > -SINIR ? r : buyukIslem(op, a, b);
+  }
   switch (op) {
     case "=":
       return esit(a, b);
@@ -285,9 +465,10 @@ export function islem(op, a, b) {
     case ">":
     case "<=":
     case ">=": {
-      if (!((typeof a === "number" && typeof b === "number") || (typeof a === "string" && typeof b === "string"))) {
+      if (!((sayiMi(a) && sayiMi(b)) || (typeof a === "string" && typeof b === "string"))) {
         throw new TydHata(`${turAdi(a)} ile ${turAdi(b)} karşılaştırılamaz.`);
       }
+      if (a !== a || b !== b) return false; // tanımsız sayı
       const c = karsilastir(a, b);
       return op === "<" ? c < 0 : op === ">" ? c > 0 : op === "<=" ? c <= 0 : c >= 0;
     }
@@ -297,26 +478,15 @@ export function islem(op, a, b) {
       if (typeof a === "boolean" || typeof b === "boolean") {
         throw new TydHata("doğru/yanlış değerleriyle toplama yapılamaz.");
       }
-      if (typeof a === "number" && typeof b === "number") return a + b;
+      if (sayiMi(a) && sayiMi(b)) return buyukIslem(op, a, b);
       throw new TydHata(`${turAdi(a)} ile ${turAdi(b)} arasında toplama yapamam.`);
   }
-  if (typeof a !== "number" || typeof b !== "number") {
+  if (!sayiMi(a) || !sayiMi(b)) {
     const adlar = { "-": "çıkarma", "*": "çarpma", "/": "bölme", "%": "kalan" };
     throw new TydHata(`${turAdi(a)} ile ${turAdi(b)} arasında ${adlar[op]} yapamam.`);
   }
-  switch (op) {
-    case "-":
-      return a - b;
-    case "*":
-      return a * b;
-    case "/":
-      if (b === 0) throw new TydHata("Sıfıra bölünemez.");
-      return a / b;
-    case "%":
-      if (b === 0) throw new TydHata("Sıfıra bölünemez.");
-      return ((a % b) + b) % b;       // Python ve Dart gibi: sonuç bölenin işaretini alır
-  }
-  throw new TydHata(`Bilinmeyen işlem: ${op}`);
+  if ((op === "/" || op === "%") && b == 0) throw new TydHata("Sıfıra bölünemez.");
+  return buyukIslem(op, a, b);
 }
 
 function beklenen(enAz, enCok) {
@@ -386,7 +556,7 @@ export function girdiSayisi(ad, enAz, enCok, n) {
 }
 
 const TURLER = {
-  "sayı": (x) => typeof x === "number",
+  "sayı": sayiMi,
   "yazı": (x) => typeof x === "string",
   "mantık": (x) => typeof x === "boolean",
   "liste": (x) => Array.isArray(x),
@@ -415,14 +585,15 @@ export function cagirAdli(hedef, arg, adli) {
 const birle = (f, x) => cagir(f, [x]);
 
 function parcaAraligi(n, bas, son) {
-  const b = Math.trunc(sayi(bas, "parça"));
-  const s = Math.trunc(sayi(son, "parça"));
+  const b = adet(bas, "parça");
+  const s = adet(son, "parça");
   return [Math.max(b, 1) - 1, Math.max(Math.min(s, n), 0)];
 }
 
 /** sırala() için sıra (bütün hedeflerde aynı): sayılar sayı, yazılar alfabe, yanlış doğru'dan
  * önce, listeler öğe öğe; türleri ayrı olanlar yazılışlarıyla. */
 function siraKarsilastir(p, q) {
+  if (sayiMi(p) && sayiMi(q)) return karsilastir(p, q);
   if (typeof p === typeof q && ["number", "string", "boolean"].includes(typeof p)) return karsilastir(p, q);
   if (Array.isArray(p) && Array.isArray(q)) {
     for (let i = 0; i < Math.min(p.length, q.length); i++) {
@@ -448,7 +619,7 @@ function harfler(s) {
 
 /** sırala: sayılar ve yazılar karışıksa sıralanamaz (Python, Dart ve Godot'ta da aynı ileti). */
 function siraDenetle(degerler) {
-  const sayi = degerler.some((d) => typeof d === "number");
+  const sayi = degerler.some(sayiMi);
   const yazi = degerler.some((d) => typeof d === "string");
   if (sayi && yazi) throw new TydHata("Liste sıralanamıyor: sayı ile yazı karşılaştırılamaz.");
 }
@@ -472,7 +643,7 @@ export class KopruNesne {
   }
 
   toString() {
-    return String(this.n);
+    return yaziya(this.n);
   }
 }
 
@@ -565,18 +736,20 @@ export function uye(nesne, ad) {
     switch (ad) {
       case "al":
         return y(ad, 1, 2, (a) => {
-          if (nesne.has(a[0])) return nesne.get(a[0]);
+          const k = anahtar(a[0]);
+          if (nesne.has(k)) return nesne.get(k);
           if (a.length > 1) return a[1];
           throw new TydHata(`Sözlükte ${icYazi(a[0])} yok.`);
         });
       case "koy":
         return y(ad, 2, 2, (a) => { nesne.set(anahtarDenetle(a[0]), a[1]); return null; });
       case "içerir":
-        return y(ad, 1, 1, (a) => nesne.has(a[0]));
+        return y(ad, 1, 1, (a) => nesne.has(anahtar(a[0])));
       case "çıkar":
         return y(ad, 1, 1, (a) => {
-          if (!nesne.has(a[0])) throw new TydHata(`Sözlükte ${icYazi(a[0])} yok; çıkarılamadı.`);
-          nesne.delete(a[0]);
+          const k = anahtar(a[0]);
+          if (!nesne.has(k)) throw new TydHata(`Sözlükte ${icYazi(a[0])} yok; çıkarılamadı.`);
+          nesne.delete(k);
           return null;
         });
       case "anahtarlar":
@@ -642,7 +815,7 @@ export function uye(nesne, ad) {
         return y(ad, 0, 0, () => { nesne.reverse(); return null; });
       case "öğe":
         return y(ad, 1, 1, (a) => {
-          const s = a[0];
+          const s = tamla(a[0]);
           if (!Number.isInteger(s) || s < 1 || s > nesne.length) {
             throw new TydHata(`Listede ${yaziya(s)}. öğe yok, listede ${nesne.length} öğe var.`);
           }
@@ -650,7 +823,7 @@ export function uye(nesne, ad) {
         });
       case "koy":
         return y(ad, 2, 2, (a) => {
-          const s = a[0];
+          const s = tamla(a[0]);
           if (!Number.isInteger(s) || s < 1 || s > nesne.length) {
             throw new TydHata(`Listede ${yaziya(s)}. öğe yok, listede ${nesne.length} öğe var.`);
           }
@@ -687,7 +860,7 @@ export function uye(nesne, ad) {
           return h ? h.slice(i, j).join("") : nesne.slice(i, j);
         });
       case "tekrar":
-        return y(ad, 1, 1, (a) => nesne.repeat(Math.max(0, Math.trunc(sayi(a[0], "tekrar")))));
+        return y(ad, 1, 1, (a) => nesne.repeat(Math.max(0, adet(a[0], "tekrar"))));
       case "harfler":
         return y(ad, 0, 0, () => [...nesne]);
       case "boş_mu":
@@ -698,18 +871,31 @@ export function uye(nesne, ad) {
   throw new TydHata(`"${ad}" diye bir şey bulamadım.`);
 }
 
-function sayi(x, ad) {
-  if (typeof x === "number") return x;
+/** Sayı girdisi; BigInt ondalığa çevrilir (karekök, sin ...). */
+const sayi = (x, ad) => ondalik(sayiYaDaBuyuk(x, ad));
+
+/** Sayı girdisi olduğu gibi: number ya da BigInt. */
+function sayiYaDaBuyuk(x, ad) {
+  if (sayiMi(x)) return x;
   throw new TydHata(`"${ad}" bir sayı bekliyor; burada ${turAdi(x)} var.`);
 }
 
 /** Okuldaki gibi yuvarlar: yarım yukarı gider (2.5 → 3, 2.675 → 2.68, -2.5 → -3). */
 function yuvarla(x, basamak) {
+  if (typeof x === "bigint") {
+    if (basamak >= 0) return x;
+    if (basamak < -30103) return 0;
+    const k = 10n ** BigInt(-basamak);
+    const m = ((x < 0n ? -x : x) * 2n + k) / (k * 2n) * k;
+    return tamSayi(x < 0n ? -m : m);
+  }
   if (!Number.isFinite(x) || (Number.isInteger(x) && basamak >= 0)) return x;
   const kat = 10 ** basamak;
-  if (Math.abs(x) * kat >= 2 ** 52) return x;             // yuvarlanacak basamağı kalmamış
+  const buyukluk = Math.abs(x) * kat;
+  if (buyukluk >= 2 ** 52) return x;             // yuvarlanacak basamağı kalmamış
   // Önce 15 basamağa: 2.675 * 100 = 267.49999999999994 aslında 267.5'tir.
-  const b = Math.floor(Number((Math.abs(x) * kat).toPrecision(15)) + 0.5) / kat;
+  // 14 basamaktan uzunsa artığa yer yoktur: olduğu gibi yuvarlanır.
+  const b = Math.floor((buyukluk >= 1e14 ? buyukluk : Number(buyukluk.toPrecision(15))) + 0.5) / kat;
   return b === 0 ? 0 : x < 0 ? -b : b;
 }
 
@@ -718,7 +904,7 @@ function uc(a, daha) {
   if (l.length === 0) throw new TydHata("Boş listede en büyük/en küçük yok.");
   let en = l[0];
   for (const x of l.slice(1)) {
-    if (!((typeof x === "number" && typeof en === "number") || (typeof x === "string" && typeof en === "string"))) {
+    if (!((sayiMi(x) && sayiMi(en)) || (typeof x === "string" && typeof en === "string"))) {
       throw new TydHata(`${turAdi(x)} ile ${turAdi(en)} karşılaştırılamaz.`);
     }
     if (daha(karsilastir(x, en))) en = x;
@@ -733,6 +919,37 @@ function uc(a, daha) {
 function mSade(x) {
   if (!Number.isFinite(x)) throw new TydHata("Sonuç çok büyük; hesaplanamıyor.");
   return x === 0 ? 0 : x;                         // -0 → 0
+}
+
+/** Tam sayının tam üssü tam çıkar: matematik.üs(2, 100). */
+function mUs(x, u) {
+  if (x == 0 && u < 0) throw new TydHata("Sıfıra bölünemez.");
+  const t = tamDeger(x);
+  const n = tamDeger(u);
+  if (t !== null && n !== null && n >= 0n) {
+    const r = Math.pow(Number(x), Number(u));
+    if (Math.abs(r) < 2 ** 50) return Math.round(r);   // ondalık hesabın payı yarımdan az
+    const b = t < 0n ? -t : t;
+    if (b <= 1n) return b === 0n ? 0 : n % 2n === 0n ? 1 : Number(t);
+    if (BigInt(bitSayisi(b) - 1) * n >= 100000n) throw new TydHata(BUYUDU);
+    return tamSayi(t ** n);
+  }
+  const a = ondalik(x);
+  const k = ondalik(u);
+  if (a < 0 && k !== Math.floor(k)) throw new TydHata("Eksi bir sayının kesirli üssü alınamaz.");
+  return mSade(Math.pow(a, k));
+}
+
+/** Aşağı / yukarı yuvarlar: 7.999999999999999 sekizdir; çok büyük a / b tam bölümden bulunur. */
+function mYuvarla(x, yukari) {
+  const t = tamla(x);
+  if (typeof t === "bigint") return t;
+  if (sonBolum && t === sonBolum[0]) {
+    const [, a, b] = sonBolum;
+    const ters = (a < 0n) !== (b < 0n);
+    return tamSayi(a / b + (yukari ? (ters ? 0n : 1n) : ters ? -1n : 0n));
+  }
+  return mSade(yukari ? Math.ceil(t) : Math.floor(t));
 }
 
 function mYuv12(x) {
@@ -756,11 +973,7 @@ export class Matematik {
           return mSade(Math.sqrt(x));
         });
       case "üs":
-        return k(2, ([x, u]) => {
-          if (x === 0 && u < 0) throw new TydHata("Sıfıra bölünemez.");
-          if (x < 0 && u !== Math.floor(u)) throw new TydHata("Eksi bir sayının kesirli üssü alınamaz.");
-          return mSade(Math.pow(x, u));
-        });
+        return y(ad, 2, 2, (a) => mUs(sayiYaDaBuyuk(a[0], ad), sayiYaDaBuyuk(a[1], ad)));
       case "sin":
         return k(1, ([a]) => mSade(mYuv12(Math.sin(mRadyan(a)))));
       case "cos":
@@ -772,9 +985,9 @@ export class Matematik {
           return mSade(mYuv12(Math.tan(r)));
         });
       case "aşağı_yuvarla":
-        return k(1, ([x]) => mSade(Math.floor(x)));
+        return y(ad, 1, 1, (a) => mYuvarla(sayiYaDaBuyuk(a[0], ad), false));
       case "yukarı_yuvarla":
-        return k(1, ([x]) => mSade(Math.ceil(x)));
+        return y(ad, 1, 1, (a) => mYuvarla(sayiYaDaBuyuk(a[0], ad), true));
       case "rastgele_ondalık":
         return k(0, () => Math.random());
       case "uzaklık":
@@ -837,7 +1050,16 @@ export class Kayit {
 }
 
 const SOZLUK_ISARETI = "(sözlük)";
-const isaretAnahtari = (k) => typeof k === "string" || typeof k === "number";
+const isaretAnahtari = (k) => typeof k === "string" || sayiMi(k);
+
+/** JSON yazısını okur; number'a sığmayan tam sayılar yuvarlanmaz (BigInt olur). */
+export function jsonOku(metin) {
+  if (!/\d{16}/.test(metin)) return JSON.parse(metin);
+  const isaretli = metin.replace(/"[^"\\]*(?:\\[^][^"\\]*)*"|-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?/g,
+    (p) => (p.length > 15 && /^-?\d+$/.test(p) ? `"\\u0001tyd:${p}"` : p));
+  return JSON.parse(isaretli, (_k, v) => (typeof v === "string" && v.startsWith("\u0001tyd:")
+    ? tamSayi(BigInt(v.slice(5))) : v));
+}
 
 /** JSON → TYD değeri: diziler liste, işaretli nesneler sözlük, öteki nesneler kayıt olur. */
 export function tydDen(x) {
@@ -847,7 +1069,7 @@ export function tydDen(x) {
     if (anahtarlar.length === 1 && anahtarlar[0] === SOZLUK_ISARETI) {
       const ic = x[SOZLUK_ISARETI];
       if (Array.isArray(ic) && ic.every((c) => Array.isArray(c) && c.length === 2 && isaretAnahtari(c[0]))) {
-        return new Map(ic.map(([k, v]) => [k, tydDen(v)]));
+        return new Map(ic.map(([k, v]) => [anahtar(k), tydDen(v)]));
       }
       if (ic !== null && typeof ic === "object" && !Array.isArray(ic)) {
         return new Map(Object.entries(ic).map(([k, v]) => [k, tydDen(v)]));
@@ -859,7 +1081,7 @@ export function tydDen(x) {
 }
 
 /** TYD değeri → JSON (nesneler sıralı Map). isaretli değilse (internet) sözlük düz nesne olur. */
-function jsonE(x, isaretli = true) {
+export function jsonE(x, isaretli = true) {
   if (x instanceof Kayit) return new Map([...x.a].map(([k, v]) => [k, jsonE(v, isaretli)]));
   if (x instanceof Map) {
     if (!isaretli) {
@@ -873,15 +1095,15 @@ function jsonE(x, isaretli = true) {
   if (x instanceof TydKayit) return new Map(x.tur.alanlar.map(([a]) => [a, jsonE(x.d.get(a), isaretli)]));
   if (Array.isArray(x)) return x.map((e) => jsonE(e, isaretli));
   if (x === null || x === undefined) return null;
-  if (typeof x === "string" || typeof x === "number" || typeof x === "boolean") return x;
+  if (typeof x === "string" || sayiMi(x) || typeof x === "boolean") return x;
   return yaziya(x);
 }
 
 /** JSON yazısı Python'un json.dumps'ı gibi (", " ve ": " ayraçlarıyla): her hedef aynı yazıyı gönderir. */
-function jsonMetni(x) {
+export function jsonMetni(x) {
   if (x instanceof Map) return "{" + [...x].map(([k, v]) => `${JSON.stringify(k)}: ${jsonMetni(v)}`).join(", ") + "}";
   if (Array.isArray(x)) return "[" + x.map(jsonMetni).join(", ") + "]";
-  return JSON.stringify(x);
+  return typeof x === "bigint" ? String(x) : JSON.stringify(x);
 }
 
 const NEDENLER = {
@@ -963,7 +1185,7 @@ export class Internet {
           const metin = internetYazisi(await internetIstek(a[0]));
           let veri;
           try {
-            veri = JSON.parse(metin);
+            veri = jsonOku(metin);
           } catch {
             throw new TydHata(`${yaziya(a[0])} veri (JSON) vermedi; yazı için internet.al kullan.`);
           }
@@ -1000,6 +1222,19 @@ export function alanAc(ad) {
   throw new TydHata(`"${ad}" hazır kitaplığı burada çalışmıyor.`);
 }
 
+/** İki uç da dahil rastgele tam sayı; rastgele(6, 1) de olur. */
+function rastgeleTam(p, q) {
+  if (typeof p === "number" && typeof q === "number" && Math.abs(q - p) < SINIR - 1) {
+    return Math.min(p, q) + Math.floor(Math.random() * (Math.abs(q - p) + 1));
+  }
+  const a = BigInt(p);
+  const b = BigInt(q);
+  const n = (a < b ? b - a : a - b) + 1n;
+  let r = 0n;
+  for (let i = -8; i < n.toString(16).length; i += 8) r = (r << 32n) + BigInt(Math.floor(Math.random() * 2 ** 32));
+  return tamSayi((a < b ? a : b) + (r % n));
+}
+
 export const yerlesikler = {
   "uzunluk": y("uzunluk", 1, 1, (a) => {
     const x = a[0];
@@ -1011,11 +1246,15 @@ export const yerlesikler = {
   "liste": y("liste", 0, null, (a) => [...a]),
   "sayıya": y("sayıya", 1, 1, (a) => {
     const x = a[0];
-    if (typeof x === "number") return x;
+    if (sayiMi(x)) return x;
     const m = yaziya(x).trim().replace(",", ".");
     const n = Number(m);
     // "0x10", "NaN" sayı değildir: bütün hedeflerde aynı biçim geçerlidir
     if (!/^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?$/.test(m)) throw new TydHata(`"${yaziya(x)}" bir sayıya çevrilemiyor.`);
+    if (/^[+-]?[0-9]+$/.test(m) && !Number.isSafeInteger(n)) {
+      if (m.replace(/^[+-]?0*/, "").length > 30103) throw new TydHata(BUYUDU);
+      return tamSayi(BigInt(m.replace("+", "")));
+    }
     return n;
   }),
   "yazıya": y("yazıya", 1, 1, (a) => yaziya(a[0])),
@@ -1023,20 +1262,28 @@ export const yerlesikler = {
     throw new TydHata("Kitaplıkta girdi kullanılamaz; bilgiyi komutun girdisi olarak verin.");
   }),
   "rastgele": y("rastgele", 2, 2, (a) => {
-    const p = Math.trunc(sayi(a[0], "rastgele"));
-    const q = Math.trunc(sayi(a[1], "rastgele"));
-    return Math.min(p, q) + Math.floor(Math.random() * (Math.abs(q - p) + 1));   // rastgele(6, 1) de olur
+    const p = tamla(sayiYaDaBuyuk(a[0], "rastgele"));
+    const q = tamla(sayiYaDaBuyuk(a[1], "rastgele"));
+    return rastgeleTam(typeof p === "number" ? Math.trunc(p) : p, typeof q === "number" ? Math.trunc(q) : q);
   }),
   "aralık": y("aralık", 1, 2, (a) => {
     let p = 1;
-    let q = sayi(a[0], "aralık");
+    let q = tamla(sayiYaDaBuyuk(a[0], "aralık"));
     if (a.length === 2) {
       p = q;
-      q = sayi(a[1], "aralık");
+      q = tamla(sayiYaDaBuyuk(a[1], "aralık"));
     }
-    const adim = a.adli && a.adli["adım"] !== undefined ? sayi(a.adli["adım"], "aralık") : 1;
+    let adim = a.adli && a.adli["adım"] !== undefined ? tamla(sayiYaDaBuyuk(a.adli["adım"], "aralık")) : 1;
     if (adim === 0) throw new TydHata("aralık'ın adımı 0 olamaz.");
     const l = [];
+    if ([p, q, adim].some((x) => typeof x === "bigint")) {
+      if ([p, q, adim].every((x) => tamDeger(x) !== null)) {
+        const [bas, son, ad] = [p, q, adim].map(BigInt);
+        for (let i = bas; ad > 0n ? i <= son : i >= son; i += ad) l.push(tamSayi(i));
+        return l;
+      }
+      [p, q, adim] = [p, q, adim].map(ondalik);
+    }
     if (![p, q, adim].every(Number.isInteger)) {
       // aralık(0, 1, adım: 0.25): 0, 0.25, 0.5, 0.75, 1 (küçük yuvarlama artıkları temizlenir)
       const n = (q - p) / adim;
@@ -1048,17 +1295,20 @@ export const yerlesikler = {
     return l;
   }),
   "yuvarla": y("yuvarla", 1, 2, (a) => {
-    const x = sayi(a[0], "yuvarla");
-    const b = a.length > 1 ? Math.trunc(sayi(a[1], "yuvarla")) : 0;
+    const x = sayiYaDaBuyuk(a[0], "yuvarla");
+    const b = a.length > 1 ? adet(a[1], "yuvarla") : 0;
     return yuvarla(x, b);
   }),
-  "mutlak": y("mutlak", 1, 1, (a) => Math.abs(sayi(a[0], "mutlak"))),
+  "mutlak": y("mutlak", 1, 1, (a) => {
+    const x = sayiYaDaBuyuk(a[0], "mutlak");
+    return x < 0 ? -x : typeof x === "number" ? Math.abs(x) : x;
+  }),
   "en_büyük": y("en_büyük", 1, null, (a) => uc(a, (c) => c > 0)),
   "en_küçük": y("en_küçük", 1, null, (a) => uc(a, (c) => c < 0)),
   "toplam": y("toplam", 1, 1, (a) => {
     const l = a[0];
     if (!Array.isArray(l)) throw new TydHata("toplam bir liste bekliyor.");
-    return l.reduce((t, x) => t + sayi(x, "toplam"), 0);
+    return l.reduce((t, x) => islem("+", t, sayiYaDaBuyuk(x, "toplam")), 0);
   }),
   "hata_ver": y("hata_ver", 1, 1, (a) => {
     throw new TydHata(yaziya(a[0]));

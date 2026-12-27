@@ -192,3 +192,20 @@ Oyunlar da Canlı Önizleme panelinde çalışır; F5'e basmadan, yazdıkça gö
   düğmesiyle, her seferinde yeni açılan motorda çalışır.
 - Ölçüm (4 çekirdek, Radeon R5 M430): oynarken bir çekirdeğin ~%29'u, dururken ~%4'ü; ~190 MB.
 - Oyun değişince baştan başlar; pencereli programlardaki gibi değer koruma yoktur.
+
+## Hız: türü kesin değerlerde düz GDScript (2026-12-26)
+
+- Neden: GDScript'te işlev çağrısı bir toplamadan ~20 kat pahalı; eski üretici her işlemi bir çağrıyla yazıyordu.
+- `tyd/gd_turler.py`: bütün programı gezen tür çıkarımı. Tür yalnızca her yolda kesinse kullanılır; tam
+  sayıların sınırı da izlenir (64 bite sığmayabilen işlem `T.topla` / `T.carp` ile kalır).
+- `tyd/gd_hizli.py` (`HizliUretici`): kesin türlerde `a + b`, `t.position.x`, `l[i - 1]`, `kayıt.d["can"]`;
+  gerisi `GdUretici`'nin (yavaş yol) aynısı. `gdscripte(..., hizli=False)` yavaş yolu üretir.
+- Çalışan satır ve "durdu / bekleyen hata" bilgisi main.gd'nin `_st` ve `_dur` değişkenlerinde
+  (`T.satir_al`, `T._dur_yaz`); hata verebilen deyimden sonra `if _dur: return`.
+- Sayının anlamı yalnızca tyd.gd'dedir; `_hesap`, `_ondalik` ve `_karsilastir` düz işlemi ancak sonucu kesin
+  aynıysa yazar. Birbirine çok yakın ondalıkların karşılaştırması (`YAKIN`, `UZAK`), 0'a çok yakın çıkan toplama
+  ve çıkarma (0.3 - 0.1 - 0.2), çok büyük ondalıklı sonuç ve ondalıkla `%` hep `T.az`, `T.cikar`, `T.carp`,
+  `T.kalan` ile yapılır. Ondalık değişken GDScript'te `float` diye tanımlanmaz: çok büyük tam sayı da tutabilir.
+- Yeni oyun komutu ya da olayı eklenince: `gd_turler`'deki tablolarda yoksa cevabı ve girdileri "bilinmiyor"
+  sayılır, yani doğru ama yavaş yol kullanılır. Nesne silen ya da fizik kuran yeni komut `_ZARARSIZ`'a yazılmaz.
+- Sınama: `tests/tyd/test_oyun_hiz.py` (tuzak programlar, rastgele programlar: hızlı yol = yavaş yol = Python).

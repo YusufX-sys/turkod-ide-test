@@ -10,6 +10,7 @@ listesindeyse (`program`) programın değerini değiştirir; değilse yereldir.
 import json
 
 from .agac import Dugum
+from .arayuz_sozluk import baglanan
 from .satir_yeri import SatirYeri, dosyada
 
 SURUM = 1
@@ -34,6 +35,8 @@ class _Cevirici(SatirYeri):
     def ifade(self, d: Dugum):
         t = d.tur
         if t == "Sayi":
+            if isinstance(d.deger, int) and abs(d.deger) >= 2 ** 53:
+                return {"t": "büyük_sayı", "v": str(d.deger)}     # JSON'da yuvarlanmasın
             return {"t": "sayı", "v": d.deger}
         if t == "Yazi":
             return {"t": "yazı", "v": d.deger}
@@ -181,8 +184,8 @@ class _Cevirici(SatirYeri):
                      "cocuklar": [], "olaylar": {}}
                 if d.deger is not None:
                     x["deger"] = self.ifade(d.deger)
-                    if d.deger.tur == "Ad" and d.deger.ad in self.b.baglar:
-                        x["bag"] = d.deger.ad
+                if baglanan(d) is not None:
+                    x["bag"] = baglanan(d).ad
                 if d.govde is not None:
                     for c in d.govde.deyimler:
                         if c.tur == "Olay":

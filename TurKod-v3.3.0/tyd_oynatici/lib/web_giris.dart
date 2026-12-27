@@ -2,7 +2,10 @@
 // web_programi.dart'a gömülür; yorumlayıcı tarayıcıda çalışır, pencereyi çizici çizer.
 // Penceresiz programın yazdırdıkları sayfada gösterilir. Derleme:
 //   flutter build web -t lib/web_giris.dart
+import 'dart:async';
 import 'dart:convert';
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:flutter/material.dart';
 
@@ -10,11 +13,25 @@ import 'cizici.dart';
 import 'ekran.dart';
 import 'web_kopru.dart';
 import 'web_programi.dart';
+import 'web_sabir.dart';
 import 'yorumlayici.dart';
+
+/// Çok uzun süren işte kullanıcıya sorulur (web_sabir.dart).
+void webSabriniKur() {
+  final saat = Stopwatch()..start();
+  final sabir = WebSabri(
+    sor: (s) => globalContext.callMethod<JSBoolean>('confirm'.toJS, s.toJS).toDart,
+    saat: () => saat.elapsedMilliseconds,
+    isBitince: Timer.run,
+  );
+  tydAdimSiniri = 5000;
+  tydNabiz = sabir.nabiz;
+}
 
 Future<void> main() async {
   webKopruleriniKur();
   webInternetiKur();          // kullan internet: tarayıcının fetch'i
+  webSabriniKur();
   final ir = jsonDecode(webProgrami) as Map;
   final cikti = <String>[];
   final y = Yorumlayici(ir['program'] as List, cikti: cikti.add);
@@ -27,6 +44,8 @@ Future<void> main() async {
     }
   } on TydHata catch (h) {
     hata = h.toString();
+  } on TydDurduruldu catch (e) {
+    hata = tydHataMetni(e);
   }
   if (hata != null || y.pencere == null) {
     runApp(_YaziSayfasi(satirlar: cikti, hata: hata));

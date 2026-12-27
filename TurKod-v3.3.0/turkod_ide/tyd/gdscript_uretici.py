@@ -15,6 +15,8 @@ atlanır (döngü içindeyse break), komutlarda `return null` ile çağırana d�
 olmazsa gövdesi `hata` = ileti ile çalışır. Godot'un kendi hataları (TYD yardımcılarının
 denetlemediği yanlışlar) yakalanamaz.
 """
+import hashlib
+import os
 from typing import List, Set
 
 from .agac import Dugum
@@ -50,6 +52,20 @@ def _dene_var_mi(deyimler) -> bool:
     return False
 
 
+def betik_yolu(k):
+    """Köprü kullanıcının kendi Godot betiğine bağlıysa (godot "benim.gd") betiğin tam yolu; değilse None."""
+    hedef = k.hedefler.get("godot", "")
+    if not hedef.lower().endswith(".gd"):
+        return None
+    return os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(k.dosya)) if k.dosya else "", hedef))
+
+
+def betik_adi(k):
+    """Betiğin oyun projesindeki yeri (aynı adlı iki betik karışmasın diye yolunun özetiyle)."""
+    yol = betik_yolu(k)
+    return f"betik/{hashlib.md5(os.path.normcase(yol).encode('utf-8')).hexdigest()[:8]}.gd"
+
+
 def gd_kodla(ad: str) -> str:
     return "".join(c if (c.isascii() and (c.isalnum() or c == "_")) else f"_u{ord(c):x}_"
                    for c in ad)
@@ -62,7 +78,11 @@ def gd_yazi(metin: str) -> str:
 
 def _sayi(deger) -> str:
     if isinstance(deger, int) and abs(deger) >= 2 ** 63:
-        deger = float(deger)              # 64 bite sığmayan sayı ondalık yazılır: 1e+19
+        # Denetçi söyler (TYD0528); denetlenmeden gelen kod da yanlış sayıyla çalışmasın
+        raise ValueError(f"{deger} oyunda tutulamayacak kadar büyük; oyunda tam sayılar en çok "
+                         "9223372036854775807 olabilir.")
+    if isinstance(deger, float) and 1e15 <= deger < 2 ** 53 and deger.is_integer():
+        return str(int(deger))            # Godot uzun ondalığı bir eksik okuyabiliyor
     if isinstance(deger, float):
         r = repr(deger)
         return r if ("." in r or "e" in r) else r + ".0"
@@ -70,6 +90,10 @@ def _sayi(deger) -> str:
 
 
 class GdUretici(SatirYeri):
+    """Her işlemi denetleyen (yavaş) yol. Oyunlar gd_hizli.HizliUretici ile üretilir: türü kesin olan
+    değerlerde kısa kod yazar, gerisini buradan alır. İkisinin çıktısı aynı olmalıdır."""
+    SATIR = "T.satir"                     # çalışan deyimin satırı burada tutulur
+
     def __init__(self, agac: Dugum, bilgi: Bilgi, dizin: str = ""):
         super().__init__()
         self.agac = agac
@@ -355,7 +379,7 @@ class GdUretici(SatirYeri):
         t = d.tur
         i = "\t" * g
         satir = self.sat(d.ilk().satir) if d.ilk() else 0
-        on = f"{i}T.satir = {satir}"
+        on = f"{i}{self.SATIR} = {satir}"
         if t == "Atama":
             if self._cikis() is not None:
                 # dene kipinde: değer hatasızsa atanır (Python'da x = 1 / 0 x'i değiştirmez)
@@ -370,6 +394,9 @@ class GdUretici(SatirYeri):
         if t == "Kullan" and id(d) in self.b.kopru_dugumleri:
             k = self.b.kopruler[self.b.kopru_dugumleri[id(d)]]
             ad = d.takma or k.ad
+            if ad in self.kopruler and betik_yolu(k):
+                asil = f", {gd_yazi(betik_yolu(k).replace(os.sep, '/'))}" if self.dizin else ""
+                return [on, f"{i}v_{gd_kodla(ad)} = T.godot_betigi({gd_yazi('res://' + betik_adi(k))}{asil})"]
             if ad in self.kopruler:
                 return [on, f"{i}v_{gd_kodla(ad)} = T.godot_nesnesi({gd_yazi(k.hedefler['godot'])})"]
         if t == "Kullan":
@@ -422,7 +449,8 @@ class GdUretici(SatirYeri):
                      f"{i}\t{self.ad(d.degisken)} = {e}"]
                     + self.dongu_govdesi(d, g + 1))
         if t == "Iken":
-            return ([on, f"{i}while {self.kosul(d.kosul)}:"]
+            # Koşul her turda yeniden hesaplanır: hata verirse iletide yine bu satır yazmalı.
+            return ([on, f"{i}while true:", "\t" + on, f"{i}\tif not ({self.kosul(d.kosul)}): break"]
                     + self.dongu_govdesi(d, g + 1))
         raise ValueError(f"Oyunda kullanılamayan deyim: {t}")
 
@@ -492,6 +520,14 @@ class GdUretici(SatirYeri):
         adet = len(self.b.islevler[ad].girdiler)
         return f"k_{gd_kodla(ad)}({', '.join(verilen[:adet])})"
 
+    def degisken(self, ad: str) -> str:
+        """Program değerinin (betik değişkeninin) tanımı."""
+        return f"var v_{gd_kodla(ad)} = null"
+
+    def ek_degiskenler(self) -> List[str]:
+        """main.gd'nin başındaki, programda olmayan değişkenler (hızlı yolda kullanılır)."""
+        return []
+
     def uret(self) -> str:
         out = ["# TürKod tarafından TYD programından üretildi; elle değiştirmeyin.",
                "extends Node2D", "",
@@ -504,10 +540,11 @@ class GdUretici(SatirYeri):
         adlar = sorted(set(self.b.program_degerleri) | {a[0] for a in self.b.alanlar}
                        | set(self.kopruler))
         for ad in adlar:
-            out.append(f"var v_{gd_kodla(ad)} = null")
+            out.append(self.degisken(ad))
         turler = [d for d in self.agac.deyimler if d.tur == "TurTanim"]
         for d in turler:
             out.append(f"var t_{gd_kodla(d.ad)} = null")
+        out += self.ek_degiskenler()
         out.append("")
         kurulumlar = []
         for d in self.agac.deyimler:
@@ -520,6 +557,11 @@ class GdUretici(SatirYeri):
                 out += islevler
                 kurulumlar.append(kur)
         out += ["func _ready():", "\tT.kok = self", f"\tT.dizin = {gd_yazi(self.dizin)}"]
+        turler = [f"[{gd_yazi(t.yabanci)}, {gd_yazi(t.ad)}, {{" + ", ".join(
+            f"{gd_yazi(u.ad)}: [{gd_yazi(u.yabanci)}, {gd_yazi(u.cesit)}, [{', '.join(gd_yazi(g.ad) for g in u.girdiler)}]]"
+            for u in t.uyeler.values()) + "}]" for k in self.b.kopruler if "godot" in k.hedefler for t in k.turler.values()]
+        if turler:
+            out.append(f"\tT.kopru_turleri = [{', '.join(turler)}]")
         out += kurulumlar
         govde = self.govde(self.agac.deyimler, 1)
         if self.dosyalar:                         # kitaplıktan gelen satırların dosyaları (satir_yeri.py)
@@ -543,14 +585,25 @@ class GdUretici(SatirYeri):
             for ad in sahneler:
                 out += [f"\t\t{gd_yazi(ad)}:", f"\t\t\tk_{gd_kodla(ad)}()", "\t\t\treturn true"]
             out += ["\treturn false", ""]
+        # Fare / dokunma: tyd_oyun.gd'deki Dokunma ana düğümün bu işlevlerini çağırır.
+        for ad, islev, girdiler in (("ekrana_basılınca", "tyd_ekrana_basildi", ("x", "y")),
+                                    ("nesneye_basılınca", "tyd_nesneye_basildi", ("nesne",))):
+            if ad in self.b.islevler:
+                out += [f"func {islev}({', '.join(girdiler)}):", "\tif T.durdu: return",
+                        "\t" + self.olay_cagrisi(ad, *girdiler), ""]
         if "tuşa_basılınca" in self.b.islevler:
+            if any(d.tur == "Uye" and d.ad == "ekran_tuşu" for ana in self.agac.deyimler for d in dugumler(ana)):
+                out += ["func tyd_tusa_basildi(tus):", "\tif T.durdu: return",
+                        "\t" + self.olay_cagrisi("tuşa_basılınca", "tus"), ""]
             out += ["func _unhandled_input(olay):", "\tif T.durdu: return",
                     "\tif olay is InputEventKey and olay.pressed and not olay.echo:",
                     "\t\t" + self.olay_cagrisi("tuşa_basılınca", "T.tus_adi(olay)"), ""]
         return "\n".join(out) + "\n"
 
 
-def gdscripte(agac: Dugum, bilgi: Bilgi, dizin: str = "") -> str:
+def gdscripte(agac: Dugum, bilgi: Bilgi, dizin: str = "", hizli: bool = True) -> str:
+    """hizli=False: her işlemi denetleyen yol (testler iki yolun sonucunu karşılaştırır)."""
     from .birlestir import birlestir
+    from .gd_hizli import HizliUretici
     agac, bilgi = birlestir(agac, bilgi, "oyun")      # kullan "x.tyd": kitaplık oyuna eklenir
-    return GdUretici(agac, bilgi, dizin).uret()
+    return (HizliUretici if hizli else GdUretici)(agac, bilgi, dizin).uret()

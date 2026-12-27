@@ -22,7 +22,7 @@ try:
     from .tyd.denetci import YERLESIKLER
     from .tyd.duzeltmeler import (JS_ILETI, JS_ONERI, SUSLU_ILETI, SUSLU_ONERI, Duzeltme, Program, adaylar,
                                   anlasilmayan_tanim, anlat, ayri_deger_olabilir, benzer, deger_yerinde, girinti_adayi,
-                                  js_satiri, kaliplar, kolun_basi, olasilik, pythondan, satirin_sessizleri, sessiz, suphe,
+                                  bloga_alinan, belli_yanlis, js_satiri, kaliplar, kolun_basi, olasilik, pythondan, satirin_sessizleri, sessiz, siniftan, suphe,
                                   suslu_satir, susludan, tek_basina_onar, tirnakli_degerler, topluca, yazi_girdileri,
                                   yeri_dogru, zararli)
 except ImportError:
@@ -31,7 +31,7 @@ except ImportError:
     from tyd.denetci import YERLESIKLER  # type: ignore
     from tyd.duzeltmeler import (JS_ILETI, JS_ONERI, SUSLU_ILETI, SUSLU_ONERI, Duzeltme, Program, adaylar,  # type: ignore
                                  anlasilmayan_tanim, anlat, ayri_deger_olabilir, benzer, deger_yerinde, girinti_adayi,
-                                 js_satiri, kaliplar, kolun_basi, olasilik, pythondan, satirin_sessizleri, sessiz, suphe,
+                                 bloga_alinan, belli_yanlis, js_satiri, kaliplar, kolun_basi, olasilik, pythondan, satirin_sessizleri, sessiz, siniftan, suphe,
                                  suslu_satir, susludan, tek_basina_onar, tirnakli_degerler, topluca, yazi_girdileri,
                                  yeri_dogru, zararli)
 
@@ -367,7 +367,9 @@ class TydDuzeltici(AkilliDuzeltici):
                     continue
             yeni = None
             sirali = sorted(p.hatalar, key=lambda t: (t.kod[3:5] not in ("00", "01"), t.kod == "TYD0104", t.satir))
-            python = pythondan(p)
+            python = siniftan(p)
+            if python is None or not self._uygun_mu(p, None, python):
+                python = pythondan(p)
             if python is not None and self._uygun_mu(p, None, python):
                 yeni = python
             for t in sirali if yeni is None else ():
@@ -426,14 +428,16 @@ class TydDuzeltici(AkilliDuzeltici):
         yield from satirin_sessizleri(p, t)
         if t.kod == "TYD0201":
             yield from self._ad_onerisi(p, t)
-        elif t.kod not in _ONERISIZ and not kolun_basi(p, t):
+        elif t.kod not in _ONERISIZ and not kolun_basi(p, t) and not (
+                t.kod == "TYD0507" and any(d.tur == "Ad" and len(p.adlar(d.ad)) > 1 for d in p.tam(t))):
             for (s1, c1, s2, c2), metin, aciklama in t.oneriler:
                 yeni = p.yama([(p.yer(s1, c1), p.yer(s2, c2), metin)])
                 sonraki = metin.strip().split("\n")[0]
                 baslik = "Satır içeri alındı" if metin and not metin.strip() and (s1, c1) == (s2, c2) else \
                     "Gereksiz satır silindi" if not metin.strip() and s1 == s2 else (
                     aciklama.rstrip(".") if not sonraki else f"Şöyle yazıldı: {sonraki[:90]}")
-                yield Duzeltme(yeni, t.satir, baslik, " ".join([t.ileti] + t.notlar), 0.9, t.kod == "TYD0210")
+                yield Duzeltme(yeni, t.satir, baslik, " ".join([t.ileti] + t.notlar), 0.9, t.kod == "TYD0210",
+                               tahmin=bloga_alinan(p, yeni))
         yield from tek_basina_onar(p, t)
         yield from topluca(p, t)
 
@@ -479,7 +483,7 @@ class TydDuzeltici(AkilliDuzeltici):
 
     def _uygun_mu(self, p, t, d) -> bool:
         """Aday yanlışı gideriyor ve yenisini çıkarmıyor mu?"""
-        if d.kod == p.kod:
+        if d.kod == p.kod or belli_yanlis(p, d.kod):
             return False
         y = self.program(d.kod)
         if d.kesin and t is not None and not any(x.satir <= t.satir for x in y.hatalar):

@@ -96,10 +96,29 @@ static func _sozluk_anahtari_mi(k) -> bool:
 	return k is String or k is int or k is float
 
 
+# Godot'un JSON okuyucusu bütün sayıları ondalık okur: 16 ve daha uzun basamaklı tam sayılar
+# yuvarlanmasın diye önce yazıya çevrilir ("\u0001tyd:9007199254740993"), tyd_den geri çevirir.
+static func json_isaretle(metin: String) -> String:
+	var r := RegEx.create_from_string("\"[^\"\\\\]*(?:\\\\.[^\"\\\\]*)*\"|-?\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?")
+	var sonuc := ""
+	var yer := 0
+	for m in r.search_all(metin):
+		var p := m.get_string()
+		if p.length() > 15 and p.is_valid_int():
+			sonuc += metin.substr(yer, m.get_start() - yer) + "\"\\u0001tyd:" + p + "\""
+			yer = m.get_end()
+	return sonuc + metin.substr(yer)
+
+
 # standart.py _tyd_den: JSON → TYD değeri; diziler liste, işaretli nesneler sözlük, öteki
 # nesneler kayıt olur. Godot'un JSON okuyucusu bütün sayıları ondalık verir: tam olanlar tam
 # sayıya çevrilir (TYD'de tek sayı türü vardır; liste.öğe(2) gibi yerler tam sayı ister).
 static func tyd_den(x):
+	if x is String and x.begins_with("\u0001tyd:"):
+		if x.length() > 25 or str(x.substr(5).to_int()) != x.substr(5):
+			T.hata(T.SIGMADI)
+			return 0
+		return x.substr(5).to_int()
 	if x is Dictionary:
 		if x.size() == 1 and x.has(SOZLUK_ISARETI):
 			var ic = x[SOZLUK_ISARETI]
@@ -313,7 +332,7 @@ class Dosya:
 			return null
 		var s := f.get_buffer(f.get_length()).get_string_from_utf8()
 		f.close()
-		if s.begins_with("﻿"):
+		if s != "" and s.unicode_at(0) == 0xFEFF:      # "\uFEFF" yazısı paketlenen oyunda boş yazıya dönüşüyor
 			s = s.substr(1)
 		return s.replace("\r\n", "\n").replace("\r", "\n")
 
@@ -402,7 +421,7 @@ class Dosya:
 				if s == null:
 					return null
 				var j := JSON.new()
-				if j.parse(s) != OK:
+				if j.parse(load("res://tyd_hazir.gd").json_isaretle(s)) != OK:
 					T.hata("\"%s\" kaydet ile saklanmış bir dosyaya benzemiyor." % T.yazi(a[0]))
 					return null
 				return load("res://tyd_hazir.gd").tyd_den(j.data)

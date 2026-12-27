@@ -267,7 +267,8 @@ GOREVLER = [
         "anlatim": "Ortalama = toplam / kaç tane. `toplam(liste)` ve `uzunluk(liste)` hazır "
                    "komutlardır.\n\n**Görev:** Notların ortalamasını yazdır (`76.75` çıkmalı).",
         "baslangic": "notlar = liste(70, 95, 82, 60)\n",
-        "kurallar": {"cikti": ["76.75"], "kullanir": ["ad:notlar"]},
+        "kurallar": {"cikti": ["76.75"], "kullanir": ["ad:notlar"],
+                     "degistir_varsa": [({"notlar": "liste(50, 60, 70)"}, ["60"])]},
         "ipuclari": ["`toplam(notlar)` notların toplamını verir.",
                      "`yazdır toplam(notlar) / uzunluk(notlar)`"],
         "cozum": "notlar = liste(70, 95, 82, 60)\nyazdır toplam(notlar) / uzunluk(notlar)\n",
@@ -325,7 +326,8 @@ GOREVLER = [
                    "**Görev:** `Ece 10 yaşında, seneye 11 olacak.` yazdır. `+` kullanma, "
                    "değerleri süslü parantezle koy.",
         "baslangic": "ad = \"Ece\"\nyaş = 10\n",
-        "kurallar": {"cikti": ["Ece 10 yaşında, seneye 11 olacak."], "kullanir": ["Bicimli"]},
+        "kurallar": {"cikti": ["Ece 10 yaşında, seneye 11 olacak."], "kullanir": ["Bicimli"],
+                     "degistir_varsa": [({"yaş": "20"}, ["Ece 20 yaşında, seneye 21 olacak."])]},
         "ipuclari": ["`yazdır \"{ad} ...\"` diye başla.",
                      "`yazdır \"{ad} {yaş} yaşında, seneye {yaş + 1} olacak.\"`"],
         "cozum": "ad = \"Ece\"\nyaş = 10\nyazdır \"{ad} {yaş} yaşında, seneye {yaş + 1} olacak.\"\n",
@@ -1116,6 +1118,13 @@ def _degistir(kod, degerler):
     return kod
 
 
+def _sonradan_degisiyor(kod, ad):
+    """notlar = liste(), sonra notlar.ekle(70): ilk satırı değiştirip denemek doğru programı yanlış gösterir."""
+    a = re.escape(ad)
+    return len(re.findall(rf"(?m)^{a}\s*=(?!=)", kod)) > 1 or bool(
+        re.search(rf"(?<![\w.]){a}\.(?:ekle|ekle_başa|çıkar|koy|sırala|ters)\(", kod))
+
+
 def denetle(kimlik, kod, kaydet=True):
     """Görevi denetler. {"basarili", "ileti", "ayrinti": [..], "cikti": [..]}"""
     g = _gorev(kimlik)
@@ -1177,7 +1186,8 @@ def _supheler(teshisler):
     """Program çalışsa da yanlışın asıl nedeni olabilecekler (ör. Sayı / sayı, ver ya da parantez
     unutulmuş, sayıyla karşılaştırılan girdi, sonucu kullanılmayan hesap)."""
     return [f"{t.satir}. satır: {' '.join([t.ileti] + list(t.notlar))}" for t in teshisler
-            if t.kod in ("TYD0906", "TYD0907", "TYD0908", "TYD0910", "TYD0911", "TYD0912", "TYD0913")]
+            if t.kod in ("TYD0906", "TYD0907", "TYD0908", "TYD0910", "TYD0911", "TYD0912", "TYD0913",
+                         "TYD0970", "TYD0971", "TYD0972")]
 
 
 _DOSYA_IZINLI = ("kaydet", "yükle", "var_mı", "oku", "yaz", "ekle", "satırlar")
@@ -1241,7 +1251,7 @@ def _calistir_ve_karsilastir(kod, k, eksik, uzanti):
     for degerler, beklenen in (*k.get("degistir", ()), *sinirlar):
         deneme = _degistir(kod, degerler)
         ad, deger = next(iter(degerler.items()))
-        if deneme is None and sinirlar:
+        if sinirlar and (deneme is None or _sonradan_degisiyor(kod, ad)):
             break
         if deneme is None:
             eksik.insert(0, f"Kodda `{ad} = ...` satırı kalmalı; TürKod onu değiştirip deniyor.")

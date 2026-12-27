@@ -3,7 +3,10 @@
 Hiç çalışmayan satır, bitmeyen döngü, sırası gelmeyen koşul, kendini durmadan çağıran komut ... Hepsi
 "bilgi"dir: program yine çalışır. Emin olunamayan yerde susulur (doğru programda uyarı çıkmamalı).
 """
+import re
+
 from .agac import Dugum, metne_dok
+from .turkce import ascii_katla, kucuk, mesafe
 
 _UZUN = 1_000_000                          # bu kadar dönen döngü pencereyi saniyelerce dondurur
 _TERS = {"<": ">", ">": "<", "<=": ">=", ">=": "<="}
@@ -34,6 +37,39 @@ def _yer(d):
     return d.aralik()
 
 
+def cift_adlar(a, b) -> bool:
+    """x1 / x2, hız_x / hız_y, boy_a / boy_b: bilerek seçilmiş çiftler, birbirinin yanlış yazılmışı değil"""
+    a, b = ascii_katla(kucuk(a)), ascii_katla(kucuk(b))
+    p, q = a.split("_"), b.split("_")
+    return a != b and (re.sub(r"\d", "", a) == re.sub(r"\d", "", b) or len(p) == len(q) > 1 and any(
+        x != y and len(x) == len(y) < 3 for x, y in zip(p, q)))
+
+
+def yanlis_yazilmis_mi(ad, es, kendi_sayar) -> bool:
+    """`ad`, `es` yazılmak istenirken yanlış yazılmış olabilir mi? Bilerek seçilmiş çiftler (x1 / x2, kız / kaz, boy_a /
+    boy_b) sayılmaz. kendi_sayar: değer es'ten hesaplanıyor (bakye = bakiye - 30)."""
+    a, b = ascii_katla(kucuk(ad)), ascii_katla(kucuk(es))
+    if ad == es or kucuk(ad) == kucuk(es):
+        return False                              # Sayı / sayı: harf_farki söyler
+    if a == b:
+        return True                               # gecti / geçti
+    if cift_adlar(a, b):
+        return False
+    p, q = a.split("_"), b.split("_")
+    ayri = [(x, z) for x, z in zip(p, q) if x != z]
+    if len(p) == len(q) > 1 and len(ayri) == 1 and len(ayri[0][0]) == len(ayri[0][1]) < 5 \
+            and sorted(ayri[0][0]) != sorted(ayri[0][1]):
+        return False                              # toplam_kız / toplam_kaz
+    uzaklik, kisa = mesafe(a, b), min(len(a), len(b))
+    if uzaklik > 1:
+        return kendi_sayar and uzaklik == 2 and kisa >= 8 and a.count("_") == b.count("_")
+    if len(a) == len(b) and sorted(a) != sorted(b):
+        return kendi_sayar and kisa >= 5          # toplan = toplam + x; kız / kaz, kızlar / kazlar ayrı olabilir
+    if a.startswith(b) or b.startswith(a):
+        return kendi_sayar and kisa >= 4          # puan / puanı, sayı / sayım: ekli hâli ayrı bir ad olabilir
+    return kisa >= 4                              # bakye / bakiye, sokr / skor; kat / kart ayrı olabilir
+
+
 class Sessiz:
     def __init__(self, den):
         self.den, self.b = den, den.b
@@ -58,6 +94,77 @@ class Sessiz:
             elif d.tur in ("Her", "EkranHer"):
                 self.sifirdan_sira(d)
         self.donduran_dongu()
+        self.adi_yanlis_deger()
+        self.tirnakta_kalan_hesap()
+
+    # ------------------------------------------------------------------ hiç kullanılmayan, adı yanlış yazılmış değer
+    def okunanlar(self):
+        """Değer verilen yerler dışında geçen bütün adlar (yazıların içindeki {ad}'lar da)."""
+        hedefler = {id(d.hedef) for d in self.dugumler if d.tur == "Atama"}
+        return {d.ad for d in self.dugumler if d.tur == "Ad" and id(d) not in hedefler}
+
+    def kitaplik_gibi(self) -> bool:
+        """En üstte yalnızca tanım ve değer varsa dosyayı başka bir program kullanıyordur: değerler orada okunur."""
+        return all(d.tur in ("Atama", "Hesapla", "Islev", "TurTanim", "OgeTanim", "Stil", "Test", "Kullan", "KullanAlan")
+                   for d in self.den.agac.deyimler)
+
+    def adi_yanlis_deger(self):
+        """bakiye = 100, bakye = bakiye - 30, yazdır bakiye: yeni değer hiçbir yerde okunmuyor."""
+        if self.kitaplik_gibi():
+            return
+        okunan = self.okunanlar()
+        # (değer, içinde olduğu komut); komutun kendi değerleri yalnızca o komutta görünür
+        yerler = [(d, None) for d in self.dugumler if d.tur == "Atama"]
+        komutlar = [f for f in self.dugumler if f.tur == "Islev"]
+        icte = {id(x): f for f in komutlar for x in _gez(f) if x.tur == "Atama"}
+        yerler = [(d, icte.get(id(d))) for d, _f in yerler if d.hedef.tur == "Ad"]
+        soylenen = set()
+        for d, f in yerler:
+            ad = d.hedef.ad
+            if ad in okunan | soylenen or ad in self.b.baglar or d.alan.get("sabit") or ad.startswith("_") \
+                    or ad in self.b.sabitler:
+                continue
+            gorunen = {x.hedef.ad for x, g in yerler if g is None or g is f} | (
+                {g.ad for g in f.girdiler} if f is not None else set())
+            sagdaki = {x.ad for x in _gez(d.deger) if x.tur == "Ad"}
+            aday = [e for e in sorted(gorunen & okunan) if yanlis_yazilmis_mi(ad, e, e in sagdaki)]
+            if len(aday) > 1:
+                aday = [e for e in aday if e in sagdaki] or aday
+            if len(aday) == 1 and not any(t.kod == "TYD0919" and t.satir == d.ilk().satir for t in self.den.t):
+                soylenen.add(ad)
+                self.den.tesh("TYD0970", d.hedef, (), [(_yer(d.hedef), aday[0], f"\"{aday[0]}\" yaz")], ad=ad, es=aday[0])
+
+    def tirnakta_kalan_hesap(self):
+        """en = 3, boy = 4, yazdır "Alan: en * boy": en ile boy başka hiçbir yerde kullanılmıyor, hesap tırnakta kalmış."""
+        kendi = {id(x) for d in self.dugumler if d.tur == "Atama" and d.hedef.tur == "Ad"
+                 for x in _gez(d) if x.tur == "Ad" and x.ad == d.hedef.ad}          # puan = puan + 1: puan görülmüyor
+        okunan, atamalar = {d.ad for d in self.dugumler if d.tur == "Ad" and id(d) not in kendi}, self.den.atamalari()
+
+        def bos_sayi(ad):
+            return ad not in okunan and bool(atamalar.get(ad)) and all(v is not None and _sayi(v) is not None for v in atamalar[ad])
+
+        def bos_deger(ad):
+            return ad not in okunan and bool(atamalar.get(ad)) and ad not in self.b.baglar
+        for d in self.dugumler:
+            pencerede = d.tur == "Oge" and d.ad == "yazı" and d.deger is not None
+            if d.tur != "Yazdir" and not pencerede:
+                continue
+            for x in [d.deger] if pencerede else d.degerler:
+                m = re.fullmatch(r"(?:(.*?[:=])\s*)?([^\W\d]\w*)", x.deger) if x.tur == "Yazi" else None
+                if m and bos_deger(m[2]):
+                    dogru = (f'"{m[1]} " + {m[2]}' if pencerede else f'"{m[1]}", {m[2]}') if m[1] else m[2]
+                    self.den.tesh("TYD0972", x, (), [(_yer(x), dogru, f"Şöyle yaz: {dogru}")], ad=m[2],
+                                  dogru=("yazı " if pencerede else "yazdır ") + dogru)
+                    continue
+                if pencerede:
+                    continue
+                m = re.fullmatch(r"(.*?)(\w+(?: ?[-+*/] ?\w+)+)", x.deger) if x.tur == "Yazi" else None
+                adlar = [a for a in re.findall(r"\w+", m[2]) if not a.isdigit()] if m else []
+                if not adlar or not all(map(bos_sayi, adlar)) or m[1] and not re.search(r"[:=]\s*$", m[1]):
+                    continue
+                once = f'"{m[1].rstrip()}", ' if m[1].strip() else ""
+                self.den.tesh("TYD0971", x, (), [(_yer(x), once + m[2], f"Şöyle yaz: {once}{m[2]}")], hesap=m[2],
+                              dogru=f"yazdır {once}{m[2]}")
 
     def hazir_mi(self, d, ad) -> bool:
         """Hazır komut mu (programda aynı adla başka bir şey yok)?"""
@@ -183,7 +290,7 @@ class Sessiz:
             self.den.tesh("TYD0925", d, [f"Geriye saymak için şöyle yaz: {yeni}"],
                           [(_yer(d), yeni, f"Şöyle yaz: {yeni}")], yazilan=_yaz(d))
 
-    # ------------------------------------------------------------------ pencereyi donduran uzun döngü
+    # ------------------------------------------------------------------ pencereyi bekleten uzun döngü
     def kac_kez(self, d):
         """Döngünün yazılışından belli olan tur sayısı; belli değilse 1."""
         if d.tur == "Tekrar":
@@ -202,7 +309,7 @@ class Sessiz:
         return kez * max((self.en_cok_tur(c) for c in d.cocuklar if isinstance(c, Dugum)), default=1)
 
     def donduran_dongu(self):
-        """Olayda ya da olayın çağırdığı komutta milyonlarca kez dönen döngü bitene kadar pencere donar."""
+        """Olayda ya da olayın çağırdığı komutta milyonlarca kez dönen döngü bitene kadar düğmeler ve ekran bekler."""
         sira = [x for d in self.den.agac.deyimler if d.tur in ("Pencere", "OgeTanim") for x in _gez(d)
                 if x.tur in ("Olay", "Zamanlayici")] if self.b.pencereler else []
         gorulen = set()

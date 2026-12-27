@@ -246,7 +246,7 @@ BEKLENEN = [
     '12 20',
     'ev! Kutucuk(as: "ev!")',
     '0 1 1',
-    '1000 yanlış doğru',
+    '1000 doğru doğru',
     '"0x10" bir sayıya çevrilemiyor.',
     'liste("a", "😀", "b") -a-b-c- 😀b',
 ]
@@ -351,11 +351,16 @@ komut her_kare(süre):
 '''
 
 
+# Oyunda tam sayı 64 bittir; sığmayan sonuç satırıyla söylenir (test_sayilar.py). Burada sığan hâlleri:
+OYUNDA = ORNEK.replace("1" + "0" * 20, "1" + "0" * 18).replace("büyük * büyük * 1000.5", "büyük * 1000.51237 * büyük")
+
+
 @unittest.skipUnless(platform_katmani.godot_bul(), "Godot 4 bulunamadı")
 class Godot(Klasorlu):
     def test_oyunda_ayni(self):
-        r, satirlar = _godot_calistir(self, "kullan oyun\n" + ORNEK + "oyun.bitir()\n")
-        self.assertEqual(satirlar, BEKLENEN, r.stderr[-2000:])
+        r, satirlar = _godot_calistir(self, "kullan oyun\n" + OYUNDA + "oyun.bitir()\n")
+        beklenen = [f"{3037000500 * 1000.51237 * 3037000500:.12g}" if x == "9.22798372302e+21" else x for x in BEKLENEN]
+        self.assertEqual(satirlar, beklenen, r.stderr[-2000:])
 
     def test_silinmis_nesne(self):
         """Silinmiş nesne önceki karelerden bir listede kalmışsa Godot'un İngilizce hatası çıkmaz."""

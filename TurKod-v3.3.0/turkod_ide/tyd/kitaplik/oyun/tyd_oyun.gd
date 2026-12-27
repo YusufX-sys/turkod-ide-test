@@ -62,6 +62,8 @@ class Matematik:
 					return null
 				return _sade(sqrt(x[0]))
 			"üs":
+				if T.tam_mi(a[0]) and T.tam_mi(a[1]) and a[1] >= 0:
+					return T.tam_us(int(a[0]), int(a[1]))
 				if x[0] == 0 and x[1] < 0:
 					T.hata("Sıfıra bölünemez.")
 					return null
@@ -80,9 +82,15 @@ class Matematik:
 					return null
 				return _sade(_yuv12(tan(r)))
 			"aşağı_yuvarla":
-				return _sade(floor(x[0]))
+				var t = T.tamla(a[0])          # 7.999999999999999 sekizdir
+				if t is float and T.son_bolum[0] == t:
+					return T.son_bolum[1]
+				return t if t is int else _sade(floor(t))
 			"yukarı_yuvarla":
-				return _sade(ceil(x[0]))
+				var t = T.tamla(a[0])
+				if t is float and T.son_bolum[0] == t:
+					return T.son_bolum[1] + 1
+				return t if t is int else _sade(ceil(t))
 			"rastgele_ondalık":
 				return randf()
 			"uzaklık":
@@ -96,6 +104,51 @@ class Matematik:
 				return _sade(_yuv12(atan2(x[3] - x[1], x[2] - x[0]) * 180.0 / PI))
 		T.hata("matematik kitaplığında \"%s\" diye bir şey yok." % ad)
 		return null
+
+
+# ------------------------------------------------------------------ hızlı yol (gd_hizli.py)
+# main.gd, girdileri kesin sayı / oyun nesnesi olan çağrıları bunlarla yapar; sonuçları ve iletileri
+# tyd_cagir'daki karşılıklarıyla aynıdır (testler ikisini karşılaştırır).
+static func _sonlu(x: float) -> float:
+	if is_nan(x) or is_inf(x):
+		T.hata("Sonuç çok büyük; hesaplanamıyor.")
+		return 0.0
+	return x
+
+
+static func m_karek_uf6_k(x: float) -> float:
+	if x < 0:
+		T.hata("Eksi bir sayının karekökü alınamaz.")
+		return 0.0
+	return _sonlu(sqrt(x))
+
+
+static func m_sin(x: float) -> float:
+	return _sonlu(Matematik._yuv12(sin(Matematik._radyan(x))))
+
+
+static func m_cos(x: float) -> float:
+	return _sonlu(Matematik._yuv12(cos(Matematik._radyan(x))))
+
+
+static func m_uzakl_u131_k(x1: float, y1: float, x2: float, y2: float) -> float:
+	var dx := x2 - x1
+	var dy := y2 - y1
+	return _sonlu(sqrt(dx * dx + dy * dy))
+
+
+# a.çarpıştı_mı(b). Birbirinden uzak iki daire / kare hiç kutu kurulmadan elenir.
+static func carpisti(a, b) -> bool:
+	if is_instance_valid(a) and is_instance_valid(b) and b is Nesne:
+		var r: Vector2 = a.yari + b.yari
+		var p: Vector2 = a.tasiyan.position
+		var fark: Vector2 = p - b.tasiyan.position
+		# Pay: 32 bitlik konumların yuvarlaması (uzaktaki nesnelerde büyür) yanlış eleme yapmasın.
+		if absf(fark.x) * 0.9999 > r.x * 1.001 + absf(p.x) * 1e-5 + 1.0 \
+				or absf(fark.y) * 0.9999 > r.y * 1.001 + absf(p.y) * 1e-5 + 1.0:
+			return false
+		return a._carpisti(b)
+	return T.mantik_olsun(T.uye_cagir(a, "çarpıştı_mı", [b], {}))
 
 
 # ------------------------------------------------------------------ oyun
@@ -113,6 +166,10 @@ class Oyun:
 
 	func _init(k: Node2D) -> void:
 		kok = k
+		if T.dokunma == null or not is_instance_valid(T.dokunma):
+			T.dokunma = Dokunma.new()
+			kok.add_child(T.dokunma)
+		T.dokunma.oyunlar.append(self)
 		T.yercekimi_ayarla(kok, 980.0)
 		if T.onizleme != null:
 			return                       # önizlemede pencere yok: başlık, simge ve öne gelme de yok
@@ -149,7 +206,7 @@ class Oyun:
 		T.onizleme.boyut_ver(Vector2i(int(T.ayar(n, "genişlik", b.x)), int(T.ayar(n, "yükseklik", b.y))))
 		if n.has("arka"):
 			RenderingServer.set_default_clear_color(T.renk(n["arka"]))
-		if n.has("simge") and Image.load_from_file(T.dosya_yolu(n["simge"])) == null:
+		if n.has("simge") and T.resim_oku(T.dosya_yolu(n["simge"])) == null:
 			T.hata("\"%s\" simgesini açamadım; simge bir .png resmi olmalı." % T.yazi(n["simge"]))
 
 	func _basligi_yaz() -> void:
@@ -160,7 +217,31 @@ class Oyun:
 		return "oyun"
 
 	func tyd_uye(ad: String):
+		match ad:
+			"fare_x": return Nesne.sade2(dunya_yeri(T.dokunma.fare_yeri()).x)
+			"fare_y": return Nesne.sade2(dunya_yeri(T.dokunma.fare_yeri()).y)
 		T.hata("\"%s\" bir komut; parantezle çağrılır: oyun.%s(...)." % [ad, ad])
+		return null
+
+	# Ekrandaki yer → nesnelerin x, y'si (kamera görünen yeri kaydırıp büyütebilir).
+	func dunya_yeri(p: Vector2) -> Vector2:
+		return kok.get_viewport().get_canvas_transform().affine_inverse() * p
+
+	# Ekranın bu yerinde görünen en üstteki nesne ya da null.
+	func nesne_bul(p: Vector2):
+		if arayuz != null and is_instance_valid(arayuz):
+			var o = _en_ustteki(arayuz, p)
+			if o != null:
+				return o
+		return _en_ustteki(kok, dunya_yeri(p))
+
+	func _en_ustteki(ust: Node, p: Vector2):
+		var cocuklar := ust.get_children()
+		cocuklar.reverse()                   # sonra eklenen üstte çizilir
+		for c in cocuklar:
+			var o = c if c is Nesne else (c.get_meta("tyd_nesne") if c.has_meta("tyd_nesne") else null)
+			if o != null and o.basilabilir() and o.icinde(p):
+				return o
 		return null
 
 	func tyd_cagir(ad: String, a: Array, n: Dictionary):
@@ -173,18 +254,19 @@ class Oyun:
 				if a.size() > 0:
 					baslik = T.yazi(a[0])
 					_basligi_yaz()
-				var g := int(T.ayar(n, "genişlik", p.size.x))
-				var y := int(T.ayar(n, "yükseklik", p.size.y))
-				p.size = Vector2i(g, y)
+				var simdiki := p.content_scale_size if p.content_scale_mode != Window.CONTENT_SCALE_MODE_DISABLED else p.size
+				var g := int(T.ayar(n, "genişlik", simdiki.x))
+				var y := int(T.ayar(n, "yükseklik", simdiki.y))
+				if p.content_scale_mode != Window.CONTENT_SCALE_MODE_DISABLED:
+					p.content_scale_size = Vector2i(g, y)      # web sayfası: görüntü pencereye sığdırılır
+				else:
+					p.size = Vector2i(g, y)
 				if gorundu:
 					p.move_to_center()
 				if n.has("arka"):
 					RenderingServer.set_default_clear_color(T.renk(n["arka"]))
 				if n.has("simge"):
-					var simge_yolu := T.dosya_yolu(n["simge"])
-					var img: Image = null
-					if FileAccess.file_exists(simge_yolu):
-						img = Image.load_from_file(simge_yolu)
+					var img := T.resim_oku(T.dosya_yolu(n["simge"]))
 					if img == null:
 						T.hata("\"%s\" simgesini açamadım; simge bir .png resmi olmalı." % T.yazi(n["simge"]))
 					else:
@@ -221,8 +303,32 @@ class Oyun:
 				o.renk_adi = T.ayar(n, "renk", "beyaz")
 				return _ekle(o, a.slice(1), n)
 			"tuş":
-				return Input.is_key_pressed(T.tus_kodu(T.yazi(a[0]))) \
+				return T.dokunma.tus_basili(T.yazi(a[0])) \
+					or Input.is_key_pressed(T.tus_kodu(T.yazi(a[0]))) \
 					or Input.is_key_label_pressed(T.tus_kodu(T.yazi(a[0])))
+			"basılı":
+				return not T.dokunma.sira.is_empty()
+			"ekran_tuşu":
+				var tus := T.yazi(a[0])
+				if T.tus_kodu(tus) == 0:
+					return null
+				var o := Nesne.new("ekran_tuşu")
+				o.tus = tus
+				o.yaricap = maxf(8.0, float(T.ayar(n, "boyut", 72)) / 2.0)
+				o.renk_adi = T.ayar(n, "renk", "beyaz")
+				var ustu := T.yazi(T.ayar(n, "yazı", "" if Nesne.OKLAR.has(tus) else T.buyuk(tus)))
+				if ustu != "":
+					var l := Label.new()
+					l.text = ustu
+					l.add_theme_font_size_override("font_size", int(o.yaricap * (0.9 if ustu.length() < 3 else 0.45)))
+					l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+					l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+					l.position = -Vector2.ONE * o.yaricap
+					l.size = Vector2.ONE * o.yaricap * 2
+					o.label = l
+					o.add_child(l)
+				T.dokunma.tuslar.append(o)
+				return _ekle(o, a.slice(1), {"ekrana_sabit": true})
 			"genişlik":
 				return kok.get_viewport_rect().size.x
 			"yükseklik":
@@ -482,28 +588,166 @@ class Oyun:
 		govde.position = yer
 		govde.set_meta("tyd_nesne", o)
 		o.govde = govde
+		o.tasiyan = govde
 		kok.add_child(govde)
 		return o
+
+
+# ------------------------------------------------------------------ fare ve dokunma
+# Farenin sol düğmesi ile dokunan parmak aynı şeydir: "ekrana basmak". Yeni basılan her parmak
+# ekrana_basılınca (ve altında nesne varsa nesneye_basılınca) komutunu çağırır; oyun.fare_x /
+# fare_y en son basan parmağı izler, o kalkınca hâlâ basılı olana döner. Ekran tuşlarına basan
+# parmak bunlara karışmaz: bir elle yürürken öbür elle ateş edilebilir.
+class Dokunma:
+	extends Node
+	const FARE := -1
+	const YOK_YER := Vector2(-1e9, -1e9)
+	var oyunlar := []
+	var tuslar := []                     # oyun.ekran_tuşu ile konan tuşlar
+	var parmaklar := {}                  # basan parmak → {"yer": ekrandaki yeri, "tuş": tuşu ya da ""}
+	var sira := []                       # tuşlara değil oyuna basan parmaklar; en son basan sonda
+	var yer := YOK_YER
+
+	func fare_yeri() -> Vector2:
+		# Fare daha hiç kımıldamadıysa ekranın ortası sayılır.
+		return yer if yer != YOK_YER else oyunlar[0].kok.get_viewport_rect().size / 2.0
+
+	func tus_basili(ad: String) -> bool:
+		for no in parmaklar:
+			if parmaklar[no]["tuş"] == ad and ad != "":
+				return true
+		return false
+
+	func _notification(ne: int) -> void:
+		if (ne == NOTIFICATION_WM_WINDOW_FOCUS_OUT or ne == NOTIFICATION_APPLICATION_FOCUS_OUT) \
+				and T.onizleme == null:
+			birak_hepsi()
+
+	func _input(olay: InputEvent) -> void:
+		if T.durdu:
+			return
+		if olay is InputEventScreenTouch:
+			if olay.pressed:
+				bas(olay.index, olay.position)
+			else:
+				birak(olay.index)
+		elif olay is InputEventScreenDrag:
+			tasi(olay.index, olay.position)
+		elif olay is InputEventMouse and olay.device != -1:   # -1: Godot'un dokunmadan türettiği fare
+			if olay is InputEventMouseButton and olay.button_index == MOUSE_BUTTON_LEFT:
+				if olay.pressed:
+					bas(FARE, olay.position)
+				else:
+					birak(FARE)
+			else:
+				if sira.is_empty():
+					yer = olay.position
+				tasi(FARE, olay.position)
+
+	func bas(no: int, p: Vector2) -> void:
+		if parmaklar.has(no):
+			birak(no)
+		var tus := _tus_bul(p)
+		parmaklar[no] = {"yer": p, "tuş": ""}
+		if tus != "":
+			_tusa_gec(no, tus)
+			return
+		sira.append(no)
+		yer = p
+		var o = null
+		for i in range(oyunlar.size() - 1, -1, -1):
+			if o == null:
+				o = oyunlar[i].nesne_bul(p)
+		var kok: Node = oyunlar[-1].kok
+		if kok.has_method("tyd_ekrana_basildi"):
+			var d: Vector2 = oyunlar[-1].dunya_yeri(p)
+			kok.call("tyd_ekrana_basildi", Nesne.sade2(d.x), Nesne.sade2(d.y))
+		if o != null and is_instance_valid(o) and o.basilabilir() and kok.has_method("tyd_nesneye_basildi"):
+			kok.call("tyd_nesneye_basildi", o)
+
+	func tasi(no: int, p: Vector2) -> void:
+		if not parmaklar.has(no):
+			return
+		parmaklar[no]["yer"] = p
+		if no in sira:
+			if sira[-1] == no:
+				yer = p
+			return
+		var tus := _tus_bul(p)               # parmak kaldırılmadan sol'dan sağ'a kayabilir
+		if tus != parmaklar[no]["tuş"]:
+			_tusa_gec(no, tus)
+
+	func birak(no: int) -> void:
+		if not parmaklar.has(no):
+			return
+		parmaklar.erase(no)
+		sira.erase(no)
+		if not sira.is_empty():
+			yer = parmaklar[sira[-1]]["yer"]
+		_tuslari_ciz()
+
+	func birak_hepsi() -> void:
+		parmaklar.clear()
+		sira.clear()
+		_tuslari_ciz()
+
+	func _tus_bul(p: Vector2) -> String:
+		tuslar = tuslar.filter(func(t): return is_instance_valid(t))
+		for i in range(tuslar.size() - 1, -1, -1):
+			var t = tuslar[i]
+			if t.is_visible_in_tree() and not t.is_queued_for_deletion() and t.icinde(p):
+				return t.tus
+		return ""
+
+	func _tusa_gec(no: int, tus: String) -> void:
+		var yeni := tus != "" and not tus_basili(tus)
+		parmaklar[no]["tuş"] = tus
+		_tuslari_ciz()
+		if yeni and oyunlar[-1].kok.has_method("tyd_tusa_basildi"):
+			oyunlar[-1].kok.call("tyd_tusa_basildi", tus)
+
+	func _tuslari_ciz() -> void:
+		for t in tuslar:
+			if is_instance_valid(t):
+				t.queue_redraw()
 
 
 # ------------------------------------------------------------------ nesne
 class Nesne:
 	extends Node2D
 	var tur := ""
-	var boyut := Vector2(50, 50)
-	var yaricap := 25.0
+	var boyut := Vector2(50, 50):
+		set(v):
+			boyut = v
+			_yari_bul()
+	var yaricap := 25.0:
+		set(v):
+			yaricap = v
+			_yari_bul()
+	var yari := Vector2.INF              # merkezden kenara en çok (hızlı çarpışma elemesi); INF: bilinmiyor
 	var renk_adi = "beyaz"
 	var renk_degeri := Color.WHITE
+	var renk_gecerli := true
 	var label: Label = null
 	var sprite: Sprite2D = null
 	var govde: PhysicsBody2D = null      # fizik verildiyse nesnenin taşıyıcısı
+	var tasiyan: Node2D = self           # dugum() ile aynı (hızlı yol çağrısız okur)
 	var animasyonlar := {}               # ad → {"kareler": [doku], "hız": kare/saniye}
 	var oynayan := ""
 	var anim_zaman := 0.0
 	var anim_sira := 0
+	var tus := ""                        # ekran_tuşu: hangi tuşun yerine geçer
+	const OKLAR := {"sol": PI, "sağ": 0.0, "yukarı": -PI / 2, "aşağı": PI / 2}
 
 	func _init(t: String) -> void:
 		tur = t
+		_yari_bul()
+
+	func _yari_bul() -> void:
+		yari = Vector2(yaricap, yaricap).abs() if tur == "daire" else (boyut / 2).abs() if tur == "kare" else Vector2.INF
+
+	func _ready() -> void:
+		set_process(oynayan != "")       # animasyonu olmayan nesne her karede uyandırılmaz
 
 	func dugum() -> Node2D:
 		return govde if govde != null else self
@@ -542,6 +786,33 @@ class Nesne:
 			draw_rect(Rect2(-boyut / 2, boyut), renk_degeri)
 		elif tur == "daire":
 			draw_circle(Vector2.ZERO, yaricap, renk_degeri)
+		elif tur == "ekran_tuşu":
+			var basik: bool = T.dokunma.tus_basili(tus)
+			draw_circle(Vector2.ZERO, yaricap, Color(renk_degeri, 0.55 if basik else 0.25))
+			draw_arc(Vector2.ZERO, yaricap - 1.0, 0, TAU, 48, Color(renk_degeri, 0.8), 2.0, true)
+			if label == null and OKLAR.has(tus):
+				var uc := PackedVector2Array()
+				for n in [Vector2(0.5, 0), Vector2(-0.3, -0.45), Vector2(-0.3, 0.45)]:
+					uc.append(n.rotated(OKLAR[tus]) * yaricap)
+				draw_colored_polygon(uc, renk_degeri)
+
+	# Basılabilir mi: görünüyor ve silinmemiş. (Ekran tuşu nesne değil tuş sayılır.)
+	func basilabilir() -> bool:
+		return tur != "ekran_tuşu" and is_visible_in_tree() and not is_queued_for_deletion() \
+			and not dugum().is_queued_for_deletion()
+
+	# Bu nokta nesnenin üstünde mi (dönmüş ve ters çevrilmiş hâliyle)?
+	func icinde(nokta: Vector2) -> bool:
+		var p := get_global_transform().affine_inverse() * nokta
+		match tur:
+			"daire", "ekran_tuşu":
+				return p.length() <= yaricap
+			"yazı":
+				return Rect2(Vector2.ZERO, label.get_combined_minimum_size()).has_point(p)
+			"resim":
+				var b := sprite.texture.get_size() * sprite.scale
+				return Rect2(-b / 2, b).has_point(p)
+		return Rect2(-boyut / 2, boyut).has_point(p)
 
 	func sekil() -> Shape2D:
 		match tur:
@@ -562,7 +833,7 @@ class Nesne:
 		match tur:
 			"kare":
 				return Rect2(p - boyut / 2, boyut)
-			"daire":
+			"daire", "ekran_tuşu":
 				return Rect2(p - Vector2.ONE * yaricap, Vector2.ONE * yaricap * 2)
 			"yazı":
 				return Rect2(p, label.get_combined_minimum_size())
@@ -571,16 +842,26 @@ class Nesne:
 				return Rect2(p - b / 2, b)
 		return Rect2(p, Vector2.ZERO)
 
+	func _carpisti(b) -> bool:
+		if b.is_queued_for_deletion():
+			return false
+		if tur == "daire" and b.tur == "daire":
+			return dugum().position.distance_to(b.dugum().position) < yaricap + b.yaricap
+		return kutu().intersects(b.kutu())
+
 	func _sayi(v, ad: String) -> float:
 		if not T.sayi_mi(v):
 			T.hata("\"%s\" bir sayı olmalı; burada %s var." % [ad, T.tur_adi(v)])
 			return 0.0
 		return float(v)
 
-	func _sade(x: float):
+	static func sade2(x: float):
 		# Godot'un konum/hız değerleri 32 bitliktir (163.333328247 gibi): 0.01'e yuvarlanır.
 		x = snappedf(x, 0.01)
 		return int(x) if x == floor(x) and absf(x) < 9007199254740992.0 else x
+
+	func _sade(x: float):
+		return sade2(x)
 
 	func _hiz() -> Vector2:
 		if govde is RigidBody2D:
@@ -627,8 +908,11 @@ class Nesne:
 			"açı": dugum().rotation_degrees = _sayi(v, ad)
 			"görünür": visible = T.kosul(v)
 			"renk":
-				renk_adi = v
-				renk_uygula()
+				# Aynı renk yeniden çizilmez; yanlış renk her verilişte yeniden hata verir.
+				if not (renk_gecerli and v is String and renk_adi is String and v == renk_adi):
+					renk_adi = v
+					renk_uygula()
+					renk_gecerli = T.bekleyen == null
 			"metin":
 				if label == null:
 					T.hata("Yalnızca yazı nesnesinin metni olur.")
@@ -669,9 +953,7 @@ class Nesne:
 					return false
 				if not is_instance_valid(a[0]) or a[0].is_queued_for_deletion():
 					return false
-				if tur == "daire" and a[0].tur == "daire":
-					return dugum().position.distance_to(a[0].dugum().position) < yaricap + a[0].yaricap
-				return kutu().intersects(a[0].kutu())
+				return _carpisti(a[0])
 			"ekranda_mı":
 				var ekran := get_viewport_rect()
 				if not get_parent() is CanvasLayer:
@@ -701,12 +983,14 @@ class Nesne:
 					return null
 				if oynayan != anim:
 					oynayan = anim
+					set_process(true)
 					anim_sira = 0
 					anim_zaman = 0.0
 					sprite.texture = animasyonlar[anim]["kareler"][0]
 				return null
 			"durdur":
 				oynayan = ""
+				set_process(false)
 				return null
 			"sil":
 				if govde != null:

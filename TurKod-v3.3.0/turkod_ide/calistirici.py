@@ -432,7 +432,7 @@ Kod araçları:
 EXE'ye dönüştürme:
   turkod exe_yap <dosya.trpy> [seçenekler]  Programı her bilgisayarda çalışan EXE yapar
   turkod exe_yap --yardim                   EXE seçeneklerini gösterir
-  turkod godot kur | durum | kaldır         TYD oyunları için Godot oyun motorunu yönetir
+  turkod godot kur | durum | şablon | web | kaldır  TYD oyunları için Godot oyun motorunu yönetir
   turkod kaynak <program.exe> [--kaydet]    EXE'nin TürKod kodunu gösterir (--kaynak-acik ile yapıldıysa)
 
 Diğer:
@@ -495,23 +495,28 @@ def testleri_calistir(yollar):
               '  test "toplama":\n      doğrula 2 + 2 = 4')
         return 2
     os.environ["TYD_TEST"] = "1"
-    kalan, acilmayan = [], []
+    os.environ["TYD_TEST_ATLANAN"] = "77"      # oyun motoru isteyen testi atlanan dosyanın çıkış kodu
+    kalan, acilmayan, atlanan = [], [], []
     for yol in dosyalar:
         ad = os.path.relpath(yol, yollar[0]) if len(yollar) == 1 else os.path.normpath(yol)
         print(f"── {ad}", flush=True)
         kod = konsolda_calistir(yol, hazirlanamazsa=None)
-        if kod is None:                 # yazım yanlışı var ya da oyun: testler hiç başlamadı
+        if kod is None:                 # yazım yanlışı var: testler hiç başlamadı
             acilmayan.append(ad)
+        elif kod == 77:                 # kalan yok, atlanan var: proje başarısız sayılmaz
+            atlanan.append(ad)
         elif kod:
             kalan.append(ad)
         print(flush=True)
-    parcalar = [f"{len(dosyalar) - len(kalan) - len(acilmayan)} geçti"]
+    parcalar = [f"{len(dosyalar) - len(kalan) - len(acilmayan) - len(atlanan)} geçti"]
+    if atlanan:
+        parcalar.append(f"{len(atlanan)} oyunda atlanan test var: " + ", ".join(atlanan))
     if kalan:
         parcalar.append(f"{len(kalan)} dosyada kalan test var: " + ", ".join(kalan))
     if acilmayan:
         parcalar.append(f"{len(acilmayan)} dosyanın testleri çalıştırılamadı: " + ", ".join(acilmayan))
     print(f"{len(dosyalar)} dosya: " + ("bütün testler geçti." if len(parcalar) == 1 else ", ".join(parcalar)))
-    return 1 if len(parcalar) > 1 else 0
+    return 1 if kalan or acilmayan else 0
 
 
 def konsolda_calistir(yol, argumanlar=(), konsol_hazirla=True, hazirlanamazsa=1):

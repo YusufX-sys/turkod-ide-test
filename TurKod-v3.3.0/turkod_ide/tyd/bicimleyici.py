@@ -4,6 +4,7 @@ Yalnızca belirteçlerin arasındaki boşluklara dokunur (ve Türkçe harfsiz
 yazılmış anahtar sözcükleri Türkçe yazımına çevirir); notlar ve kodun anlamı
 korunur. Sözdizimi hatası olan kod biçimlendirilmez.
 """
+from .agac import Dugum
 from .cozumleyici import cozumle
 from .sozcuk import ANAHTAR, CIKINTI, GIRINTI, ISARET, SATIR, SON
 
@@ -42,6 +43,7 @@ def bicimlendir(kaynak: str, girinti_boyu: int = 4) -> str:
     if any(t.onem == "hata" and t.kod[3:5] in ("00", "01") for t in teshisler):
         raise BicimHatasi("Kodda sözdizimi hatası var; önce onu düzeltin.")
     belirtecler = list(agac.belirtecler())
+    degerli = _degerli_adlar(agac)
     cikti = []
     derinlik = 0
     satir_basi = True
@@ -91,6 +93,8 @@ def bicimlendir(kaynak: str, girinti_boyu: int = 4) -> str:
             cikti.append("\n".join(once + [son]) + metin)
             onceki = b
             continue
+        if b.tur == ISARET and metin == "-" and id(onceki) in degerli:
+            b._tekli = True                    # ilerleme -a, en_az -10
         cikti.append(_bosluk(onceki, b) + metin)
         onceki = b
     sonuc = "".join(cikti)
@@ -113,6 +117,17 @@ def _anlam(belirtecler) -> list:
             for b in belirtecler]
 
 
+def _degerli_adlar(agac) -> set:
+    """Yanına değer yazılan öğe ve ayar adları: ardından gelen - çıkarma değil, eksi işaretidir."""
+    adlar, yigin = set(), [agac]
+    while yigin:
+        d = yigin.pop()
+        if d.tur in ("Oge", "Ayar"):
+            adlar.add(id(d.ad_b))
+        yigin += [c for c in d.cocuklar if isinstance(c, Dugum)]
+    return adlar
+
+
 def _bosluk(onceki, b) -> str:
     o = onceki.metin if onceki.tur != ANAHTAR else onceki.deger
     m = b.metin
@@ -123,7 +138,7 @@ def _bosluk(onceki, b) -> str:
         return ""
     if onceki.tur == ISARET and o in ("(", "."):
         return ""
-    if b.tur == ISARET and m == "(" and (onceki.tur == "AD" or o == ")"):
+    if b.tur == ISARET and m == "(" and (onceki.tur == "AD" or o in (")", "öğe")):
         return ""                              # çağrı
     if onceki.tur == ISARET and o == "-" and getattr(onceki, "_tekli", False):
         return ""

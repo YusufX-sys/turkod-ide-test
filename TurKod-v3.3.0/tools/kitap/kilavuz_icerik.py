@@ -1353,6 +1353,7 @@ SAYFALAR = [
             ["`logo`", "TürKod logosunu harflerle bütün terminale kocaman çizer."],
             ["`godot kur` / `durum` / `kaldır`", "TYD oyunlarının motoru Godot'u indirir, durumunu söyler, siler."],
             ["`godot şablon`", "Oyunları temiz ve küçük EXE yapmak için Godot'un oyun şablonunu kurar (bir kez)."],
+            ["`godot web`", "Oyunu web sayfası yapan parçayı kurar (bir kez)."],
             ["`köprü` / `dışa_aktar`", "TYD köprüsü yapar / TYD kitaplığını başka dilin paketi yapar."],
         ], [1.7, 2.9]),
         ("kutu", "ipucu", "Bir komutla aynı adda bir kutun varsa satırın başına nokta koy: `.yardım` her zaman "

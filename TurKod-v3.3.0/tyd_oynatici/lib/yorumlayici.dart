@@ -48,10 +48,41 @@ Object? tydDon(int satir, Object? deger) {
   return deger;
 }
 
-/// Adım sınırı (canlı önizleme: sonsuz döngü IDE'yi dondurmasın). null: sınırsız.
+/// Adım sınırı: bu kadar deyimde bir `tydNabiz` çağrılır (Durdur'a basıldı mı diye bakar).
+/// `tydNabiz` yoksa program orada durdurulur. null: sınırsız.
 /// Her çalıştırmadan / olaydan / çizimden önce `tydAdim` sıfırlanır.
 int? tydAdimSiniri;
 int tydAdim = 0;
+void Function()? tydNabiz;
+
+/// Derlenmiş program her döngü turunda ve her komutun başında çağırır (yorumlayıcı: her deyimde).
+@pragma('vm:prefer-inline')
+void tydAdimSay() {
+  final sinir = tydAdimSiniri;
+  if (sinir != null && ++tydAdim > sinir) tydSinirDoldu();
+}
+
+void tydSinirDoldu() {
+  final nabiz = tydNabiz;
+  if (nabiz == null) {
+    throw TydHata(tydUzunSurdu, tydSatir);
+  }
+  tydAdim = 0;
+  nabiz();
+}
+
+/// Kullanıcı Durdur'a bastı: çalışan blok yarıda kesilir. TydHata değildir, `olmazsa` yakalamaz.
+class TydDurduruldu implements Exception {
+  const TydDurduruldu();
+}
+
+/// Önizlemede kendiliğinden çalışan kodun süresi doldu (`olmazsa` bunu da yakalamaz).
+class TydSureDoldu extends TydDurduruldu {
+  const TydSureDoldu();
+}
+
+const tydUzunSurdu = 'Önizleme durduruldu: program çok uzun sürüyor; '
+    'bitmeyen bir döngü olabilir.';
 
 /// yazdır'ın çıktısı ve girdi'nin kaynağı (programa göre değiştirilir).
 void Function(String) tydCikti = print;
@@ -109,6 +140,185 @@ String buyuk(String s) => s.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperC
 /// Ondalık sayının tam sayı gibi yazıldığı sınır (2 üzeri 53: bundan sonrası kesin değildir).
 const double tydTamSinir = 9007199254740992;
 
+// ------------------------------------------------------------------ sayılar
+// Beş hedefte (Python calisma.py, JavaScript, GDScript, burası) aynı kurallar geçerlidir:
+// * Tam sayılar tam kalır. 2 üzeri 53'ten küçükleri int, büyükleri BigInt'tir (web sayfasında int
+//   o sınıra kadar kesindir). O sınırdan küçük tam değerli ondalık sayı da (2.0) tam sayıdır.
+// * Ondalık sayılarda 12. basamaktan sonraki artık fark sayılmaz: 0.1 + 0.2 = 0.3. Çıkarmada
+//   geriye yalnızca artık kalıyorsa sonuç 0'dır (0.3 - 0.1 - 0.2).
+const bool _web = identical(1, 1.0);
+const int _tamSinir = 9007199254740992;
+const double _artik = 5e-13; // |a - b| <= _artik * |a + b| (ve 0.001'den küçük): aynı sayı
+const int _enCokBit = 100000; // yaklaşık 30 bin basamak: durmadan büyüyen sayı dondurmasın
+const _buyudu = 'Sayı çok büyüdü: 30 bin basamaktan uzun sayılarla hesap yapamam.';
+const _sigmadi = 'Sayı çok büyük; hesaplanamadı.';
+
+bool tydSayiMi(Object? x) => x is num || x is BigInt;
+
+/// Pencerede ölçü olarak kullanılan sayı (boyut, kaydırıcının yeri, süre ...): çok büyük tam sayı
+/// ondalık olur; ona da sığmıyorsa sonsuz değil 1e300'dür (calisma.py _json_ayarlar ile aynı).
+num tydCizimSayisi(Object x) {
+  if (x is! BigInt) return x as num;
+  final d = x.toDouble();
+  return d.isFinite ? d : d.sign * 1e300;
+}
+
+/// Tam sayı sonucu: 2 üzeri 53'ten küçükse int, değilse BigInt.
+Object tydTamSayi(BigInt x) {
+  if (x.bitLength <= 53) {
+    final n = x.toInt();
+    if (n < tydTamSinir && n > -tydTamSinir) return n;
+  }
+  if (x.bitLength > _enCokBit || x.isNegative && (-x).bitLength > _enCokBit) throw TydHata(_buyudu);
+  return x;
+}
+
+/// Başka yerden (C, SQLite, Dart paketi) gelen 64 bitlik tam sayı.
+Object? tydDisaridan(Object? x) =>
+    !_web && x is int && (x >= tydTamSinir || x <= -tydTamSinir) ? BigInt.from(x) : x;
+
+/// Üretilen kodda ve ara temsilde 2 üzeri 53'ten büyük tam sayı: tydTam('12345678901234567890').
+final Map<String, Object> _sabitler = {};
+Object tydTam(String s) => _sabitler[s] ??= tydTamSayi(BigInt.parse(s));
+
+/// Tam sayıysa (ya da 2.0 gibi tam değerliyse) BigInt hâli, değilse null.
+BigInt? _tamDeger(Object x) {
+  if (x is BigInt) return x;
+  if (x is int && !_web) return BigInt.from(x);
+  final d = (x as num).toDouble();
+  return d < tydTamSinir && d > -tydTamSinir && d == d.truncateToDouble() ? BigInt.from(d) : null;
+}
+
+double _ondalik(Object x) {
+  if (x is num) return x.toDouble();
+  final d = (x as BigInt).toDouble();
+  if (d.isInfinite) throw TydHata(_sigmadi);
+  return d;
+}
+
+bool _yakin(double a, double b) {
+  final f = a - b;
+  return f < 0.001 && f > -0.001 && f.abs() <= _artik * (a + b).abs();
+}
+
+/// Sıra, adet ve aşağı/yukarı yuvarlama için: 7.999999999999999 → 8, 2.0 → 2.
+Object _tamla(Object x) {
+  if (x is double && x < tydTamSinir && x > -tydTamSinir) {
+    final t = (x + 0.5).floorToDouble();
+    if (t == x || _yakin(x, t)) return t.toInt();
+  }
+  return x;
+}
+
+/// Sıra, adet ... beklenen girdi; int'e sığmayan sayı sınırda kalır.
+int _adet(Object? x, String ad) {
+  final t = _tamla(_sayiYaDaBuyuk(x, ad));
+  if (t is BigInt) return t.isNegative ? -9007199254740991 : 9007199254740991;
+  return (t as num).toInt();
+}
+
+/// İki sayının sırası (kesin; artık fark sayılır). Biri tanımsızsa null.
+int? _sayiSirasi(Object a, Object b) {
+  if (a is num && b is num) return a < b ? -1 : a > b ? 1 : a == b ? 0 : null;
+  if (a is BigInt && b is BigInt) return a.compareTo(b);
+  if (b is BigInt) {
+    final c = _sayiSirasi(b, a);
+    return c == null ? null : -c;
+  }
+  final n = b as num;
+  if (n.isNaN) return null;
+  if (n.isInfinite) return n > 0 ? -1 : 1;
+  return (a as BigInt).compareTo(BigInt.from(n));
+}
+
+/// Tam bölünmeyen çok büyük son bölüm: aşağı_yuvarla(a / b) tam sayıyı bundan bulur.
+(double, BigInt, BigInt)? _sonBolum;
+
+/// Büyük tam sayıların ondalık bölümü (Python'daki gibi doğru yuvarlanır).
+double _buyukBol(BigInt a, BigInt b) {
+  final x = a.abs(), y = b.abs();
+  final kay = 64 - (x.bitLength - y.bitLength);
+  if (kay < -1000) throw TydHata(_sigmadi);
+  final pay = kay > 0 ? x << kay : x, payda = kay < 0 ? y << -kay : y;
+  var q = pay ~/ payda;
+  if (q * payda != pay) q |= BigInt.one;
+  final yari = kay ~/ 2;
+  final d = q.toDouble() * math.pow(2.0, -yari) * math.pow(2.0, yari - kay);
+  if (d.isInfinite) throw TydHata(_sigmadi);
+  return a.isNegative != b.isNegative ? -d : d;
+}
+
+Object _topla(Object a, Object b) {
+  if (a is int && b is int) {
+    final r = a + b;
+    if (r < tydTamSinir && r > -tydTamSinir) return r;
+  } else if (a is num && b is num) {
+    final r = a.toDouble() + b.toDouble();
+    if (r < tydTamSinir && r > -tydTamSinir) {
+      return r < 0.001 && r > -0.001 && r.abs() <= _artik * (a - b).abs() ? 0 : r;
+    }
+  }
+  final x = _tamDeger(a), y = _tamDeger(b);
+  return x != null && y != null ? tydTamSayi(x + y) : _ondalik(a) + _ondalik(b);
+}
+
+Object _cikar(Object a, Object b) {
+  if (a is int && b is int) {
+    final r = a - b;
+    if (r < tydTamSinir && r > -tydTamSinir) return r;
+  } else if (a is num && b is num) {
+    final r = a.toDouble() - b.toDouble();
+    if (r < tydTamSinir && r > -tydTamSinir) {
+      return r < 0.001 && r > -0.001 && r.abs() <= _artik * (a + b).abs() ? 0 : r;
+    }
+  }
+  final x = _tamDeger(a), y = _tamDeger(b);
+  return x != null && y != null ? tydTamSayi(x - y) : _ondalik(a) - _ondalik(b);
+}
+
+Object _carp(Object a, Object b) {
+  if (a is num && b is num) {
+    final r = a.toDouble() * b.toDouble();
+    if (r < tydTamSinir && r > -tydTamSinir) return a is int && b is int ? a * b : r;
+  }
+  final x = _tamDeger(a), y = _tamDeger(b);
+  return x != null && y != null ? tydTamSayi(x * y) : _ondalik(a) * _ondalik(b);
+}
+
+Object _bol(Object a, Object b) {
+  if (b == 0) throw TydHata('Sıfıra bölünemez.');
+  if (a is num && b is num) {
+    final r = a / b;
+    if (r < tydTamSinir && r > -tydTamSinir) return tydSade(r) as Object;
+  }
+  final x = _tamDeger(a), y = _tamDeger(b);
+  if (x == null || y == null) return tydSade(_ondalik(a) / _ondalik(b)) as Object;
+  final q = x ~/ y;
+  if (q * y == x) return tydTamSayi(q);
+  final r = _buyukBol(x, y);
+  if (r >= tydTamSinir || r <= -tydTamSinir) _sonBolum = (r, x, y);
+  return tydSade(r) as Object;
+}
+
+/// Kalan bölenin işaretini alır (Python'daki gibi).
+Object _kalan(Object a, Object b) {
+  if (b == 0) throw TydHata('Sıfıra bölünemez.');
+  if (a is int && b is int) {
+    final k = a % b;
+    return k != 0 && b < 0 ? k + b : k;
+  }
+  final x = _tamDeger(a), y = _tamDeger(b);
+  if (x != null && y != null) {
+    final k = x % y;
+    return tydTamSayi(k.sign != 0 && y.isNegative ? k + y : k);
+  }
+  final m = _ondalik(a), n = _ondalik(b);
+  var k = m.remainder(n);
+  if (k != 0 && (k < 0) != (n < 0)) k += n;
+  final pay = math.min(1e-12 * m.abs(), 0.001); // 0.3 % 0.1 = 0 (0.09999999999999998 değil)
+  return k.abs() < pay || (n - k).abs() < pay ? 0 : k;
+}
+
 /// Tam değerli ondalık sayı (2.0) tam sayı olur: sıra ve adet olarak kullanılabilsin.
 Object? tydSade(Object? x) =>
     x is double && x.isFinite && x == x.truncateToDouble() && x.abs() < tydTamSinir ? x.toInt() : x;
@@ -161,7 +371,7 @@ int tydHarfSayisi(String s) => _harfler(s)?.length ?? s.length;
 /// sırala() için sıra (bütün hedeflerde aynı): sayılar sayı, yazılar alfabe, yanlış doğru'dan
 /// önce, listeler öğe öğe, tarihler zaman sırasıyla; türleri ayrı olanlar yazılışlarıyla.
 int tydSiraKarsilastir(Object? x, Object? y) {
-  if (x is num && y is num) return x.compareTo(y);
+  if (tydSayiMi(x) && tydSayiMi(y)) return _sayiSirasi(x!, y!) ?? 0;
   if (x is String && y is String) return tydYaziKarsilastir(x, y);
   if (x is bool && y is bool) return (x ? 1 : 0) - (y ? 1 : 0);
   if (x is List && y is List) {
@@ -202,9 +412,21 @@ String _icYazi(Object? e) => e is String ? '"$e"' : yaziya(e);
 /// "Merhaba {ad}": parçalar yazıya çevrilip birleştirilir.
 String tydBicim(List<Object?> parcalar) => parcalar.map(yaziya).join();
 
+/// Sözlük anahtarı: 0.1 + 0.2 ile 0.3 aynı anahtardır (13 basamağa yuvarlanır), 2.0 ile 2 de.
+Object? _anahtar(Object? k) {
+  if (k is! num || k is int && k < tydTamSinir && k > -tydTamSinir) return k;
+  final d = k.toDouble();
+  if (!d.isFinite) return k;
+  if (d == d.truncateToDouble()) return tydTamSayi(BigInt.from(k));
+  final m = d.abs();
+  final kat = math.pow(10.0, math.min(math.max(12 - (math.log(m) / math.ln10).floor(), 3), 300));
+  final y = (m * kat + 0.5).floorToDouble() / kat;
+  return tydSade(d < 0 ? -y : y);
+}
+
 /// sözlük("Ece": 90, "Ali": 75): sıra korunur; anahtar yazı ya da sayıdır.
 Object? tydSozlukAnahtari(Object? k) {
-  if (k is String || (k is num && k is! bool)) return k;
+  if (k is String || tydSayiMi(k)) return _anahtar(k);
   throw TydHata('Sözlüğün anahtarı yazı ya da sayı olmalı; burada ${turAdi(k)} var.');
 }
 
@@ -223,6 +445,8 @@ String tydHataMetni(Object e) {
     return 'Komuta verilen girdi sayısı yanlış.';
   }
   if (e is StackOverflowError) return tydDerinlik;
+  if (e is TydSureDoldu) return tydUzunSurdu;
+  if (e is TydDurduruldu) return 'Program durduruldu.';
   return 'Beklenmedik bir sorun: $e';
 }
 
@@ -305,20 +529,20 @@ class TydKayit extends TydNesne {
 
 /// Python'daki "%.12g" ile aynı biçim.
 String _g12(double x) {
-  final ust = x == 0 ? 0 : (math.log(x.abs()) / math.ln10).floor();
-  if (ust < -4 || ust >= 12) {
-    final p = x.toStringAsExponential(11).split('e');
-    var m = p[0];
-    if (m.contains('.')) m = m.replaceFirst(RegExp(r'\.?0+$'), '');
-    final e = int.parse(p[1]);
-    return '${m}e${e < 0 ? '-' : '+'}${e.abs().toString().padLeft(2, '0')}';
-  }
-  var s = x.toStringAsFixed(math.max(0, 11 - ust));
+  var s = x != 0 && x.abs() < 1e-4 ? x.toStringAsExponential(11) : x.toStringAsPrecision(12);
+  if (s.endsWith('e-4')) return x < 0 ? '-0.0001' : '0.0001'; // 0.0000999999999999989
+  final e = s.indexOf('e');
+  final us = e < 0 ? 0 : int.parse(s.substring(e + 1));
+  if (e >= 0) s = s.substring(0, e);
   if (s.contains('.')) s = s.replaceFirst(RegExp(r'\.?0+$'), '');
-  return s;
+  return e < 0 ? s : '${s}e${us < 0 ? '-' : '+'}${us.abs().toString().padLeft(2, '0')}';
 }
 
 bool esit(Object? a, Object? b) {
+  if (a is num && b is num) return a == b || _yakin(a.toDouble(), b.toDouble());
+  if (a is BigInt || b is BigInt) {
+    return tydSayiMi(a) && tydSayiMi(b) && _sayiSirasi(a!, b!) == 0;
+  }
   if (a is Map && b is Map) {
     if (a.length != b.length) return false;
     for (final e in a.entries) {
@@ -345,7 +569,7 @@ bool esit(Object? a, Object? b) {
 
 String turAdi(Object? x) {
   if (x is bool) return 'doğru/yanlış';
-  if (x is num) return 'sayı';
+  if (tydSayiMi(x)) return 'sayı';
   if (x is String) return 'yazı';
   if (x is List) return 'liste';
   if (x is Map) return 'sözlük';
@@ -363,6 +587,7 @@ bool tydKosul(Object? v) {
 }
 
 Object? tydEksi(Object? v) {
+  if (v is BigInt) return -v;
   if (v is! num) throw TydHata('${turAdi(v)} eksi yapılamaz.');
   return -v;
 }
@@ -373,8 +598,8 @@ bool tydDegil(Object? v) {
 }
 
 int tydKez(Object? n) {
-  if (n is! num) throw TydHata('Tekrar sayısı bir sayı olmalı.');
-  return math.max(0, n.toInt());
+  if (!tydSayiMi(n)) throw TydHata('Tekrar sayısı bir sayı olmalı.');
+  return math.max(0, _adet(n, 'tekrar'));
 }
 
 Iterable<Object?> tydGez(Object? l) {
@@ -386,11 +611,59 @@ Iterable<Object?> tydGez(Object? l) {
       : 'Bir ${turAdi(l)} içinde gezilemez; liste ya da yazı olmalı.');
 }
 
-/// Tam sayı 64 bite sığmıyorsa ondalık sonuç kullanılır (yoksa eksi bir sayıya dönerdi).
-num _tasmasiz(num tam, num ondalik) => tam is int && ondalik.abs() >= 9.2e18 ? ondalik : tam;
-
 /// İkili işlem (ve/veya dışında; onlar kısa devre için ayrı yazılır).
 Object? tydIslem(String op, Object? a, Object? b) {
+  // İki küçük tam sayı ve iki ondalık sayı burada, en hızlı yoldan hesaplanır.
+  if (a is int && b is int) {
+    switch (op) {
+      case '+':
+        final r = a + b;
+        if (r < _tamSinir && r > -_tamSinir) return r;
+      case '-':
+        final r = a - b;
+        if (r < _tamSinir && r > -_tamSinir) return r;
+      case '*':
+        final r = a.toDouble() * b.toDouble();
+        if (r < tydTamSinir && r > -tydTamSinir) return a * b;
+      case '=':
+        return a == b;
+      case '<':
+        return a < b;
+      case '>':
+        return a > b;
+      case '<=':
+        return a <= b;
+      case '>=':
+        return a >= b;
+      case '<>':
+        return a != b;
+    }
+  } else if (a is num && b is num) {
+    final x = a.toDouble(), y = b.toDouble();
+    switch (op) {
+      case '+':
+        final r = x + y;
+        if (r >= 0.001 && r < tydTamSinir) return r;
+      case '-':
+        final r = x - y;
+        if (r >= 0.001 && r < tydTamSinir) return r;
+      case '*':
+        final r = x * y;
+        if (r < tydTamSinir && r > -tydTamSinir) return r;
+      case '=':
+        return x == y || _yakin(x, y);
+      case '<':
+        return x < y && !_yakin(x, y);
+      case '>':
+        return x > y && !_yakin(x, y);
+      case '<=':
+        return x <= y || _yakin(x, y);
+      case '>=':
+        return x >= y || _yakin(x, y);
+      case '<>':
+        return x != y && !_yakin(x, y);
+    }
+  }
   switch (op) {
     case '=':
       return esit(a, b);
@@ -400,9 +673,9 @@ Object? tydIslem(String op, Object? a, Object? b) {
     case '>':
     case '<=':
     case '>=':
-      int c;
-      if (a is num && b is num) {
-        c = a.compareTo(b);
+      int? c;
+      if (tydSayiMi(a) && tydSayiMi(b)) {
+        c = _sayiSirasi(a!, b!);
       } else if (a is String && b is String) {
         c = tydYaziKarsilastir(a, b);
       } else if (a is TydSirali && b is TydSirali && a.runtimeType == b.runtimeType) {
@@ -410,33 +683,30 @@ Object? tydIslem(String op, Object? a, Object? b) {
       } else {
         throw TydHata('${turAdi(a)} ile ${turAdi(b)} karşılaştırılamaz.');
       }
+      if (c == null) return false;
       return switch (op) { '<' => c < 0, '>' => c > 0, '<=' => c <= 0, _ => c >= 0 };
     case '+':
+      if (tydSayiMi(a) && tydSayiMi(b)) return _topla(a!, b!);
       if (a is String || b is String) return yaziya(a) + yaziya(b);
       if (a is List && b is List) return [...a, ...b];
       if (a is bool || b is bool) {
         throw TydHata('doğru/yanlış değerleriyle toplama yapılamaz.');
       }
-      if (a is num && b is num) return _tasmasiz(a + b, a.toDouble() + b.toDouble());
       throw TydHata('${turAdi(a)} ile ${turAdi(b)} arasında toplama yapamam.');
   }
-  if (a is! num || b is! num) {
+  if (!tydSayiMi(a) || !tydSayiMi(b)) {
     const adlar = {'-': 'çıkarma', '*': 'çarpma', '/': 'bölme', '%': 'kalan'};
     throw TydHata('${turAdi(a)} ile ${turAdi(b)} arasında ${adlar[op]} yapamam.');
   }
   switch (op) {
     case '-':
-      return _tasmasiz(a - b, a.toDouble() - b.toDouble());
+      return _cikar(a!, b!);
     case '*':
-      return _tasmasiz(a * b, a.toDouble() * b.toDouble());
+      return _carp(a!, b!);
     case '/':
-      if (b == 0) throw TydHata('Sıfıra bölünemez.');
-      final r = a / b;
-      return tydSade(r);
+      return _bol(a!, b!);
     case '%':
-      if (b == 0) throw TydHata('Sıfıra bölünemez.');
-      final k = a % b;                 // Python'daki gibi: sonuç bölenin işaretini alır
-      return k != 0 && b < 0 ? k + b : k;
+      return _kalan(a!, b!);
   }
   throw TydHata('Bilinmeyen işlem: $op');
 }
@@ -469,7 +739,7 @@ Object? tydCagir(Object? hedef, List<Object?> arg) {
     tydGirdiSayisi(hedef.ad, hedef.enAz, hedef.enCok, arg.length);
     return hedef.f(arg);
   }
-  if (hedef is Function) return Function.apply(hedef, arg);
+  if (hedef is Function) return tydDisaridan(Function.apply(hedef, arg));
   throw TydHata('Bu bir komut değil; çağrılamaz.');
 }
 
@@ -523,6 +793,41 @@ class TydMatematik extends TydNesne {
     return tydSade(x) as num;
   }
 
+  /// Tam sayının tam üssü tam çıkar: matematik.üs(2, 100).
+  static Object _us(Object x, Object u) {
+    if (x is num && u is num && u >= 0) {
+      final r = math.pow(x.toDouble(), u.toDouble());
+      // 2 üzeri 50'den küçükse ondalık hesabın payı yarımdan azdır
+      if (r.abs() < 1125899906842624 && _tamDeger(x) != null && _tamDeger(u) != null) return r.round();
+    }
+    final eksi = u is BigInt ? u.isNegative : (u as num) < 0;
+    if (x == 0 && eksi) throw TydHata('Sıfıra bölünemez.');
+    final t = _tamDeger(x), n = _tamDeger(u);
+    if (t != null && n != null && !eksi) {
+      final b = t.abs();
+      if (b <= BigInt.one) return b == BigInt.zero || n.isEven ? b.toInt() : t.toInt();
+      if (BigInt.from(b.bitLength - 1) * n >= BigInt.from(_enCokBit)) throw TydHata(_buyudu);
+      return tydTamSayi(t.pow(n.toInt()));
+    }
+    final a = _ondalik(x), k = _ondalik(u);
+    if (a < 0 && k != k.floorToDouble()) throw TydHata('Eksi bir sayının kesirli üssü alınamaz.');
+    return _sade(math.pow(a, k));
+  }
+
+  /// Aşağı / yukarı yuvarlar: 7.999999999999999 sekizdir; çok büyük a / b tam bölümden bulunur.
+  static Object _yuvarlaTam(Object x, bool yukari) {
+    final t = _tamla(x);
+    if (t is! double) return t;
+    final son = _sonBolum;
+    if (son != null && t == son.$1) {
+      final q = son.$2 ~/ son.$3, tersIsaret = son.$2.isNegative != son.$3.isNegative;
+      return tydTamSayi(yukari
+          ? (tersIsaret ? q : q + BigInt.one)
+          : (tersIsaret ? q - BigInt.one : q));
+    }
+    return _sade(yukari ? t.ceilToDouble() : t.floorToDouble());
+  }
+
   static double _yuv12(double x) {
     final k = (x.abs() * 1e12 + 0.5).floorToDouble() / 1e12;
     return x < 0 ? -k : k;
@@ -544,13 +849,7 @@ class TydMatematik extends TydNesne {
           return _sade(math.sqrt(x[0]));
         });
       case 'üs':
-        return _k(ad, 2, (x) {
-          if (x[0] == 0 && x[1] < 0) throw TydHata('Sıfıra bölünemez.');
-          if (x[0] < 0 && x[1] != x[1].floorToDouble()) {
-            throw TydHata('Eksi bir sayının kesirli üssü alınamaz.');
-          }
-          return _sade(math.pow(x[0].toDouble(), x[1].toDouble()));
-        });
+        return _y(ad, 2, 2, (a) => _us(_sayiYaDaBuyuk(a[0], ad), _sayiYaDaBuyuk(a[1], ad)));
       case 'sin':
         return _k(ad, 1, (x) => _sade(_yuv12(math.sin(_radyan(x[0])))));
       case 'cos':
@@ -564,9 +863,9 @@ class TydMatematik extends TydNesne {
           return _sade(_yuv12(math.tan(r)));
         });
       case 'aşağı_yuvarla':
-        return _k(ad, 1, (x) => _sade(x[0].toDouble().floorToDouble()));
+        return _y(ad, 1, 1, (a) => _yuvarlaTam(_sayiYaDaBuyuk(a[0], ad), false));
       case 'yukarı_yuvarla':
-        return _k(ad, 1, (x) => _sade(x[0].toDouble().ceilToDouble()));
+        return _y(ad, 1, 1, (a) => _yuvarlaTam(_sayiYaDaBuyuk(a[0], ad), true));
       case 'rastgele_ondalık':
         return _k(ad, 0, (x) => _rastgele.nextDouble());
       case 'uzaklık':
@@ -596,7 +895,8 @@ Object? tydUye(Object? nesne, String ad) {
     switch (ad) {
       case 'al':
         return _y(ad, 1, 2, (a) {
-          if (nesne.containsKey(a[0])) return nesne[a[0]];
+          final k = _anahtar(a[0]);
+          if (nesne.containsKey(k)) return nesne[k];
           if (a.length > 1 && !identical(a[1], tydYok)) return a[1];
           throw TydHata('Sözlükte ${_icYazi(a[0])} yok.');
         });
@@ -606,13 +906,14 @@ Object? tydUye(Object? nesne, String ad) {
           return null;
         });
       case 'içerir':
-        return _y(ad, 1, 1, (a) => nesne.containsKey(a[0]));
+        return _y(ad, 1, 1, (a) => nesne.containsKey(_anahtar(a[0])));
       case 'çıkar':
         return _y(ad, 1, 1, (a) {
-          if (!nesne.containsKey(a[0])) {
+          final k = _anahtar(a[0]);
+          if (!nesne.containsKey(k)) {
             throw TydHata('Sözlükte ${_icYazi(a[0])} yok; çıkarılamadı.');
           }
-          nesne.remove(a[0]);
+          nesne.remove(k);
           return null;
         });
       case 'anahtarlar':
@@ -625,7 +926,7 @@ Object? tydUye(Object? nesne, String ad) {
   if (nesne is TydKopruNesne) {
     final f = nesne.al[ad];
     if (f == null) throw TydHata('"$ad" bu köprüde yok.');
-    return f(nesne.n);
+    return tydDisaridan(f(nesne.n));
   }
   if (nesne is List) {
     switch (ad) {
@@ -711,7 +1012,7 @@ Object? tydUye(Object? nesne, String ad) {
         });
       case 'öğe':
         return _y(ad, 1, 1, (a) {
-          final s = tydSade(a[0]);
+          final s = tydSayiMi(a[0]) ? _tamla(a[0]!) : a[0];
           if (s is! int || s < 1 || s > nesne.length) {
             throw TydHata('Listede ${yaziya(s)}. öğe yok, listede ${nesne.length} öğe var.');
           }
@@ -719,7 +1020,7 @@ Object? tydUye(Object? nesne, String ad) {
         });
       case 'koy':
         return _y(ad, 2, 2, (a) {
-          final s = tydSade(a[0]);
+          final s = tydSayiMi(a[0]) ? _tamla(a[0]!) : a[0];
           if (s is! int || s < 1 || s > nesne.length) {
             throw TydHata('Listede ${yaziya(s)}. öğe yok, listede ${nesne.length} öğe var.');
           }
@@ -760,7 +1061,7 @@ Object? tydUye(Object? nesne, String ad) {
         });
       case 'tekrar':
         return _y(ad, 1, 1, (a) {
-          final n = _sayi(a[0], 'tekrar').toInt();
+          final n = _adet(a[0], 'tekrar');
           return n <= 0 ? '' : nesne * n;
         });
       case 'harfler':
@@ -779,7 +1080,7 @@ void _siraDenetle(Iterable<Object?> degerler) {
   for (final d in degerler) {
     if (d is String) {
       yazi = true;
-    } else if (d is num) {
+    } else if (tydSayiMi(d)) {
       sayi = true;
     }
   }
@@ -788,24 +1089,41 @@ void _siraDenetle(Iterable<Object?> degerler) {
 
 /// parça(baş, son): 1'den sayılır, iki uç dahil; taşan uçlar kırpılır. Boşsa null.
 (int, int)? _parcaAraligi(int n, Object? bas, Object? son) {
-  final i = math.max(_sayi(bas, 'parça').toInt(), 1) - 1;
-  final j = math.max(math.min(_sayi(son, 'parça').toInt(), n), 0);
+  final i = math.max(_adet(bas, 'parça'), 1) - 1;
+  final j = math.max(math.min(_adet(son, 'parça'), n), 0);
   return i >= j ? null : (i, j);
 }
 
+/// Sayı girdisi; 2 üzeri 53'ten büyük tam sayı ondalığa çevrilir (karekök, sin ...).
 num _sayi(Object? x, String ad) {
-  if (x is num) return x;
+  final n = _sayiYaDaBuyuk(x, ad);
+  return n is num ? n : _ondalik(n);
+}
+
+/// Sayı girdisi olduğu gibi: num ya da BigInt.
+Object _sayiYaDaBuyuk(Object? x, String ad) {
+  if (x is num || x is BigInt) return x!;
   throw TydHata('"$ad" bir sayı bekliyor; burada ${turAdi(x)} var.');
 }
 
 /// Okuldaki gibi yuvarlar: yarım yukarı gider (2.5 → 3, 2.675 → 2.68, -2.5 → -3).
-Object? _yuvarla(num x, int basamak) {
+Object? _yuvarla(Object x, int basamak) {
+  if (x is BigInt) {
+    if (basamak >= 0) return x;
+    if (basamak < -30103) return 0;
+    final kat = BigInt.from(10).pow(-basamak);
+    final y = (x.abs() * BigInt.two + kat) ~/ (kat * BigInt.two) * kat;
+    return tydTamSayi(x.isNegative ? -y : y);
+  }
+  x as num;
   if (x is int && basamak >= 0) return x;
   if (!x.isFinite) return x;
   final kat = math.pow(10.0, basamak);
-  if (x.abs() * kat >= tydTamSinir / 2) return tydSade(x); // yuvarlanacak basamağı kalmamış
+  final k = x.abs() * kat;
+  if (k >= tydTamSinir / 2 || basamak >= 0 && x == x.truncateToDouble()) return tydSade(x); // yuvarlanacak basamağı kalmamış
   // Önce 15 basamağa: 2.675 * 100 = 267.49999999999994 aslında 267.5'tir.
-  final b = (double.parse((x.abs() * kat).toStringAsPrecision(15)) + 0.5).floorToDouble();
+  // 14 basamaktan uzunsa artığa yer yoktur: olduğu gibi yuvarlanır.
+  final b = ((k >= 1e14 ? k : double.parse(k.toStringAsPrecision(15))) + 0.5).floorToDouble();
   return b == 0 ? 0 : tydSade(x < 0 ? -(b / kat) : b / kat);
 }
 
@@ -814,8 +1132,8 @@ Object? _uc(List<Object?> a, bool Function(int) daha) {
   if (l.isEmpty) throw TydHata('Boş listede en büyük/en küçük yok.');
   var en = l.first;
   for (final x in l.skip(1)) {
-    final c = x is num && en is num
-        ? x.compareTo(en)
+    final c = tydSayiMi(x) && tydSayiMi(en)
+        ? _sayiSirasi(x!, en!) ?? 0
         : x is String && en is String
             ? tydYaziKarsilastir(x, en)
             : x is TydSirali && en is TydSirali && x.runtimeType == en.runtimeType
@@ -829,16 +1147,50 @@ Object? _uc(List<Object?> a, bool Function(int) daha) {
 /// sayıya("3,5"): bütün hedeflerde aynı biçim geçerlidir ("0x10", "NaN" sayı değildir).
 final RegExp _sayiBicimi = RegExp(r'^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?$');
 
-num? _sayiOku(Object? x) {
+final RegExp _tamBicimi = RegExp(r'^([+-]?)0*([0-9]+)$');
+
+Object? _sayiOku(Object? x) {
   final m = yaziya(x).trim().replaceFirst(',', '.');
   if (!_sayiBicimi.hasMatch(m)) return null;
-  return int.tryParse(m) ?? double.parse(m.endsWith('.') ? '${m}0' : m.replaceFirst('.e', '.0e'));
+  final tam = _tamBicimi.firstMatch(m);
+  if (tam != null) {
+    final r = tam.group(2)!;
+    if (r.length > 30103) throw TydHata(_buyudu);
+    if (r.length > 15) return tydTamSayi(BigInt.parse('${tam.group(1) == '-' ? '-' : ''}$r'));
+    return int.parse(tam.group(1) == '-' ? '-$r' : r);
+  }
+  return double.parse(m.endsWith('.') ? '${m}0' : m.replaceFirst('.e', '.0e'));
 }
 
 /// giriş kutusuna yazılan: sayı tutan değer sayı kalır. Yazılan (boş, "-", "12a") sayı olarak
 /// okunamıyorsa değer son sayısını korur; yazı tutan değer yazılanı olduğu gibi alır.
 Object? tydBag(Object? eski, Object? yeni) =>
-    eski is num && yeni is String ? _sayiOku(yeni) ?? eski : yeni;
+    tydSayiMi(eski) && yeni is String ? _sayiOku(yeni) ?? eski : yeni;
+
+List<Object?> _ondalikAralik(double x, double y, double adim) {
+  final n = (y - x) / adim;
+  return [
+    if (n >= 0)
+      for (var i = 0; i <= (n + 1e-9).floor(); i++)
+        tydSade(double.parse((x + i * adim).toStringAsFixed(10))),
+  ];
+}
+
+/// İki uç da dahil rastgele tam sayı; rastgele(6, 1) de olur.
+Object _rastgeleTam(Object x, Object y) {
+  if (x is int && y is int) {
+    final n = (y - x).abs() + 1;
+    if (n <= 1 << 30) return math.min(x, y) + _rastgele.nextInt(n);
+    if (n < tydTamSinir) return math.min(x, y) + (_rastgele.nextDouble() * n).floor();
+  }
+  final a = _tamDeger(x)!, b = _tamDeger(y)!;
+  final n = (b - a).abs() + BigInt.one;
+  var r = BigInt.zero;
+  for (var i = 0; i < n.bitLength + 24; i += 24) {
+    r = (r << 24) + BigInt.from(_rastgele.nextInt(1 << 24));
+  }
+  return tydTamSayi((a < b ? a : b) + r % n);
+}
 
 final Map<String, TydYerlesik> tydYerlesikler = {
   'uzunluk': _y('uzunluk', 1, 1, (a) {
@@ -851,7 +1203,7 @@ final Map<String, TydYerlesik> tydYerlesikler = {
   'liste': _y('liste', 0, null, (a) => List<Object?>.of(a)),
   'sayıya': _y('sayıya', 1, 1, (a) {
     final x = a[0];
-    if (x is num) return x;
+    if (tydSayiMi(x)) return x;
     return _sayiOku(x) ?? (throw TydHata('"${yaziya(x)}" bir sayıya çevrilemiyor.'));
   }),
   'yazıya': _y('yazıya', 1, 1, (a) => yaziya(a[0])),
@@ -863,12 +1215,12 @@ final Map<String, TydYerlesik> tydYerlesikler = {
     return g(a.isEmpty ? '' : yaziya(a[0]));
   }),
   'rastgele': _y('rastgele', 2, 2, (a) {
-    final x = _sayi(a[0], 'rastgele').toInt(), y = _sayi(a[1], 'rastgele').toInt();
-    return math.min(x, y) + _rastgele.nextInt((y - x).abs() + 1);      // rastgele(6, 1) de olur
+    final x = _tamla(_sayiYaDaBuyuk(a[0], 'rastgele')), y = _tamla(_sayiYaDaBuyuk(a[1], 'rastgele'));
+    return _rastgeleTam(x is num ? x.toInt() : x, y is num ? y.toInt() : y);
   }),
   'aralık': _y('aralık', 1, 3, (a) {
-    num al(int i) => tydSade(_sayi(a[i], 'aralık')) as num;
-    num x = 1, y = al(0);
+    Object al(int i) => _tamla(_sayiYaDaBuyuk(a[i], 'aralık'));
+    Object x = 1, y = al(0);
     if (a.length >= 2 && !identical(a[1], tydYok)) {
       x = y;
       y = al(1);
@@ -880,29 +1232,35 @@ final Map<String, TydYerlesik> tydYerlesikler = {
           ? <Object?>[for (var i = x; i <= y; i += adim) i]
           : <Object?>[for (var i = x; i >= y; i += adim) i];
     }
+    if (x is BigInt || y is BigInt || adim is BigInt) {
+      final bas = _tamDeger(x), son = _tamDeger(y), adimB = _tamDeger(adim);
+      if (bas != null && son != null && adimB != null) {
+        return <Object?>[
+          for (var i = bas; adimB.isNegative ? i >= son : i <= son; i += adimB) tydTamSayi(i)
+        ];
+      }
+    }
     // aralık(0, 1, adım: 0.25): 0, 0.25, 0.5, 0.75, 1 (küçük yuvarlama artıkları temizlenir)
-    final n = (y - x) / adim;
-    return <Object?>[
-      if (n >= 0)
-        for (var i = 0; i <= (n + 1e-9).floor(); i++)
-          tydSade(double.parse((x + i * adim).toStringAsFixed(10))),
-    ];
+    return _ondalikAralik(_ondalik(x), _ondalik(y), _ondalik(adim));
   }, adlar: const ['başlangıç', 'bitiş', 'adım']),
   'yuvarla': _y('yuvarla', 1, 2, (a) {
-    final x = _sayi(a[0], 'yuvarla');
-    final b = a.length > 1 ? _sayi(a[1], 'yuvarla').toInt() : 0;
+    final x = _sayiYaDaBuyuk(a[0], 'yuvarla');
+    final b = a.length > 1 ? _adet(a[1], 'yuvarla') : 0;
     return _yuvarla(x, b);
   }),
-  'mutlak': _y('mutlak', 1, 1, (a) => _sayi(a[0], 'mutlak').abs()),
+  'mutlak': _y('mutlak', 1, 1, (a) {
+    final x = _sayiYaDaBuyuk(a[0], 'mutlak');
+    return x is BigInt ? x.abs() : (x as num).abs();
+  }),
   'en_büyük': _y('en_büyük', 1, null, (a) => _uc(a, (c) => c > 0)),
   'en_küçük': _y('en_küçük', 1, null, (a) => _uc(a, (c) => c < 0)),
   'hata_ver': _y('hata_ver', 1, 1, (a) => throw TydHata(yaziya(a[0]))),
   'toplam': _y('toplam', 1, 1, (a) {
     final l = a[0];
     if (l is! List) throw TydHata('toplam bir liste bekliyor.');
-    num t = 0;
+    Object t = 0;
     for (final x in l) {
-      t = tydIslem('+', t, _sayi(x, 'toplam')) as num;
+      t = _topla(t, _sayiYaDaBuyuk(x, 'toplam'));
     }
     return t;
   }),
@@ -978,14 +1336,13 @@ class Yorumlayici {
   Object? deyim(Map d, Ortam? o) {
     tydSatir = (d['s'] as int?) ?? tydSatir;
     final sinir = tydAdimSiniri;
-    if (sinir != null && ++tydAdim > sinir) {
-      throw TydHata('Önizleme durduruldu: program çok uzun sürüyor; '
-          'bitmeyen bir döngü olabilir.', tydSatir);
-    }
+    if (sinir != null && ++tydAdim > sinir) tydSinirDoldu();
     try {
       return _deyim(d, o);
     } on TydHata catch (h) {
       if (h.satir == 0) h.satir = (d['s'] as int?) ?? 0;
+      rethrow;
+    } on TydDurduruldu {
       rethrow;
     } on StackOverflowError {
       throw TydHata(tydDerinlik,
@@ -1176,6 +1533,8 @@ class Yorumlayici {
             ifade(c[1] as Map, o),
           ]
         ]);
+      case 'büyük_sayı':
+        return tydTam(d['v'] as String);
     }
     throw TydHata('Bu ifadeyi anlayamadım: ${d['t']}');
   }
@@ -1241,14 +1600,13 @@ class Yorumlayici {
   Future<Object?> deyimB(Map d, Ortam? o) async {
     tydSatir = (d['s'] as int?) ?? tydSatir;
     final sinir = tydAdimSiniri;
-    if (sinir != null && ++tydAdim > sinir) {
-      throw TydHata('Önizleme durduruldu: program çok uzun sürüyor; '
-          'bitmeyen bir döngü olabilir.', tydSatir);
-    }
+    if (sinir != null && ++tydAdim > sinir) tydSinirDoldu();
     try {
       return await _deyimB(d, o);
     } on TydHata catch (h) {
       if (h.satir == 0) h.satir = (d['s'] as int?) ?? 0;
+      rethrow;
+    } on TydDurduruldu {
       rethrow;
     } on StackOverflowError {
       throw TydHata(tydDerinlik,
@@ -1395,7 +1753,10 @@ class TydKopruNesne {
   String toString() => n.toString();
 }
 
-List<Object?> tydKopruCoz(List<Object?> a) => [for (final x in a) x is TydKopruNesne ? x.n : x];
+List<Object?> tydKopruCoz(List<Object?> a) => [
+      for (final x in a)
+        x is TydKopruNesne ? x.n : x is BigInt && !_web && x.isValidInt ? x.toInt() : x
+    ];
 
 Object? tydKopruListe(Object? x) => x is Iterable && x is! List ? x.toList() : x;
 
@@ -1475,6 +1836,36 @@ class Kayit extends TydNesne {
 /// (internetten gelen veri, veritabanı satırı, kendi türünden nesne ...) kayıt olur.
 const _sozlukIsareti = '(sözlük)';
 
+/// JSON yazısını okur; int'e sığmayan tam sayılar yuvarlanmaz (BigInt olur).
+Object? tydJsonOku(String metin) {
+  if (!_uzunRakam.hasMatch(metin)) return jsonDecode(metin);
+  final isaretli = metin.replaceAllMapped(_jsonParcasi, (m) {
+    final p = m[0]!;
+    return p.length > 15 && _jsonTam.hasMatch(p) ? '"$_jsonBuyuk$p"' : p;
+  });
+  return jsonDecode(isaretli, reviver: (_, v) => v is String && v.startsWith('\u0001tyd:')
+      ? tydTamSayi(BigInt.parse(v.substring(5)))
+      : v);
+}
+
+/// Değeri JSON yazısına çevirir (BigInt tam sayı olarak yazılır).
+String tydJsonYaz(Object? x, {String? girinti}) {
+  var buyuk = false;
+  final metin = JsonEncoder.withIndent(girinti, (Object? n) {
+    if (n is! BigInt) throw JsonUnsupportedObjectError(n);
+    buyuk = true;
+    return '\u0001tyd:$n';
+  }).convert(x);
+  return buyuk ? metin.replaceAllMapped(_jsonIsaretli, (m) => m[1]!) : metin;
+}
+
+const _jsonBuyuk = r'\u0001tyd:';
+final _uzunRakam = RegExp(r'\d{16}');
+final _jsonTam = RegExp(r'^-?\d+$');
+final _jsonIsaretli = RegExp(r'"\\u0001tyd:(-?\d+)"');
+final _jsonParcasi =
+    RegExp(r'"[^"\\]*(?:\\.[^"\\]*)*"|-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?', dotAll: true);
+
 /// JSON → TYD değeri: diziler liste, işaretli nesneler sözlük, öteki nesneler kayıt olur.
 Object? tydJsondan(Object? x) {
   if (x is Map) {
@@ -1484,8 +1875,8 @@ Object? tydJsondan(Object? x) {
         return <Object?, Object?>{for (final e in ic.entries) e.key: tydJsondan(e.value)};
       }
       if (ic is List &&
-          ic.every((c) => c is List && c.length == 2 && (c[0] is String || c[0] is num))) {
-        return <Object?, Object?>{for (final c in ic) (c as List)[0]: tydJsondan(c[1])};
+          ic.every((c) => c is List && c.length == 2 && (c[0] is String || tydSayiMi(c[0])))) {
+        return <Object?, Object?>{for (final c in ic) _anahtar((c as List)[0]): tydJsondan(c[1])};
       }
     }
     return Kayit({for (final e in x.entries) e.key as String: tydJsondan(e.value)});
@@ -1519,7 +1910,7 @@ Object? tydJsona(Object? x, [bool isaretli = true]) {
     return {for (final a in x.tur.alanlar) a: tydJsona(x.d[a], isaretli)};
   }
   if (x is List) return [for (final e in x) tydJsona(e, isaretli)];
-  if (x == null || x is String || x is num || x is bool) return x;
+  if (x == null || x is String || tydSayiMi(x) || x is bool) return x;
   return yaziya(x);
 }
 
@@ -1607,7 +1998,7 @@ String _jsonMetni(Object? x) {
     return '{${x.entries.map((e) => '${jsonEncode(e.key)}: ${_jsonMetni(e.value)}').join(', ')}}';
   }
   if (x is List) return '[${x.map(_jsonMetni).join(', ')}]';
-  return jsonEncode(x);
+  return tydJsonYaz(x);
 }
 
 class TydInternet extends TydNesne {
@@ -1627,7 +2018,7 @@ class TydInternet extends TydNesne {
           final metin = _internetYazisi(await _internetIstek(a[0]));
           final Object? veri;
           try {
-            veri = jsonDecode(metin);
+            veri = tydJsonOku(metin);
           } on FormatException {
             throw TydHata('${yaziya(a[0])} veri (JSON) vermedi; yazı için internet.al kullan.');
           }

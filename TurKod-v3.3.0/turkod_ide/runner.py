@@ -1429,6 +1429,9 @@ def _hata_detayi(e):
         # TYD programı: olmazsa'daki "hata" ile aynı Türkçe ileti (Dart, JS hedefleriyle de aynı).
         try:
             tyd_detay = _tyd._tyd_hata_cevir(e)
+            if isinstance(e, AttributeError) and tyd_detay:
+                # .trpy'de çevrilmiş ad ("score") değil, kullanıcının yazdığı ad ("puan") gösterilir
+                tyd_detay = re.sub(r'(?<=")\w+(?=" diye )', lambda m: _tr_ad(m.group()), tyd_detay)
         except Exception:
             tyd_detay = None
         if tyd_detay is not None:

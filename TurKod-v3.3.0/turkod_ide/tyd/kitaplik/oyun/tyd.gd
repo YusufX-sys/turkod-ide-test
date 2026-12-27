@@ -21,14 +21,29 @@ static var bekleyen = null
 const YOK = "\u0001tyd_yok"
 
 
+# Hızlı yolda (gd_hizli.py) çalışan satır ve "durdu ya da bekleyen hata var" bilgisi main.gd'nin kendi
+# değişkenlerindedir (_st, _dur): başka betiğin static değişkenine yazmak yaklaşık 10 kat yavaştır.
+static func satir_al() -> int:
+	var s = kok.get("_st") if is_instance_valid(kok) else null
+	return satir if s == null else s
+
+
+static func _dur_yaz(v: bool) -> void:
+	if is_instance_valid(kok):
+		kok.set("_dur", v)
+
+
 static func hata(mesaj: String) -> void:
 	if durdu:
 		return
 	if dene_derinligi > 0:
 		if bekleyen == null:
 			bekleyen = mesaj
+			_dur_yaz(true)
 		return
 	durdu = true
+	_dur_yaz(true)
+	var satir := satir_al()
 	@warning_ignore("integer_division")
 	var no := satir / 1000000
 	var dosya: String = dosyalar[no - 1] if no > 0 and no <= dosyalar.size() else ""
@@ -40,7 +55,7 @@ static func hata(mesaj: String) -> void:
 		return
 	printerr("Hata (%s%d. satır): %s" % [dosya + ", " if dosya != "" else "", satir % 1000000, mesaj])
 	if kok != null and kok.is_inside_tree():
-		kok.get_tree().quit(1)
+		_kapat(1)
 
 
 # Oyun TürKod'un önizleme panelinde çalışıyorsa oradaki sahne (tyd_onizleme.gd); yoksa null.
@@ -49,10 +64,22 @@ static var onizleme = null
 
 static func bitir() -> void:
 	durdu = true
+	_dur_yaz(true)
 	if onizleme != null:
 		onizleme.oyun_bitti(0, "")
 	elif kok != null:
-		kok.get_tree().quit()
+		_kapat(0)
+
+
+static func _kapat(kod: int) -> void:
+	if OS.has_feature("web"):
+		# Sayfa (tyd_oyun_web.py) oyunun bittiğini buradan öğrenir. Ses önce susturulur: motor çalan
+		# müzikle kapanırken tarayıcıda hata verip donuyordu.
+		for c in kok.get_children():
+			if c is AudioStreamPlayer:
+				c.stop()
+		Engine.get_singleton("JavaScriptBridge").eval("window.tydBitti && tydBitti(%d)" % kod)
+	kok.get_tree().quit(kod)
 
 
 # Önizlemede yeni oyun aynı motorda başlar: öncekinden kalan değerler silinir.
@@ -66,6 +93,8 @@ static func sifirla() -> void:
 	derinlik = 0
 	karakterler = []
 	_temaslar = {}
+	dokunma = null
+	kopru_turleri = []
 	_dokular = {}
 	_ses_onbellek = {}
 
@@ -82,6 +111,26 @@ static func cok_derin() -> bool:
 	return false
 
 
+# main.gd kendini çağıran komutların derinliğini _der'de sayar; sınıra gelince bunu çağırır.
+static func derin_hata() -> void:
+	derinlik = 1900
+	cok_derin()
+	derinlik = 0
+
+
+# Hatadan sonra dönen "yok" yerine beklenen türde bir değer (sonuç zaten kullanılmaz).
+static func sayi_olsun(x):
+	return x if x is float or x is int else 0
+
+
+static func mantik_olsun(x) -> bool:
+	return x if x is bool else false
+
+
+static func yazi_olsun(x) -> String:
+	return x if x is String else ""
+
+
 # Değişkenin şu anki değeri (yanındaki çağrı onu değiştirmeden önce okunur).
 static func deger(x):
 	return x
@@ -91,6 +140,7 @@ static func deger(x):
 static func hata_al() -> String:
 	var m: String = bekleyen
 	bekleyen = null
+	_dur_yaz(durdu)
 	return m
 
 
@@ -151,6 +201,26 @@ static func buyuk(s: String) -> String:
 	return s.replace("i", "İ").replace("ı", "I").to_upper()
 
 
+# %.12g'de atılan kısım yarımsa ya da yarıma çok yakınsa Godot yanlış yöne yuvarlayabiliyor: tam
+# yarım yukarı, azıcık altı aşağı gider (öteki hedeflerdeki gibi).
+static func _yarim_yukari(x: float, basamak: int) -> float:
+	var kat := pow(10.0, basamak)
+	var k := absf(x) * kat
+	var t := floorf(k)
+	if k - t != 0.5:
+		return x
+	# k tam mı, yoksa çarpma mı yuvarladı? (iki sayının çarpımının artığı)
+	var c := 134217729.0 * absf(x)
+	var xu := c - (c - absf(x))
+	var xa := absf(x) - xu
+	c = 134217729.0 * kat
+	var ku := c - (c - kat)
+	var ka := kat - ku
+	if ((xu * ku - k) + xu * ka + xa * ku) + xa * ka >= 0.0:
+		t += 1.0
+	return t / kat if x > 0.0 else -t / kat
+
+
 static func _g12(x: float) -> String:
 	var ust := int(floor(log(absf(x)) / log(10.0))) if x != 0.0 else 0
 	if ust < -4 or ust >= 12:
@@ -161,8 +231,10 @@ static func _g12(x: float) -> String:
 			m = String.num(x / pow(10.0, ust), 11)
 		if m.contains("."):
 			m = m.rstrip("0").rstrip(".")
+		if ust == -4:                      # 0.0000999999999999989
+			return "-0.0001" if x < 0.0 else "0.0001"
 		return "%se%s%02d" % [m, "-" if ust < 0 else "+", absi(ust)]
-	var s := String.num(x, maxi(0, 11 - ust))
+	var s := String.num(_yarim_yukari(x, maxi(0, 11 - ust)), maxi(0, 11 - ust))
 	if s.contains("."):                    # 110.00000000000001 → "110.0" → "110"
 		s = s.rstrip("0").rstrip(".")
 	if absf(s.to_float()) >= 1e12:          # 999999999999.96 yuvarlanınca bir basamak büyür
@@ -172,6 +244,74 @@ static func _g12(x: float) -> String:
 
 # Ondalık sayının tam sayı gibi yazıldığı sınır (2 üzeri 53: bundan sonrası kesin değildir).
 const TAM_SINIR := 9007199254740992.0
+
+
+# ------------------------------------------------------------------ sayılar
+# Beş hedefte (Python calisma.py, Dart, JavaScript, burası) aynı kurallar geçerlidir:
+# * Tam sayılar tam kalır; 2 üzeri 53'ten küçük tam değerli ondalık sayı da (2.0) tam sayıdır.
+#   Godot'ta tam sayı 64 bittir: sığmayan sonuç yanlış sayı yerine satırıyla hata verir.
+# * Ondalık sayılarda 12. basamaktan sonraki artık fark sayılmaz: 0.1 + 0.2 = 0.3. Çıkarmada
+#   geriye yalnızca artık kalıyorsa sonuç 0'dır (0.3 - 0.1 - 0.2).
+const ARTIK := 5e-13               # |a - b| <= ARTIK * |a + b| (ve 0.001'den küçük): aynı sayı
+const SIGMADI := "Bu hesabın sonucu oyunda tutulamayacak kadar büyük; oyunda tam sayılar en çok 9223372036854775807 olabilir."
+
+
+static func yakin(a, b) -> bool:
+	var f = a - b
+	return f < 0.001 and f > -0.001 and absf(f) <= ARTIK * absf(a + b)
+
+
+static func tam_mi(x) -> bool:
+	return x is int or (absf(x) < TAM_SINIR and x == floor(x))
+
+
+# 64 bite sığmayan sonuç işaretini değiştirir; ondalık karşılığıyla karşılaştırılıp yakalanır.
+static func _sigdi_mi(tam: int, ondalik: float) -> bool:
+	if absf(ondalik) < 9.2e18 or (absf(ondalik) < 9.3e18 and (tam > 0) == (ondalik > 0.0)):
+		return true
+	hata(SIGMADI)
+	return false
+
+
+# Sıra, adet ve aşağı/yukarı yuvarlama için: 7.999999999999999 → 8, 2.0 → 2.
+static func tamla(x):
+	if x is float and absf(x) < TAM_SINIR:
+		var t := floorf(x + 0.5)
+		if t == x or yakin(x, t):
+			return int(t)
+	return x
+
+
+# Tam bölünmeyen çok büyük son bölüm [sonuç, aşağı yuvarlanmışı]: aşağı_yuvarla(a / b) bundan bulur.
+static var son_bolum := [null, 0]
+
+
+static func _tam_bol(a: int, b: int):
+	if b == -1:
+		return -a
+	var kalan_: int = a % b
+	@warning_ignore("integer_division")
+	var q: int = a / b
+	if kalan_ == 0:
+		return q
+	var r := float(q) + float(kalan_) / float(b)
+	if absf(r) >= TAM_SINIR:
+		son_bolum = [r, q - 1 if (kalan_ < 0) != (b < 0) else q]
+	return sade(r)
+
+
+# Tam sayının tam üssü; sığmıyorsa hata.
+static func tam_us(x: int, u: int):
+	var r := pow(float(x), float(u))
+	if absf(r) < 1125899906842624.0:           # 2 üzeri 50: ondalık hesabın payı yarımdan az
+		return int(roundf(r))
+	if not absf(r) < 9.3e18:
+		hata(SIGMADI)
+		return 0
+	var t := 1
+	for _i in u:
+		t *= x
+	return t if _sigdi_mi(t, r) else 0
 
 
 # Tam değerli ondalık sayı (2.0) tam sayı olur: sıra ve adet olarak kullanılabilsin.
@@ -252,6 +392,10 @@ static func sira_karsilastir(a, b) -> int:
 
 
 static func yazi(x) -> String:
+	if x is String:                       # en sık görülen iki tür önce
+		return x
+	if x is int:
+		return str(x)
 	if x is bool:
 		return "doğru" if x else "yanlış"
 	if silinmis(x):
@@ -278,7 +422,38 @@ static func yazi(x) -> String:
 		return "sözlük(" + ", ".join(p) + ")"
 	if _canli(x) and x.has_method("tyd_yazi"):
 		return x.tyd_yazi()
-	return str(x)
+	return _nesne_yazisi(x) if x is Object else str(x)
+
+
+# Köprüden gelen Godot nesnesi: <Node2D#2583...> yerine Node2D(name: "Top"); kendi betiği varsa değerleriyle.
+static var _yazilan := []
+static func _nesne_yazisi(x: Object) -> String:
+	var ham := str(x)
+	if not (ham.begins_with("<") or ham.contains(":<")) or not ham.ends_with(">"):
+		return ham          # _to_string yazılmış: kendi yazısı
+	if x in _yazilan:
+		return "..."
+	_yazilan.append(x)
+	var p := PackedStringArray()
+	if x is Node and x.name != &"":
+		p.append("name: " + ic_yazi(str(x.name)))
+	for d in x.get_property_list():
+		if d.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not str(d.name).begins_with("_"):
+			p.append(str(d.name) + ": " + ic_yazi(x.get(d.name)))
+	_yazilan.pop_back()
+	return _motor_adi(x) + "(" + ", ".join(p) + ")"
+
+
+# Godot nesnesinin adı: betiğindeki, köprüdeki (Türkçe) ya da Godot'taki adı.
+static func _motor_adi(x: Object) -> String:
+	var betik = x.get_script()
+	var ad: String = betik.get_global_name() if betik is Script else ""
+	if ad != "":
+		return ad
+	for t in kopru_turleri:
+		if x.is_class(t[0]):
+			return t[1]
+	return x.get_class()
 
 
 # Liste, sözlük ve kendi türlerin içindeki değer: yazılar tırnakla gösterilir.
@@ -307,6 +482,8 @@ static func yazdir(degerler: Array) -> void:
 
 
 static func esit(a, b) -> bool:
+	if sayi_mi(a) and sayi_mi(b):
+		return a == b or ((a is float or b is float) and yakin(a, b))
 	if a is Array and b is Array:
 		if a.size() != b.size():
 			return false
@@ -323,8 +500,6 @@ static func esit(a, b) -> bool:
 		return true
 	if _canli(a) and _canli(b) and a.has_method("tyd_esit"):
 		return a.tyd_esit(b)
-	if sayi_mi(a) and sayi_mi(b):
-		return a == b
 	if typeof(a) != typeof(b):
 		return false
 	return a == b
@@ -358,7 +533,7 @@ static func kez(n) -> int:
 	if not sayi_mi(n):
 		hata("Tekrar sayısı bir sayı olmalı.")
 		return 0
-	return maxi(0, int(n))
+	return maxi(0, int(tamla(n)))
 
 
 static func gez(x) -> Array:
@@ -373,11 +548,6 @@ static func gez(x) -> Array:
 		return l
 	hata("Buradaki değer yok (boş); içinde gezilemez. Liste ya da yazı olmalı." if x == null else "Bir %s içinde gezilemez; liste ya da yazı olmalı." % tur_adi(x))
 	return []
-
-
-# Tam sayı 64 bite sığmıyorsa ondalık sonuç kullanılır (yoksa eksi bir sayıya dönerdi).
-static func _tasmasiz(tam, ondalik: float):
-	return ondalik if tam is int and absf(ondalik) >= 9.2e18 else tam
 
 
 static func islem(op: String, a, b):
@@ -396,6 +566,8 @@ static func islem(op: String, a, b):
 			elif not (sayi_mi(a) and sayi_mi(b)):
 				hata("%s ile %s karşılaştırılamaz." % [tur_adi(a), tur_adi(b)])
 				return false
+			elif (a is float or b is float) and a != b and yakin(a, b):
+				return op == "<=" or op == ">="       # 0.1 + 0.2 <= 0.3
 			match op:
 				"<": return a < b
 				">": return a > b
@@ -410,7 +582,12 @@ static func islem(op: String, a, b):
 				hata("doğru/yanlış değerleriyle toplama yapılamaz.")
 				return 0
 			if sayi_mi(a) and sayi_mi(b):
-				return _tasmasiz(a + b, float(a) + float(b))
+				if a is float or b is float:
+					var r: float = a + b
+					if not ((absf(r) >= TAM_SINIR or absf(a) >= TAM_SINIR or absf(b) >= TAM_SINIR) and tam_mi(a) and tam_mi(b)):
+						return 0 if absf(r) < 0.001 and absf(r) <= ARTIK * absf(a - b) else r
+				var t := int(a) + int(b)
+				return t if _sigdi_mi(t, float(a) + float(b)) else 0
 			hata("%s ile %s arasında toplama yapamam." % [tur_adi(a), tur_adi(b)])
 			return 0
 	if not (sayi_mi(a) and sayi_mi(b)):
@@ -419,22 +596,36 @@ static func islem(op: String, a, b):
 		return 0
 	match op:
 		"-":
-			return _tasmasiz(a - b, float(a) - float(b))
+			if a is float or b is float:
+				var r: float = a - b
+				if not ((absf(r) >= TAM_SINIR or absf(a) >= TAM_SINIR or absf(b) >= TAM_SINIR) and tam_mi(a) and tam_mi(b)):
+					return 0 if absf(r) < 0.001 and absf(r) <= ARTIK * absf(a + b) else r
+			var t := int(a) - int(b)
+			return t if _sigdi_mi(t, float(a) - float(b)) else 0
 		"*":
-			return _tasmasiz(a * b, float(a) * float(b))
+			if a is float or b is float:
+				var r: float = a * b
+				if not (absf(r) >= TAM_SINIR and tam_mi(a) and tam_mi(b)):
+					return r
+			var t := int(a) * int(b)
+			return t if _sigdi_mi(t, float(a) * float(b)) else 0
 		"/":
 			if b == 0:
 				hata("Sıfıra bölünemez.")
 				return 0
+			if tam_mi(a) and tam_mi(b) and (absf(a) >= TAM_SINIR or absf(b) >= TAM_SINIR):
+				return _tam_bol(int(a), int(b))
 			var r := float(a) / float(b)
 			return sade(r)
 		"%":
 			if b == 0:
 				hata("Sıfıra bölünemez.")
 				return 0
-			if a is int and b is int:
-				return posmod(a, b)
-			return fposmod(a, b)
+			if tam_mi(a) and tam_mi(b):
+				return posmod(int(a), int(b))
+			var k := fposmod(a, b)
+			var pay := minf(1e-12 * absf(a), 0.001)   # 0.3 % 0.1 = 0 (0.09999999999999998 değil)
+			return 0 if absf(k) < pay or absf(b - k) < pay else k
 	hata("Bilinmeyen işlem: " + op)
 	return null
 
@@ -444,45 +635,71 @@ static func islem(op: String, a, b):
 # oyunda yanlış verir; koşulda ayrıca kosul() gerekmez.
 const _KISA_TOPLAM := 1 << 61
 const _KISA_CARPIM := 1 << 30
+const _BOLME := 1 << 53
 
 
 static func topla(a, b):
 	if a is float:
-		if b is float or b is int:
-			return a + b
+		if b is float or (b is int and b < _BOLME and b > -_BOLME):
+			var r: float = a + b
+			if r >= 0.001:
+				if r < TAM_SINIR:
+					return r
+			elif r <= -0.001 and r > -TAM_SINIR:
+				return r
 	elif a is int:
-		if b is float or (b is int and a < _KISA_TOPLAM and a > -_KISA_TOPLAM
-				and b < _KISA_TOPLAM and b > -_KISA_TOPLAM):
-			return a + b
+		if b is int:
+			if a < _KISA_TOPLAM and a > -_KISA_TOPLAM and b < _KISA_TOPLAM and b > -_KISA_TOPLAM:
+				return a + b
+		elif b is float and a < _BOLME and a > -_BOLME:
+			var r: float = a + b
+			if (r >= 0.001 or r <= -0.001) and r < TAM_SINIR and r > -TAM_SINIR:
+				return r
 	return islem("+", a, b)
 
 
 static func cikar(a, b):
 	if a is float:
-		if b is float or b is int:
-			return a - b
+		if b is float or (b is int and b < _BOLME and b > -_BOLME):
+			var r: float = a - b
+			if r >= 0.001:
+				if r < TAM_SINIR:
+					return r
+			elif r <= -0.001 and r > -TAM_SINIR:
+				return r
 	elif a is int:
-		if b is float or (b is int and a < _KISA_TOPLAM and a > -_KISA_TOPLAM
-				and b < _KISA_TOPLAM and b > -_KISA_TOPLAM):
-			return a - b
+		if b is int:
+			if a < _KISA_TOPLAM and a > -_KISA_TOPLAM and b < _KISA_TOPLAM and b > -_KISA_TOPLAM:
+				return a - b
+		elif b is float and a < _BOLME and a > -_BOLME:
+			var r: float = a - b
+			if (r >= 0.001 or r <= -0.001) and r < TAM_SINIR and r > -TAM_SINIR:
+				return r
 	return islem("-", a, b)
 
 
 static func carp(a, b):
 	if a is float:
 		if b is float or b is int:
-			return a * b
+			var r: float = a * b
+			if r < TAM_SINIR and r > -TAM_SINIR:
+				return r
 	elif a is int:
-		if b is float or (b is int and a < _KISA_CARPIM and a > -_KISA_CARPIM
-				and b < _KISA_CARPIM and b > -_KISA_CARPIM):
-			return a * b
+		if b is int:
+			if a < _KISA_CARPIM and a > -_KISA_CARPIM and b < _KISA_CARPIM and b > -_KISA_CARPIM:
+				return a * b
+		elif b is float:
+			var r: float = a * b
+			if r < TAM_SINIR and r > -TAM_SINIR:
+				return r
 	return islem("*", a, b)
 
 
 static func bol(a, b):
 	if (a is float or a is int) and (b is float or b is int) and b != 0:
 		var r := float(a) / float(b)
-		return int(r) if r == floor(r) and absf(r) < TAM_SINIR else r
+		if (a is float or (a < _BOLME and a > -_BOLME)) and (b is float or (b < _BOLME and b > -_BOLME)):
+			return int(r) if r == floor(r) and r < TAM_SINIR and r > -TAM_SINIR else r
 	return islem("/", a, b)
 
 
@@ -495,32 +712,44 @@ static func kalan(a, b):
 static func az(a, b) -> bool:
 	if durdu or bekleyen != null:
 		return false
-	if (a is int or a is float) and (b is int or b is float):
+	if a is int and b is int:
 		return a < b
+	if (a is float or a is int) and (b is float or b is int):
+		var f: float = a - b
+		return f <= -0.001 or (f < 0.0 and -f > ARTIK * absf(a + b))
 	return islem("<", a, b)
 
 
 static func cok(a, b) -> bool:
 	if durdu or bekleyen != null:
 		return false
-	if (a is int or a is float) and (b is int or b is float):
+	if a is int and b is int:
 		return a > b
+	if (a is float or a is int) and (b is float or b is int):
+		var f: float = a - b
+		return f >= 0.001 or (f > 0.0 and f > ARTIK * absf(a + b))
 	return islem(">", a, b)
 
 
 static func en_cok(a, b) -> bool:
 	if durdu or bekleyen != null:
 		return false
-	if (a is int or a is float) and (b is int or b is float):
+	if a is int and b is int:
 		return a <= b
+	if (a is float or a is int) and (b is float or b is int):
+		var f: float = a - b
+		return f <= 0.0 or f < 0.001 and f <= ARTIK * absf(a + b)
 	return islem("<=", a, b)
 
 
 static func en_az(a, b) -> bool:
 	if durdu or bekleyen != null:
 		return false
-	if (a is int or a is float) and (b is int or b is float):
+	if a is int and b is int:
 		return a >= b
+	if (a is float or a is int) and (b is float or b is int):
+		var f: float = a - b
+		return f >= 0.0 or f > -0.001 and -f <= ARTIK * absf(a + b)
 	return islem(">=", a, b)
 
 
@@ -548,11 +777,11 @@ static func yer(ad: String) -> Callable:
 # aralık(a, b, adım: n): b dahil; adım eksi olabilir, 0 olamaz.
 static func aralik_adim(a: Array, adim) -> Array:
 	var x = 1
-	var y = sade(_sayi(a[0], "aralık"))
+	var y = _tam_sayi(a[0], "aralık")
 	if a.size() == 2:
 		x = y
-		y = sade(_sayi(a[1], "aralık"))
-	var s = sade(_sayi(adim, "aralık"))
+		y = _tam_sayi(a[1], "aralık")
+	var s = _tam_sayi(adim, "aralık")
 	if s == 0:
 		hata("aralık'ın adımı 0 olamaz.")
 		return []
@@ -564,6 +793,9 @@ static func aralik_adim(a: Array, adim) -> Array:
 			for i in int(n + 1e-9) + 1:
 				l.append(sade(String.num(x + i * s, 10).to_float()))
 		return l
+	if absi(y) > (1 << 62):
+		hata(SIGMADI)
+		return []
 	return range(x, y + (1 if s > 0 else -1), s)
 
 
@@ -574,8 +806,8 @@ static func _f(f, x):
 
 # parça(baş, son): 1'den sayılır, iki uç dahil; taşan uçlar kırpılır. [i, j)
 static func _parca_araligi(n: int, bas, son) -> Array:
-	var i: int = max(int(_sayi(bas, "parça")), 1) - 1
-	var j: int = max(min(int(_sayi(son, "parça")), n), 0)
+	var i: int = max(int(_tam_sayi(bas, "parça")), 1) - 1
+	var j: int = max(min(int(_tam_sayi(son, "parça")), n), 0)
 	return [i, max(i, j)]
 
 
@@ -588,6 +820,12 @@ static func _sayi(x, ad: String) -> float:
 		hata("\"%s\" bir sayı bekliyor; burada %s var." % [ad, tur_adi(x)])
 		return 0.0
 	return float(x)
+
+
+# Sayı girdisi olduğu gibi (tam sayı ondalığa çevrilmez): 2.0 ve 1.9999999999999998 iki olur.
+static func _tam_sayi(x, ad: String):
+	_sayi(x, ad)
+	return tamla(x) if sayi_mi(x) else 0
 
 
 # Python'un round()'u gibi (tyd_hazir.gd: tarih hesapları).
@@ -605,13 +843,29 @@ static func _yarim_cift(x: float) -> float:
 static func _yuvarla(x, basamak: int):
 	if (x is int and basamak >= 0) or (x is float and (is_nan(x) or is_inf(x))):
 		return x
+	if x is int and absf(x) >= TAM_SINIR:       # yuvarla(9007199254740993, -2)
+		if basamak < -18:
+			return 0
+		var on := 1
+		for _i in -basamak:
+			on *= 10
+		var kalan_: int = absi(x) % on
+		var y: int = absi(x) - kalan_
+		if kalan_ >= on - kalan_:
+			y += on
+			if y < 0:
+				hata(SIGMADI)
+				return 0
+		return y if x > 0 else -y
 	var kat := pow(10.0, basamak)
 	var k: float = absf(x) * kat
-	if k >= TAM_SINIR / 2.0:
+	if k >= TAM_SINIR / 2.0 or (basamak >= 0 and x == floor(x)):
 		return sade(x)                  # yuvarlanacak basamağı kalmamış
 	# 2.675 * 100 = 267.49999999999994 aslında 267.5'tir: 15. basamaktaki artık yarıma sayılır.
+	# 14 basamaktan uzunsa artığa yer yoktur: olduğu gibi yuvarlanır.
 	var b := floorf(k)
-	if k - b >= 0.5 - maxf(k, 1.0) * 1e-15:
+	var artik_payi := 0.0 if k >= 1e14 else 0.5 * pow(10.0, floorf(log(maxf(k, 1.0)) / log(10.0)) - 14.0)
+	if k - b >= 0.5 - artik_payi:
 		b += 1.0
 	return 0 if b == 0.0 else sade(-(b / kat) if x < 0 else b / kat)
 
@@ -647,6 +901,10 @@ static func yer_cagir(ad: String, a: Array):
 				return a[0]
 			var m := yazi(a[0]).strip_edges().replace(",", ".")
 			if m.is_valid_int():
+				var r := m.lstrip("+-").lstrip("0")
+				if r.length() > 19 or (r.length() == 19 and r > "9223372036854775807"):
+					hata(SIGMADI)
+					return 0
 				return m.to_int()
 			if m.is_valid_float():
 				return m.to_float()
@@ -658,17 +916,24 @@ static func yer_cagir(ad: String, a: Array):
 			hata("Oyunda girdi kullanılamaz; tuşları oyun.tuş(...) ile okuyun.")
 			return ""
 		"rastgele":
-			var p := int(_sayi(a[0], ad))
-			var q := int(_sayi(a[1], ad))
-			return randi_range(mini(p, q), maxi(p, q))      # rastgele(6, 1) de olur
+			var p := int(_tam_sayi(a[0], ad))
+			var q := int(_tam_sayi(a[1], ad))
+			var n := absi(q - p) + 1
+			if n < (1 << 31) and n > 0:                     # randi_range 32 bitliktir
+				return mini(p, q) + int(randi() % n)         # rastgele(6, 1) de olur
+			if n <= 0 or n > (1 << 61):
+				hata(SIGMADI)
+				return 0
+			return mini(p, q) + ((randi() << 30) ^ randi()) % n
 		"aralık":
 			return aralik_adim(a, 1)
 		"yuvarla":
-			var b := int(_sayi(a[1], ad)) if a.size() > 1 else 0
+			var b := int(_tam_sayi(a[1], ad)) if a.size() > 1 else 0
 			_sayi(a[0], ad)
 			return _yuvarla(a[0], b) if sayi_mi(a[0]) else 0
 		"mutlak":
-			return absf(_sayi(a[0], ad)) if a[0] is float else absi(int(_sayi(a[0], ad)))
+			_sayi(a[0], ad)
+			return absf(a[0]) if a[0] is float else absi(a[0]) if a[0] is int else 0
 		"en_büyük":
 			return _uc(a, true)
 		"en_küçük":
@@ -703,6 +968,20 @@ static func cagir(hedef, args: Array):
 # ------------------------------------------------------------------ köprü (godot karşılığı)
 # Köprüdeki `godot Sınıf` satırı: Godot'un tekil nesnesi (Time, Input, OS ...) ya da
 # yeni bir nesnesi; köprü üyeleri bu nesnenin yöntemleri ve özellikleridir.
+# "benim.gd": kullanıcının kendi Godot betiği; oyuna eklenen kopyası (betik) ya da, TürKod'da
+# denenirken, köprünün yanındaki dosyanın kendisi (asil) yüklenir.
+static func godot_betigi(betik: String, asil: String = ""):
+	var yol := betik if ResourceLoader.exists(betik) else asil
+	var s = ResourceLoader.load(yol, "", ResourceLoader.CACHE_MODE_IGNORE) if yol != "" else null
+	if not s is GDScript or not s.can_instantiate():
+		hata("\"%s\" betiği açılamadı; içinde bir yazım yanlışı olabilir." % (asil if asil != "" else betik).get_file())
+		return null
+	var n = s.new()
+	if n is Node and kok != null:
+		kok.add_child(n)
+	return n
+
+
 static func godot_nesnesi(ad: String):
 	if Engine.has_singleton(ad):
 		return Engine.get_singleton(ad)
@@ -728,6 +1007,45 @@ static func godot_cagir(nesne, yontem: String, a: Array):
 	if bekleyen != null:
 		return null
 	return _motordan(nesne.callv(yontem, verilen))
+
+
+# Köprülerin tür blokları: [[Godot sınıfı, TYD'deki adı, {üye: [Godot'taki adı, çeşidi, girdi adları]}]].
+# Motorun döndürdüğü nesnenin üyeleri buradan bulunur; nesne listeden ya da sözlükten de gelebilir.
+static var kopru_turleri := []
+
+
+static func _kopru_uyesi(nesne, ad: String):
+	var bulunan = null
+	var sinif := ""
+	for t in kopru_turleri:
+		if t[2].has(ad) and (nesne.is_class(t[0]) or not ClassDB.class_exists(t[0])):
+			# Birden çok tür uyuyorsa nesneye en yakın sınıfınki.
+			if bulunan == null or ClassDB.class_exists(t[0]) and ClassDB.is_parent_class(t[0], sinif):
+				bulunan = t[2][ad]
+				sinif = t[0]
+	return bulunan
+
+
+static func _motor_nesnesi(x) -> bool:
+	return _canli(x) and not x.has_method("tyd_yazi")
+
+
+static func _motor_cagir(nesne, ad: String, a: Array, n: Dictionary):
+	var u = _kopru_uyesi(nesne, ad)
+	if u == null:
+		if n.is_empty() and nesne.has_method(ad):
+			return godot_cagir(nesne, ad, a)         # köprüde türü yazılmamış nesnenin kendi komutu
+		hata("%s nesnesi içinde \"%s\" diye bir komut yok." % [_motor_adi(nesne), ad])
+		return null
+	var girdiler := a.duplicate()
+	for i in range(a.size(), u[2].size()):
+		if not n.has(u[2][i]):
+			break
+		girdiler.append(n[u[2][i]])
+	if girdiler.size() != a.size() + n.size():
+		hata("\"%s\" komutunun girdilerini sırayla, adlarını yazmadan ver." % ad)
+		return null
+	return godot_cagir(nesne, u[0], girdiler)
 
 
 # Yöntemin girdilerinin Godot türleri (sınıf başına bir kez bakılır).
@@ -831,10 +1149,16 @@ static func silinmis_mi(nesne) -> bool:
 
 static func uye(nesne, ad: String):
 	if typeof(nesne) == TYPE_OBJECT:
-		if silinmis_mi(nesne):
+		if not is_instance_valid(nesne):
+			silinmis_mi(nesne)
 			return null
 		if nesne.has_method("tyd_uye"):
 			return nesne.tyd_uye(ad)
+		if _motor_nesnesi(nesne):
+			var u = _kopru_uyesi(nesne, ad)
+			if u != null and u[1] == "komut":
+				return Callable(nesne, u[0])
+			return godot_al(nesne, u[0] if u != null else ad)
 	if nesne is Array or nesne is String:
 		_uye_yok("liste" if nesne is Array else "yazı", ad)
 		return null
@@ -861,10 +1185,15 @@ static func ata(nesne, ad: String, deger) -> void:
 	if durdu or bekleyen != null:
 		return
 	if typeof(nesne) == TYPE_OBJECT:
-		if silinmis_mi(nesne):
+		if not is_instance_valid(nesne):
+			silinmis_mi(nesne)
 			return
 		if nesne.has_method("tyd_ata"):
 			nesne.tyd_ata(ad, deger)
+			return
+		if _motor_nesnesi(nesne):
+			var u = _kopru_uyesi(nesne, ad)
+			godot_ata(nesne, u[0] if u != null else ad, deger)
 			return
 	hata("Bu değere \"%s\" verilemez." % ad)
 
@@ -873,10 +1202,13 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 	if durdu or bekleyen != null:
 		return null
 	if typeof(nesne) == TYPE_OBJECT:
-		if silinmis_mi(nesne):
+		if not is_instance_valid(nesne):
+			silinmis_mi(nesne)
 			return null
 		if nesne.has_method("tyd_cagir"):
 			return nesne.tyd_cagir(ad, a, n)
+		if _motor_nesnesi(nesne):
+			return _motor_cagir(nesne, ad, a, n)
 	if nesne is Dictionary:
 		return _sozluk_cagir(nesne, ad, a)
 	if nesne is Array:
@@ -953,13 +1285,13 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 				nesne.reverse()
 				return null
 			"öğe":
-				var s = sade(a[0])
+				var s = tamla(a[0])
 				if not s is int or s < 1 or s > nesne.size():
 					hata("Listede %s. öğe yok, listede %d öğe var." % [yazi(s), nesne.size()])
 					return null
 				return nesne[s - 1]
 			"koy":
-				var s = sade(a[0])
+				var s = tamla(a[0])
 				if not s is int or s < 1 or s > nesne.size():
 					hata("Listede %s. öğe yok, listede %d öğe var." % [yazi(s), nesne.size()])
 					return null
@@ -990,7 +1322,7 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 				var r := _parca_araligi(nesne.length(), a[0], a[1])
 				return nesne.substr(r[0], r[1] - r[0])
 			"tekrar":
-				return nesne.repeat(max(0, int(_sayi(a[0], ad))))
+				return nesne.repeat(max(0, int(_tam_sayi(a[0], ad))))
 			"harfler":
 				var l := []
 				for c in nesne:
@@ -1012,10 +1344,15 @@ static func uye_cagir(nesne, ad: String, a: Array, n: Dictionary):
 
 # ------------------------------------------------------------------ sözlük
 # Sözlüğün anahtarı yazı ya da sayıdır; tam değerli ondalık sayılar tam sayı olarak saklanır
-# (Godot'ta 1 ile 1.0 ayrı anahtardır, TYD'de aynı sayı).
+# (Godot'ta 1 ile 1.0 ayrı anahtardır, TYD'de aynı sayı). 0.1 + 0.2 ile 0.3 de aynı anahtardır:
+# ondalık anahtar 13 basamağa yuvarlanır.
 static func _anahtar(k):
-	if k is float and k == floor(k) and absf(k) < TAM_SINIR:
+	if k is float and k == floor(k) and absf(k) < 9.2e18:
 		return int(k)
+	if k is float and is_finite(k) and k != floor(k):
+		var m := absf(k)
+		var kat := pow(10.0, mini(maxi(12 - int(floor(log(m) / log(10.0))), 3), 300))
+		return sade((-1.0 if k < 0.0 else 1.0) * (floorf(m * kat + 0.5) / kat))
 	if k is String or k is int or k is float:
 		return k
 	hata("Sözlüğün anahtarı yazı ya da sayı olmalı; burada %s var." % tur_adi(k))
@@ -1133,9 +1470,9 @@ class TydKayit:
 		var girdiler: Array = [self] + a
 		var adlar: Array = k[1]
 		for i in range(a.size(), adlar.size()):
-			girdiler.append(n.get(adlar[i], load("res://tyd.gd").YOK))
+			girdiler.append(n.get(adlar[i], YOK))
 		while girdiler.size() > a.size() + 1 and girdiler[-1] is String \
-				and girdiler[-1] == load("res://tyd.gd").YOK:
+				and girdiler[-1] == YOK:
 			girdiler.pop_back()
 		return k[0].callv(girdiler)
 
@@ -1207,6 +1544,7 @@ static func ayar(n: Dictionary, ad: String, varsayilan):
 static var karakterler: Array = []
 static var yercekimi := 980.0
 static var _temaslar := {}
+static var dokunma = null               # fare ve parmaklar (tyd_oyun.gd Dokunma)
 
 
 static func yercekimi_ayarla(k: Node, g: float) -> void:
@@ -1249,11 +1587,38 @@ static func carpisma_bildir(a, b) -> void:
 # ------------------------------------------------------------------ dosyalar ve ses
 static func dosya_yolu(x) -> String:
 	# TürKod'da çalışırken programın klasörüne, EXE'de EXE'nin yanına göre (dizin boşsa).
+	# Web sayfasında dosyalar oyun paketinin içindedir (turkod_ide/tyd_oyun_web.py).
 	var yol := yazi(x)
+	var paketteki := "res://veri/%s.dat" % yol.md5_text()
+	if FileAccess.file_exists(paketteki):
+		return paketteki
 	if not yol.is_absolute_path():
 		var kok_dizin := dizin if dizin != "" else OS.get_executable_path().get_base_dir()
 		yol = kok_dizin.path_join(yol)
 	return yol
+
+
+# Resim dosyası ya da null. Paketteki dosyanın uzantısı yoktur: türü ilk baytlarından anlaşılır.
+static func resim_oku(yol: String) -> Image:
+	if not FileAccess.file_exists(yol):
+		return null
+	if not yol.begins_with("res://veri/"):
+		return Image.load_from_file(yol)
+	var b := FileAccess.get_file_as_bytes(yol)
+	var img := Image.new()
+	var bas := b.slice(0, 4).hex_encode()
+	var sonuc := FAILED
+	if bas == "89504e47":
+		sonuc = img.load_png_from_buffer(b)
+	elif bas.begins_with("ffd8"):
+		sonuc = img.load_jpg_from_buffer(b)
+	elif bas == "52494646":
+		sonuc = img.load_webp_from_buffer(b)
+	elif bas.begins_with("424d"):
+		sonuc = img.load_bmp_from_buffer(b)
+	else:
+		sonuc = img.load_svg_from_buffer(b)
+	return img if sonuc == OK else null
 
 
 static var _dokular := {}
@@ -1264,9 +1629,7 @@ static func doku(x) -> Texture2D:
 	var yol := dosya_yolu(x)
 	if _dokular.has(yol):
 		return _dokular[yol]
-	var img: Image = null
-	if FileAccess.file_exists(yol):
-		img = Image.load_from_file(yol)
+	var img := resim_oku(yol)
 	if img == null:
 		hata("\"%s\" resmini açamadım." % yazi(x))
 		return null
@@ -1284,7 +1647,7 @@ static func ses_akisi(ad: String) -> AudioStream:
 		if not FileAccess.file_exists(yol):
 			hata("\"%s\" ses dosyasını bulamadım." % ad)
 			return null
-		match yol.get_extension().to_lower():
+		match ad.get_extension().to_lower():
 			"wav":
 				return AudioStreamWAV.load_from_file(yol)
 			"ogg":

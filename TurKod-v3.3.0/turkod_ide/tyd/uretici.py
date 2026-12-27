@@ -46,6 +46,13 @@ def _sayi_mi(d: Dugum) -> bool:
         d.tur == "Ikili" and d.op in ("-", "*", "/", "%"))
 
 
+def _tam_sabit_mi(d: Dugum) -> bool:
+    """5, -3"""
+    while d.tur == "Paren" or d.tur == "Tekli" and d.op == "-":
+        d = d.ic
+    return d.tur == "Sayi" and type(d.deger) is int
+
+
 class Uretici:
     def __init__(self, agac: Dugum, bilgi: Bilgi):
         self.agac = agac
@@ -103,14 +110,17 @@ class Uretici:
                 return f"_tyd_mod({sol}, {sag})"
             if op in ("ve", "veya"):
                 return f"({self.kosul(d.sol)} {'and' if op == 've' else 'or'} {self.kosul(d.sag)})"
-            if op in ("=", "<>") and not (_sayi_mi(d.sol) and _sayi_mi(d.sag)) and not any(
-                    x.tur in ("Yazi", "Bicimli") or (x.tur == "Sayi" and x.deger not in (0, 1))
-                    for x in (d.sol, d.sag)):
-                # doğru ile 1, yanlış ile 0 Python'da eşittir; TYD'de değil
+            sabit = self.tam_mi(d.sol) and self.tam_mi(d.sag)
+            if op in ("=", "<>") and not sabit and not any(x.tur in ("Yazi", "Bicimli") for x in (d.sol, d.sag)):
+                # doğru ile 1, yanlış ile 0 Python'da eşittir; 0.1 + 0.2 ile 0.3 değildir. TYD'de tersi
+                if d.sol.tur == "Ad" and _tam_sabit_mi(d.sag) and sol.isidentifier():
+                    # puan = 5: tam sayı yerinde karşılaştırılır (sık yazılır, hızlı olmalı)
+                    esit = f"({sol} == {sag} if {sol}.__class__ is _tyd_int else _tyd_esit({sol}, {sag}))"
+                    return esit if op == "=" else f"(not {esit})"
                 return f"{'' if op == '=' else '(not '}_tyd_esit({sol}, {sag}){'' if op == '=' else ')'}"
-            if op in ("-", "*") and not (_sayi_mi(d.sol) and _sayi_mi(d.sag)):
+            if op in ("-", "*") and not sabit:
                 return f"_tyd_{'cikar' if op == '-' else 'carp'}({sol}, {sag})"
-            if op in ("<", ">", "<=", ">=") and not (_sayi_mi(d.sol) and _sayi_mi(d.sag)):
+            if op in ("<", ">", "<=", ">=") and not sabit:
                 return f"_tyd_kars({op!r}, {sol}, {sag})"
             return f"({sol} {_KARSILASTIRMA.get(op, op)} {sag})"
         if t == "Cagri":
@@ -120,6 +130,10 @@ class Uretici:
         if t == "Uye":
             return f"_tyd_uye({self.ifade(d.nesne)}, {d.ad!r})"
         raise ValueError(f"Üretilemeyen düğüm: {t}")
+
+    def tam_mi(self, d: Dugum) -> bool:
+        """Sonucu kesinlikle Python'un int'i: 5, -3, uzunluk(l). İki yanı da böyleyse işlem doğrudan yazılır."""
+        return _tam_sabit_mi(d) or d.tur == "Cagri" and d.hedef.tur == "Ad" and self.ad(d.hedef.ad) == "_tyd_uzunluk"
 
     def kosul(self, d: Dugum) -> str:
         """eğer / iken / ve / veya koşulu: doğru/yanlış olduğu bilinmiyorsa çalışırken denetlenir."""
@@ -445,8 +459,9 @@ class Uretici:
     def oge(self, d: Dugum, g: int):
         satir = d.ilk().satir
         deger = self.ifade(d.deger) if d.deger is not None else "None"
-        bag = (py_ad(d.deger.ad) if d.deger is not None and d.deger.tur == "Ad"
-               and d.deger.ad in self.b.baglar else None)
+        from .arayuz_sozluk import baglanan
+        bagli = baglanan(d)
+        bag = py_ad(bagli.ad) if bagli is not None else None
         govde = d.govde.deyimler if d.govde is not None else []
         olaylar = [c for c in govde if c.tur == "Olay"]
         cocuklar = [c for c in govde if c.tur != "Olay"]
@@ -457,7 +472,10 @@ class Uretici:
             self.tazele(satir, g)
             self.yaz(satir, g, cagri)
             return
-        self.yaz(satir, g, f"with {self.tazeyle(cagri)}:")
+        if d.ad == "ileti":                  # kapalı kutunun içi hesaplanmaz (seçili satır olmayabilir)
+            self.yaz(satir, g, f"for _tyd_i{g} in {self.tazeyle(cagri)}.acikken():")
+        else:
+            self.yaz(satir, g, f"with {self.tazeyle(cagri)}:")
         for o in olaylar:
             self.olay(o, adlar[o.ad], g + 1)
         self.ekran(cocuklar, g + 1)

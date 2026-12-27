@@ -9,6 +9,9 @@
 // değişmeyen program değerleri önizlemede ulaştıkları değerde kalır (ör. 5 kez
 // tıklanan sayaç, yazı rengini değiştirince sıfırlanmaz). "Baştan başlat" hepsini sıfırlar.
 //
+// Program ayrı bir isolate'te çalışır (tyd_oynatici/ayri_program.dart): uzun hesap ya da bitmeyen
+// döngü IDE'yi dondurmaz; panelin altında bildirim ve Durdur düğmesi görünür.
+//
 // Oyunlar (kullan oyun / oyun3b) gerçek oyun motorunda çalışır, görüntüsü bu panelde
 // durur (tyd_oyun_onizleme.dart); kod değişince oyun baştan başlar.
 import 'dart:async';
@@ -18,6 +21,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
+import 'package:tyd_oynatici/ayri_program.dart';
+import 'package:tyd_oynatici/bekci.dart';
 import 'package:tyd_oynatici/cizici.dart';
 import 'package:tyd_oynatici/ekran.dart';
 import 'package:tyd_oynatici/sunucu.dart';
@@ -28,10 +33,43 @@ import 'tyd_oyun_onizleme.dart';
 
 bool tydOnizlenebilir(String? yol) => yol != null && yol.toLowerCase().endsWith('.tyd');
 
-/// Önizlemede bir çalıştırmanın / olayın en çok adımı (bitmeyen döngü IDE'yi dondurmasın).
-const _adimSiniri = 200000;
+/// Yazarken kendiliğinden çalışan kodun en uzun süresi (saniye): yarım yazılmış bir döngü
+/// bilgisayarı durmadan yormasın. Düğmeyle başlayan işte sınır yoktur, Durdur vardır.
+const _enCokSaniye = 10;
 
 Object? _kopya(Object? x) => x is List ? [for (final e in x) _kopya(e)] : x;
+
+// Programın isolate'inde yaşar: önceki çalıştırma ve başlangıç değerleri.
+Yorumlayici? _oncekiProgram;
+Map<String, Object?> _oncekiBaslangic = {};
+
+/// Programın isolate'inde çalışır: programı baştan çalıştırır, durumunu öncekinden taşır.
+EkranKaynagi? _onizlemeKur(Object? veri) {
+  final (ir, sifirla) = veri as (Map, bool);
+  final y = Yorumlayici(ir['program'] as List);
+  final eski = sifirla ? null : _oncekiProgram;
+  final eskiBaslangic = _oncekiBaslangic;
+  _oncekiProgram = y;
+  _oncekiBaslangic = {};
+  try {
+    y.calistir(ir['govde'] as List);
+  } finally {
+    final baslangic = _oncekiBaslangic = <String, Object?>{
+      for (final e in y.program.entries)
+        if (e.value is! TydKomut) e.key: _kopya(e.value),
+    };
+    if (eski != null) {
+      for (final ad in baslangic.keys) {
+        if (eskiBaslangic.containsKey(ad) &&
+            esit(eskiBaslangic[ad], baslangic[ad]) &&
+            eski.program.containsKey(ad)) {
+          y.program[ad] = eski.program[ad];
+        }
+      }
+    }
+  }
+  return y.pencere == null ? null : YorumlayiciEkrani(y);
+}
 
 class TydOnizlemePaneli extends StatefulWidget {
   final String yol;
@@ -44,9 +82,10 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
   late final EditorProvider _ed;
   Timer? _zaman;
   Map? _ir;
-  Yorumlayici? _y;
-  YorumlayiciEkrani? _ekran;
-  Map<String, Object?> _baslangic = {};
+  AyriProgram? _program;
+
+  /// Program en az bir kez çalıştı; penceresi var.
+  bool _hazir = false, _pencereVar = false;
   List<Map> _hatalar = [];
   String? _calismaHatasi;
   String? _olayHatasi;
@@ -59,7 +98,8 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
   // çalıştırılır; mantık Python'da, ekranı bu panel çizer (calisma.py, panel kipi).
   bool _calistirilabilir = false;
   Process? _surec;
-  Map? _uzakVeri;
+  UzakEkran? _uzakEkran;
+  ProgramBekcisi? _bekci;
   bool _kodDegisti = false;
   bool _baslatiliyor = false;
 
@@ -93,6 +133,8 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
   @override
   void dispose() {
     _surec?.kill();
+    _bekci?.dispose();
+    _program?.dispose();
     _zaman?.cancel();
     _kurulum?.cancel();
     _motor
@@ -169,8 +211,7 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
         _bilgi = null;
         _calistirilabilir = false;
         _ir = null;
-        _y = null;
-        _ekran = null;
+        _programiKapat();
         _olayHatasi = null;
         _calismaHatasi = null;
         _oyunMu = true;
@@ -190,8 +231,7 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
         _hatalar = hatalar;
         _bilgi = bilgi;
         _calistirilabilir = r['calistirilabilir'] == true;
-        _y = null;
-        _ekran = null;
+        _programiKapat();
         if (_surec != null) _kodDegisti = true;
       });
       return;
@@ -257,8 +297,11 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
       surec.kill();
       return;
     }
+    final bekci = ProgramBekcisi(durdurIlet: (no) => _pythonaGonder({'durdur': no}));
+    final gonder = bekci.gonderici(_pythonaGonder);
     setState(() {
       _surec = surec;
+      _bekci = bekci;
       _baslatiliyor = false;
     });
     surec.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((satir) {
@@ -266,7 +309,9 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
       if (satir.startsWith('\u0001TYD ')) {
         try {
           final m = jsonDecode(satir.substring(5));
-          if (m is Map) setState(() => _uzakVeri = m);
+          if (m is! Map) return;
+          bekci.al(m);
+          if (m['ogeler'] is List) setState(() => _uzakEkran = UzakEkran(m, gonder));
         } catch (_) {}
       } else {
         _yaz(satir);
@@ -288,7 +333,20 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
   void _pythonDurdur() {
     _surec?.kill();
     _surec = null;
-    _uzakVeri = null;
+    _uzakEkran = null;
+    final b = _bekci;
+    _bekci = null;
+    // Bildirimi dinleyen öğe ekrandan kalktıktan sonra.
+    if (b != null) WidgetsBinding.instance.addPostFrameCallback((_) => b.dispose());
+  }
+
+  void _programiKapat() {
+    final p = _program;
+    _program = null;
+    _hazir = _pencereVar = false;
+    if (p == null) return;
+    p.kapat();
+    WidgetsBinding.instance.addPostFrameCallback((_) => p.dispose());
   }
 
   void _pythonaGonder(Map<String, Object?> m) {
@@ -297,55 +355,54 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
     } catch (_) {}
   }
 
-  void _yaz(String s) {
-    final l = [..._cikti.value, s];
+  void _yaz(String s) => _hepsiniYaz([s]);
+
+  void _hepsiniYaz(List<String> satirlar) {
+    if (!mounted) return;
+    final l = [
+      ..._cikti.value,
+      ...satirlar.length > 200 ? satirlar.sublist(satirlar.length - 200) : satirlar
+    ];
     _cikti.value = l.length > 200 ? l.sublist(l.length - 200) : l;
   }
 
   void _calistir(Map ir, {bool sifirla = false}) {
-    _cikti.value = const []; // çıktı bu çalıştırmanınki (program baştan çalışır)
-    tydCikti = _yaz;
-    tydGirdi = null;
-    tydAdimSiniri = _adimSiniri;
-    tydAdim = 0;
-    final y = Yorumlayici(ir['program'] as List);
-    String? hata;
-    try {
-      y.calistir(ir['govde'] as List);
-    } on TydHata catch (h) {
-      hata = h.toString();
-    }
-    final baslangic = <String, Object?>{
-      for (final e in y.program.entries)
-        if (e.value is! TydKomut) e.key: _kopya(e.value),
-    };
-    final eski = _y;
-    if (!sifirla && eski != null) {
-      for (final ad in baslangic.keys) {
-        if (_baslangic.containsKey(ad) &&
-            esit(_baslangic[ad], baslangic[ad]) &&
-            eski.program.containsKey(ad)) {
-          y.program[ad] = eski.program[ad];
-        }
-      }
-    }
+    final program = _program ??= AyriProgram(
+      _onizlemeKur,
+      cikti: _hepsiniYaz,
+      temizle: () {
+        if (mounted) _cikti.value = const []; // çıktı bu çalıştırmanınki (program baştan çalışır)
+      },
+      hataBildir: (h) {
+        if (mounted) setState(() => _olayHatasi = h.toString());
+      },
+    )..addListener(_programDegisti);
     setState(() {
       _ir = ir;
-      _y = y;
-      _ekran = y.pencere == null ? null : YorumlayiciEkrani(y);
-      _baslangic = baslangic;
-      _calismaHatasi = hata;
       _olayHatasi = null;
       if (sifirla) _surum++;
+    });
+    program.kur((ir, sifirla), enCok: _enCokSaniye);
+  }
+
+  void _programDegisti() {
+    final p = _program;
+    if (!mounted || p == null || !p.kuruldu) return;
+    final hata = p.kurulamadi?.toString(), pencere = p.ekran != null;
+    if (hata == _calismaHatasi && pencere == _pencereVar && _hazir) return;
+    setState(() {
+      _hazir = true;
+      _pencereVar = pencere;
+      _calismaHatasi = hata;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final ekran = _ekran;
+    final program = _program;
     Widget govde;
-    final uzak = _uzakVeri;
+    final uzak = _uzakEkran;
     if (_izinliOyun != null && _motor.durum == OyunDurumu.kapali) {
       govde = _ileti(cs, Icons.play_circle_outline, 'Önizlemede çalıştır',
           'Bu oyun oyun motorunun özel komutlarını kullanıyor; yazarken kendiliğinden çalıştırılmaz.',
@@ -375,12 +432,16 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
           ));
     } else if (_bilgi != null && uzak != null) {
       govde = ClipRect(
-        child: TydPencere(
-          kaynak: UzakEkran(uzak, _pythonaGonder),
-          dizin: widget.yol.startsWith('untitled:') ? '.' : p.dirname(widget.yol),
-          hataBildir: (h) {
-            if (mounted) setState(() => _olayHatasi = h.toString());
-          },
+        child: HesapBildirimi(
+          bekci: _bekci!,
+          child: TydPencere(
+            panelde: true,
+            kaynak: uzak,
+            dizin: widget.yol.startsWith('untitled:') ? '.' : p.dirname(widget.yol),
+            hataBildir: (h) {
+              if (mounted) setState(() => _olayHatasi = h.toString());
+            },
+          ),
         ),
       );
     } else if (_bilgi != null && _calistirilabilir) {
@@ -411,26 +472,29 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
       );
     } else if (_bilgi != null) {
       govde = _ileti(cs, Icons.info_outline, 'Önizleme yok', _bilgi!);
-    } else if (_y == null) {
-      govde = Center(
+    } else if (program == null || !_hazir) {
+      final metin = Center(
           child: Text(_hatalar.isEmpty ? 'Önizleme hazırlanıyor…' : 'Kod düzelince önizleme açılacak.',
               style: TextStyle(color: cs.onSurfaceVariant)));
+      govde = program == null ? metin : HesapBildirimi(bekci: program.bekci, child: metin);
     } else if (_calismaHatasi != null) {
-      govde = _ileti(cs, Icons.error_outline, 'Program çalışırken durdu', _calismaHatasi!);
-    } else if (ekran != null) {
+      govde = HesapBildirimi(
+          bekci: program.bekci,
+          child: _ileti(cs, Icons.error_outline, 'Program çalışırken durdu', _calismaHatasi!));
+    } else if (_pencereVar) {
       govde = ClipRect(
-        child: TydPencere(
-          key: ValueKey(_surum),
-          kaynak: ekran,
+        child: AyriPencere(
+          program: program,
+          surum: _surum,
+          panelde: true,
           dizin: widget.yol.startsWith('untitled:') ? '.' : p.dirname(widget.yol),
-          hataBildir: (h) {
-            if (mounted) setState(() => _olayHatasi = h.toString());
-          },
         ),
       );
     } else {
-      govde = _ileti(cs, Icons.terminal, 'Bu programda pencere yok',
-          'Pencere eklemek için:  pencere "Başlık":\nProgramın çıktısı aşağıda.');
+      govde = HesapBildirimi(
+          bekci: program.bekci,
+          child: _ileti(cs, Icons.terminal, 'Bu programda pencere yok',
+              'Pencere eklemek için:  pencere "Başlık":\nProgramın çıktısı aşağıda.'));
     }
     return Material(
       color: cs.surface,
@@ -503,7 +567,7 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
           _serit(cs, cs.errorContainer, cs.onErrorContainer,
               '${_hatalar.first['satir']}. satır: ${_hatalar.first['mesaj']}'
               '${_hatalar.length > 1 ? '  (+${_hatalar.length - 1} hata)' : ''}'
-              '${_y != null || _oyunMu ? '\nÖnizleme son doğru hâli gösteriyor.' : ''}'),
+              '${_hazir || _oyunMu ? '\nÖnizleme son doğru hâli gösteriyor.' : ''}'),
         if (_oyunMu &&
             (_motor.durum == OyunDurumu.hata || _motor.durum == OyunDurumu.takildi) &&
             _motor.ileti != null)
@@ -519,7 +583,7 @@ class _TydOnizlemePaneliState extends State<TydOnizlemePaneli> {
           builder: (context, satirlar, _) => satirlar.isEmpty
               ? const SizedBox.shrink()
               : Container(
-                  constraints: BoxConstraints(maxHeight: ekran == null && !_oyunMu ? 400 : 110),
+                  constraints: BoxConstraints(maxHeight: !_pencereVar && !_oyunMu ? 400 : 110),
                   color: cs.surfaceContainerLowest,
                   child: ListView(
                     shrinkWrap: true,

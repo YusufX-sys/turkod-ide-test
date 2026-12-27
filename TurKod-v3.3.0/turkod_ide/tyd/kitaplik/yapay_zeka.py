@@ -67,7 +67,7 @@ def _oneri(ad, adaylar):
         return ""
     en = min(adaylar, key=lambda a: _mesafe(ad.lower(), a.lower()))
     if _mesafe(ad.lower(), en.lower()) <= max(1, len(ad) // 3):
-        return f" \"{en}\" mu demek istediniz?"
+        return f" \"{en}\" mu demek istedin?"
     return ""
 
 

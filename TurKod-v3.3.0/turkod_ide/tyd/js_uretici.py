@@ -86,6 +86,8 @@ def satir_haritasi(satirlar, ana_yol: str) -> dict:
 def _sayi(deger) -> str:
     if isinstance(deger, float):
         return repr(deger)
+    if abs(deger) >= 2 ** 53:
+        return f"{deger}n"                  # BigInt (tyd_calisma.js: sayılar)
     return str(deger)
 
 

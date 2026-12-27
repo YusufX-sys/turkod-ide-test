@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -265,6 +266,59 @@ void main() {
     await tester.runAsync(() => _bekle(() => sahte.gelen.any((m) => m.containsKey('bırak'))));
     expect([for (final m in sahte.gelen) if (m.containsKey('tuş')) (m['tuş'], m['bas'])],
         [('sol', true)]);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async => motor.dispose());
+  });
+
+  testWidgets('fare ve parmaklar oyunun ölçüsünden bağımsız oranla gider', (tester) async {
+    await tester.runAsync(() => ac('T.uye(v_oyun, "fare_x")'));
+    await tester.pumpWidget(MaterialApp(
+        home: Center(child: SizedBox(width: 400, height: 400, child: OyunGorunumu(motor: motor)))));
+    final fare = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await fare.addPointer(location: Offset.zero);
+    await fare.down(tester.getCenter(find.byType(OyunGorunumu)));
+    await fare.up(); // daha görüntü yok: oyunda basılacak yer de yok
+    await tester.runAsync(() async {
+      sahte.yolla('K', await _resim(const Color(0xFF00FF00)));
+      await _bekle(() => motor.kare.value != null);
+    });
+    await tester.pump();
+    // 80x50 resim 400x400 alanda 400x250 çizilir: üstte ve altta 75 boşluk kalır.
+    final sol = tester.getTopLeft(find.byType(OyunGorunumu)) + const Offset(0, 75);
+    await fare.moveTo(sol + const Offset(100, 125));
+    await fare.moveTo(sol + const Offset(200, 125));
+    await tester.pump(const Duration(milliseconds: 20)); // kımıldamalar birleşip gider
+    await fare.down(sol + const Offset(300, 50));
+    await fare.moveTo(sol + const Offset(900, 50)); // resmin dışına sürüklendi: kenarda kalır
+    await fare.up();
+    await fare.down(sol + const Offset(200, -30)); // boşluğa basmak oyuna basmak değildir
+    await fare.up();
+    final bir = await tester.startGesture(sol + const Offset(0, 0), pointer: 11);
+    final iki = await tester.startGesture(sol + const Offset(200, 250), pointer: 12);
+    await bir.up();
+    await iki.up();
+    List<Object?> gelen() => [
+          for (final m in sahte.gelen)
+            if (m.containsKey('fare')) (m['fare'].join(' '), m['bas'], m['parmak'])
+        ];
+    await tester.runAsync(() => _bekle(() => gelen().length >= 8));
+    expect(gelen(), [
+      ('0.5 0.5', null, null),
+      ('0.75 0.2', true, null),
+      ('1.0 0.2', null, null),
+      ('1.0 0.2', false, null),
+      ('0.0 0.0', true, 0),
+      ('0.5 1.0', true, 1),
+      ('0.0 0.0', false, 0),
+      ('0.5 1.0', false, 1),
+    ]);
+    // Fareye bakmayan oyuna fare yollanmaz.
+    sahte.gelen.clear();
+    motor.goster(_oyun('B'));
+    await tester.tap(find.byType(OyunGorunumu));
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.runAsync(() => _bekle(() => sahte.sonOyun() != null));
+    expect(gelen(), isEmpty);
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() async => motor.dispose());
   });

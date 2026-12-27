@@ -96,6 +96,13 @@ ALANLAR["oyun"] = {
         "resim": (3, 3, "nesne", {"ölçek", "ekrana_sabit"} | _FIZIK),
         "yazı": (3, 3, "nesne", {"boyut", "renk", "ekrana_sabit"}),
         "tuş": (1, 1, "mantık", set()),
+        # Fare ve dokunma birdir: parmak da farenin sol düğmesi gibi "basar". Kamera varken yer
+        # dünyadaki yerdir (nesnenin x, y'siyle karşılaştırılabilir); oyun3b'de ekrandaki yerdir.
+        "fare_x": "sayı",
+        "fare_y": "sayı",
+        "basılı": (0, 0, "mantık", set()),
+        # Ekranda duran, klavye tuşunun yerine geçen düğme (telefon ve tablet için).
+        "ekran_tuşu": (3, 3, "nesne", {"yazı", "boyut", "renk"}),
         "genişlik": (0, 0, "sayı", set()),
         "yükseklik": (0, 0, "sayı", set()),
         "bitir": (0, 0, "yok", set()),
@@ -129,7 +136,7 @@ ALANLAR["oyun3b"] = {
         "kamera": (3, 3, "yok", {"bak"}),
         "kamera_izle": (1, 1, "yok", {"uzaklık", "yükseklik"}),
         **{ad: ALANLAR["oyun"]["uyeler"][ad] for ad in
-           ("yazı", "tuş", "genişlik", "yükseklik", "bitir", "ses", "müzik", "müzik_durdur")},
+           ("yazı", "tuş", "fare_x", "fare_y", "basılı", "ekran_tuşu", "genişlik", "yükseklik", "bitir", "ses", "müzik", "müzik_durdur")},
     },
 }
 OYUN_ALANLARI = ("oyun", "oyun3b")
@@ -138,13 +145,29 @@ OYUN_ALANLARI = ("oyun", "oyun3b")
 OYUN_HAZIR_ALANLARI = ("dosya", "tarih")
 
 # Olay komutları (oyun): adıyla tanınır, oyun kendisi çağırır.
-OYUN_OLAYLARI = {"her_kare": 1, "tuşa_basılınca": 1, "çarpışınca": 2}
+OYUN_OLAYLARI = {"her_kare": 1, "tuşa_basılınca": 1, "çarpışınca": 2, "ekrana_basılınca": 2,
+                 "nesneye_basılınca": 1}
 # Oyunun tanımadığı ama bu olaylar için yazılan adlar (Türkçe harfsiz, alt çizgisiz).
 OLAY_ESANLAM = {
     "herkarede": "her_kare", "guncelle": "her_kare", "update": "her_kare", "process": "her_kare",
     "tusabasinca": "tuşa_basılınca", "tusbasilinca": "tuşa_basılınca", "tusabasildi": "tuşa_basılınca",
     "tusabasildiginda": "tuşa_basılınca", "carpinca": "çarpışınca", "carpisti": "çarpışınca",
     "carpistiginda": "çarpışınca", "degince": "çarpışınca",
+}
+# Oyunun olmayan ama bunlar için yazılan üyeleri (Türkçe harfsiz, alt çizgisiz).
+UYE_ESANLAM = {
+    "mousex": "fare_x", "mousey": "fare_y", "dokunmax": "fare_x", "dokunmay": "fare_y", "imlecx": "fare_x",
+    "imlecy": "fare_y", "parmakx": "fare_x", "parmaky": "fare_y", "tiklandi": "basılı", "tiklandimi": "basılı",
+    "basildi": "basılı", "basildimi": "basılı", "farebasili": "basılı", "farebasilimi": "basılı", "dokunuyormu": "basılı",
+    "dokunuldu": "basılı", "mousepressed": "basılı", "dugme": "ekran_tuşu",
+}
+FARE_ADLARI = {"fare", "mouse", "imlec", "dokunma", "parmak"}
+# Fareye / dokunmaya verilen adlar: girdisi bir taneyse nesneye, değilse ekrana basılmıştır.
+BASMA_ESANLAM = {
+    "tiklaninca", "tiklayinca", "tiklandiginda", "basilinca", "dokununca", "dokunulunca", "farebasilinca",
+    "fareyebasilinca", "faretiklaninca", "fareyetiklaninca", "ekranatiklaninca", "ekranatiklayinca", "ekranabasinca",
+    "ekranadokununca", "ekranadokunulunca", "nesneyetiklaninca", "nesneyetiklayinca", "nesneyebasinca",
+    "nesneyedokununca", "nesneyedokunulunca", "onclick", "mousedown", "onmousedown", "click",
 }
 
 TURLER = {
@@ -233,7 +256,9 @@ SECENEKLER = {
     ("tuş", 0): ("sol", "sağ", "yukarı", "aşağı", "boşluk", "enter", "esc",
                  *"abcçdefgğhıijklmnoöprsştuüvyz", *"0123456789"),
 }
+SECENEKLER[("ekran_tuşu", 0)] = SECENEKLER[("tuş", 0)]
 for _islev, _ayar in (("kare", "renk"), ("daire", "renk"), ("yazı", "renk"), ("ekran", "arka"),
+                      ("ekran_tuşu", "renk"),
                       ("küp", "renk"), ("küre", "renk"), ("zemin", "renk")):
     SECENEKLER[(_islev, _ayar)] = tuple(_RENKLER)
 for _islev in ("kare", "daire", "resim"):

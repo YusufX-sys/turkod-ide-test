@@ -79,9 +79,9 @@ SAYFALAR = [
                           "Yukarıda `iki_kat`, puan 0 iken tanımlandı ama puan 7 olunca kendiliğinden 14 oldu. "
                           "Hesaplanan bir değeri elle değiştiremezsin; TYD buna izin vermez."),
         ("kutu", "bilgi", "**Büyükler için:** Virgüllü sayılarda bilgisayar gözle görülmeyecek kadar küçük bir "
-                          "artık bırakır; bu yüzden `0.1 + 0.2 = 0.3` yanlış çıkar. Karşılaştırmadan önce "
-                          "yuvarla: `yuvarla(0.1 + 0.2, 2) = 0.3`. 15 basamaktan uzun sayılar da önizlemede, "
-                          "EXE'de ve oyunda yaklaşık tutulur."),
+                          "artık bırakır. TYD bu artığı saymaz: `0.1 + 0.2 = 0.3` doğru çıkar. Tam sayılar ne "
+                          "kadar büyürse büyüsün tam kalır. Yalnızca oyunda sınır vardır: 19 basamağı aşan "
+                          "sayıda oyun durur ve satırını söyler."),
         ("kutu", "gorev", "`kenar = 5` ve `hesapla alan = kenar * kenar` yaz. Alanı yazdır, sonra "
                           "`kenar = 8` deyip alanı yeniden yazdır. Ne oldu?"),
     ]),
@@ -390,15 +390,15 @@ SAYFALAR = [
                      "Çoğu zaman da doğrusunu önerir: durum çubuğundaki **Satırı düzelt** düğmesine basarsan "
                      "satırı senin yerine düzeltir. Beğenmezsen `Ctrl+Z` ile geri al."),
         ("tablo", ["Sen yazarsın", "TYD der ki"], [
-            ["puan = 5 ve sonra: yazdır puann","\"puann\" adında bir şey bulamadım. \"puan\" mu demek istediniz? "
-                                      "(1. satırda tanımladınız)"],
+            ["puan = 5 ve sonra: yazdır puann","\"puann\" adında bir şey bulamadım. \"puan\" mu demek istedin? "
+                                      "(1. satırda tanımladın)"],
             ["x = \"elma\" - 1", "yazı ile sayı arasında çıkarma yapamam."],
             ["yaş = girdi(\"Yaşın? \") ve sonra: eğer yaş > 10:", "girdi(...) her zaman yazı verir; şöyle yaz: "
                                                             "yaş = sayıya(girdi(\"Yaşın? \"))"],
             ["eğer puan == 5:", "Eşitlik için tek = yeter: a = b."],
             ["eğer doğru", "Bu satırın sonunda : eksik; bloktan önce : gelir."],
             ["dugme \"Tamam\"", "\"dugme\" diye bir ekran öğesi ya da olayı yok. \"düğme\" mu demek "
-                                "istediniz?"],
+                                "istedin?"],
             ["yazdır Merhaba Dünya!", "Yazılar çift tırnak içinde olur: \"Merhaba Dünya!\"."],
             ["tekrarla 5 kez:", "Bu satır şöyle yazılır: 5 kez tekrarla:"],
             ["oyunda: ad = girdi(\"Adın?\")", "Oyunda girdi() çalışmaz; oyun klavyeyi tuş tuş okur."],
@@ -419,13 +419,13 @@ SAYFALAR = [
                      "çalışır, ama önce bir oku!"),
         ("tablo", ["Sen yazarsın", "TYD der ki"], [
             ["puan + 1", "Hiçbir şeyi değiştirmez. Şöyle yaz: puan = puan + 1"],
+            ["bakye = bakiye - 30", "\"bakiye\" mu demek istedin?"],
+            ["yazdır \"Alan: en * boy\"", "Tırnağın içi hesaplanmaz. Hesabı dışarı çıkar."],
             ["oyunda: komut her_karee(sn):", "Oyun bunu çağırmaz; adı \"her_kare\" olmalı."],
             ["i < 5 iken: ama i hiç değişmiyor", "Bu döngü hiç bitmez. Sonuna ekle: i = i + 1"],
             ["türün komutunda: can = 0", "Kedinin kendi canı değişsin istiyorsan: bu.can = 0"],
-            ["ver sonuç satırının altına yazılan satır", "Bu satır hiç çalışmaz: \"ver\" komutu bitirir."],
             ["kilo = girdi(\"Kilon? \") ve sonra: kilo + 1", "40 ile 1 yan yana gelir, 401 olur! Şöyle yaz: kilo = "
                                                         "sayıya(girdi(\"Kilon? \"))"],
-            ["düğmede: 50000000 kez tekrarla:", "Bitene kadar pencere donar. Sayıyı küçült."],
         ], [2.3, 3.1]),
         ("baslik", "Ancak çalışırken belli olanlar"),
         ("tablo", ["Sen yazarsın", "TYD der ki"], [
@@ -533,6 +533,74 @@ SAYFALAR = [
                           "değişince kutu da değişir. Bunun için programın başında `ad = \"\"` yazmalısın. "
                           "Başına `yaş = 0` yazarsan kutu sayı alır: `yaş + 1` hemen çalışır."),
     ]),
+    # ------------------------------------------------------------------ 11b
+    ("Daha çok ekran öğesi", "Listeler, tablolar, menüler ve sorular", [
+        ("tablo", ["Öğe", "Ne yapar?", "Olayı"], [
+            ["seçim şehir", "Dokununca açılan liste; seçtiğin şey şehir değerine yazılır", "değişince"],
+            ["kaydırıcı ses", "Parmağınla çekerek sayı seçersin", "değişince"],
+            ["ilerleme 40", "0'dan 100'e dolan çubuk", ""],
+            ["tablo kişiler", "Listeni satır satır, düzenli gösterir", "tıklanınca"],
+            ["sekmeler: / sekme \"...\":", "Aynı pencerede birkaç sayfa", "değişince"],
+            ["menü \"...\": / seçenek \"...\":", "Pencerenin en üstündeki menü", "tıklanınca"],
+            ["ileti açık:", "Değer doğru olunca öne çıkan kutu", ""],
+            ["tarih_seç gün", "Takvimden gün seçtirir", "değişince"],
+        ], [1.6, 2.9, 1.0]),
+        ("kod", "ayarlar.tyd", [
+            "şehir = \"\"",
+            "ses = 50",
+            "pencere \"Ayarlar\" ile genişlik 380, yükseklik 340:",
+            "    seçim şehir ile seçenekler liste(\"Ankara\", \"İzmir\", \"Van\"), etiket \"Şehrin\"",
+            "    kaydırıcı ses ile en_az 0, en_çok 100, adım 5, etiket \"Ses\"",
+            "    ilerleme ses ile etiket \"Ses seviyesi\"",
+        ]),
+        ("paragraf", "Kaydırıcıyı çek, altındaki çubuk da onunla birlikte dolsun! İkisi de aynı `ses` değerine "
+                     "bakıyor. Kaydırıcının sınırlarını sen koyarsın: **en_az**, **en_çok** ve kaçar kaçar "
+                     "gideceğini söyleyen **adım**."),
+        ("kutu", "bilgi", "`tablo`, `menü`, `seçim` gibi sözcükleri değer adı olarak da kullanabilirsin. TYD bunları "
+                          "yalnızca pencerede, satırın başında görünce öğe sayar."),
+        ("kutu", "gorev", "`sekmeler:` yaz, içine `sekme \"Oyun\":` ve `sekme \"Ayarlar\":` koy. Yukarıdaki öğeleri "
+                          "Ayarlar sekmesine taşı."),
+    ]),
+    # ------------------------------------------------------------------ 11c
+    ("Proje: Sınıf listem", "Tablo, menü ve \"Emin misin?\" kutusu", [
+        ("kod", "sinif.tyd", [
+            "öğrenciler = liste(liste(\"Ece\", 90), liste(\"Ali\", 85))",
+            "sıra = 0",
+            "ad = \"\"",
+            "soru = yanlış",
+            "pencere \"Sınıf Listem\" ile genişlik 440, yükseklik 480:",
+            "    menü \"Liste\":",
+            "        seçenek \"Hepsini sil\" ile kısayol \"Ctrl+D\":",
+            "            tıklanınca:",
+            "                soru = doğru",
+            "    tablo öğrenciler ile başlıklar liste(\"Ad\", \"Puan\"), seçilen sıra",
+            "    giriş ad ile ipucu \"Yeni öğrenci\"",
+            "    düğme \"Ekle\":",
+            "        tıklanınca:",
+            "            öğrenciler.ekle(liste(ad, 50))",
+            "            ad = \"\"",
+            "    ileti soru ile başlık \"Emin misin?\":",
+            "        yazı \"Bütün liste silinsin mi?\"",
+            "        düğme \"Evet, sil\":",
+            "            tıklanınca:",
+            "                öğrenciler = liste()",
+            "                soru = yanlış",
+        ]),
+        ("paragraf", "**Tablo** listenin her satırını bir sıraya koyar. Bir satıra dokununca `sıra` onun kaçıncı "
+                     "olduğunu söyler: ilk satır 1, hiçbiri seçili değilse 0."),
+        ("paragraf", "**ileti** kutusu `soru` doğru olunca açılır. Kapatınca `soru` kendiliğinden yanlış olur, "
+                     "böylece bir dahaki sefere yine açılabilir."),
+        ("maddeler", [
+            "**kısayol \"Ctrl+D\"** ile menüye gitmeden klavyeden de çalışır (Mac'te Cmd). Menüde **Tab** ve ok "
+            "tuşlarıyla da gezilir.",
+            "Bir sekmeyi `görünür` ile gizlersen sekmelerin sırası da kayar; `seçilen` yalnızca görünen "
+            "sekmeleri sayar.",
+        ]),
+        ("kutu", "dikkat", "Programını web sayfası yapacaksan `Ctrl+N`, `Ctrl+T` ve `Ctrl+W` kullanma: onlar "
+                           "tarayıcının kendi kısayolları."),
+        ("kutu", "gorev", "\"Seçileni sil\" düğmesi ekle: `eğer sıra > 0:` ise `öğrenciler.çıkar(öğrenciler.öğe(sıra))` "
+                          "yaz, sonra `sıra = 0` yap."),
+    ]),
     # ------------------------------------------------------------------ 12
     ("Tema ve stil", "Bir kez seç, her yere uygulansın", [
         ("kod", "tema.tyd", [
@@ -617,6 +685,8 @@ SAYFALAR = [
             "Kodda hata varsa üstte kırmızı bir şerit hatayı söyler; önizleme son doğru hâlini göstermeye "
             "devam eder.",
             "`yazdır` ile yazılanlar önizlemenin altında görünür.",
+            "**Uzun hesap pencereyi dondurmaz.** Program bir saniyeden çok düşünürse altta \"Program hesap "
+            "yapıyor…\" yazar. Beklemek istemezsen yanındaki **Durdur**'a bas.",
             "**Oyunlar da burada canlanır!** Kodu değiştirince oyun yeni hâliyle baştan başlar. Oynamak için "
             "oyuna tıkla; yukarıdaki düğmelerle duraklat ya da sesini aç.",
             "Yapay zekâ ya da hazır kitaplık kullanan programlar (dosya silebilir, internete çıkabilir) "
@@ -816,6 +886,65 @@ SAYFALAR = [
                           "**Oyun motorunu kur** düğmesine bas (ya da TürKod Kabuğu'na `godot kur` yaz). Oyunu EXE'ye dönüştürmek için `godot şablon` da kurulabilir; "
                           "`oyun.ekran(..., simge: \"kedi.png\")` yazarsan oyunun da EXE'nin de simgesi olur."),
     ]),
+    # ------------------------------------------------------------------ 18a2
+    ("Fareyle ve parmakla oyna", "Tıkla, dokun, patlat!", [
+        ("kod", "balon.tyd", [
+            "kullan oyun",
+            "oyun.ekran(\"Balon Patlat\", genişlik: 600, yükseklik: 400, arka: \"lacivert\")",
+            "puan = 0",
+            "tablo = oyun.yazı(\"Puan: 0\", 16, 12, boyut: 26)",
+            "balon = oyun.daire(300, 420, yarıçap: 30, renk: \"kırmızı\")",
+            "komut her_kare(süre):",
+            "    balon.y = balon.y - 120 * süre",
+            "    eğer balon.y < -40:",
+            "        balon.git(rastgele(40, 560), 430)",
+            "komut nesneye_basılınca(nesne):",
+            "    eğer nesne = balon:",
+            "        puan = puan + 1",
+            "        tablo.metin = \"Puan: {puan}\"",
+            "        oyun.ses(\"para\")",
+            "        balon.git(rastgele(40, 560), 430)",
+        ]),
+        ("paragraf", "`nesneye_basılınca` bir şeye basınca kendiliğinden çalışır ve neye bastığını söyler. Telefonda "
+                     "**parmağın**, bilgisayarda **fare** aynı işi görür; ayrıca bir şey yazman gerekmez!"),
+        ("tablo", ["Yaz", "Ne yapar?"], [
+            ["oyun.fare_x, oyun.fare_y", "Farenin ya da parmağın yeri"],
+            ["oyun.basılı()", "Şu anda basılı mı?"],
+            ["komut ekrana_basılınca(x, y):", "Ekranın herhangi bir yerine basınca çalışır"],
+            ["komut nesneye_basılınca(nesne):", "Bir nesneye basınca çalışır"],
+            ["oyun.ekran_tuşu(\"sol\", 60, 340)", "Ekrana parmakla basılan bir tuş koyar"],
+        ], [2.2, 2.9]),
+        ("kutu", "ipucu", "Telefonda klavye yok ya, işte `oyun.ekran_tuşu` onun için! Ekrana koyduğun \"sol\" tuşu, "
+                          "`oyun.tuş(\"sol\")` ile gerçek ok tuşu gibi çalışır."),
+        ("kutu", "gorev", "Balonu fareden kaçır: `eğer oyun.fare_x > balon.x:` ise balonu biraz sola, değilse sağa "
+                          "kaydır. Yakalayabilecek misin?"),
+    ]),
+    # ------------------------------------------------------------------ 18a3
+    ("Oyununu arkadaşlarına gönder", "Tarayıcıda açılan bir web sayfası", [
+        ("paragraf", "Oyununu bir **web sayfasına** çevirebilirsin; arkadaşın hiçbir şey kurmadan, tarayıcısında, hatta "
+                     "telefonunda oynar. Oyun dosyan açıkken **Çalıştır → Web Sayfası Yap (TYD)** de. Ya da TürKod "
+                     "Kabuğu'nda şöyle yaz:"),
+        ("terminal", [
+            "> turkod godot web",
+            "> turkod web balon.tyd --ac",
+        ]),
+        ("maddeler", [
+            "`turkod godot web` oyunun web parçasını kurar. Bir kez yapman yeter.",
+            "`--ac` sayfayı hemen tarayıcında açar.",
+            "Sayfa açılınca **Oyna** düğmesine bas; tarayıcılar sen basmadan ses çalmaz.",
+            "Rekorların o tarayıcıda saklanır; sayfayı kapatıp açsan da durur.",
+        ]),
+        ("kutu", "dikkat", "Klasördeki `index.html` dosyasına çift tıklamak yetmez. Denemek için `turkod web "
+                           "balon_web --ac` yaz. Paylaşmak için klasörün **tamamını** bir web sitesine yükle; bunu bir "
+                           "büyüğünle birlikte yap."),
+        ("baslik", "Oyununu test et"),
+        ("paragraf", "**Testlerle güvende ol** sayfasındaki `test` blokları oyun dosyasında da çalışır. Hesap yapan "
+                     "komutların testleri oyun hiç açılmadan denenir; oyundaki nesnelere bakan testler atlanır ve bu yanlış "
+                     "sayılmaz."),
+        ("kutu", "bilgi", "**Büyükler için:** Sayfa yaklaşık 36 MB'tır, ilk açılış yavaş bağlantıda sürebilir. Kendi Godot "
+                          "betiğini de kullanabilirsin: köprü dosyasına `godot \"benim.gd\"` yaz."),
+        ("kodi", "Yüzlerce balon aynı anda uçsun mu? Çekinme, dene; ekranı doldursan da oyunun akıcı kalır!"),
+    ]),
     # ------------------------------------------------------------------ 18b
     ("Oyunda rekor", "Oyun kapansa da rekorun unutulmasın", [
         ("kod", "rekor.tyd", [
@@ -991,7 +1120,8 @@ SAYFALAR = [
                           "konur. Penceresiz programlar tek dosyalık bir uygulama olur. `kullan` ile gelen TYD "
                           "dosyaları programın içine katılır. Yapay zekâ, Python kapısı ya "
                           "da TürKod dosyası kullanan programlar Python'la paketlenir; pencereliyse yanına oynatıcı "
-                          "konur. Web sayfasına yalnızca Python gerektirmeyen programlar dönüştürülür."),
+                          "konur. Web sayfasına yalnızca Python gerektirmeyen programlar dönüştürülür. Web sayfası uzun bir "
+                          "hesapta bekler; 5 saniye geçince beklemek mi, durdurmak mı istediğini sorar."),
         ("kodi", "TYD ile yaptığın ilk pencereyi bana da göster olur mu? Tebrikler, artık iki dil biliyorsun!"),
     ]),
     # ------------------------------------------------------------------ Python'a geçiş

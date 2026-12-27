@@ -181,7 +181,7 @@ class OyundaKayitDenetimi(unittest.TestCase):
             self.assertNotIn("HK", gd)
             ekli = _uret(kod + "kullan dosya\n")
             fark = [s for s in ekli.splitlines() if s not in gd.splitlines()]
-            self.assertEqual([s.strip() for s in fark if not s.strip().startswith("T.satir")],
+            self.assertEqual([s.strip() for s in fark if not s.strip().startswith(("T.satir", "_st = "))],
                              ['const HK = preload("res://tyd_hazir.gd")', "var v_dosya = null",
                               "v_dosya = HK.Dosya.new()"])
 

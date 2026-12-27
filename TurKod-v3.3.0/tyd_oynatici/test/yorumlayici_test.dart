@@ -42,7 +42,7 @@ void main() {
   });
 
   test('taşan tam sayı eksiye dönmez; yazılar Türk alfabesiyle sıralanır', () {
-    expect(yaziya(tydIslem('*', 9000000000000000000, 10)), '9e+19');
+    expect(yaziya(tydIslem('*', 9000000000000000000, 10)), '90000000000000000000');
     expect(tydIslem('%', 7, -3), -2);
     expect(tydYaziKarsilastir('ç', 'd') < 0 && tydYaziKarsilastir('Z', 'a') > 0, true);
   });

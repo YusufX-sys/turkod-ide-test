@@ -28,6 +28,26 @@ class _Sessiz(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class _Aralikli(_Sessiz):
+    """İstenen parçayı verebilen sunucu (GitHub gibi)."""
+    verilen = 0
+
+    def do_GET(self):
+        aralik = self.headers.get("Range")
+        if not aralik:
+            return super().do_GET()
+        with open(self.translate_path(self.path), "rb") as f:
+            veri = f.read()
+        bas, son = (int(x) for x in aralik.split("=")[1].split("-"))
+        parca = veri[bas:son + 1]
+        type(self).verilen += len(parca)
+        self.send_response(206)
+        self.send_header("Content-Range", f"bytes {bas}-{bas + len(parca) - 1}/{len(veri)}")
+        self.send_header("Content-Length", str(len(parca)))
+        self.end_headers()
+        self.wfile.write(parca)
+
+
 class GodotYoneticisi(unittest.TestCase):
     def setUp(self):
         self.veri = tempfile.mkdtemp(prefix="tyd_veri_")
@@ -35,6 +55,7 @@ class GodotYoneticisi(unittest.TestCase):
         self.paket = platform_katmani.godot_paketi(gy.SURUM)
         isleyici = lambda *a, **k: _Sessiz(*a, directory=self.sunulan, **k)  # noqa: E731
         self.sunucu = http.server.ThreadingHTTPServer(("127.0.0.1", 0), isleyici)
+        self.sunucu.handle_error = lambda *a: None       # indirici bağlantıyı yarıda kapatabilir
         threading.Thread(target=self.sunucu.serve_forever, daemon=True).start()
         adres = f"http://127.0.0.1:{self.sunucu.server_address[1]}/{{dosya}}"
         self.yamalar = [mock.patch.dict(os.environ, {"TYD_GODOT_ADRES": adres}),
@@ -148,6 +169,67 @@ class GodotYoneticisi(unittest.TestCase):
         self.paket_hazirla(self.godot_dosyalari())
         self.assertEqual(gy.komut(["kur"], self.iletiler.append), 0, self.iletiler)
         self.assertIsNotNone(gy.sablon_yolu())
+
+    def sablon_paketi(self, web=b"web" * 5000):
+        ic, _hedef = platform_katmani.godot_disa_aktarma()
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("templates/baska_sistem.bin", os.urandom(3_000_000))
+            z.writestr(ic, b"calistirici")
+            z.writestr(gy.WEB_SABLONU, web)
+            z.writestr("templates/version.txt", "4.6.2.stable")
+        veri = b.getvalue()
+        paket = gy.SABLON_PAKETI.format(surum=gy.SURUM)
+        with open(os.path.join(self.sunulan, paket), "wb") as f:
+            f.write(veri)
+        with open(os.path.join(self.sunulan, gy.OZETLER), "w") as f:
+            f.write(f"{hashlib.sha512(veri).hexdigest()}  {paket}\n")
+
+    def oku(self, yol):
+        with open(yol, "rb") as f:
+            return f.read()
+
+    def test_sablon_kur_web_parcasini_da_saklar(self):
+        self.sablon_paketi()
+        self.assertIsNone(gy.web_sablonu_yolu())
+        self.assertEqual(gy.komut(["şablon"], self.iletiler.append), 0, self.iletiler)
+        self.assertEqual(self.oku(gy.web_sablonu_yolu()), b"web" * 5000)
+        self.assertEqual(self.oku(gy.sablon_yolu()), b"calistirici")
+        self.assertEqual(len(os.listdir(os.path.dirname(gy.sablon_yolu()))), 2)
+
+    def test_web_sablonu_tek_basina(self):
+        """Sunucu parça parça verebiliyorsa paketin yalnızca web parçası indirilir."""
+        self.sablon_paketi()
+        self.sunucu.RequestHandlerClass = lambda *a, **k: _Aralikli(*a, directory=self.sunulan, **k)
+        _Aralikli.verilen = 0
+        with mock.patch.dict(gy.WEB_SABLONU_OZETI,
+                             {gy.SURUM: hashlib.sha512(b"web" * 5000).hexdigest()}, clear=True):
+            self.assertEqual(gy.komut(["web"], self.iletiler.append), 0, self.iletiler)
+        self.assertEqual(self.oku(gy.web_sablonu_yolu()), b"web" * 5000)
+        self.assertLess(_Aralikli.verilen, 2_500_000)
+        self.assertIsNone(gy.sablon_yolu())
+        self.iletiler.clear()
+        self.assertEqual(gy.komut(["web"], self.iletiler.append), 0)
+        self.assertIn("zaten kurulu", self.iletiler[0])
+
+    def test_web_sablonu_ozeti_tutmazsa_paketin_tamami_dogrulanir(self):
+        """Parça veremeyen sunucu ya da tutmayan özet: paketin tamamı okunur, onun özeti denetlenir."""
+        self.sablon_paketi()
+        for isleyici in (_Sessiz, _Aralikli):
+            self.sunucu.RequestHandlerClass = lambda *a, i=isleyici, **k: i(*a, directory=self.sunulan, **k)
+            with mock.patch.dict(gy.WEB_SABLONU_OZETI, {gy.SURUM: "ab" * 64}, clear=True):
+                self.assertEqual(gy.komut(["web"], self.iletiler.append), 0, self.iletiler)
+            self.assertEqual(self.oku(gy.web_sablonu_yolu()), b"web" * 5000)
+            os.remove(gy.web_sablonu_yolu())
+        with open(os.path.join(self.sunulan, gy.OZETLER), "w") as f:
+            f.write(f"{'ab' * 64}  {gy.SABLON_PAKETI.format(surum=gy.SURUM)}\n")
+        self.assertEqual(gy.komut(["web"], self.iletiler.append), 1)
+        self.assertIn("doğrulanamadı", self.iletiler[-1])
+        self.assertIsNone(gy.web_sablonu_yolu())
+        self.assertEqual(os.listdir(os.path.join(gy.klasor(), "sablon", gy.SURUM)), [])
+
+    def test_web_sablonunun_ozeti_bu_surumde_yazili(self):
+        self.assertRegex(gy.WEB_SABLONU_OZETI.get(gy.SURUM, ""), "^[0-9a-f]{128}$")
 
     def test_yardim(self):
         self.assertEqual(gy.komut(["yardım"], self.iletiler.append), 0)

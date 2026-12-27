@@ -242,7 +242,7 @@ class UzunDongu(Ortak):
             kod = self.P.format(ust, ic)
             t = denet(kod)
             self.assertEqual([(x.kod, x.onem) for x in t], [("TYD0932", "bilgi")], kod)
-            self.assertIn("donar", t[0].metin())
+            self.assertIn("sırada bekler", t[0].metin())
 
     def test_sessiz(self):
         self.sessiz(self.P.format("", "            1000 kez tekrarla:\n                n = n + 1\n"))

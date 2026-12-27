@@ -47,8 +47,10 @@ class Dugum:
 
     def aralik(self) -> Tuple[int, int, int, int]:
         i, s = self.ilk(), self.son()
-        if i is None:
+        if i is None or s is None:
             return (1, 1, 1, 1)
+        if s is None:                    # yalnızca satır sonu: içi boş gövde
+            return (i.satir, i.sutun, i.satir, i.sutun)
         bs, bc = s.bitis
         return (i.satir, i.sutun, bs, bc)
 

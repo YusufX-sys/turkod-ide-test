@@ -99,6 +99,7 @@ void webKopruleriniKur() {
 JSAny? _js(Object? x) {
   if (x is TydKopruNesne) return x.n as JSAny?;
   if (x == null) return null;
+  if (x is BigInt) return globalContext.callMethod<JSAny?>('BigInt'.toJS, '$x'.toJS);
   return x.jsify();
 }
 
@@ -106,6 +107,9 @@ Object? _dart(JSAny? v) {
   if (v == null) return null;
   if (v.typeofEquals('string') || v.typeofEquals('number') || v.typeofEquals('boolean')) {
     return v.dartify();
+  }
+  if (v.typeofEquals('bigint')) {
+    return tydTam(globalContext.callMethod<JSString>('String'.toJS, v).toDart);
   }
   if (v.instanceOfString('Array')) {
     return [for (final e in (v as JSArray<JSAny?>).toDart) _dart(e)];
@@ -116,7 +120,7 @@ Object? _dart(JSAny? v) {
 Object? _donus(JSAny? v, String tur, Map ozet) {
   final turler = ozet['turler'] as Map;
   if (v != null && turler.containsKey(tur) && !v.typeofEquals('string') &&
-      !v.typeofEquals('number') && !v.typeofEquals('boolean')) {
+      !v.typeofEquals('number') && !v.typeofEquals('boolean') && !v.typeofEquals('bigint')) {
     return _sar(v as JSObject, turler[tur] as Map, ozet, tur);
   }
   return _dart(v);

@@ -11,45 +11,45 @@ from . import turkce
 ILETILER = {
     # 00xx — sözcük
     "TYD0001": "Bu karakteri tanıyamadım: \"{karakter}\".",
-    "TYD0003": "Girinti için sekme yerine boşluk kullanın (4 boşluk).",
+    "TYD0003": "Girinti için sekme yerine boşluk kullan (4 boşluk).",
     "TYD0004": "Bu satır üstündeki satırlarla aynı hizada değil; başındaki boşlukları düzelt (4, 8, 12 ...).",
     "TYD0005": "Bu yazının tırnağı kapanmamış; yazının bittiği yere \" koy.",
-    "TYD0006": "Yazıları çift tırnakla yazın: \"{icerik}\".",
-    "TYD0007": "Ondalık sayılarda nokta kullanın: {oneri}.",
+    "TYD0006": "Yazıları çift tırnakla yaz: \"{icerik}\".",
+    "TYD0007": "Ondalık sayılarda nokta kullan: {oneri}.",
     # 01xx — sözdizimi
     "TYD0100": "Burayı anlayamadım: {beklenen} bekliyordum, \"{bulunan}\" geldi.",
     "TYD0101": "Eşitlik için tek = yeter: a = b.",
-    "TYD0102": "\"Eşit değil\" için <> yazın: a <> b.",
-    "TYD0103": "Köşeli ve süslü parantez yok; liste için liste(...) yazın.",
+    "TYD0102": "\"Eşit değil\" için <> yaz: a <> b.",
+    "TYD0103": "Köşeli ve süslü parantez yok; liste için liste(...) yaz.",
     "TYD0104": "Bu parantez kapanmamış; bir ) eksik.",
-    "TYD0105": "Karşılaştırmaları zincirleyemezsiniz; ikiye bölüp ve ile birleştirin: 1 < x ve x < 5.",
-    "TYD0106": "ve ile veya birlikte kullanılınca hangisinin önce yapılacağını parantezle belirtin.",
+    "TYD0105": "Karşılaştırmaları zincirleyemezsin; ikiye bölüp ve ile birleştir: 1 < x ve x < 5.",
+    "TYD0106": "ve ile veya birlikte kullanılınca hangisinin önce yapılacağını parantezle belirt.",
     "TYD0107": "Bu satırın sonunda : eksik; bloktan önce : gelir.",
     "TYD0108": "Bu satırın altına, 4 boşluk içeriden en az bir satır yaz.",
     "TYD0109": "Bu satır gereğinden fazla içeride; başındaki fazladan boşlukları sil.",
     "TYD0111": "Değer yalnızca bir ada verilebilir: puan = 5.",
-    "TYD0112": "Burası çok derin iç içe; kodu daha küçük parçalara (komutlara) bölün.",
-    "TYD0114": "Yazının içindeki {{ kapanmamış; değeri {{ad}} gibi yazın, süslü parantezin kendisi için {{{{ yazın.",
-    "TYD0115": "Yazının içindeki {{}} boş; içine bir değer yazın: {{ad}}.",
+    "TYD0112": "Burası çok derin iç içe; kodu daha küçük parçalara (komutlara) böl.",
+    "TYD0114": "Yazının içindeki {{ kapanmamış; değeri {{ad}} gibi yaz, süslü parantezin kendisi için {{{{ yaz.",
+    "TYD0115": "Yazının içindeki {{}} boş; içine bir değer yaz: {{ad}}.",
     "TYD0116": "Sözlükte her öğe anahtar: değer biçiminde yazılır: sözlük(\"Ece\": 90).",
     "TYD0117": "Türün içinde yalnızca değerler ve komutlar olur. Her değer ayrı satıra, yanında ne olduğuyla "
                "yazılır: can: sayı = 3 ya da ad: yazı",
     "TYD0118": "\"dene\" bloğundan sonra \"olmazsa:\" gelmeli.",
     "TYD0119": "\"olmazsa\" yalnızca bir \"dene\" bloğundan sonra gelir.",
     "TYD0120": "Tür tanımı programın en üstünde yazılır; komutun ya da bloğun içinde olmaz.",
-    "TYD0121": "\"{tur}\" türünde \"{ad}\" adında hem alan hem komut var; birinin adını değiştirin.",
+    "TYD0121": "\"{tur}\" türünde \"{ad}\" adında hem alan hem komut var; birinin adını değiştir.",
     "TYD0122": "\"{ad}\" alanı iki kez yazıldı.",
     "TYD0124": "Sözlüğün anahtarı yazı ya da sayı olmalı; burada {tur} var.",
-    "TYD0125": "\"{ad}\" bir sabit; değeri değiştirilemez. Değişmesi gerekiyorsa başındaki \"sabit\"i silin.",
+    "TYD0125": "\"{ad}\" bir sabit; değeri değiştirilemez. Değişmesi gerekiyorsa başındaki \"sabit\"i sil.",
     "TYD0126": "sabit programın en üstünde yazılır; komutun ya da bloğun içinde olmaz.",
     "TYD0127": "{yontem} bir komut ister: liste.{yontem}(komutun_adı). Burada {tur} var.",
     "TYD0128": "\"{ad}\" komutu tek girdi almalı; {yontem} onu her öğe için bir kez çağırır.",
-    "TYD0129": "\"{ad}\" {satir}. satırda tanımlanıyor; program onu buraya gelince henüz tanımıyor. Tanımı kullanıldığı yerin üstüne taşıyın.",
+    "TYD0129": "\"{ad}\" {satir}. satırda tanımlanıyor; program onu buraya gelince henüz tanımıyor. Tanımı kullanıldığı yerin üstüne taşı.",
     "TYD0130": "test bloğu programın en üstünde yazılır; komutun ya da bloğun içinde olmaz.",
     "TYD0131": "\"{ad}\" kitaplığın kendine ait (adı _ ile başlıyor); dışarıdan kullanılamaz.",
     "TYD0132": "Bu liste yalnızca {beklenen} tutar; buraya {verilen} eklenemez.",
     "TYD0133": "Bu sözlüğün {ne} {beklenen} olmalı; burada {verilen} var.",
-    "TYD0134": "\"test\" bloğuna bir ad verin: test \"toplama doğru mu\":",
+    "TYD0134": "\"test\" bloğuna bir ad ver: test \"toplama doğru mu\":",
     "TYD0138": "Burada köşeli değil, normal parantez kullanılır: ( ).",
     "TYD0139": "Burada \"{bulunan}\" olmasını beklemiyordum. Karşılaştırmak için =, <, >, <=, >= kullan: puan >= 90.",
     # 0140-0159: deneyerek onarılan satırlar (onarim.py); hepsi "şöyle yaz" önerisiyle gelir
@@ -73,7 +73,7 @@ ILETILER = {
     "TYD0157": "Satırın sonunda {yazilan} gerekmez.",
     "TYD0158": "Bu satır gerekmez; rastgele sayı için hazır komut var: rastgele(1, 6).",
     "TYD0159": "Bu satırın başında fazladan boşluk var; satır en baştan başlamalı.",
-    "TYD0113": "Adlı girdilerden sonra adsız girdi gelemez; adsızları başa yazın.",
+    "TYD0113": "Adlı girdilerden sonra adsız girdi gelemez; adsızları başa yaz.",
     # 02xx — adlar
     "TYD0201": "\"{ad}\" adında bir şey bulamadım.",
     "TYD0160": "Pencerede yazı göstermek için yazdır değil, yazı kullanılır.",
@@ -93,15 +93,15 @@ ILETILER = {
     "TYD0169": "Kendine not yazarken satırın başına -- konur: {dogru}",
     "TYD0189": "\"{ad}\" TYD'nin kendi sözcüklerinden, bu yüzden türün içinde değer adı olamaz. "
                "Başka bir ad seç; örneğin {ad}_değer.",
-    "TYD0202": "\"{ad}\" TYD'nin kendi sözcüklerinden; başka bir ad seçin.",
+    "TYD0202": "\"{ad}\" TYD'nin kendi sözcüklerinden; başka bir ad seç.",
     "TYD0203": "\"{ad}\" yalnızca bir komutun içinde kullanılabilir.",
-    "TYD0204": "\"{ad}\" TYD'de ileride kullanılacak bir sözcük; şimdilik başka bir ad seçin.",
+    "TYD0204": "\"{ad}\" TYD'de ileride kullanılacak bir sözcük; şimdilik başka bir ad seç.",
     "TYD0205": "\"{ad}\" adında bir {ne} zaten var ({satir}. satırda); birine başka bir ad ver.",
     "TYD0206": "Bu dosyalar birbirini çember gibi kullanıyor: {cember}.",
     "TYD0207": "\"{dosya}\" dosyasını bulamadım.",
     "TYD0208": "\"{ad}\" yalnızca bir döngünün içinde kullanılabilir.",
     "TYD0209": "\"{ad}\" diye bir tür yok; sayı, yazı, mantık, liste, sözlük, herhangi ya da kendi türlerinden biri olabilir.",
-    "TYD0210": "\"{ad}\" diye bir alan yok; şunlar var: {liste}. Bir dosya kullanmak için adını tırnakla yazın.",
+    "TYD0210": "\"{ad}\" diye bir alan yok; şunlar var: {liste}. Bir dosya kullanmak için adını tırnakla yaz.",
     # 0211-0214: kullan "x.tyd" ile gelen kitaplık (yazarken denetlenir)
     "TYD0211": "\"{dosya}\" kitaplığında bir yanlış var; önce onu düzelt. {satir}. satırında: {ileti}",
     "TYD0212": "\"{dosya}\" kitaplığında pencere var ({satir}. satırında); kullan ile gelen kitaplıkta "
@@ -128,6 +128,13 @@ ILETILER = {
     "TYD0311": "\"{deger}\" diye bir seçenek yok; şunlardan biri olabilir: {liste}.",
     "TYD0321": "\"{ad}\" {beklenen} ister; burada {verilen} var.",
     "TYD0322": "Hiçbir sayı sıfıra bölünmez; program buraya gelince durur. {islem} işaretinin sağındaki sayıyı değiştir.",
+    "TYD0972": "Tırnağın içindeki {ad} yalnızca bir yazıdır, değerin kendisi görünmez. Değeri göstermek için {ad} "
+               "tırnağın dışında olsun: {dogru}",
+    # 0341-0342: çalışınca duracağı listenin yazılışından belli
+    "TYD0341": "Burada hem sayı hem yazı var. {ad} hepsini birbiriyle karşılaştırır, sayıyla yazı karşılaştırılamaz; hepsi "
+               "sayı ya da hepsi yazı olsun.",
+    "TYD0342": "\"{liste}\" listesi burada boş: {ad} ile alınacak bir öğe yok, program durur. Önce listeye bir şey koy: "
+               "{liste}.ekle(...)",
     # 04xx — hesaplanan değerler
     "TYD0401": "\"{ad}\" hesaplanan bir değer; kendiliğinden hesaplanır, elle değiştirilemez.",
     "TYD0402": "Hesaplanan değerin içinde {ad} kullanılamaz; yalnızca hesap yapılabilir.",
@@ -140,15 +147,15 @@ ILETILER = {
     "TYD0504": "\"{deger}\" diye bir {tur} yok; şunlardan biri olabilir: {liste}.",
     "TYD0505": "\"{ad}\" adında bir stil bulamadım.",
     "TYD0506": "{oge} için \"{olay}\" olayı yok; {liste} olabilir.",
-    "TYD0507": "{oge} bir program değerine bağlanır; önce programın başında \"{ad} = {ornek}\" yazın.",
+    "TYD0507": "{oge} bir program değerine bağlanır; önce programın başında \"{ad} = {ornek}\" yaz.",
     "TYD0508": "Programda yalnızca bir pencere olabilir.",
     "TYD0509": "{ad} yalnızca programın en dışında yazılır.",
     "TYD0510": "\"{olay}:\" bir öğenin içine yazılır: düğme satırının sonuna : koy, bu satırı onun altına 4 boşluk içeriden yaz.",
     "TYD0511": "\"{ad}\" ayarı bir değer istiyor: {ad} {ornek}.",
     "TYD0512": "\"{ad}\" diye bir tema yok; canlı ya da rahat olabilir.",
-    "TYD0513": "{oge} içine başka öğe konamaz; öğeleri dizmek için satır, sütun ya da kutu kullanın.",
+    "TYD0513": "{oge} içine başka öğe konamaz; öğeleri dizmek için satır, sütun ya da kutu kullan.",
     "TYD0514": "\"{ad}\" ayarı {beklenen} ister; burada {verilen} var.",
-    "TYD0515": "{oge} için bir değer adı yazın; örneğin: {oge} ad.",
+    "TYD0515": "{oge} için bir değer adı yaz; örneğin: {ornek}",
     "TYD0519": "içerik yalnızca bir öğe tanımının (öğe Ad(...):) içinde kullanılır.",
     "TYD0520": "\"{ad}\" bir komut; ekranda yalnızca öğeler kullanılır. Öğe yapmak için: öğe {ad}(...):",
     "TYD0521": "\"{ad}\" sahnesi için girdisiz bir komut gerekir: komut {ad}():",
@@ -164,8 +171,9 @@ ILETILER = {
     "TYD0524": "Oyunda klasör yapılamaz: oyunun dosyaları kendi kayıt klasöründe durur. Dosyaya "
                "yalnızca adını ver, ör. dosya.kaydet(\"rekor\", puan).",
     "TYD0518": "Oyun programında pencere, yapay zekâ, Python kapısı ve yalnızca Python'la çalışan köprüler kullanılamaz; oyun kendi başına çalışır.",
-    "TYD0527": "\"{ad}\" oyunda çalışmaz: oyunda köprünün yalnızca kendi komutları kullanılır, köprüden gelen "
-               "\"{tur}\" nesnesinin komutları kullanılamaz.",
+    "TYD0528": "Bu sayı oyunda tutulamayacak kadar büyük; oyunda tam sayılar en çok 9223372036854775807 olabilir.",
+    "TYD0570": "\"{ad}\" hesaplanan bir değer; kendiliğinden hesaplanır, {oge} onu değiştiremez. Yazılanı tutmak için başka "
+               "bir değere bağla: programın başına cevap = {ornek} yaz, burada {yaz} cevap kullan.",
     # 0530-0534: pencerede zamanlayıcı (her 1 saniyede: / 3 saniye sonra:)
     "TYD0530": "Zamanlayıcı en az 0.05 saniyede bir çalışabilir; daha kısa süre bilgisayarı çok "
                "yorar. Örneğin: her 0.1 saniyede:",
@@ -183,6 +191,18 @@ ILETILER = {
                "her_kare komutunda bak, ör. eğer oyun.tuş(\"boşluk\"):",
     "TYD0542": "Oyunda {ne} kullanılamaz; tema, stil ve öğe pencereli programlar içindir. Oyunda "
                "görünenleri oyun.yazı(...), oyun.kare(...) gibi oyun komutlarıyla yap.",
+    # 0560-0569: seçim, kaydırıcı, tablo, sekmeler, menü, ileti ...
+    "TYD0560": "{oge} için {ad} gerekir. Şöyle yaz: {ornek}",
+    "TYD0561": "{oge} yalnızca {kap} içinde olur. {cozum}",
+    "TYD0562": "{kap} içine doğrudan yalnızca {ic} konur; öteki öğeleri {ic} satırının altına yaz.",
+    "TYD0563": "\"{kisayol}\" bir kısayol değil. Kısayol şöyle yazılır: \"Ctrl+N\", \"Ctrl+Shift+S\" ya da \"F5\".",
+    "TYD0564": "en_az, en_çok değerinden küçük olmalı; burada en_az {az}, en_çok {cok}.",
+    "TYD0565": "\"{ad}\" ayarına bir program değerinin adı yazılır: {oge} o değeri kendisi değiştirir. Programın "
+               "başına sıra = {ilk} yaz, burada da {ad} sıra de.",
+    "TYD0566": "adım 0'dan büyük olmalı; kaydırıcı her seferinde bu kadar ilerler.",
+    "TYD0567": "{oge} bir sayı tutar ama \"{ad}\" burada {tur}. Programın başında {ad} = {ilk} yaz.",
+    "TYD0568": "{oge} {beklenen} ister; burada {verilen} var. Örneğin: {ornek}",
+    "TYD0569": "{oge} yanına bir değer ister. Şöyle yaz: {ornek}",
     # 06xx — köprü (başka dillerin kitaplıkları)
     "TYD0601": "\"{dosya}\" köprü dosyasında {satir}. satırda: {mesaj}",
     "TYD0602": "\"{ad}\" girdisi {beklenen} ister; burada {verilen} var.",
@@ -213,7 +233,7 @@ ILETILER = {
     "TYD0913": "\"{ad}\" {ne}, cevap vermez; burada \"yok\" çıkar.",
     "TYD0914": "3D oyunda \"çarpışınca\" kendiliğinden çalışmaz. Çarpışmaya her_kare komutunun içinde bak, "
                "ör. eğer oyuncu.çarpıştı_mı(duvar):",
-    "TYD0915": "\"{ad}\" beklerken pencere donar; düğmeler çalışmaz, ekran yenilenmez. Beklemek için pencerenin "
+    "TYD0915": "\"{ad}\" beklerken program başka iş yapamaz: basılan düğmeler sırada bekler, ekran yenilenmez. Beklemek için pencerenin "
                "içine zamanlayıcı koy: {sure} saniye sonra:",
     "TYD0916": "\"{ad}\" komutu {ne_zaman} yeniden çalışır ve her seferinde \"{deger}\" değerini değiştirir. {cozum}",
     "TYD0917": "\"{ad}\" burada işe yaramaz; {neden}",
@@ -229,15 +249,22 @@ ILETILER = {
     "TYD0925": "{yazilan} boştur, içinde hiç sayı yok; küçük sayı önce yazılır.",
     "TYD0926": "\"{ad}\" 0'dan başlıyor ama listede sıra 1'den başlar; {yontem} ilk turda hata verir.",
     "TYD0931": "Burada sayılar toplanmaz, yan yana yazılır: \"40\" ile 1 yan yana gelince 401 olur.",
-    "TYD0932": "Bu döngüdeki iş {n} kez yapılır. Bitene kadar pencere donar; düğmeler çalışmaz, ekran yenilenmez.",
+    "TYD0932": "Bu döngüdeki iş {n} kez yapılır, uzun sürer. Bitene kadar basılan düğmeler sırada bekler, "
+               "ekran yenilenmez.",
     "TYD0933": "{yazilan} boştur, içinde hiç sayı yok; - işareti burada çıkarma yapar.",
     "TYD0920": "\"{ad}\" bir tür, yani kalıp; ondan yeni bir nesne yapmak için parantez gerekir: {dogru}",
     "TYD0919": "Burada \"{ad}\", komut bitince unutulan yeni bir değer olur; {tur} türünün kendi \"{ad}\" değeri "
                "değişmez. Onu değiştirmek için şöyle yaz: bu.{ad} = {deger}",
     "TYD0320": "Oyun \"{ad}\" komutuna yalnızca {n} değer verir, burada {verilen} girdi var. Şöyle yaz: {dogru}",
     "TYD0928": "{oge} kutusu {ne} tutar. Programın başında şöyle yaz: {dogru}",
+    "TYD0960": "{kisayol} kısayolu {satir}. satırda da var; ikisinden yalnızca biri çalışır. Birine başka bir tuş ver.",
     "TYD0934": "\"{ad}\" her bakıldığında yeniden hesaplanır, o yüzden buradaki değişiklik kaybolur. Değişiklik "
                "kalsın istiyorsan \"{ad}\" değerinin başındaki hesapla sözcüğünü sil.",
+    # 0960-0961: sessiz.py (adı yanlış yazılan değer, tırnak içinde kalan hesap)
+    "TYD0970": "\"{ad}\" burada yeni bir değer oluyor ama programın hiçbir yerinde kullanılmıyor. \"{es}\" demek "
+               "istediysen burada da {es} yaz.",
+    "TYD0971": "Tırnağın içindeki {hesap} hesaplanmaz, olduğu gibi yazılır. Sonucu görmek için hesabı tırnağın dışına al: "
+               "{dogru}",
     "TYD0918": "Oyun \"{ad}\" adlı komutu çağırmaz, içindekiler hiç çalışmaz. Kendiliğinden çalışması için adı "
                "\"{dogru}\" olmalı.",
 }
@@ -316,7 +343,15 @@ GEREKMEZ = {"mainloop": "pencere kendiliğinden açık kalır. Bu satırı sil."
             "geometry": "pencerenin boyu başlığın yanına yazılır: pencere \"Başlık\" ile genişlik 300, yükseklik 200:",
             "Label": "yazı göstermek için pencerenin içine şöyle yaz: yazı \"Merhaba\"",
             "Button": "düğme koymak için pencerenin içine şöyle yaz: düğme \"Tamam\":",
-            "Entry": "yazı kutusu için önce ad = \"\" yaz, sonra pencerenin içine şöyle yaz: giriş ad"}
+            "Entry": "yazı kutusu için önce ad = \"\" yaz, sonra pencerenin içine şöyle yaz: giriş ad",
+            "Combobox": "açılır liste için önce şehir = \"\" yaz, sonra pencerenin içine şöyle yaz: "
+                        "seçim şehir ile seçenekler liste(\"Ankara\", \"İzmir\")",
+            "Scale": "kaydırıcı için önce ses = 50 yaz, sonra pencerenin içine şöyle yaz: kaydırıcı ses ile en_az 0, en_çok 100",
+            "Progressbar": "ilerleme çubuğu için pencerenin içine şöyle yaz: ilerleme 40",
+            "Treeview": "tablo için pencerenin içine şöyle yaz: tablo kişiler ile başlıklar liste(\"Ad\", \"Puan\")",
+            "Notebook": "sekmeler için pencerenin içine sekmeler: yaz, altına sekme \"Oyun\": gibi sekmelerini koy.",
+            "messagebox": "ileti kutusu için önce açık = yanlış yaz, pencerenin içine ileti açık ile başlık \"Merhaba\": koy; "
+                          "açık = doğru olunca kutu görünür."}
 
 
 def iceren_ad(ad: str, adaylar: Sequence[str]) -> Optional[str]:

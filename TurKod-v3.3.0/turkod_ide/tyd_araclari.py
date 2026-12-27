@@ -78,6 +78,55 @@ ANAHTAR_ACIKLAMALARI = {
     "doğrula": "Test bloğunda koşulun doğru olduğunu denetler. Örnek: doğrula topla(2, 3) = 5",
 }
 
+# Pencerenin öğeleri ve ayarları (arayuz_sozluk.py ile aynı adlar; test denetler).
+OGE_ACIKLAMALARI = {
+    "yazı": "Pencerede bir yazı gösterir. Örnek: yazı \"Puan: \" + puan ile boyut 28",
+    "düğme": "Basılabilen düğme; basılınca tıklanınca: bloğu çalışır. Örnek: düğme \"Artır\":",
+    "giriş": "Yazı kutusu; yazılan, adını verdiğin değerde durur. Örnek: giriş ad ile etiket \"Adın\"",
+    "onay": "İşaret kutusu; değeri doğru ya da yanlış olur. Örnek: onay sesli ile etiket \"Ses açık\"",
+    "resim": "Bir resim dosyasını gösterir. Örnek: resim \"kedi.png\" ile genişlik 200",
+    "sütun": "İçindeki öğeleri alt alta dizer.",
+    "satır": "İçindeki öğeleri yan yana dizer.",
+    "kutu": "İçindeki öğeleri çerçeveli bir kutuda toplar.",
+    "seçim": "Açılır liste; seçilen, adını verdiğin değerde durur. Örnek: seçim şehir ile seçenekler "
+             "liste(\"Ankara\", \"İzmir\")",
+    "kaydırıcı": "Sürüklenerek ayarlanan sayı. Örnek: kaydırıcı ses ile en_az 0, en_çok 100, adım 5",
+    "ilerleme": "0 ile 100 arasındaki sayıyı dolan bir çubukla gösterir. Örnek: ilerleme biten * 100 / hepsi",
+    "tarih_seç": "Takvimden gün seçtirir; değer \"26.12.2026\" gibi bir yazı ya da kullan tarih ile gelen bir gün "
+                 "olur. Örnek: tarih_seç gün ile etiket \"Gün\"",
+    "tablo": "Bir listeyi satır satır tablo olarak gösterir. Satırlar liste, sözlük ya da kendi türün olabilir. "
+             "Örnek: tablo kişiler ile başlıklar liste(\"Ad\", \"Puan\"), seçilen sıra",
+    "sekmeler": "Sayfaları sekmelere ayırır; içine sekme \"Ad\": blokları yazılır.",
+    "sekme": "sekmeler bloğundaki bir sayfa. Örnek: sekme \"Ayarlar\":",
+    "menü": "Pencerenin en üstünde açılan menü; içine seçenek satırları yazılır. Örnek: menü \"Dosya\":",
+    "seçenek": "Menüdeki bir satır; seçilince tıklanınca: bloğu çalışır. Örnek: seçenek \"Yeni\" ile kısayol \"Ctrl+N\":",
+    "ileti": "Pencerenin üstünde açılan kutu. Değeri doğru olunca görünür, kapatılınca yanlış olur. "
+             "Örnek: ileti soruluyor ile başlık \"Emin misin?\":",
+}
+AYAR_ACIKLAMALARI = {
+    "genişlik": "Öğenin eni. Örnek: genişlik 200", "yükseklik": "Öğenin boyu. Örnek: yükseklik 120",
+    "genişle": "Satırda kalan yeri doldurur.", "görünür": "yanlış olunca öğe görünmez.",
+    "etkin": "yanlış olunca öğe soluklaşır, kullanılamaz.", "canlandır": "Değişiklikler yumuşak bir hareketle olur.",
+    "saydamlık": "0 (görünmez) ile 1 (dolu) arası.", "ölçek": "Öğeyi büyütür ya da küçültür: 1 olduğu gibi, 2 iki katı.",
+    "stil": "Yukarıda tanımladığın bir stilin görünümünü verir. Örnek: stil başlık",
+    "ipucu": "Üzerine gelince (kutularda boşken içinde) görünen kısa yazı.",
+    "boyut": "Yazının büyüklüğü. Örnek: boyut 28", "kalın": "Yazıyı kalın yapar.", "italik": "Yazıyı eğik yapar.",
+    "renk": "Rengi. Örnek: renk mavi", "arka": "Arkasındaki renk. Örnek: arka sarı",
+    "hizala": "İçindekilerin yeri: sol, orta, sağ ya da yay.", "dikey": "Satırda üst, orta ya da alt.",
+    "köşe": "Köşelerin yuvarlaklığı. Örnek: köşe 12", "iç_boşluk": "Kenarla içindekiler arasındaki boşluk.",
+    "boşluk": "İçindeki öğelerin arasındaki boşluk.", "kaydır": "Sığmayan içerik kaydırılır.",
+    "gölge": "Kutunun altına gölge koyar.", "kenarlık": "Kutunun çizgisinin rengi.", "cam": "Kutuyu buzlu cam gibi yapar.",
+    "etiket": "Öğenin yanında ya da üstünde yazan adı. Örnek: etiket \"Adın\"",
+    "gizli": "Yazılanlar nokta olarak görünür (parola).", "çok_satırlı": "Kutuya birden çok satır yazılabilir.",
+    "seçenekler": "Açılır listede görünecek liste. Örnek: seçenekler liste(\"Ankara\", \"İzmir\")",
+    "en_az": "Kaydırıcının en küçük değeri (yazmazsan 0).", "en_çok": "Kaydırıcının en büyük değeri (yazmazsan 100).",
+    "adım": "Kaydırıcı her seferinde bu kadar ilerler. Örnek: adım 5",
+    "başlıklar": "Tablonun sütun adları. Satırlar sözlük ya da kendi türünse sütun bu adla bulunur.",
+    "seçilen": "Seçilenin sırasını tutan değerin adı (ilki 1). Tabloda 0, hiçbiri seçili değil demektir. Örnek: seçilen sıra",
+    "başlık": "İleti kutusunun üstündeki yazı. Örnek: başlık \"Emin misin?\"",
+    "kısayol": "Klavyeden çalıştırır. Örnek: kısayol \"Ctrl+N\" (Mac'te Cmd+N olur)",
+}
+
 # ad: (imza, açıklama)
 YERLESIK_ACIKLAMALARI = {
     "uzunluk": ("uzunluk(değer) → sayı", "Listenin, yazının ya da sözlüğün öğe sayısını verir."),
@@ -153,7 +202,26 @@ YONTEM_ACIKLAMALARI = {
 }
 
 # kitaplık: {üye: açıklama}
+_FARE_ACIKLAMALARI = {
+    "fare_x": "Farenin (ya da ekrana dokunan parmağın) oyundaki x yeri; sağa gidince büyür.",
+    "fare_y": "Farenin (ya da ekrana dokunan parmağın) oyundaki y yeri; aşağı inince büyür.",
+    "basılı": "Farenin sol düğmesi basılıysa ya da ekrana bir parmak değiyorsa doğru verir.",
+    "ekran_tuşu": "Ekrana, parmakla basılan bir tuş koyar; klavyedeki tuş gibi çalışır: "
+                  "oyun.ekran_tuşu(\"sol\", 60, 340)",
+}
+
+# Oyunda kendiliğinden çalışan komutlar: ne zaman çalıştıkları
+OLAY_ACIKLAMALARI = {
+    "her_kare": "Oyun her çizildiğinde (saniyede yaklaşık 60 kez) çalışır.",
+    "tuşa_basılınca": "Klavyede (ya da ekrandaki tuşlarda) bir tuşa basılınca çalışır.",
+    "çarpışınca": "İki nesne birbirine çarpınca çalışır.",
+    "ekrana_basılınca": "Fareyle ya da parmakla ekrana basılınca çalışır; x ve y basılan yerdir.",
+    "nesneye_basılınca": "Fareyle ya da parmakla bir nesneye basılınca çalışır; basılan nesne girdisine verilir.",
+}
+
 KITAPLIK_ACIKLAMALARI = {
+    "oyun": _FARE_ACIKLAMALARI,
+    "oyun3b": _FARE_ACIKLAMALARI,
     "dosya": {
         "oku": "Dosyanın içindekini yazı olarak okur: dosya.oku(\"notlar.txt\")",
         "satırlar": "Dosyanın satırlarını liste olarak okur.",
@@ -797,6 +865,10 @@ _EKRAN_SABLONLARI = (
     ("saniye", "her … saniyede:", "her $0 saniyede:\n\t"),
     ("saniye", "… saniye sonra:", "$0 saniye sonra:\n\t"),
     ("sonra", "… saniye sonra:", "$0 saniye sonra:\n\t"),
+    ("seçim", "seçim … ile seçenekler …", "seçim $0 ile seçenekler liste(\"\", \"\"), etiket \"\""),
+    ("sekmeler", "sekmeler: sekme …:", "sekmeler:\n\tsekme \"$0\":\n\t\t"),
+    ("menü", "menü …: seçenek …:", "menü \"Dosya\":\n\tseçenek \"$0\":\n\t\ttıklanınca:\n\t\t\t"),
+    ("ileti", "ileti … ile başlık …:", "ileti $0 ile başlık \"\":\n\t"),
 )
 
 
@@ -838,7 +910,7 @@ def _ayar_yeri(once):
     if tablo is None or yazilan[-1].strip() or m.group(2).count("(") != m.group(2).count(")"):
         return None
     var = {y.split()[0] for y in yazilan if y.strip()}
-    return [a for a in tablo if a not in var]
+    return sorted((a for a in tablo if a not in var), key=lambda a: a in AS.ORTAK_AYARLAR)    # öğeye özgü olanlar önce
 
 
 def tamamlama_onerileri(kelime, kod, once="", satir=None, dosya=None):
@@ -895,6 +967,10 @@ def tamamlama_onerileri(kelime, kod, once="", satir=None, dosya=None):
     girintili = once[:1] in (" ", "\t")
     kapsam = cozum.kapsam(satir, girintili) if (cozum and satir) else None
     ekran = False
+
+    if once.strip() == "komut" and not girintili and cozum is not None and cozum.den.b.oyun:
+        for ad in OLAY_ACIKLAMALARI:             # komut ekrana_basılınca(x, y): ...
+            ekle(ad, "📚")
 
     # 1) bulunulan kapsamın adları (girdiler, yerel değerler, bu, hata)
     k = kapsam
@@ -1171,8 +1247,9 @@ def _tanim_aciklamasi(cozum, anahtar, tip=None, uzak=""):
     belge = ""
     tip_metni = tur_gorunen(cozum, tip)
     if cesit == "komut":
+        olay = OLAY_ACIKLAMALARI.get(d.ad, "") if cozum.den.b.oyun and not uzak else ""
         return {"baslik": _komut_imzasi(cozum, d),
-                "aciklama": _birlestir(cozum.belge(d), f"Senin tanımladığın komut{yer}."),
+                "aciklama": _birlestir(cozum.belge(d), olay, f"Senin tanımladığın komut{yer}."),
                 "satir": b.satir}
     if cesit == "yöntem":
         return {"baslik": _komut_imzasi(cozum, d, f"{sahip.ad}."),
@@ -1258,7 +1335,7 @@ def _hazir_ad_aciklamasi(ad):
     if ad in TUR_ACIKLAMALARI:
         return {"ok": True, "baslik": ad, "aciklama": TUR_ACIKLAMALARI[ad]}
     if ad in AS.OGELER:
-        return {"ok": True, "baslik": ad, "aciklama": "Pencereye konan bir ekran öğesi."}
+        return {"ok": True, "baslik": ad, "aciklama": OGE_ACIKLAMALARI[ad]}
     if ad in AS.OLAYLAR:
         return {"ok": True, "baslik": ad, "aciklama": "Ekran öğesinin olayı: o olunca altındaki "
                                                     "satırlar çalışır."}
@@ -1266,6 +1343,8 @@ def _hazir_ad_aciklamasi(ad):
         uy = ", ".join(ALAN.ALANLAR[ad].get("uyeler", {}))
         return {"ok": True, "baslik": f"kullan {ad}",
                 "aciklama": f"Hazır kitaplık. Komutları: {uy}."}
+    if ad in AYAR_ACIKLAMALARI:
+        return {"ok": True, "baslik": ad, "aciklama": AYAR_ACIKLAMALARI[ad] + " (öğe ayarı)"}
     return None
 
 

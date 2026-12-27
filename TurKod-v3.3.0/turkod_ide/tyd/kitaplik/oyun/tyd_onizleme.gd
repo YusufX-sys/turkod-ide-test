@@ -103,8 +103,12 @@ func _ileti(m: Dictionary) -> void:
 		AudioServer.set_bus_mute(0, not m["ses"])
 	if m.has("duraklat"):
 		get_tree().paused = m["duraklat"] or bitti
+		if get_tree().paused:
+			_parmaklari_birak()        # duraklatılmışken kaldırılan parmak basılı kalmasın
 	if m.has("tuş"):
 		_tus(str(m["tuş"]), m.get("bas", false))
+	if m.has("fare"):
+		_fare(Vector2(m["fare"][0], m["fare"][1]), m.get("bas"), int(m.get("parmak", -1)))
 	if m.has("bırak"):
 		_tuslari_birak()
 	if m.has("oyun"):
@@ -209,6 +213,34 @@ func _tuslari_birak() -> void:
 	for ad in basili.keys():
 		_tus(ad, false)
 	Input.flush_buffered_events()
+	_parmaklari_birak()
+
+
+# ------------------------------------------------------------------ fare ve dokunma
+# Yer panelden oyun resminin oranı olarak gelir (sol üst 0, 0; sağ alt 1, 1): panel resmi
+# küçültülmüş de olsa oyunun kendi ölçüsüne çevrilir. parmak: dokunan parmağın numarası; -1: fare.
+# bas: true bastı, false bıraktı, null kımıldadı.
+func _fare(oran: Vector2, bas, parmak: int) -> void:
+	if alan == null or get_tree().paused:
+		return
+	var o: InputEvent
+	if parmak >= 0:
+		o = InputEventScreenDrag.new() if bas == null else InputEventScreenTouch.new()
+		o.index = parmak
+		if bas != null:
+			o.pressed = bas
+	else:
+		o = InputEventMouseMotion.new() if bas == null else InputEventMouseButton.new()
+		if bas != null:
+			o.button_index = MOUSE_BUTTON_LEFT
+			o.pressed = bas
+	o.position = oran * Vector2(alan.size)
+	alan.push_input(o, true)           # oyun.fare_x, komut ekrana_basılınca(x, y): ...
+
+
+func _parmaklari_birak() -> void:
+	if T.dokunma != null and is_instance_valid(T.dokunma):
+		T.dokunma.birak_hepsi()
 
 
 # ------------------------------------------------------------------ görüntü
@@ -261,7 +293,7 @@ func _bekle() -> void:
 		gorulen = nabiz
 		# İlk kareler (3D ışık ve gölge hazırlığı, büyük resimler) yavaş bilgisayarda uzun sürebilir.
 		if bagli and ayni >= (TAKILMA * 2 if isinma > 0 else TAKILMA):
-			_bildir({"durum": "takıldı", "satır": T.satir})
+			_bildir({"durum": "takıldı", "satır": T.satir_al()})
 			OS.delay_msec(200)
 			OS.kill(OS.get_process_id())
 			return

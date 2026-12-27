@@ -228,12 +228,28 @@ class Denetim(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_parca_parca_yazilan_ve_kitapliktaki_dosyalar(self):
+        """"yürü{i}.png" ve "yürü" + i + ".png" kareleri, kullanılan kitaplığın resimleri de alınır."""
+        from turkod_ide.diller.tyd_dili import _cozumle_denetle
+        from turkod_ide.tyd_exe import _oyun_dosyalari
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "kare"))
+            for ad in ("yürü1.png", "yürü2.png", "kare/k1.png", "kare/k2.txt", "gizli.png", "ortak.png", "yürü.txt"):
+                open(os.path.join(d, *ad.split("/")), "wb").close()
+            with open(os.path.join(d, "t.tyd"), "w", encoding="utf-8") as f:
+                f.write('kullan oyun\nkomut kur():\n    oyun.resim("ortak.png", 1, 1)\n')
+            agac, bilgi, _t = _cozumle_denetle(
+                'kullan oyun\nkullan "t.tyd" olarak t\nt.kur()\ni = 1\nk = oyun.resim("yürü{i}.png", 1, 1)\n'
+                'm = oyun.resim("kare/k" + i + ".png", 1, 1)\nyazdır "bitti" + i + "."\n', d)
+            self.assertEqual(sorted(y for y, _t in _oyun_dosyalari(agac, d, bilgi)),
+                             ["kare/k1.png", "ortak.png", "yürü1.png", "yürü2.png"])
+
 
 class Uretim(unittest.TestCase):
     def test_gdscript(self):
         a, _ = cozumle(OYUN)
         b, _ = denetle(a)
-        gd = gdscripte(a, b, "C:/oyun")
+        gd = gdscripte(a, b, "C:/oyun", hizli=False)
         self.assertIn("extends Node2D", gd)
         self.assertIn("v_oyun = O.Oyun.new(self)", gd)
         self.assertIn('T.ata(v_top, "y", T.topla(T.uye(v_top, "y"), '
@@ -251,13 +267,13 @@ class Uretim(unittest.TestCase):
             self.assertIn(f"\tk_{gd_kodla(ad)}{cagri}\n", gd)
 
     def test_kosullar(self):
-        """Karşılaştırma koşulda T.kosul istemez; öbür koşullar ister."""
+        """Yavaş yol: karşılaştırma koşulda T.kosul istemez; öbür koşullar ister."""
         def satirlar(kosul):
             a, t = cozumle("kullan oyun\ni = 1\nb = doğru\nl = liste(1)\ntop = oyun.daire(1, 2)\n"
                            f"eğer {kosul}:\n    yazdır i\n")
             b, t2 = denetle(a)
             self.assertFalse([x for x in t + t2 if x.onem == "hata"])
-            return next(s.strip() for s in gdscripte(a, b, "").splitlines() if s.strip().startswith("if "))
+            return next(s.strip() for s in gdscripte(a, b, "", hizli=False).splitlines() if s.strip().startswith("if "))
         for kosul, beklenen in (
                 ("i % 2 = 0", "if T.ayni(T.kalan(v_i, 2), 0):"),
                 ("(i <= 3)", "if T.en_cok(v_i, 3):"),

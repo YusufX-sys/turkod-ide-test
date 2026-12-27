@@ -123,12 +123,12 @@ yazdır "sonra"
 '''
 
 
-def _uret(kod):
+def _uret(kod, hizli=False):
     agac, t = cozumle(kod)
     b, t2 = denetle(agac)
     hatalar = [x.ileti for x in t + t2 if x.onem == "hata"]
     assert not hatalar, hatalar
-    return gdscripte(agac, b)
+    return gdscripte(agac, b, "", hizli=hizli)
 
 
 class OyundaDeneUretimi(unittest.TestCase):
@@ -144,6 +144,9 @@ class OyundaDeneUretimi(unittest.TestCase):
             gd = _uret(kod)
             for parca in ("bekleyen", "dene_derinligi", "hata_al"):
                 self.assertNotIn(parca, gd)
+            gd = _uret(kod, hizli=True)
+            for parca in ("T.bekleyen", "dene_derinligi", "hata_al"):
+                self.assertNotIn(parca, gd)
 
     def test_dene_uretimi(self):
         gd = _uret("kullan oyun\n" + DENE)
@@ -153,6 +156,13 @@ class OyundaDeneUretimi(unittest.TestCase):
         self.assertIn("if T.bekleyen != null: break", gd)            # dene içindeki döngü
         self.assertIn("if T.bekleyen == null:", gd)
         self.assertIn("elif T.bekleyen == null:", gd)                # koşulda hata: değilse yok
+
+    def test_dene_uretimi_hizli(self):
+        """Hızlı yolda bekleyen hata main.gd'nin _dur değişkeninden görülür; aynı yerlerde bakılır."""
+        gd = _uret("kullan oyun\n" + DENE, hizli=True)
+        for parca in ("T.dene_derinligi = _dd", "= T.hata_al()", "\tif _dur: return 0", "if _dur: break",
+                      "if not _dur:", "elif not _dur:"):
+            self.assertIn(parca, gd)
 
     def test_python_ciktisi(self):
         """Beklenen çıktı Python hedefinde (dene'nin asıl anlamı) böyle."""

@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -44,6 +45,8 @@ final _ozelTuslar = {
 };
 
 final _satirNo = RegExp(r'T\.satir = (\d+)');
+final _fareli =
+    RegExp('"(fare_x|fare_y|basılı|ekran_tuşu)"|func tyd_(ekrana|nesneye)_basildi');
 
 class OyunMotoru extends ChangeNotifier {
   /// Arka uçtan başlatma komutunu ister: {"komut", "cwd", "ortam"} ya da {"hata"}.
@@ -81,6 +84,9 @@ class OyunMotoru extends ChangeNotifier {
     final kod = '${_oyun?['kod'] ?? ''}';
     return kod.contains('"tuş"') || kod.contains('_unhandled_input');
   }
+
+  /// Oyun fareye ya da dokunmaya bakıyor (öteki oyunlara fare hiç yollanmaz).
+  bool get fareKullanir => _fareli.hasMatch('${_oyun?['kod'] ?? ''}');
 
   /// Oyunun yeni hâlini gösterir. Yalnızca satır numaraları değiştiyse (boş satır ya da
   /// açıklama eklendi) çalışan oyun baştan başlatılmaz.
@@ -128,7 +134,35 @@ class OyunMotoru extends ChangeNotifier {
   }
 
   void tus(String ad, bool basildi) => _yolla({'tuş': ad, 'bas': basildi});
-  void tuslariBirak() => _yolla({'bırak': 1});
+  void tuslariBirak() {
+    _bekleyenFare.clear();
+    _yolla({'bırak': 1});
+  }
+
+  /// Fare ya da parmak. [yer]: oyun resminin oranı olarak (sol üst 0, 0; sağ alt 1, 1); motor onu
+  /// oyunun kendi ölçüsüne çevirir. [bas]: true bastı, false bıraktı, null kımıldadı. [parmak]:
+  /// dokunan parmağın numarası, fareyse null. Kımıldamalar ekran karesinden sık yollanmaz.
+  void fare(Offset yer, {bool? bas, int? parmak}) {
+    if (!fareKullanir) return;
+    final m = <String, Object?>{'fare': [yer.dx, yer.dy], if (parmak != null) 'parmak': parmak};
+    if (bas == null) {
+      _bekleyenFare[parmak] = m;
+      _fareZamani ??= Timer(const Duration(milliseconds: 16), _fareYolla);
+      return;
+    }
+    _fareYolla(); // basmadan önceki son yer
+    _yolla({...m, 'bas': bas});
+  }
+
+  final Map<int?, Map<String, Object?>> _bekleyenFare = {};
+  Timer? _fareZamani;
+
+  void _fareYolla() {
+    _fareZamani?.cancel();
+    _fareZamani = null;
+    _bekleyenFare.values.forEach(_yolla);
+    _bekleyenFare.clear();
+  }
 
   /// Panelin piksel ölçüsü: motor bundan büyük kare yollamaz.
   void olcu(int genislik, int yukseklik) {
@@ -353,6 +387,9 @@ class OyunMotoru extends ChangeNotifier {
 
   void _birak() {
     _oturum++;
+    _fareZamani?.cancel();
+    _fareZamani = null;
+    _bekleyenFare.clear();
     _bekci?.cancel();
     _hat?.destroy();
     _hat = null;
@@ -400,6 +437,10 @@ class OyunGorunumu extends StatefulWidget {
 class _OyunGorunumuState extends State<OyunGorunumu> {
   final FocusNode _odak = FocusNode(debugLabel: 'oyunOnizleme');
   final Map<PhysicalKeyboardKey, String> _basili = {};
+
+  /// Oyunun üstünde basan fare ve parmaklar: işaretçi numarası → parmak (fareyse null).
+  final Map<int, int?> _basan = {};
+  Size _boy = Size.zero;
   late final AppLifecycleListener _yasam;
   bool _gizli = false;
 
@@ -435,6 +476,7 @@ class _OyunGorunumuState extends State<OyunGorunumu> {
   void _odakDegisti() {
     if (!_odak.hasFocus) {
       _basili.clear();
+      _basan.clear();
       widget.motor.tuslariBirak();
     }
     if (mounted) setState(() {});
@@ -457,6 +499,44 @@ class _OyunGorunumuState extends State<OyunGorunumu> {
     return KeyEventResult.handled;
   }
 
+  /// Paneldeki yer → oyun resminin içindeki oran; resmin dışıysa (kenardaki boşluk) taşar.
+  Offset? _oran(Offset yer) {
+    final r = widget.motor.kare.value;
+    if (r == null || _boy.isEmpty) return null;
+    final resim = _resimYeri(Size(r.width.toDouble(), r.height.toDouble()), _boy);
+    return Offset((yer.dx - resim.left) / resim.width, (yer.dy - resim.top) / resim.height);
+  }
+
+  static bool _dokunma(PointerEvent e) => e.kind != PointerDeviceKind.mouse && e.kind != PointerDeviceKind.trackpad;
+
+  void _fareBasti(PointerDownEvent e) {
+    final o = _oran(e.localPosition);
+    if (o == null || o.dx < 0 || o.dy < 0 || o.dx > 1 || o.dy > 1) return;
+    if (!_dokunma(e) && e.buttons & kPrimaryButton == 0) return;
+    int? parmak;
+    if (_dokunma(e)) {
+      parmak = 0;
+      while (_basan.containsValue(parmak)) {
+        parmak = parmak! + 1;
+      }
+    }
+    _basan[e.pointer] = parmak;
+    widget.motor.fare(o, bas: true, parmak: parmak);
+  }
+
+  void _fareGezdi(PointerEvent e) {
+    final o = _oran(e.localPosition);
+    if (o == null || e is PointerMoveEvent && !_basan.containsKey(e.pointer)) return;
+    widget.motor.fare(Offset(o.dx.clamp(0.0, 1.0), o.dy.clamp(0.0, 1.0)), parmak: _basan[e.pointer]);
+  }
+
+  void _fareKalkti(PointerEvent e) {
+    if (!_basan.containsKey(e.pointer)) return;
+    final parmak = _basan.remove(e.pointer);
+    final o = _oran(e.localPosition) ?? Offset.zero;
+    widget.motor.fare(Offset(o.dx.clamp(0.0, 1.0), o.dy.clamp(0.0, 1.0)), bas: false, parmak: parmak);
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -471,9 +551,18 @@ class _OyunGorunumuState extends State<OyunGorunumu> {
           onTapDown: (_) => _odak.requestFocus(),
           child: LayoutBuilder(builder: (context, k) {
             final oran = MediaQuery.devicePixelRatioOf(context);
+            _boy = k.biggest;
             m.olcu((k.maxWidth * oran).round(), (k.maxHeight * oran).round());
             return Stack(fit: StackFit.expand, children: [
-              CustomPaint(painter: _KareCizer(m.kare, _odak.hasFocus ? cs.primary : null)),
+              Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: _fareBasti,
+                onPointerMove: _fareGezdi,
+                onPointerHover: _fareGezdi,
+                onPointerUp: _fareKalkti,
+                onPointerCancel: _fareKalkti,
+                child: CustomPaint(painter: _KareCizer(m.kare, _odak.hasFocus ? cs.primary : null)),
+              ),
               if (_ustYazi(m) case final yazi?)
                 Align(
                   alignment: m.durum == OyunDurumu.oynuyor && !m.duraklatildi
@@ -509,6 +598,10 @@ class _OyunGorunumuState extends State<OyunGorunumu> {
       };
 }
 
+/// Oyunun resmi panelde nerede çizilir (orantılı sığdırılır, ortalanır).
+Rect _resimYeri(Size kaynak, Size alan) => Alignment.center
+    .inscribe(applyBoxFit(BoxFit.contain, kaynak, alan).destination, Offset.zero & alan);
+
 class _KareCizer extends CustomPainter {
   final ValueNotifier<ui.Image?> kare;
   final Color? cerceve;
@@ -519,8 +612,7 @@ class _KareCizer extends CustomPainter {
     final r = kare.value;
     if (r == null || size.isEmpty) return;
     final kaynak = Size(r.width.toDouble(), r.height.toDouble());
-    final hedef = Alignment.center
-        .inscribe(applyBoxFit(BoxFit.contain, kaynak, size).destination, Offset.zero & size);
+    final hedef = _resimYeri(kaynak, size);
     canvas.drawImageRect(
         r, Offset.zero & kaynak, hedef, Paint()..filterQuality = FilterQuality.medium);
     if (cerceve != null) {

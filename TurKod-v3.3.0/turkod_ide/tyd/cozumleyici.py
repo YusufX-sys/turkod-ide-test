@@ -765,8 +765,30 @@ class Cozumleyici:
         finally:
             self.derinlik -= 1
 
+    def oge_basi_mi(self) -> bool:
+        """Satır bir ekran öğesiyle mi başlıyor? tablo, menü, seçim gibi günlük sözcükler değer adı ya da
+        kendi öğen de olabilir: `menü içindeki her y için:`, `menü.Kart("a")`, `tablo(3)` (öğe tablo(n):)."""
+        from .arayuz_sozluk import OGELER, YAYGIN_OGELER
+        b, n = self.simdi, self.bak()
+        if b.tur != AD or b.metin not in OGELER or n.tur == ANAHTAR and n.deger in ("içindeki", "kez"):
+            return False
+        if b.metin not in YAYGIN_OGELER:
+            return True
+        if n.tur == ISARET and n.metin not in ("(", ":", "-"):
+            return False
+        if n.tur == ISARET and n.metin == "(" and any(
+                self.anahtar_mi("öğe", x) and y.metin == b.metin for x, y in zip(self.b, self.b[1:])):
+            return False
+        j = self.i + 1
+        while self.b[j].tur not in (SATIR, SON):
+            if self.anahtar_mi("içindeki", self.b[j]) and self.anahtar_mi("her", self.b[j + 1]) \
+                    or self.anahtar_mi("kez", self.b[j]) and self.anahtar_mi("tekrarla", self.b[j + 1]):
+                return False
+            j += 1
+        return True
+
     def ekran_deyim(self) -> Dugum:
-        from .arayuz_sozluk import OGELER, OLAYLAR
+        from .arayuz_sozluk import OLAYLAR
         b = self.simdi
         if self.anahtar_mi("eğer"):
             c = [self.al()]
@@ -792,8 +814,7 @@ class Cozumleyici:
             c = [self.al(), self.al()]
             govde = self.govde(c)
             return Dugum("Olay", c, ad=b.metin, ad_b=b, govde=govde)
-        if b.tur == AD and b.metin in OGELER and not (
-                self.bak().tur == ANAHTAR and self.bak().deger in ("içindeki", "kez")):
+        if self.oge_basi_mi():
             return self.oge()
         if b.tur == AD and b.metin == "içerik" and self.bak().tur in (SATIR, SON):
             c = [self.al()]

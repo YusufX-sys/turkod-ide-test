@@ -77,6 +77,7 @@ TydYerlesik _y(String ad, int enAz, int? enCok, Yerlesik f, [List<String> adlar 
     TydYerlesik(ad, enAz, enCok, f, adlar: adlar);
 
 num _sayi(Object? x, String ad) {
+  if (x is BigInt) throw TydHata('Sayı çok büyük; hesaplanamadı.');
   if (x is bool || x is! num) throw TydHata('"$ad" bir sayı olmalı; burada "${yaziya(x)}" var.');
   return x;
 }
@@ -198,7 +199,7 @@ class _Dosya extends TydNesne {
       case 'kaydet':
         return _y(ad, 2, 2, (a) {
           final yol = yaziya(a[0]);
-          final metin = const JsonEncoder.withIndent('  ').convert(_jsonE(a[1]));
+          final metin = tydJsonYaz(_jsonE(a[1]), girinti: '  ');
           _io(yol, () => File(yol).writeAsStringSync(_yazilacak(metin)));
           return null;
         });
@@ -207,7 +208,7 @@ class _Dosya extends TydNesne {
           final yol = yaziya(a[0]);
           final metin = _oku(yol);
           try {
-            return _tydDen(jsonDecode(metin));
+            return _tydDen(tydJsonOku(metin));
           } on FormatException {
             throw TydHata('"$yol" kaydet ile saklanmış bir dosyaya benzemiyor.');
           }
@@ -378,7 +379,15 @@ class _Tarih extends TydNesne {
         return _y(ad, 1, 1, (a) {
           final s = _sayi(a[0], 'saniye');
           if (s < 0) throw TydHata('Eksi saniye beklenemez.');
-          sleep(Duration(microseconds: (s * 1000000).round()));
+          var kalan = Duration(microseconds: (s * 1000000).round());
+          final gecen = Stopwatch()..start();
+          // Pencereli programda azar azar beklenir: Durdur beklemeyi de keser.
+          while (tydNabiz != null && kalan - gecen.elapsed > const Duration(milliseconds: 20)) {
+            sleep(const Duration(milliseconds: 20));
+            tydNabiz!();
+          }
+          kalan -= gecen.elapsed;
+          if (kalan > Duration.zero) sleep(kalan);
           return null;
         });
     }
@@ -572,6 +581,11 @@ class _Veritabani extends TydNesne {
           s.bindInt(komut, sira, d ? 1 : 0);
         } else if (d is int) {
           s.bindInt(komut, sira, d);
+        } else if (d is BigInt) {
+          if (!d.isValidInt) {
+            throw TydHata('Bu sayı veritabanı için çok büyük; yazı olarak sakla: yazıya(sayı).');
+          }
+          s.bindInt(komut, sira, d.toInt());
         } else if (d is double) {
           s.bindDouble(komut, sira, d);
         } else {
@@ -580,7 +594,7 @@ class _Veritabani extends TydNesne {
               ? d
               : d is Zaman
                   ? d.toString()
-                  : jsonEncode(_jsonE(d, false));
+                  : tydJsonYaz(_jsonE(d, false));
           final (p, n) = _cYazi(yazi);
           ayrilan.add(p);
           s.bindText(komut, sira, p, n, 0); // SQLITE_STATIC: yazı adım bitene dek yerinde
@@ -594,7 +608,7 @@ class _Veritabani extends TydNesne {
         final satir = <String, Object?>{};
         for (var i = 0; i < s.columnCount(komut); i++) {
           satir[_cOku(s.columnName(komut, i))] = switch (s.columnType(komut, i)) {
-            1 => s.columnInt(komut, i),
+            1 => tydDisaridan(s.columnInt(komut, i)),
             2 => s.columnDouble(komut, i),
             5 => null,
             _ => _cOku(s.columnText(komut, i), s.columnBytes(komut, i)),
@@ -641,7 +655,7 @@ class _Veritabani extends TydNesne {
         return _y(ad, 2, 2, (a) {
           _calistir(_degerTablosu, const []);
           _calistir('INSERT OR REPLACE INTO _tyd_degerler VALUES (?, ?)',
-              [yaziya(a[0]), jsonEncode(_jsonE(a[1]))]);
+              [yaziya(a[0]), tydJsonYaz(_jsonE(a[1]))]);
           return null;
         });
       case 'al':
@@ -650,7 +664,7 @@ class _Veritabani extends TydNesne {
           final satir =
               _calistir('SELECT deger FROM _tyd_degerler WHERE ad = ?', [yaziya(a[0])]);
           if (satir.isEmpty) return _sec(a, 1, null);
-          return _tydDen(jsonDecode(satir.first.a['deger'] as String));
+          return _tydDen(tydJsonOku(satir.first.a['deger'] as String));
         });
       case 'kapat':
         return _y(ad, 0, 0, (a) {

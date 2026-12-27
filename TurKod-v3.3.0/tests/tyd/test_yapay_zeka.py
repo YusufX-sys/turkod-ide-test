@@ -151,7 +151,7 @@ class Ogrenme(unittest.TestCase):
         _kitaplik()
         k = ("kullan yapay_zekâ olarak yz\nv = yz.örnek_veri(\"çiçekler\")\n"
              "m = yz.sınıflandırıcı(yöntem: \"ağaç\")\nm.öğren(v, hedef: \"tur\")\n")
-        with self.assertRaisesRegex(ValueError, "\"tür\" mu demek istediniz"):
+        with self.assertRaisesRegex(ValueError, "\"tür\" mu demek istedin"):
             calistir(k)
 
 

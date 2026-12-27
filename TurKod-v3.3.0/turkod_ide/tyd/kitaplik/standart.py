@@ -153,6 +153,8 @@ def _json_e(x, isaretli=True):
 def _sql_degeri(d):
     """SQL'e verilen değer: yazı, sayı ve yok olduğu gibi; tarih yazısıyla; liste, sözlük,
     kayıt ... düz JSON yazısı olarak (Dart'taki gibi)."""
+    if isinstance(d, int) and not -2 ** 63 <= d < 2 ** 63:
+        raise VeritabaniHatasi("Bu sayı veritabanı için çok büyük; yazı olarak sakla: yazıya(sayı).")
     if d is None or isinstance(d, (str, int, float, bool)):
         return d
     if isinstance(d, Zaman):
@@ -344,7 +346,9 @@ class _Tarih:
     def bekle(self, saniye):
         if _sayi(saniye, "saniye") < 0:
             raise TarihHatasi("Eksi saniye beklenemez.")
-        _time.sleep(saniye)
+        son = _time.monotonic() + saniye
+        while (kalan := son - _time.monotonic()) > 0:
+            _time.sleep(min(kalan, 0.05))          # azar azar: Durdur beklemeyi de keser
 
 
 # ------------------------------------------------------------------ internet
@@ -509,6 +513,7 @@ class _VeritabaniAlani:
 # (yorumlayici.dart TydMatematik), JavaScript (tyd_calisma.js) ve oyun (tyd_oyun.gd)
 # karşılıkları aynı adları, aynı sonuçları ve aynı iletileri verir: tam değerler tam sayı
 # olur; açı hesapları 12 basamağa yuvarlanır (sin(30) = 0.5, cos(90) = 0).
+import builtins as _builtins  # noqa: E402
 import math as _math  # noqa: E402
 import random as _random  # noqa: E402
 
@@ -546,6 +551,36 @@ def _m_sade(x):
     return int(x) if x == int(x) and abs(x) < 2 ** 53 else x
 
 
+def _m_tam(x):
+    """Tam sayı ya da 2 üzeri 53'ten küçük tam değerli ondalık (2.0): ikisi de tam sayıdır."""
+    return isinstance(x, int) or -2.0 ** 53 < x < 2.0 ** 53 and x.is_integer()
+
+
+_M_BIT = 100000          # calisma.py _EN_BUYUK: yaklaşık 30 bin basamak
+
+
+def _m_us(x, y):
+    """Tam sayının tam üssü: matematik.üs(2, 100) tam çıkar."""
+    if abs(x) > 1 and (abs(x).bit_length() - 1) * y >= _M_BIT or (r := x ** y).bit_length() > _M_BIT:
+        raise MatematikHatasi("Sayı çok büyüdü: 30 bin basamaktan uzun sayılarla hesap yapamam.")
+    return r
+
+
+def _m_yuvarla(x, yukari):
+    """Aşağı / yukarı yuvarlar: 7.999999999999999 sekizdir; çok büyük a / b tam bölümden bulunur."""
+    if isinstance(x, int):
+        return x
+    if -2.0 ** 53 < x < 2.0 ** 53:
+        t = _math.floor(x + 0.5)
+        if t == x or abs(x - t) < 0.001 and abs(x - t) <= 5e-13 * abs(x + t):
+            return t
+        return _math.ceil(x) if yukari else _math.floor(x)
+    son = getattr(_builtins, "_tyd_son_bolum", (None, 0, 1))
+    if x == son[0]:
+        return -(-son[1] // son[2]) if yukari else son[1] // son[2]
+    return _m_sade(x)
+
+
 def _m_yuv12(x):
     k = _math.floor(abs(x) * 1e12 + 0.5) / 1e12
     return -k if x < 0 else k
@@ -574,6 +609,9 @@ class _Matematik:
             raise MatematikHatasi("Sıfıra bölünemez.")
         if x < 0 and y != _math.floor(y):
             raise MatematikHatasi("Eksi bir sayının kesirli üssü alınamaz.")
+        if y >= 0 and _m_tam(x) and _m_tam(y):
+            return _m_us(int(x), int(y))
+        x, y = float(x), float(y)
         try:
             return _m_sade(_math.pow(x, y))
         except OverflowError:
@@ -592,10 +630,10 @@ class _Matematik:
         return _m_sade(_m_yuv12(_math.tan(r)))
 
     def aşağı_yuvarla(self, x):
-        return _m_sade(float(_math.floor(_m_sayi(x, "aşağı_yuvarla"))))
+        return _m_yuvarla(_m_sayi(x, "aşağı_yuvarla"), False)
 
     def yukarı_yuvarla(self, x):
-        return _m_sade(float(_math.ceil(_m_sayi(x, "yukarı_yuvarla"))))
+        return _m_yuvarla(_m_sayi(x, "yukarı_yuvarla"), True)
 
     def rastgele_ondalık(self):
         return _random.random()

@@ -105,6 +105,9 @@ NOTLAR = {
     "kesir": "Python 0.1 ile 0.2'yi toplayınca 0.3 yerine 0.30000000000000004 yazar: bilgisayar 0.1 gibi "
              "ondalıklı sayıları tam tutamaz. TYD bu küçük farkı göstermez. Python'da güzel görünsün "
              "istersen round(sayı, 2) yaz.",
+    "kesir_kars": "Python'da 0.1 + 0.2 == 0.3 yanlış (False) çıkar: o küçük fark karşılaştırmayı da bozar, 0.1'er "
+                  "sayan döngü bir kez fazla dönebilir. TYD bu farkı saymaz. Python'da karşılaştırmadan önce "
+                  "yuvarla: round(toplam, 2) == 0.3",
     "aci": "TYD'de açılar derecedir, Python'da radyan: math.radians dereceyi radyana çevirir. "
            "Sonuç 0.5 yerine 0.49999999999999994 gibi görünebilir.",
     "dosya_ekle": "TYD'nin dosya.ekle komutu yazıyı hep yeni bir satıra koyar. Python koymaz: "
@@ -382,6 +385,8 @@ class _Cevirmen:
                 verilenler += [(anahtar(d, d.hedef.nesne.ad), a) for a in d.argumanlar]
         while yeni := {ad for ad, v in verilenler if ad not in adlar and kesirli(v)}:
             adlar |= yeni
+        self.kesirli_kars = any(d.tur == "Ikili" and d.op in ("=", "<>", "<", ">", "<=", ">=")
+                                and (kesirli(d.sol) or kesirli(d.sag)) for d in dugumler)
         return any(d.tur == "Ikili" and hesap(d) or d.tur == "Cagri" and d.hedef.tur == "Ad"
                    and d.hedef.ad == "toplam" and any(map(kesirli, d.argumanlar)) for d in dugumler)
 
@@ -569,6 +574,8 @@ class _Cevirmen:
             p["python"] = [p["python"][0] + kayma, p["python"][1] + kayma]
         if self._kesirli_hesap():
             self.notla("kesir")
+            if self.kesirli_kars:
+                self.notla("kesir_kars")
         notlar = [NOTLAR[a] for a in self.not_anahtarlari] + self.ek_notlar
         return {"basarili": True, "python": "\n".join(bas + self.satirlar) + "\n",
                 "parcalar": self.parcalar, "notlar": notlar, "hata": None}
@@ -1462,7 +1469,8 @@ class _Cevirmen:
             self.notla("gosterim")              # 4 yerine 4.0
         if ad == "üs":
             self.alan_import("matematik", "import math")
-            return _I(f"math.pow({m[0]}, {m[1]})")
+            # math.pow değil: o 1.2676506002282294e+30 verir, pow(2, 100) TYD'deki gibi tam kalır
+            return _I(f"pow({m[0]}, {m[1]})")
         if ad == "karekök":
             metin = f"math.sqrt({m[0]})"
         elif ad in ("sin", "cos", "tan"):

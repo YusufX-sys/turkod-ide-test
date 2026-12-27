@@ -30,8 +30,8 @@ def dart_yazi(metin: str) -> str:
 
 
 def _sayi(deger) -> str:
-    if isinstance(deger, int) and abs(deger) >= 2 ** 63:
-        deger = float(deger)              # 64 bite sığmayan sayı ondalık yazılır: 1e+19
+    if isinstance(deger, int) and abs(deger) >= 2 ** 53:
+        return f"tydTam('{deger}')"        # BigInt (yorumlayici.dart: sayılar)
     if isinstance(deger, float):
         r = repr(deger)
         return r if ("." in r or "e" in r) else r + ".0"
@@ -241,21 +241,21 @@ class DartUretici(SatirYeri):
         if t == "Tekrar":
             s = self._yeni("_i")
             return ([on, f"{i}for (var {s} = 0, {s}n = tydKez({self.ifade(d.sayi)}); "
-                     f"{s} < {s}n; {s}++) {{"]
+                     f"{s} < {s}n; {s}++) {{", f"{i}  tydAdimSay();"]
                     + self.govde(d.govde.deyimler, g + 1, olayda) + [f"{i}}}"])
         if t == "Her":
             e = self._yeni("_e")
             return ([on, f"{i}for (final {e} in tydGez({self.ifade(d.liste)})) {{",
-                     f"{i}  {self.ad(d.degisken)} = {e};"]
+                     f"{i}  tydAdimSay();", f"{i}  {self.ad(d.degisken)} = {e};"]
                     + self.govde(d.govde.deyimler, g + 1, olayda) + [f"{i}}}"])
         if t == "Iken":
-            return ([on, f"{i}while ({self.kosul(d.kosul)}) {{"]
+            return ([on, f"{i}while ({self.kosul(d.kosul)}) {{", f"{i}  tydAdimSay();"]
                     + self.govde(d.govde.deyimler, g + 1, olayda) + [f"{i}}}"])
         if t == "Dene":
             h, m = self._yeni("_h"), self._yeni("_hata")
             sonuc = ([on, f"{i}Object? {h};", f"{i}try {{"]
                      + self.govde(d.govde.deyimler, g + 1, olayda)
-                     + [f"{i}}} catch (e) {{", f"{i}  {h} = e;", f"{i}}}",
+                     + [f"{i}}} catch (e) {{", f"{i}  if (e is TydDurduruldu) rethrow;", f"{i}  {h} = e;", f"{i}}}",
                         f"{i}if ({h} != null) {{", f"{i}  Object? {m} = tydHataMetni({h});"])
             self.hata_yigini.append(m)            # hata yalnızca bu bloğun içinde geçerlidir
             sonuc += self.govde(d.hata_govde.deyimler, g + 1, olayda) + [f"{i}}}"]
@@ -328,7 +328,7 @@ class DartUretici(SatirYeri):
         for y in sorted(yereller):
             satirlar.append(f"  Object? v_{_kodla(y)};")
         self.yereller.append(girdi_adlari | yereller)
-        satirlar.append("  final _satir = tydSatir;")
+        satirlar += ["  final _satir = tydSatir;", "  tydAdimSay();"]
         satirlar += self.govde(d.govde.deyimler, 1)
         self.yereller.pop()
         satirlar += ["  return tydDon(_satir, null);", "}", ""]
@@ -435,7 +435,10 @@ class DartUretici(SatirYeri):
         if cocuklar:
             c_ad = self._yeni("_c")
             sonuc.append(f"{i}final {c_ad} = <SanalOge>[];")
-            sonuc += self.ekran(cocuklar, c_ad, g)
+            if d.ad == "ileti" and d.deger is not None:       # kapalı kutunun içi hesaplanmaz
+                sonuc += [f"{i}if ({self.ifade(d.deger)} == true) {{", *self.ekran(cocuklar, c_ad, g + 1), f"{i}}}"]
+            else:
+                sonuc += self.ekran(cocuklar, c_ad, g)
             sonuc.append(f"{i}tydSatir = {satir};")
         deger = self.ifade(d.deger) if d.deger is not None else "null"
         argumanlar = [dart_yazi(d.ad), deger, self.ayar_haritasi(d.ayarlar)]
@@ -454,9 +457,11 @@ class DartUretici(SatirYeri):
                 bas = "() async {" if self.es.icerir(o.govde) else "() {"
                 parcalar.append(f"{dart_yazi(o.ad)}: {bas}\n" + "\n".join(govde) + f"\n{i}  }}")
             argumanlar.append("olaylar: {\n" + f"{i}  " + f",\n{i}  ".join(parcalar) + "\n" + i + "}")
-        if d.deger is not None and d.deger.tur == "Ad" and d.deger.ad in self.b.baglar:
-            v = self.ad(d.deger.ad)
-            argumanlar += [f"bag: (v) {{ {v} = tydBag({v}, v); }}", f"bagAdi: {dart_yazi(d.deger.ad)}"]
+        bagli = AS.baglanan(d)
+        if bagli is not None:
+            v = self.ad(bagli.ad)
+            yeni = f"tydBag({v}, v)" if d.ad == "giriş" else "v"
+            argumanlar += [f"bag: (v) {{ {v} = {yeni}; }}", f"bagAdi: {dart_yazi(bagli.ad)}"]
         argumanlar += [f"satir: {satir}", f"sira: {liste}.length"]
         sonuc.append(f"{i}{liste}.add(SanalOge({', '.join(argumanlar)}));")
         return sonuc
@@ -485,15 +490,21 @@ class DartUretici(SatirYeri):
     def uret(self, pencereli: bool, sonda_bekle: bool = False) -> str:
         deyimler = self.agac.deyimler
         self.es.hata_ver()
+        # Pencereli program pencereden ayrı bir isolate'te çalışır (ayri_program.dart). Köprülü olan
+        # pencereyle aynı yerde kalır: C ve Dart paketleri hep aynı iş parçacığını bekleyebilir.
+        ayri = pencereli and not self.kopruler and not self.c_kopruler
         out = ["// TürKod tarafından TYD programından üretildi; elle değiştirmeyin.",
                "// ignore_for_file: non_constant_identifier_names, unused_local_variable, "
                "dead_code, unnecessary_this, unused_element, prefer_final_locals",
+               *(["import 'dart:async';"] if ayri else []),
                "import 'dart:convert';",
                "import 'dart:io';",
                ""]
         if pencereli:
             out += ["import 'package:flutter/material.dart';", "",
                     "import 'cizici.dart';"]
+            if ayri:
+                out.insert(-1, "import 'ayri_program.dart';")
         if not pencereli or self.c_kopruler:
             out.append("import 'dart:ffi';")
         out += ["import 'yorumlayici.dart';"]
@@ -529,9 +540,11 @@ class DartUretici(SatirYeri):
         if self.dosyalar:                         # kitaplıktan gelen satırların dosyaları
             kur.insert(0, f"  tydDosyalar = const [{', '.join(map(dart_yazi, self.dosyalar))}];")
         out += ["", "Future<void> _program() async {" if bekler else "void _program() {"] + kur + govde + ["}", ""]
-        ana = _PENCERELI_MAIN if pencereli else _KONSOL_MAIN.replace(
+        ana = (_AYRI_MAIN if ayri else _PENCERELI_MAIN) if pencereli else _KONSOL_MAIN.replace(
             "SONDA_BEKLE", "true" if sonda_bekle else "false")
-        if bekler:                                # en üstteki kod bir sonucu bekliyor
+        if bekler and ayri:
+            ana = ana.replace("  _program();\n  return _Ekran();", "  return _program().then((_) => _Ekran());")
+        elif bekler:                              # en üstteki kod bir sonucu bekliyor
             ana = ana.replace("void main() {", "Future<void> main() async {").replace(
                 "    _program();", "    await _program();")
         if pencereli:
@@ -819,7 +832,7 @@ void main() {
   }
 }"""
 
-_PENCERELI_MAIN = r"""void _hataPenceresi(String ileti) {
+_HATA_PENCERESI = r"""void _hataPenceresi(String ileti) {
   runApp(MaterialApp(
     debugShowCheckedModeBanner: false,
     home: Scaffold(
@@ -834,7 +847,23 @@ _PENCERELI_MAIN = r"""void _hataPenceresi(String ileti) {
   ));
 }
 
-void main() {
+"""
+
+_AYRI_MAIN = _HATA_PENCERESI + r"""FutureOr<EkranKaynagi?> _baslat(Object? _) {
+  _program();
+  return _Ekran();
+}
+
+void main() => tydAyriCalistir(
+      _baslat,
+      null,
+      dizin: File(Platform.resolvedExecutable).parent.path,
+      cikti: (satirlar) => satirlar.forEach(tydCikti),
+      hataBildir: (h) => stderr.writeln('Hata (${h.yer}): ${h.mesaj}'),
+      hata: (h) => _hataPenceresi(h.toString()),
+    );"""
+
+_PENCERELI_MAIN = _HATA_PENCERESI + r"""void main() {
   try {
     _program();
   } catch (e) {
@@ -874,6 +903,10 @@ def _c_donus(c_tur: str, ifade: str) -> str:
         return f"tydCAdresDon({ifade})"
     if c_tur == "float":
         return f"tydCTekOndalik({ifade})"
+    if c_tur in ("int64", "long"):
+        return f"tydDisaridan({ifade})"
+    if c_tur in ("uint64", "ulong"):
+        return f"tydCIsaretsiz({ifade})"
     return ifade
 
 

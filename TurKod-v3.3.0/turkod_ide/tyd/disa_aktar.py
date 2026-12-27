@@ -687,6 +687,8 @@ def _readme(ad, belge, uyeler, takma, dil, kur, ornek) -> str:
                                     "`komut(40, { sınır: 30 })`.\n\nHata olunca TYD dosyasındaki satırı "
                                     "görmek için: `node --enable-source-maps program.js`",
                       "dart": "Seçimli girdiler adıyla verilir: `komut(40, sinir: 30)`."}[dil]]
+    if dil != "python":                            # büyük tam sayı yuvarlanmaz, BigInt olur
+        satirlar += ["", "Sonucu 9007199254740991'den büyük tam sayı olan komut `BigInt` verir (sayı yuvarlanmaz)."]
     return "\n".join(satirlar) + "\n"
 
 

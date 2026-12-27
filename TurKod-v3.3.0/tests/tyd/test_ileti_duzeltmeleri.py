@@ -388,7 +388,7 @@ class Baslangic(unittest.TestCase):
 
     def test_benzer_ad_varsa_o_soylenir(self):
         h = hatalar("puan = 0\n3 kez tekrarla:\n    paun = paun + 1\nyazdır puan\n")
-        self.assertIn('"puan" mu demek istediniz?', h[0]["mesaj"])
+        self.assertIn('"puan" mu demek istedin?', h[0]["mesaj"])
 
 
 class Pencere(unittest.TestCase):

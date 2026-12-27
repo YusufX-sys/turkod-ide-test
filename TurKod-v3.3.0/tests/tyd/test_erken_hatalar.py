@@ -147,7 +147,7 @@ class Kitaplik(Klasorlu):
         hata = [x for x in t if x.kod == "TYD0213"]
         self.assertEqual([self.konum(x) for x in hata], [(3, 12, 3, 18)])
         self.assertEqual(hata[0].metin(), '3. satırda: "kit" kitaplığında "toplaa" diye bir şey '
-                                          'yok. "topla" mu demek istediniz?')
+                                          'yok. "topla" mu demek istedin?')
         self.assertEqual(hata[0].oneriler[0][1], "topla")
         with self.assertRaises(BirlestirmeHatasi) as h:       # eskiden yalnızca burada
             birlestir(agac, bilgi, "exe")
@@ -179,7 +179,7 @@ class Kitaplik(Klasorlu):
         self.assertEqual([self.konum(x) for x in hata], [(1, 8, 1, 17)])
         self.assertEqual(hata[0].ileti, '"kit.tyd" kitaplığında bir yanlış var; önce onu düzelt. '
                                         '2. satırında: "c" adında bir şey bulamadım. '
-                                        '"a" mu demek istediniz?')
+                                        '"a" mu demek istedin?')
         with self.assertRaises(BirlestirmeHatasi):
             birlestir(agac, bilgi, "exe")
 

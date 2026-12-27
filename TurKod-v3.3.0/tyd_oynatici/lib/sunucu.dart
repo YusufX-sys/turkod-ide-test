@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'bekci.dart';
 import 'cizici.dart';
 import 'yorumlayici.dart';
 
@@ -72,16 +73,24 @@ class SunucuUygulamasi extends StatefulWidget {
 }
 
 class _SunucuUygulamasiState extends State<SunucuUygulamasi> {
-  Map? _veri;
+  UzakEkran? _ekran;
   StreamSubscription<String>? _abone;
+  late final _bekci = ProgramBekcisi(durdurIlet: (no) => _yaz({'durdur': no}));
+  late final _gonder = _bekci.gonderici(_yaz);
 
   @override
   void initState() {
     super.initState();
+    _bekci.yeni();               // 1: ilk ekran (calisma.py)
     _abone = stdin.transform(utf8.decoder).transform(const LineSplitter()).listen((satir) {
       try {
         final m = jsonDecode(satir);
-        if (m is Map && mounted) setState(() => _veri = m);
+        if (m is! Map || !mounted) return;
+        _bekci.kapali = m['ayıkla'] == true;
+        _bekci.al(m);
+        if (m['ogeler'] is List) {
+          setState(() => _ekran = UzakEkran(m, _gonder));
+        }
       } catch (_) {}
     }, onDone: () => exit(0));   // Python bitti: pencere de kapanır
   }
@@ -89,18 +98,22 @@ class _SunucuUygulamasiState extends State<SunucuUygulamasi> {
   @override
   void dispose() {
     _abone?.cancel();
+    _bekci.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final v = _veri;
-    if (v == null) return const ColoredBox(color: Color(0xFF241046));
-    return TydPencere(
-      key: const ValueKey('sunucu'),
-      kaynak: UzakEkran(v),
-      dizin: widget.dizin,
-      hataBildir: (h) => stderr.writeln('Hata (${h.yer}): ${h.mesaj}'),
+    final e = _ekran;
+    if (e == null) return const ColoredBox(color: Color(0xFF241046));
+    return HesapBildirimi(
+      bekci: _bekci,
+      child: TydPencere(
+        key: const ValueKey('sunucu'),
+        kaynak: e,
+        dizin: widget.dizin,
+        hataBildir: (h) => stderr.writeln('Hata (${h.yer}): ${h.mesaj}'),
+      ),
     );
   }
 }

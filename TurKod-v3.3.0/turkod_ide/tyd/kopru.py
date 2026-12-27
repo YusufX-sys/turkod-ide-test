@@ -38,6 +38,10 @@ Java kapısı (`java "java.lang.Math"`) ve .NET kapısı (`dotnet "System.Math"`
 karşılık bir sınıf ya da paket / ad alanıdır; üyeler Python köprüsündeki gibi yazılır. Java
 için JPype ve Java 9+, .NET için pythonnet ve .NET gerekir (yalnızca Python'da; EXE'de Python
 ile paketlenir). Köprünün klasöründeki .jar / .dll dosyaları kendiliğinden yüklenir.
+
+Godot kapısı (oyunda): `godot Time` Godot'un bir sınıfına ya da tekil nesnesine, `godot "benim.gd"`
+köprünün yanındaki kendi Godot betiğine bağlanır. Motorun döndürdüğü nesneler için tür blokları
+yazılır: `komut ilk() -> Düğüm = get_child`, `tür Düğüm = Node`.
 Tasarım: docs/superpowers/specs/2026-12-05-tyd-kopru-design.md
 """
 import os
@@ -286,6 +290,9 @@ def coz(metin: str, dosya: str = "") -> Tuple[Kopru, List[Tuple[int, str]]]:
             if not kalan:
                 hatalar.append((no, f"{kelime} karşılığının adı eksik."))
             k.hedefler[kelime] = kalan.strip('"')
+            if kelime == "godot" and dosya and kalan.strip('"').lower().endswith(".gd") and not os.path.isfile(
+                    os.path.join(os.path.dirname(os.path.abspath(dosya)), kalan.strip('"'))):
+                hatalar.append((no, f"\"{kalan.strip(chr(34))}\" betiğini bulamadım; köprü dosyasının yanında olmalı."))
         elif anahtar == "komut":
             m = _KOMUT.match(kalan)
             if not m:

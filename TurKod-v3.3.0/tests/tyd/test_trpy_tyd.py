@@ -191,7 +191,17 @@ class KlasorTesti(unittest.TestCase):
         self.assertIn("1 dosya: bütün testler geçti.", cikti)
         with open(b, "w", encoding="utf-8") as f:
             f.write('kullan oyun\ntest "x":\n    doğrula 1 = 1\n')
-        kod, cikti = calistir(d)                    # oyun: kalan test değil, çalıştırılamayan dosya
+        kod, cikti = calistir(d)                    # oyun: motor istemeyen test çalışır
+        self.assertEqual(kod, 0)
+        self.assertIn("2 dosya: bütün testler geçti.", cikti)
+        with open(b, "w", encoding="utf-8") as f:
+            f.write('kullan oyun\ntest "x":\n    doğrula oyun.genişlik() = 1\n')
+        kod, cikti = calistir(d)                    # motor isteyen test atlanır; proje başarısız sayılmaz
+        self.assertEqual(kod, 0)
+        self.assertIn("2 dosya: 1 geçti, 1 oyunda atlanan test var: " + os.path.join("alt", "b.tyd"), cikti)
+        with open(b, "w", encoding="utf-8") as f:
+            f.write('kullan oyun\ntest "x":\n    doğrula 1 =\n')
+        kod, cikti = calistir(d)                    # yazım yanlışı: çalıştırılamayan dosya
         self.assertEqual(kod, 1)
         self.assertIn("2 dosya: 1 geçti, 1 dosyanın testleri çalıştırılamadı: " + os.path.join("alt", "b.tyd"), cikti)
 

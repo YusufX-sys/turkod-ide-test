@@ -10,7 +10,8 @@ try:
     from ..tyd.cozumleyici import cozumle
     from ..tyd.denetci import denetle
     from ..tyd.onarim import acikla, onar
-    from ..tyd.uretici import Uretici, pythona
+    from ..tyd.uretici import Uretici, dugumler, pythona
+    from ..tyd.agac import Dugum
     from ..tyd.teshis import Teshis, ileti
     from . import Dil
 except ImportError:  # paketsiz çalıştırma
@@ -18,7 +19,8 @@ except ImportError:  # paketsiz çalıştırma
     from tyd.cozumleyici import cozumle  # type: ignore
     from tyd.denetci import denetle  # type: ignore
     from tyd.onarim import acikla, onar  # type: ignore
-    from tyd.uretici import Uretici, pythona  # type: ignore
+    from tyd.uretici import Uretici, dugumler, pythona  # type: ignore
+    from tyd.agac import Dugum  # type: ignore
     from tyd.teshis import Teshis, ileti  # type: ignore
     from diller import Dil  # type: ignore
 
@@ -241,22 +243,98 @@ def trpy_icin_derle(kod, yol, hedef_dizin, gorulen=None):
     except (OSError, _HazirlikHatasi) as e:
         return None, (), str(e).replace(yol, ad)
     takma = _trpy_takma_adlari(kod)
-    if takma:
+    if takma or bilgi.turler:
         python = python.rstrip("\n") + f"\nfrom _tyd_calisma import _tyd_trpy_adlari\n_tyd_trpy_adlari(globals(), {takma!r})\n"
     return python, [*bilgi.islevler, *bilgi.turler, *bilgi.program_degerleri], None
 
 
-def _test_hazirla(kod, agac, bilgi, kaynak_dizin, hedef_dizin):
-    """turkod test: program sessizce çalışır (pencere açılmaz), sonra test blokları çalışır."""
-    if bilgi.oyun:
-        return None, "Oyun programlarında test çalıştırılamaz; testleri oyunsuz bir .tyd dosyasına yazın."
+def _oyun_modulu_mu(yol, gorulen=()):
+    """kullan "x.tyd" ile gelen kitaplık (ya da onun kullandığı) oyun motorunu kullanıyor mu?"""
+    if yol in gorulen:
+        return False
     try:
-        python = _derle(kod, kaynak_dizin, hedef_dizin, set(), [])
+        with open(yol, encoding="utf-8-sig") as f:
+            kod = f.read()
+    except OSError:
+        return False
+    bilgi = _cozumle_denetle(kod, os.path.dirname(yol))[1]
+    return bilgi.oyun or any(
+        _oyun_modulu_mu(os.path.normpath(os.path.join(os.path.dirname(yol), dosya)), (*gorulen, yol))
+        for _ad, dosya, _d in bilgi.moduller if dosya.lower().endswith(".tyd"))
+
+
+def _motorsuz_deyimler(agac, bilgi, dizin):
+    """Oyunun testleri Godot açılmadan, Python'da çalışır: oyunun ekranına, nesnelerine ya da kayıt
+    dosyalarına (dolaylı da olsa) bakan deyimler çıkarılır; kalanların kullandığı her ad tanımlıdır."""
+    motorlu = {ad for ad, d in bilgi.alanlar if d.python is None and d.alan_adi in ("oyun", "oyun3b", "dosya")}
+    for ad, dosya, d in bilgi.moduller:
+        if id(d) in bilgi.kopru_dugumleri:
+            hedefler = bilgi.kopruler[bilgi.kopru_dugumleri[id(d)]].hedefler
+            if "python" not in hedefler and "tyd" not in hedefler:
+                motorlu.add(ad)
+        elif dizin and dosya.lower().endswith(".tyd") and _oyun_modulu_mu(os.path.normpath(os.path.join(dizin, dosya))):
+            motorlu.add(ad)
+
+    def adlar(d):
+        yerel = {g.ad for g in d.girdiler} if d.tur == "Islev" else ()
+        return {x.ad for x in dugumler(d) if x.tur == "Ad" and x.ad not in yerel}
+
+    def kok(d):
+        while d.tur not in ("Ad",) and isinstance(d.alan.get("nesne", d.alan.get("hedef")), Dugum):
+            d = d.alan.get("nesne", d.alan.get("hedef"))
+        return d.ad if d.tur == "Ad" else None
+
+    def degistirdikleri(d, bakilan):
+        """Deyimin ve çağırdığı komutların değer verdiği ya da değiştirdiği adlar."""
+        for x in dugumler(d):
+            if x.tur == "Atama":
+                yield kok(x.hedef)
+            elif x.tur == "Her":
+                yield x.degisken
+            elif x.tur == "Cagri":
+                yield kok(x.hedef)                      # engeller.ekle(...)
+                if x.hedef.tur == "Ad":                 # doldur(engeller)
+                    yield from (kok(a) for a in x.argumanlar)
+            elif x.tur == "Ad" and x.ad in bilgi.islevler and x.ad not in bakilan:
+                bakilan.add(x.ad)
+                yield from degistirdikleri(bilgi.islevler[x.ad], bakilan)
+
+    kullanilan = [(d, adlar(d)) for d in agac.deyimler]
+    degerler = bilgi.program_degerleri | set(bilgi.hesaplananlar)
+    while True:
+        once = len(motorlu)
+        for d, k in kullanilan:
+            if not k & motorlu:
+                continue
+            if d.tur in ("Islev", "TurTanim", "Hesapla"):
+                motorlu.add(d.ad)
+            elif d.tur != "Test":
+                motorlu |= {a for a in degistirdikleri(d, set()) if a in degerler}
+        if len(motorlu) == once:
+            break
+    dugum_adi = {id(d): ad for ad, d in bilgi.alanlar} | {id(d): ad for ad, _dosya, d in bilgi.moduller}
+    return [d for d, k in kullanilan
+            if not k & motorlu and dugum_adi.get(id(d)) not in motorlu and d.tur != "Zamanlayici"]
+
+
+def _test_hazirla(kod, agac, bilgi, kaynak_dizin, hedef_dizin):
+    """turkod test: program sessizce çalışır (pencere açılmaz), sonra test blokları çalışır.
+    Oyunda oyun motorunu isteyen testler atlanır ve atlandığı yazılır."""
+    atlanan = []
+
+    def ayikla(agac, bilgi):
+        kalan = _motorsuz_deyimler(agac, bilgi, kaynak_dizin)
+        satirlar = {d.ilk().satir for d in kalan if d.tur == "Test"}
+        atlanan.extend(d.ilk().satir for d in agac.deyimler if d.tur == "Test" and d.ilk().satir not in satirlar)
+        return Dugum(agac.tur, agac.cocuklar, **{**agac.alan, "deyimler": kalan})
+
+    try:
+        python = _derle(kod, kaynak_dizin, hedef_dizin, set(), [], ayikla if bilgi.oyun else None)
     except _HazirlikHatasi as e:
         return None, str(e)
     testler = [(d.ad, d.ilk().satir) for d in agac.deyimler if d.tur == "Test"]
     python += ("_tyd_testleri_calistir([" + ", ".join(
-        f"({ad!r}, _tyd_test_{satir}, {satir})" for ad, satir in testler) + "])\n")
+        f"({ad!r}, {'None' if satir in atlanan else f'_tyd_test_{satir}'}, {satir})" for ad, satir in testler) + "])\n")
     return python, None
 
 
@@ -402,11 +480,18 @@ def oyun_projesi_yaz(agac, bilgi, proje, dizin, dosya=None):
     """Godot projesini kurar: project.godot, main.tscn, TYD'den main.gd ve kitaplıklar.
     dizin: resim/ses dosyalarının aranacağı klasör ("" ise oyunun EXE'sinin yanı)."""
     try:
-        from ..tyd.gdscript_uretici import gdscripte
+        from ..tyd.birlestir import birlestir
+        from ..tyd.gdscript_uretici import betik_adi, betik_yolu, gdscripte
     except ImportError:
-        from tyd.gdscript_uretici import gdscripte  # type: ignore
+        from tyd.birlestir import birlestir  # type: ignore
+        from tyd.gdscript_uretici import betik_adi, betik_yolu, gdscripte  # type: ignore
     os.makedirs(proje, exist_ok=True)
     main = gdscripte(agac, bilgi, dizin)
+    for k in birlestir(agac, bilgi, "oyun")[1].kopruler:      # köprülerin kendi .gd betikleri
+        if betik_yolu(k):
+            hedef = os.path.join(proje, *betik_adi(k).split("/"))
+            os.makedirs(os.path.dirname(hedef), exist_ok=True)
+            shutil.copyfile(betik_yolu(k), hedef)
     # Pencere baştan oyunun adı ve boyutuyla, küçültülmüş açılır; tyd_oyun.gd hazır
     # olunca (simge ve başlık yerindeyken) ortaya getirir.
     baslik, genislik, yukseklik = _oyun_ekrani(agac)
@@ -530,7 +615,7 @@ def ayni_kaynak(a, b):
         return False
 
 
-def _derle(kod, kaynak_dizin, hedef_dizin, gorulen, zincir):
+def _derle(kod, kaynak_dizin, hedef_dizin, gorulen, zincir, ayikla=None):
     agac, bilgi, teshisler = _cozumle_denetle(kod, kaynak_dizin)
     hatalar = [t for t in teshisler if t.onem == "hata"]
     if hatalar:
@@ -575,7 +660,7 @@ def _derle(kod, kaynak_dizin, hedef_dizin, gorulen, zincir):
             py = turkce_kodu_donustur(icerik)
         with open(hedef, "w", encoding="utf-8") as f:
             f.write(py)
-    return pythona(agac, bilgi)
+    return pythona(ayikla(agac, bilgi) if ayikla else agac, bilgi)
 
 
 def bicimlendir(kod, girinti=4):

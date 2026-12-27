@@ -83,11 +83,19 @@ T tydCAra<T>(T Function() bul, String yabanci, String kitaplik) {
 
 int tydCTam(Object? v, String komut, String ad) {
   if (v is int) return v;
+  if (v is BigInt) {
+    if (v.bitLength <= 64) return v.toUnsigned(64).toSigned(64).toInt();     // uint64 de sığar
+    throw TydHata('"$komut" komutunun "$ad" girdisi C için çok büyük: ${yaziya(v)}.');
+  }
   if (v is double && v == v.truncateToDouble() && v.isFinite) return v.toInt();
   throw TydHata('"$komut" komutunun "$ad" girdisi tam sayı olmalı; burada ${yaziya(v)} var.');
 }
 
+/// 64 bitlik işaretsiz dönüş (Dart'ta eksi görünürdü).
+Object? tydCIsaretsiz(int v) => v < 0 ? BigInt.from(v).toUnsigned(64) : tydDisaridan(v);
+
 double tydCOndalik(Object? v, String komut, String ad) {
+  if (v is BigInt) return v.toDouble();
   if (v is num) return v.toDouble();
   throw TydHata('"$komut" komutunun "$ad" girdisi sayı olmalı.');
 }
@@ -262,7 +270,7 @@ void tydCDiziGeriInt32(Object? v, Pointer<Int32> p) {
 void tydCDiziGeriInt64(Object? v, Pointer<Int64> p) {
   final l = v as List<Object?>;
   for (var i = 0; i < l.length; i++) {
-    l[i] = p[i];
+    l[i] = tydDisaridan(p[i]);
   }
 }
 

@@ -5,9 +5,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tyd_oynatici/cizici.dart';
 import 'package:tyd_oynatici/ekran.dart';
 import 'package:tyd_oynatici/yorumlayici.dart';
+
+import 'ayri_kaynak.dart';
 
 final Map ornekler =
     jsonDecode(File('test/zamanlayici_ornekleri.json').readAsStringSync()) as Map;
@@ -30,7 +31,7 @@ Future<_Acik> _ac(WidgetTester t, String ad) async {
   }
   final hatalar = <TydHata>[];
   await t.pumpWidget(MaterialApp(
-    home: TydPencere(kaynak: YorumlayiciEkrani(y), dizin: '.', hataBildir: hatalar.add),
+    home: denenenPencere(kaynak: YorumlayiciEkrani(y), dizin: '.', hataBildir: hatalar.add),
   ));
   return _Acik(y, hatalar, cikti);
 }

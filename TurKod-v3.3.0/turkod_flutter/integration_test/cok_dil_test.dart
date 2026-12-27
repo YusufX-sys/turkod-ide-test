@@ -108,7 +108,7 @@ void main() {
     expect(
         await _kosulBekle(
             t,
-            () => ui.sorunlar.any((s) => s.mesaj.contains('mu demek istediniz')),
+            () => ui.sorunlar.any((s) => s.mesaj.contains('mu demek istedin')),
             sn: 15),
         isTrue,
         reason: 'TYD önerisi Sorunlar listesine düşmedi: ${ui.sorunlar}');

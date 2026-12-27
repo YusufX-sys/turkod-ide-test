@@ -13,6 +13,8 @@ import 'package:tyd_oynatici/ekran.dart';
 import 'package:tyd_oynatici/sunucu.dart';
 import 'package:tyd_oynatici/yorumlayici.dart';
 
+import 'ayri_kaynak.dart';
+
 final Map ornekler = jsonDecode(File('test/pencere_ornekleri.json').readAsStringSync()) as Map;
 
 Future<Yorumlayici> _ac(WidgetTester t, String ad, {Size boyut = const Size(420, 700)}) async {
@@ -22,7 +24,7 @@ Future<Yorumlayici> _ac(WidgetTester t, String ad, {Size boyut = const Size(420,
   final ir = ornekler[ad] as Map;
   final y = Yorumlayici(ir['program'] as List, cikti: (_) {})..calistir(ir['govde'] as List);
   await t.pumpWidget(MaterialApp(
-    home: TydPencere(
+    home: denenenPencere(
         kaynak: YorumlayiciEkrani(y),
         dizin: '.',
         hataBildir: (h) => fail('Ekran hatası: $h')),
@@ -176,7 +178,7 @@ void main() {
       final y = Yorumlayici(ir['program'] as List, cikti: (_) {})..calistir(ir['govde'] as List);
       final hatalar = <String>[];
       await t.pumpWidget(MaterialApp(
-          home: TydPencere(
+          home: denenenPencere(
               kaynak: YorumlayiciEkrani(y), dizin: '.', hataBildir: (h) => hatalar.add('$h'))));
       await t.tap(find.byType(TextField));
       await t.pump();

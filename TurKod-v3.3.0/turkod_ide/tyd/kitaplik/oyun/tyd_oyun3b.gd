@@ -44,6 +44,23 @@ class Oyun3B:
 	func tyd_yazi() -> String:
 		return "oyun3b"
 
+	# Ekranın bu yerinde görünen en yakın nesne: önce yazılar ve ekran tuşları, sonra 3D nesneler
+	# (kameradan o noktaya bakan ışın).
+	func nesne_bul(p: Vector2):
+		var o = super.nesne_bul(p)
+		if o != null:
+			return o
+		var bas := kamera3.project_ray_origin(p)
+		var yon := kamera3.project_ray_normal(p)
+		var en_yakin := INF
+		for c in dunya3.get_children():
+			if c is Nesne3B and c.basilabilir():
+				var u: float = c.isin_uzakligi(bas, yon)
+				if u < en_yakin:
+					en_yakin = u
+					o = c
+		return o
+
 	func _vektor(a: Array, bas: int, ad: String) -> Vector3:
 		for i in 3:
 			if not T.sayi_mi(a[bas + i]):
@@ -181,6 +198,22 @@ class Nesne3B:
 				malzeme.albedo_color = T.renk(v)
 			_:
 				T.hata("nesne3b türünde \"%s\" diye bir özellik yok." % ad)
+
+	func basilabilir() -> bool:
+		return is_visible_in_tree() and not is_queued_for_deletion()
+
+	# Kameradan gelen ışın nesneye değiyorsa uzaklığı, değmiyorsa sonsuz.
+	func isin_uzakligi(bas: Vector3, yon: Vector3) -> float:
+		if tur == "küre":
+			var m := bas - global_position
+			var b := m.dot(yon)
+			var d := b * b - m.length_squared() + _yaricap() * _yaricap()
+			return -b - sqrt(d) if d >= 0.0 and -b - sqrt(d) >= 0.0 else INF
+		var ters := global_transform.affine_inverse()      # dönmüş küp kendi yönünde bir kutudur
+		var kalinlik := 0.001 if tur == "zemin" else boyut
+		var kutu := AABB(Vector3(-boyut, -kalinlik, -boyut) / 2.0, Vector3(boyut, kalinlik, boyut))
+		var nokta = kutu.intersects_ray(ters * bas, ters.basis * yon)
+		return INF if nokta == null else bas.distance_to(global_transform * nokta)
 
 	func _yaricap() -> float:
 		return boyut / 2.0

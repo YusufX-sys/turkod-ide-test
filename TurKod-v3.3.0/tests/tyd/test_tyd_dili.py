@@ -42,7 +42,7 @@ class TydDili(unittest.TestCase):
         self.assertIn("TYD0901", kodlar)
         h = [t for t in s.teshisler if t["kod"] == "TYD0201"][0]
         self.assertEqual(h["oneriler"][0]["metin"], "sonuç")
-        self.assertIn("mu demek istediniz", h["mesaj"])
+        self.assertIn("mu demek istedin", h["mesaj"])
 
     def test_obur_dil_bos_satirlarda_yavaslamaz(self):
         from turkod_ide import ast_katmani

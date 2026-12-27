@@ -59,6 +59,40 @@ pencere "Sayaç" ile genişlik 360, yükseklik 300:
         yazı "Harika {ad}!"
 '''
 
+ORNEK_OGELER = '''tür Kişi:
+    ad: yazı
+    puan: sayı
+kişiler = liste(Kişi("Ece", 90))
+sıra = 0
+şehir = ""
+ses = 50
+gün = ""
+soruluyor = yanlış
+pencere "Kayıtlar":
+    menü "Dosya":
+        seçenek "Yeni" ile kısayol "Ctrl+N":
+            tıklanınca:
+                kişiler.ekle(Kişi("Yeni", 0))
+    sekmeler:
+        sekme "Liste":
+            tablo kişiler ile başlıklar liste("Ad", "Puan"), seçilen sıra:
+                tıklanınca:
+                    soruluyor = doğru
+        sekme "Ayarlar":
+            seçim şehir ile seçenekler liste("Ankara", "İzmir"), etiket "Şehir":
+                değişince:
+                    yazdır şehir
+            kaydırıcı ses ile en_az 0, en_çok 100, adım 5, etiket "Ses"
+            ilerleme ses ile etiket "Ses düzeyi"
+            tarih_seç gün ile etiket "Doğum günün"
+    ileti soruluyor ile başlık "Silinsin mi?":
+        düğme "Sil":
+            tıklanınca:
+                kişiler.çıkar(kişiler.öğe(sıra))
+                sıra = 0
+                soruluyor = yanlış
+'''
+
 ORNEK_OYUN = '''kullan oyun
 oyun.ekran("Topu Yakala", genişlik: 600, yükseklik: 400, arka: "lacivert")
 sepet = oyun.kare(300, 370, genişlik: 90, yükseklik: 18, renk: "turuncu")
@@ -75,6 +109,8 @@ komut her_kare(süre):
         puan = puan + 1
         yazı_puan.metin = "Puan: " + puan
         top.git(rastgele(20, 580), 0)
+komut ekrana_basılınca(x, y):
+    sepet.x = x
 '''
 
 OZET = (
@@ -83,11 +119,18 @@ OZET = (
     "`içe_aktar` gibi sözcükler TYD'de yoktur. Yalnızca aşağıdaki örneklerde geçen yazılışları kullan.\n"
     f"Genel örnek:\n```tyd\n{ORNEK_KONSOL}```\n"
     f"Pencereli program:\n```tyd\n{ORNEK_PENCERE}```\n"
+    f"Penceredeki öteki öğeler (seçilen: dokunulan satırın sırası; ileti: değer doğruyken açık kutu):\n"
+    f"```tyd\n{ORNEK_OGELER}```\n"
     f"Oyun:\n```tyd\n{ORNEK_OYUN}```\n"
     "Kurallar: `=` hem değer verir hem karşılaştırır, `==`, `!=` ve `+=` yoktur, eşit değil `<>` ile "
     "yazılır; köşeli ve süslü parantezle liste ya da sözlük yazılmaz; sıra 1'den başlar, `aralık` son "
     "sayıyı da verir; koşul yalnızca doğru ya da yanlış olabilir; değerler doğru, yanlış, yok; "
-    "`girdi` yazı verir; içerideki satırlar 4 boşlukla yazılır; oyunda x sağa, y aşağıya büyür.")
+    "`0.1 + 0.2 = 0.3` doğrudur (küçük artık fark sayılmaz, yuvarlamak gerekmez) ve tam sayılar ne kadar "
+    "büyürse büyüsün tam kalır; "
+    "`girdi` yazı verir; içerideki satırlar 4 boşlukla yazılır; oyunda x sağa, y aşağıya büyür; "
+    "oyunda fare ve dokunma aynı şeydir: `oyun.fare_x`, `oyun.fare_y`, `oyun.basılı()`, "
+    "`komut ekrana_basılınca(x, y):`, `komut nesneye_basılınca(nesne):`; telefonda oynansın diye "
+    "ekrana tuş konur: `oyun.ekran_tuşu(\"sol\", 60, 340)`.")
 
 SISTEM = (
     "Sen TürKod IDE'nin kod yardımcısısın. Türkçe, kısa ve yeni başlayan birinin (çoğu zaman bir çocuğun) "

@@ -266,6 +266,43 @@ class Motorlu(unittest.TestCase):
         p.yolla(bırak=1)                                            # panel odağı kaybedince
         p.bekle(lambda: p.yazilan() == ["doğru", "yanlış"])
 
+    def test_fare_ve_parmak(self):
+        """Yer panelden oran olarak gelir; resim küçültülmüş olsa da oyunun kendi ölçüsüne çevrilir."""
+        p = self.panel
+        p.yolla(ölçü=[200, 200])
+        p.oyna('kullan oyun\noyun.ekran("a", genişlik: 800, yükseklik: 400)\n'
+               'top = oyun.daire(600, 100, yarıçap: 20)\noyun.ekran_tuşu("sol", 50, 350)\n'
+               'komut ekrana_basılınca(x, y):\n    yazdır "bastı", x, y\n'
+               'komut nesneye_basılınca(n):\n    yazdır n = top, oyun.basılı(), oyun.fare_x\n'
+               'komut tuşa_basılınca(tuş):\n    yazdır tuş, oyun.basılı(), oyun.tuş("sol"), oyun.fare_x\n')
+        p.bekle(lambda: p.kareler)
+        p.yolla(fare=[0.25, 0.5])
+        p.yolla(tuş="a", bas=True)
+        p.yolla(tuş="a", bas=False)
+        p.yolla(fare=[0.75, 0.25], bas=True)
+        p.yolla(tuş="b", bas=True)
+        p.yolla(fare=[0.75, 0.25], bas=False)
+        p.yolla(fare=[0.0625, 0.875], bas=True, parmak=0)
+        p.yolla(fare=[0.5, 0.5], bas=True, parmak=1)
+        p.yolla(bırak=1)
+        p.yolla(tuş="c", bas=True)
+        p.bekle(lambda: len(p.yazilan()) >= 7)
+        self.assertEqual(p.yazilan(), [
+            "a yanlış yanlış 200", "bastı 600 100", "doğru doğru 600", "b doğru yanlış 600", "sol yanlış doğru 600",
+            "bastı 400 200", "c yanlış yanlış 400"])
+
+    def test_duraklatilinca_parmak_basili_kalmaz(self):
+        p = self.panel
+        p.oyna('kullan oyun\nönce = yanlış\nkomut her_kare(süre):\n    eğer oyun.basılı() <> önce:\n'
+               '        önce = oyun.basılı()\n        yazdır önce\n')
+        p.bekle(lambda: p.kareler)
+        p.yolla(fare=[0.5, 0.5], bas=True)
+        p.bekle(lambda: p.yazilan() == ["doğru"])
+        p.yolla(duraklat=True)
+        p.yolla(fare=[0.5, 0.5], bas=False)
+        p.yolla(duraklat=False)
+        p.bekle(lambda: p.yazilan() == ["doğru", "yanlış"])
+
     def test_hata_satiriyla_soylenir_motor_acik_kalir(self):
         p = self.panel
         p.oyna('kullan oyun\nx = 0\nkomut her_kare(süre):\n    yazdır 5 / x\n')
@@ -281,6 +318,19 @@ class Motorlu(unittest.TestCase):
         self.assertEqual(p.yazilan(), ["son"])
         p.oyna(TOP)
         p.bekle(lambda: len(p.kareler) >= 2)
+
+    def test_kendi_godot_betigi(self):
+        """Köprünün yanındaki .gd önizlemede de çalışır; betik değişince yeni hâli yüklenir."""
+        klasor = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, klasor, True)
+        with open(os.path.join(klasor, "b.tydk"), "w", encoding="utf-8") as f:
+            f.write('köprü b\ngodot "h.gd"\nkomut ver() -> sayı = ver\n')
+        for n in (1, 2):
+            with open(os.path.join(klasor, "h.gd"), "w", encoding="utf-8") as f:
+                f.write(f"extends RefCounted\nfunc ver():\n\treturn {n}\n")
+            self.panel.oyna('kullan oyun\nkullan "b.tydk" olarak b\nyazdır "betik", b.ver()\n',
+                            os.path.join(klasor, "a.tyd"))
+            self.panel.bekle(lambda: f"betik {n}" in self.panel.yazilan())
 
     def test_duraklat(self):
         p = self.panel

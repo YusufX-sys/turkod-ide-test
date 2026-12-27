@@ -109,7 +109,7 @@ class GorevDeneme(unittest.TestCase):
                                                             "    eğer top.y < 380:\n        top.y = top.y + 3000 * süre"))),
             ("öbür kenardan giren hızlı sepet", "oyun_tus", coz("oyun_tus", (
                 "sepet.x - 400 * süre", "sepet.x - 1500 * süre\n        eğer sepet.x < 0:\n            sepet.x = 600"))),
-            ("çok yavaş", "oyun", coz("oyun", ("150 * süre", "5 * süre"))),
+            ("ağır ağır", "oyun", coz("oyun", ("150 * süre", "25 * süre"))),
             ("geçen zamanla", "oyun", OYUN + "top = oyun.daire(200, 0)\nt = 0\nkomut her_kare(süre):\n    t = t + süre\n    top.y = 150 * t\n"),
             ("boşlukla başlar", "oyun", OYUN + "top = oyun.daire(200, 0)\nbaşladı = yanlış\nkomut her_kare(süre):\n"
                                                '    eğer oyun.tuş("boşluk"):\n        başladı = doğru\n'
@@ -148,6 +148,33 @@ class GorevDeneme(unittest.TestCase):
             ("geri_sayim", coz("geri_sayim", ("                çalışıyor = yanlış", "                kalan = 10")), "yeniden saymaya"),
             ("test", coz("test", ("iki_katı(3) = 6", "1 = 1")), "`iki_katı` komutunu denemiyor"),
             ("test", coz("test", ("    doğrula iki_katı(3)", "    yazdır iki_katı(3)\n    doğrula 6")), "denemiyor"))
+
+    def test_isini_bir_sure_yapan_program_ovulmez(self):
+        """Şansa bağlı artan, bir süre sonra duran ya da ekranda yazandan başka yerden sayan programlar."""
+        artir = "            puan = puan + 1"
+        self.yanlis(
+            ("pencere", coz("pencere", ("puan + 1", "puan + rastgele(1, 2)")), "olmalıydı"),
+            ("pencere", coz("pencere", (artir, "            eğer puan < 3:\n                puan = puan + 1")), "4. kez bastım"),
+            ("pencere", coz("pencere", (artir, "            eğer puan < 8:\n                puan = puan + 1")), "9. kez bastım"),
+            ("harika", coz("harika", ("puan >= 5", "puan >= 5 ve puan < 8")), "Puan 8 oldu ama"),
+            ("harika", coz("harika", ("puan >= 5", "puan >= 5 ve rastgele(1, 20) = 1")), "`Harika!` görünmüyor"),
+            ("geri_sayim", coz("geri_sayim", ("            kalan = 10", "            kalan = 5")), "10 yazıyordu"),
+            ("oyun", coz("oyun", ("150 * süre", "3")), "`süre` ile çarp"),
+            ("oyun", coz("oyun", ("150 * süre", "5 * süre")), "o kadar yavaş"),
+            ("bicimli", coz("bicimli", ("{yaş + 1}", "11")), "yaş 20 olunca"),
+            ("ortalama", coz("ortalama", ("uzunluk(notlar)", "4")), "olmalıydı"))
+        self.dogru(
+            ("onda tebrik", "pencere", coz("pencere", ('    yazı "Puan: " + puan', '    eğer puan < 6:\n        yazı "Puan: " + puan\n'
+                                                       '    değilse:\n        yazı "Tebrikler!"'))),
+            ("ona kadar", "pencere", coz("pencere", (artir, "            eğer puan < 10:\n                puan = puan + 1"))),
+            ("onda süper", "harika", coz("harika", ('    eğer puan >= 5:', '    eğer puan >= 10:\n        yazı "Süper!"\n    değilse eğer puan >= 5:'))),
+            ("sıfırdan başlar", "geri_sayim", coz("geri_sayim", ("kalan = 10\nçalışıyor", "kalan = 0\nçalışıyor"))),
+            ("Başlat yalnızca başlatır", "geri_sayim", coz("geri_sayim", ("            kalan = 10\n", ""))),
+            ("seneye ayrı", "bicimli", 'yaş = 10\nhesapla sonra = yaş + 1\nyazdır "Ece {yaş} yaşında, seneye {sonra} olacak."\n'),
+            ("teker teker eklenen", "ortalama", "notlar = liste(70, 95)\nnotlar.ekle(82)\nnotlar.ekle(60)\n"
+                                                "yazdır toplam(notlar) / uzunluk(notlar)\n"),
+            ("döngüyle", "ortalama", "notlar = liste(70, 95, 82, 60)\nt = 0\nn = 0\nnotlar içindeki her x için:\n"
+                                     "    t = t + x\n    n = n + 1\nyazdır t / n\n"))
 
     def test_gorevi_yapmayan_oyunlar(self):
         self.yanlis(

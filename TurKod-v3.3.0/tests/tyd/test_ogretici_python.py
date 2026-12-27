@@ -344,6 +344,17 @@ class GosterimNotu(unittest.TestCase):
             with self.subTest(kod=kod):
                 self.assertNotIn(NOTLAR["kesir"], cevir(kod)["notlar"])
 
+    def test_kesirli_karsilastirma_notu(self):
+        """0.1 + 0.2 = 0.3 TYD'de doğru, Python'da yanlıştır: karşılaştıran programda söylenir."""
+        for kod in ('yazdır 0.1 + 0.2 = 0.3\n', 'x = 0\nx < 1 iken:\n    x = x + 0.1\nyazdır x\n',
+                    't = 0.1 * 3\neğer t <> 0.3:\n    yazdır t\n'):
+            with self.subTest(kod=kod):
+                self.assertEqual(cevir(kod)["notlar"].count(NOTLAR["kesir_kars"]), 1)
+        for kod in ('yazdır 0.1 + 0.2\n', 'yazdır 1 + 2 = 3\n', 'yazdır 0.5 + 0.25 = 0.75\n',
+                    'x = 5\neğer x > 0.1:\n    yazdır x\n'):
+            with self.subTest(kod=kod):
+                self.assertNotIn(NOTLAR["kesir_kars"], cevir(kod)["notlar"])
+
     def test_not_tek_kez(self):
         r = cevir('yazdır doğru\nyazdır yok\nyazdır liste(1)\n')
         self.assertEqual(r["notlar"].count(NOTLAR["gosterim"]), 1)

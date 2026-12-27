@@ -485,7 +485,8 @@ class Oyun(Temel):
             f.write("köprü motor\ngodot Engine\nkomut döngü() -> Ağaç = get_main_loop\nkomut fps() -> sayı = "
                     "get_frames_per_second\ntür Ağaç = SceneTree\n    komut kare() -> sayı = get_frame\n")
         kod = 'kullan oyun\nkullan "motor.tydk" olarak m\na = m.döngü()\n'
-        self.tek(kod + "yazdır a.kare()\n", 4, "TYD0527", "Ağaç", dizin=d)
+        self.sessiz(kod + "yazdır a.kare()\n", dizin=d)          # motorun verdiği nesnenin komutu da çalışır
+        self.tek(kod + "yazdır a.kara()\n", 4, "TYD0306", "Ağaç", dizin=d)
         self.sessiz(kod + "yazdır m.fps()\n", dizin=d)
 
 

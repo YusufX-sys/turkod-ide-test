@@ -42,7 +42,7 @@ def oyun_metni(agac, bilgi, dizin):
         return {"bilgi": str(e)}
     _baslik, genislik, yukseklik = _oyun_ekrani(agac)
     return {"oyun": {"kod": kod, "genişlik": genislik, "yükseklik": yukseklik,
-                     "izin": any("godot" in k.hedefler for k in bilgi.kopruler)}}
+                     "izin": "T.godot_nesnesi(" in kod or "T.godot_betigi(" in kod}}   # kitaplığın köprüsü de
 
 
 def motoru_hazirla(dosya=None):

@@ -155,13 +155,13 @@ class Program:
             exec(compile(f.read(), PROGRAM, "exec"), self.g)
 
     # ------------------------------------------------ oyun
-    def kare(self, sayi=1, tus=None):
+    def kare(self, sayi=1, tus=None, sure=1 / 60):
         yeni = tus is not None and tus not in self.oyun.basili
         self.oyun.basili = {tus} if tus else set()
         if yeni and "tuşa_basılınca" in self.g:
             self.g["tuşa_basılınca"](tus)
         for _ in range(sayi):
-            self.g["her_kare"](1 / 60)
+            self.g["her_kare"](sure)
         self.oyun.basili = set()
 
     def nesne(self, sira):
@@ -183,7 +183,7 @@ class Program:
 
         def gez(liste):
             for o in liste:
-                if o.ayarlar.get("görünür") is not False:
+                if o.ayarlar.get("görünür") is not False and (o.ad != "ileti" or o.deger is True):
                     sonuc.append(o)
                     gez(o.cocuklar)
         gez(k.kok)
@@ -301,13 +301,23 @@ def _artiyor(dizi, a, adim):
     return all(a + n in dizi[n] for n in range(1, adim + 1))
 
 
+_BASIS = 10            # Artır'a kaç kez basılır: 3'te duran, 8'de kaybolan ya da şansa bağlı artan sayaç görülsün
+
+
 def pencere():
     p = Program()
     iz = Izleme(p)
-    for _ in range(3):
+    for _ in range(_BASIS):
         p.bas("Artır")
         iz.kaydet()
-    if any(_artiyor(d, a, 3) for d in iz.diziler() for a in _baslangiclar(d)):
+
+    def surer():
+        """Sayı 3'ten sonra da artıyor mu? Bir yerden sonra "Tebrikler!" gibi bir yazı çıkabilir: o zaman
+        programdaki değere bakılır."""
+        degerler = [[{d.get(ad)} for d in iz.degerler] for ad in iz.degerler[0]]
+        return any(_artiyor(d, a, _BASIS) for d in iz.diziler() + degerler for a in _baslangiclar(d) if a is not None)
+    ilk = any(_artiyor(d, a, 3) for d in iz.diziler() for a in _baslangiclar(d))
+    if ilk and surer():
         return None
     if not any(sayilar(m) for y in iz.yazilar for m in y):
         if iz.degisti():
@@ -316,7 +326,7 @@ def pencere():
     if not iz.degisti(0, 1):
         return ("`Artır` düğmesine bastım ama ekrandaki sayı değişmedi. `tıklanınca:` altına "
                 "`puan = puan + 1` yaz.")
-    for n in range(3):
+    for n in range(_BASIS):
         if not iz.degisti(n, n + 1):
             return (f"`Artır` düğmesine {n + 1}. kez bastım ama ekrandaki sayı artık değişmedi; her basışta "
                     "1 artmalı. `tıklanınca:` altına `puan = puan + 1` yaz.")
@@ -324,6 +334,8 @@ def pencere():
         if fark and fark[1] != fark[0] + 1:
             return (f"`Artır` düğmesine bastım: ekrandaki sayı {_yaz(fark[0])} iken {_yaz(fark[1])} oldu; "
                     f"{_yaz(fark[0] + 1)} olmalıydı.")
+    if ilk:
+        raise Denenemedi("sayı")                   # başta doğru artıyor, sonra başka bir yolla gösteriliyor
     return ("`Artır` düğmesine üç kez bastım ama her basışta 1 artan bir sayı göremedim. `tıklanınca:` "
             "altına `puan = puan + 1` yaz.")
 
@@ -335,7 +347,7 @@ def harika():
     def var():
         return "Harika!" in (y.strip() for y in p.yazilar())
     gorundu = [var()]
-    for _ in range(7):
+    for _ in range(_BASIS - 1):                    # 10'dan sonra yazı "Süper!" olabilir
         p.bas("Artır")
         iz.kaydet()
         gorundu.append(var())
@@ -381,7 +393,9 @@ def geri_sayim():
     if any(_azaliyor(d, 0) for d in iz.diziler()):
         return "Sayaç daha `Başlat`a basmadan sayıyor; zamanlayıcıyı `eğer çalışıyor:` içine koy."
     p = Program()
+    once = Izleme(p)                               # Başlat'tan önce ve sonra görünen sayılar
     p.bas("Başlat")
+    once.kaydet()
     iz = Izleme(p)
     calisti = bool(p.saatler)
     en_buyuk = max([x for m in iz.yazilar[0] for x in sayilar(m)] + list(iz.degerler[0].values()), default=0)
@@ -397,6 +411,10 @@ def geri_sayim():
             if a >= 1 and a == int(a) and int(a) + 3 < len(d):
                 n, sorun = _geri_sayiyor(iz, d, int(a))
                 if not sorun:
+                    ilk = max(once.diziler()[0][0], default=0)
+                    if ilk > a + 1 and not any(ilk in x[0] for x in iz.diziler()):
+                        return (f"Pencerede {_yaz(ilk)} yazıyordu, `Başlat`a basınca {_yaz(a)} oldu. Sayım pencerede "
+                                f"görünen sayıdan başlamalı: `Başlat`ın içine `kalan = {_yaz(ilk)}` yaz.")
                     return None
                 sorunlar.append((n, sorun))
     if not iz.degisti(0, 1):
@@ -450,12 +468,12 @@ def oyun_ekran():
         return f"`Merhaba!` sol üst köşede değil ({_yaz(y.x)}, {_yaz(y.y)}). 20, 20 gibi küçük sayılar yaz."
 
 
-def _yollar(p, kare):
+def _yollar(p, kare, sure=1 / 60):
     """Her dairenin kare kare `y` değerleri."""
     yollar = {}
     for i in range(kare + 1):
         if i:
-            p.kare()
+            p.kare(sure=sure)
         for d in p.siralar("daire"):
             yollar.setdefault(d, []).append(p.nesne(d).y)
     return list(yollar.values())
@@ -495,6 +513,16 @@ def oyun():
         return "Ekranda top yok: `top = oyun.daire(200, 0, yarıçap: 15)`"
     yollar = _yollar(p, 180)
     if dusuyor(yollar) and dusuyor(_yollar(Program(), 180)):     # iki kez: rastgele gezinen top şansla inmesin
+        inenler = [y for y in yollar if _iniyor(y)]
+        # Üç saniyede yüksekliğin onda birini bile inmeyen topun aşağı varması yarım dakikadan uzun sürer.
+        if max(sum(max(b - a, 0) for a, b in zip(y, y[1:])) for y in inenler) < p.oyun.yükseklik() / 10:
+            return ("Top düşüyor ama o kadar yavaş ki düştüğü görülmüyor. Hızını büyüt: "
+                    "`top.y = top.y + 150 * süre`")
+        # Kareler iki kat uzun sürerse top iki kat inmeli; yolu hiç değişmiyorsa süre'ye bakmıyordur.
+        uzun = _yollar(Program(), 180, 1 / 30)
+        if all(y in uzun for y in inenler):
+            return ("Top düşüyor ama hızı bilgisayara bağlı: hızlı bilgisayarda çabuk, yavaş bilgisayarda ağır düşer. "
+                    "Hızı `süre` ile çarp: `top.y = top.y + 150 * süre`")
         return None
     for tus in p.oyun.sorulan + ["boşluk"]:        # "başlamak için boşluğa bas"
         yeni = Program()

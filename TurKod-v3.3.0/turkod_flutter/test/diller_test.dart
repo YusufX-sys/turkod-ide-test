@@ -14,6 +14,20 @@ void main() {
     expect(p.last.tur, 'not');
     expect(tydParcalari('köprü renkler').first.tur, isNot('anahtar'));
   });
+  test('tyd pencere öğeleri: satır başında renkli, değer adı olunca değil', () {
+    for (final s in [
+      '    tablo kişiler ile başlıklar b', '    seçim şehir:',
+      '    menü "Dosya":', '    sekmeler:', '    seçenek "Yeni"', '    ileti açık:', '    kaydırıcı ses',
+    ]) {
+      expect(tydParcalari(s).first.tur, 'yerlesik', reason: s);
+    }
+    for (final s in [
+      'tablo = liste(1)', '    tablo = 5', '    tablo.ekle(1)', '    menü kez tekrarla:',
+      '    tablo içindeki her n için:', 'seçim', '    yazdır tablo',
+    ]) {
+      expect(tydParcalari(s).where((p) => p.tur == 'yerlesik' && s.substring(p.bas, p.son) != 'yazdır'), isEmpty, reason: s);
+    }
+  });
   test('adsiz sekme turkod', () {
     expect(dilBul('').kimlik, 'turkod');
     expect(dilBul('untitled:2').kimlik, 'turkod');

@@ -29,7 +29,7 @@ class Denetci(unittest.TestCase):
     def test_bilinmeyen_ad_onerisi(self):
         _, t = denet("sonuç = 1\nyazdır sonuc\n")
         self.assertEqual(t[0].kod, "TYD0201")
-        self.assertIn("\"sonuç\" mu demek istediniz? (1. satırda tanımladınız)", t[0].metin())
+        self.assertIn("\"sonuç\" mu demek istedin? (1. satırda tanımladın)", t[0].metin())
         self.assertEqual(t[0].oneriler[0][1], "sonuç")
         self.assertEqual((t[0].satir, t[0].sutun), (2, 8))
 

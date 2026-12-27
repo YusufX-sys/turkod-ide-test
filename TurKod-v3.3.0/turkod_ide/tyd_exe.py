@@ -11,6 +11,7 @@ yanındaki program.tydj'yi açar); penceresiz program için SDK gerekir.
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -145,7 +146,8 @@ def _proje_hazirla(proje, sablon, hedef, main_dart, ad, agac, simge, paketler=()
     for dosya in ("pubspec.yaml", "pubspec.lock", "analysis_options.yaml", "simge.png"):
         if os.path.isfile(os.path.join(sablon, dosya)):
             shutil.copy2(os.path.join(sablon, dosya), os.path.join(proje, dosya))
-    for dosya in ("cizici.dart", "yorumlayici.dart", "hazir_kitapliklar.dart", "c_kopru.dart"):
+    for dosya in ("cizici.dart", "cizici_ogeler.dart", "yorumlayici.dart", "hazir_kitapliklar.dart",
+                  "c_kopru.dart", "ayri_program.dart", "bekci.dart", "program_tarafi.dart", "sunucu.dart"):
         shutil.copy2(os.path.join(sablon, "lib", dosya), os.path.join(proje, "lib", dosya))
     pubspec_paket_ekle(os.path.join(proje, "pubspec.yaml"), paketler)
     hedef_dizin = os.path.join(proje, hedef)
@@ -504,26 +506,63 @@ def _python_programi(dosya, kod, agac, bilgi, ayar, yaz):
         shutil.rmtree(gecici, ignore_errors=True)
 
 
-def _oyun_dosyalari(agac, kaynak_dizin):
+_OYUN_UZANTILARI = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".svg", ".wav", ".ogg", ".mp3")
+
+
+def _oyun_dosyalari(agac, kaynak_dizin, bilgi=None):
     """Oyunda yazılan ve programın klasöründe gerçekten bulunan dosya adları (resim, ses,
-    müzik, animasyon kareleri, karo resimleri ...): EXE'nin yanına kopyalanır."""
-    sonuc = []
-    gorulen = set()
+    müzik, animasyon kareleri, karo resimleri ...): EXE'nin yanına kopyalanır, web sayfasında
+    pakete girer. Parça parça yazılan adlar ("yürü{i}.png", "yürü" + i + ".png") kalıp sayılır:
+    onlara uyan resim ve sesler de alınır. bilgi verilirse kullan "x.tyd" kitaplıklarındakiler de."""
+    if bilgi is not None:
+        try:
+            from .tyd.birlestir import birlestir
+        except ImportError:
+            from tyd.birlestir import birlestir  # type: ignore
+        agac = birlestir(agac, bilgi, "oyun")[0]
+    sonuc = {}
+    kaliplar = []
+
+    def kalip(d):
+        """Yazının düzenli ifadesi ve içinde sabit yazı olarak geçenler."""
+        if d.tur == "Yazi" and isinstance(d.deger, str):
+            return re.escape(d.deger), d.deger
+        if d.tur == "Bicimli":
+            return ("".join(re.escape(p) if isinstance(p, str) else r"[^/\\]*" for p in d.parcalar),
+                    "".join(p for p in d.parcalar if isinstance(p, str)))
+        if d.tur == "Ikili" and d.op == "+":
+            (a, x), (b, y) = kalip(d.sol), kalip(d.sag)
+            return a + b, x + y
+        return r"[^/\\]*", ""
 
     def gez(d):
         if getattr(d, "tur", None) == "Yazi" and isinstance(d.deger, str):
             yol = d.deger
             tam = os.path.join(kaynak_dizin, yol)
-            if "." in yol and yol not in gorulen and not os.path.isabs(yol) \
+            if "." in yol and yol not in sonuc and not os.path.isabs(yol) \
                     and os.path.isfile(tam):
-                gorulen.add(yol)
-                sonuc.append((yol, tam))
+                sonuc[yol] = tam
+        elif getattr(d, "tur", None) in ("Bicimli", "Ikili"):
+            desen, sabit = kalip(d)
+            if sabit.lower().endswith(_OYUN_UZANTILARI):
+                kaliplar.append(desen)
         for c in getattr(d, "cocuklar", []):
             if hasattr(c, "cocuklar"):
                 gez(c)
 
-    gez(agac)
-    return sonuc
+    for d in agac.deyimler:
+        gez(d)
+    for desen in kaliplar:
+        klasor = re.match(r"(?:(?:\\.|[^\\\[\]*])*/)?", desen)[0].replace("\\", "")
+        try:
+            adlar = sorted(os.listdir(os.path.join(kaynak_dizin, klasor)))
+        except OSError:
+            continue
+        for ad in adlar:
+            tam = os.path.join(kaynak_dizin, klasor, ad)
+            if ad.lower().endswith(_OYUN_UZANTILARI) and re.fullmatch(desen, klasor + ad) and os.path.isfile(tam):
+                sonuc.setdefault(klasor + ad, tam)
+    return list(sonuc.items())
 
 
 def _oyun_exe(agac, bilgi, ad, uzanti, kayit_yeri, dosya, yaz, baslik, bas, ayar=None):
@@ -590,7 +629,7 @@ def _oyun_exe(agac, bilgi, ad, uzanti, kayit_yeri, dosya, yaz, baslik, bas, ayar
                 for s in son[-12:]:
                     yaz(f"  {s}")
                 return None
-            for goreli, tam in _oyun_dosyalari(agac, kaynak_dizin):
+            for goreli, tam in _oyun_dosyalari(agac, kaynak_dizin, bilgi):
                 hedef_yol = os.path.join(klasor, goreli)
                 os.makedirs(os.path.dirname(hedef_yol), exist_ok=True)
                 shutil.copy2(tam, hedef_yol)
@@ -631,7 +670,7 @@ def _oyun_exe(agac, bilgi, ad, uzanti, kayit_yeri, dosya, yaz, baslik, bas, ayar
             shutil.copy2(pck, os.path.join(klasor, ad + ".pck"))
             if os.name != "nt":
                 os.chmod(program, os.stat(program).st_mode | 0o111)
-        for goreli, tam in _oyun_dosyalari(agac, kaynak_dizin):
+        for goreli, tam in _oyun_dosyalari(agac, kaynak_dizin, bilgi):
             hedef_yol = os.path.join(klasor, goreli)
             os.makedirs(os.path.dirname(hedef_yol), exist_ok=True)
             shutil.copy2(tam, hedef_yol)

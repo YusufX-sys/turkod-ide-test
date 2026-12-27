@@ -3,8 +3,9 @@
 Program ara temsile çevrilir ve TYD oynatıcının web girişine (lib/web_giris.dart)
 gömülür; Flutter web olarak derlenir. Çıktı, bir web sitesine (ör. GitHub Pages)
 olduğu gibi yüklenebilen bir klasördür. Yorumlayıcı tarayıcıda çalışır: Python
-gerektiren programlar (yapay zekâ, hazır kitaplık, kullan, Python kapısı) ve oyunlar
-web'e dönüştürülemez. Flutter SDK gerekir (EXE'de olduğu gibi).
+gerektiren programlar (yapay zekâ, hazır kitaplık, kullan, Python kapısı) web'e
+dönüştürülemez. Flutter SDK gerekir (EXE'de olduğu gibi). Oyunlar Godot'un web çıktısıyla
+sayfa olur (tyd_oyun_web.py); onlara Flutter gerekmez.
 """
 import json
 import os
@@ -43,7 +44,7 @@ def paket_adresi(hedef):
     return "https://esm.sh/" + hedef
 
 
-_WASM_JS = '\n// C köprüsünün WebAssembly hâli: .wasm yüklenir, işlevler TYD\'nin anlayacağı biçimde sarılır\n// (yazılar wasm belleğine malloc ile yazılır; i64 girdiler BigInt\'e çevrilir).\nconst TAM = ["int32", "uint32", "long", "ulong", "int64", "uint64"];\nwindow.__tydWasm = async (adres, imza, degerler) => {\n  const bayt = await (await fetch(adres)).arrayBuffer();\n  const mod = await WebAssembly.compile(bayt);\n  const al = {};\n  for (const i of WebAssembly.Module.imports(mod)) {\n    al[i.module] = al[i.module] || {};\n    if (i.kind === "function") al[i.module][i.name] = i.name === "proc_exit"\n      ? (c) => { throw new Error("WebAssembly kitaplığı kapandı (" + c + ")"); } : () => 0;\n    else if (i.kind === "memory") al[i.module][i.name] = new WebAssembly.Memory({ initial: 256, maximum: 65536 });\n    else if (i.kind === "table") al[i.module][i.name] = new WebAssembly.Table({ initial: 0, element: "anyfunc" });\n    else if (i.kind === "global") al[i.module][i.name] = new WebAssembly.Global({ value: "i32", mutable: true }, 0);\n  }\n  const ex = (await WebAssembly.instantiate(mod, al)).exports;\n  if (typeof ex._initialize === "function") ex._initialize();\n  const bellek = () => (ex.memory || Object.values(al).flatMap(Object.values).find((v) => v instanceof WebAssembly.Memory)).buffer;\n  const ayir = ex.malloc || ex._malloc || ex.alloc;\n  const birak = ex.free || ex._free || ex.dealloc;\n  const kod = new TextEncoder(), coz = new TextDecoder();\n  const bul = (ad) => ex[ad] || ex["_" + ad];\n  const yer = (n, ayrilan) => {\n    if (!ayir) throw new Error("Bu WebAssembly kitaplığı yazı ya da dizi alamıyor: malloc (ya da alloc) dışa açılmamış.");\n    const p = Number(ayir(n)); ayrilan.push([p, n]); return p;\n  };\n  const DIZI = { "int32[]": Int32Array, "int64[]": BigInt64Array, "double[]": Float64Array, "float[]": Float32Array, "uint8[]": Uint8Array };\n  const cevir = (v, t, ayrilan, komut) => {\n    if (TAM.includes(t)) {\n      if (!Number.isInteger(v)) throw new Error(\'"\' + komut + \'" komutuna tam sayı verilmeli; burada \' + v + " var.");\n      return v;\n    }\n    if (t === "double" || t === "float") return Number(v);\n    if (t === "bool") return v ? 1 : 0;\n    if (t === "pointer") return v || 0;\n    if (t === "char*") {\n      if (v === null || v === undefined) return 0;\n      const b = kod.encode(String(v)); const p = yer(b.length + 1, ayrilan);\n      const m = new Uint8Array(bellek()); m.set(b, p); m[p + b.length] = 0; return p;\n    }\n    if (DIZI[t]) {\n      const T = DIZI[t]; const p = yer(Math.max(v.length, 1) * T.BYTES_PER_ELEMENT, ayrilan);\n      new T(bellek(), p, v.length).set(t === "int64[]" ? v.map((x) => BigInt(x)) : v); return p;\n    }\n    return v;\n  };\n  const geri = (r, t) => {\n    if (typeof r === "bigint") r = Number(r);\n    if (t === "void") return null;\n    if (t === "bool") return r !== 0;\n    if (t === "pointer") return r || null;\n    if (t === "float") return parseFloat(r.toFixed(7));\n    if (t === "char*") {\n      if (!r) return null;\n      const m = new Uint8Array(bellek()); let n = r; while (m[n]) n++; return coz.decode(m.subarray(r, n));\n    }\n    return r;\n  };\n  const nesne = {};\n  for (const [ad, ts] of Object.entries(imza)) {\n    nesne[ad] = (...a) => {\n      if (ts === null) throw new Error(\'"\' + ad + \'" web sayfasında çalışmıyor (yapı ya da geri çağrı); programı Çalıştır ya da EXE ile deneyin.\');\n      const f = bul(ad);\n      if (typeof f !== "function") throw new Error(\'"\' + ad + \'" WebAssembly kitaplığında yok.\');\n      const [girdiler, donus] = ts; const ayrilan = [];\n      try {\n        const c = a.map((v, i) => cevir(v, girdiler[i], ayrilan, ad));\n        let r;\n        try { r = f(...c); }\n        catch (e) {\n          if (!(e instanceof TypeError) || !/BigInt/.test(e.message)) throw e;\n          r = f(...c.map((v, i) => TAM.includes(girdiler[i]) ? BigInt(v) : v));\n        }\n        return geri(r, donus);\n      } finally {\n        if (birak) for (const [p, n] of ayrilan) { birak.length >= 2 ? birak(p, n) : birak(p); }\n      }\n    };\n  }\n  for (const [ad, t] of Object.entries(degerler)) {\n    Object.defineProperty(nesne, ad, { get() {\n      const g = bul(ad); if (!(g instanceof WebAssembly.Global)) return null;\n      const d = new DataView(bellek()), a = Number(g.value);\n      return { int32: () => d.getInt32(a, true), uint32: () => d.getUint32(a, true), long: () => d.getInt32(a, true),\n               ulong: () => d.getUint32(a, true), int64: () => Number(d.getBigInt64(a, true)),\n               uint64: () => Number(d.getBigUint64(a, true)), double: () => d.getFloat64(a, true),\n               float: () => parseFloat(d.getFloat32(a, true).toFixed(7)), bool: () => d.getUint8(a) !== 0,\n               pointer: () => d.getUint32(a, true) || null }[t]();\n    } });\n  }\n  return nesne;\n};'
+_WASM_JS = '\n// C köprüsünün WebAssembly hâli: .wasm yüklenir, işlevler TYD\'nin anlayacağı biçimde sarılır\n// (yazılar wasm belleğine malloc ile yazılır; i64 girdiler BigInt\'e çevrilir).\nconst TAM = ["int32", "uint32", "long", "ulong", "int64", "uint64"];\nwindow.__tydWasm = async (adres, imza, degerler) => {\n  const bayt = await (await fetch(adres)).arrayBuffer();\n  const mod = await WebAssembly.compile(bayt);\n  const al = {};\n  for (const i of WebAssembly.Module.imports(mod)) {\n    al[i.module] = al[i.module] || {};\n    if (i.kind === "function") al[i.module][i.name] = i.name === "proc_exit"\n      ? (c) => { throw new Error("WebAssembly kitaplığı kapandı (" + c + ")"); } : () => 0;\n    else if (i.kind === "memory") al[i.module][i.name] = new WebAssembly.Memory({ initial: 256, maximum: 65536 });\n    else if (i.kind === "table") al[i.module][i.name] = new WebAssembly.Table({ initial: 0, element: "anyfunc" });\n    else if (i.kind === "global") al[i.module][i.name] = new WebAssembly.Global({ value: "i32", mutable: true }, 0);\n  }\n  const ex = (await WebAssembly.instantiate(mod, al)).exports;\n  if (typeof ex._initialize === "function") ex._initialize();\n  const bellek = () => (ex.memory || Object.values(al).flatMap(Object.values).find((v) => v instanceof WebAssembly.Memory)).buffer;\n  const ayir = ex.malloc || ex._malloc || ex.alloc;\n  const birak = ex.free || ex._free || ex.dealloc;\n  const kod = new TextEncoder(), coz = new TextDecoder();\n  const bul = (ad) => ex[ad] || ex["_" + ad];\n  const yer = (n, ayrilan) => {\n    if (!ayir) throw new Error("Bu WebAssembly kitaplığı yazı ya da dizi alamıyor: malloc (ya da alloc) dışa açılmamış.");\n    const p = Number(ayir(n)); ayrilan.push([p, n]); return p;\n  };\n  const DIZI = { "int32[]": Int32Array, "int64[]": BigInt64Array, "double[]": Float64Array, "float[]": Float32Array, "uint8[]": Uint8Array };\n  const cevir = (v, t, ayrilan, komut) => {\n    if (TAM.includes(t)) {\n      if (typeof v === "bigint") {\n        if (!t.includes("64") || v >= 2n ** 64n || v < -(2n ** 63n)) throw new Error(\'"\' + komut + \'" komutuna verilen sayı C için çok büyük: \' + v + ".");\n        return v;\n      }\n      if (!Number.isInteger(v)) throw new Error(\'"\' + komut + \'" komutuna tam sayı verilmeli; burada \' + v + " var.");\n      return v;\n    }\n    if (t === "double" || t === "float") return Number(v);\n    if (t === "bool") return v ? 1 : 0;\n    if (t === "pointer") return v || 0;\n    if (t === "char*") {\n      if (v === null || v === undefined) return 0;\n      const b = kod.encode(String(v)); const p = yer(b.length + 1, ayrilan);\n      const m = new Uint8Array(bellek()); m.set(b, p); m[p + b.length] = 0; return p;\n    }\n    if (DIZI[t]) {\n      const T = DIZI[t]; const p = yer(Math.max(v.length, 1) * T.BYTES_PER_ELEMENT, ayrilan);\n      new T(bellek(), p, v.length).set(t === "int64[]" ? v.map((x) => BigInt(x)) : v); return p;\n    }\n    return v;\n  };\n  const tam = (b) => Number.isSafeInteger(Number(b)) ? Number(b) : b;      // büyük sayı yuvarlanmaz\n  const geri = (r, t) => {\n    if (typeof r === "bigint") r = tam(t === "uint64" ? BigInt.asUintN(64, r) : r);\n    if (t === "void") return null;\n    if (t === "bool") return r !== 0;\n    if (t === "pointer") return r || null;\n    if (t === "float") return parseFloat(r.toFixed(7));\n    if (t === "char*") {\n      if (!r) return null;\n      const m = new Uint8Array(bellek()); let n = r; while (m[n]) n++; return coz.decode(m.subarray(r, n));\n    }\n    return r;\n  };\n  const nesne = {};\n  for (const [ad, ts] of Object.entries(imza)) {\n    nesne[ad] = (...a) => {\n      if (ts === null) throw new Error(\'"\' + ad + \'" web sayfasında çalışmıyor (yapı ya da geri çağrı); programı Çalıştır ya da EXE ile deneyin.\');\n      const f = bul(ad);\n      if (typeof f !== "function") throw new Error(\'"\' + ad + \'" WebAssembly kitaplığında yok.\');\n      const [girdiler, donus] = ts; const ayrilan = [];\n      try {\n        const c = a.map((v, i) => cevir(v, girdiler[i], ayrilan, ad));\n        let r;\n        try { r = f(...c); }\n        catch (e) {\n          if (!(e instanceof TypeError) || !/BigInt/.test(e.message)) throw e;\n          r = f(...c.map((v, i) => TAM.includes(girdiler[i]) ? BigInt(v) : v));\n        }\n        return geri(r, donus);\n      } finally {\n        if (birak) for (const [p, n] of ayrilan) { birak.length >= 2 ? birak(p, n) : birak(p); }\n      }\n    };\n  }\n  for (const [ad, t] of Object.entries(degerler)) {\n    Object.defineProperty(nesne, ad, { get() {\n      const g = bul(ad); if (!(g instanceof WebAssembly.Global)) return null;\n      const d = new DataView(bellek()), a = Number(g.value);\n      return { int32: () => d.getInt32(a, true), uint32: () => d.getUint32(a, true), long: () => d.getInt32(a, true),\n               ulong: () => d.getUint32(a, true), int64: () => tam(d.getBigInt64(a, true)),\n               uint64: () => tam(d.getBigUint64(a, true)), double: () => d.getFloat64(a, true),\n               float: () => parseFloat(d.getFloat32(a, true).toFixed(7)), bool: () => d.getUint8(a) !== 0,\n               pointer: () => d.getUint32(a, true) || null }[t]();\n    } });\n  }\n  return nesne;\n};'
 
 
 def wasm_dosyalari(kopruler):
@@ -116,6 +117,20 @@ def _html(metin):
             .replace('"', "&quot;"))
 
 
+def tarayici_kisayollari(agac):
+    """Programda yazılı olup tarayıcının kendine ayırdığı kısayollar: ["Ctrl+N"]"""
+    from .tyd.arayuz_sozluk import TARAYICI_KISAYOLLARI, kisayol_coz
+    from .tyd.uretici import dugumler
+    yazilar = [a.deger.deger for d in dugumler(agac) if d.tur == "Oge" for a in d.ayarlar
+               if a.ad == "kısayol" and a.deger is not None and a.deger.tur == "Yazi"]
+    return [k for k in dict.fromkeys(yazilar) if kisayol_coz(k) in TARAYICI_KISAYOLLARI]
+
+
+def _ad_ve_yer(dosya, ayar):
+    ad = _gecersiz_karakterleri_at(ayar.get("ad") or os.path.splitext(os.path.basename(dosya))[0]) or "program"
+    return ad, os.path.abspath(os.path.join(os.path.dirname(dosya), os.path.expanduser(ayar.get("kayit_yeri") or "")))
+
+
 def web_yap(dosya, ayar=None, yaz=print):
     """Döndürür: oluşan klasörün yolu ya da None."""
     ayar = ayar or {}
@@ -138,8 +153,12 @@ def web_yap(dosya, ayar=None, yaz=print):
             yaz(f"  {h.metin()}")
         return None
     if bilgi.oyun:
-        yaz("[HATA] Oyunlar şimdilik web sayfasına dönüştürülemiyor; EXE'ye dönüştürebilirsin.")
-        return None
+        try:
+            from .tyd_oyun_web import oyunu_web_yap
+        except ImportError:
+            from tyd_oyun_web import oyunu_web_yap  # type: ignore
+        ad, kayit_yeri = _ad_ve_yer(dosya, ayar)
+        return oyunu_web_yap(agac, bilgi, dosya, os.path.join(kayit_yeri, f"{ad}_web"), yaz)
     if python_gerekir(agac, bilgi, "web"):
         yaz("[HATA] Python gerektiren programlar (yapay zekâ, hazır kitaplık, Python kapısı, "
             "yalnızca Python'la çalışan köprü) tarayıcıda çalışmaz; EXE'ye dönüştürebilirsin.")
@@ -153,6 +172,10 @@ def web_yap(dosya, ayar=None, yaz=print):
             "klavyeden satır okuyamaz. Soru sormak için programa bir pencere ekle (giriş öğesi ve "
             "bir düğmeyle) ya da programı EXE'ye dönüştür.")
         return None
+    alinan = tarayici_kisayollari(agac)
+    if alinan:
+        yaz(f"[BİLGİ] Tarayıcı {', '.join(alinan)} kısayolunu kendisi kullanır; web sayfasında çalışmaz, "
+            "menüden ve düğmeden yapılabilir. Web için başka bir kısayol seç, ör. \"Ctrl+K\".")
     flutter = sdk_bul("flutter")
     sablon = sablon_dizini()
     if not flutter or not sablon or not os.path.isdir(os.path.join(sablon, "web")):
@@ -160,9 +183,7 @@ def web_yap(dosya, ayar=None, yaz=print):
             "yeniden deneyin.")
         return None
 
-    ad = _gecersiz_karakterleri_at(ayar.get("ad") or os.path.splitext(os.path.basename(dosya))[0]) \
-        or "program"
-    kayit_yeri = os.path.abspath(os.path.join(kaynak_dizin, os.path.expanduser(ayar.get("kayit_yeri") or "")))
+    ad, kayit_yeri = _ad_ve_yer(dosya, ayar)
     klasor = os.path.join(kayit_yeri, f"{ad}_web")
     pencere_basligi = _pencere_degerleri(agac)[0] or ad
     bas = time.monotonic()
@@ -233,19 +254,40 @@ def web_yap(dosya, ayar=None, yaz=print):
     return klasor
 
 
-def _sun_ve_ac(klasor, yaz):
-    """Klasörü yerel bir web sunucusuyla açar (tarayıcı dosyayı doğrudan açamaz)."""
+def _sunucu_kur(klasor):
+    """Klasörü bu bilgisayara sunan web sunucusu (tarayıcı dosyayı doğrudan açamaz). Kapı klasörün
+    yoluna göre hep aynıdır: tarayıcı oyunun kayıtlarını (rekor ...) adrese göre saklar."""
     import functools
     import http.server
-    import socket
+    import zlib
+
+    class Isleyici(http.server.SimpleHTTPRequestHandler):
+        extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
+                          ".wasm": "application/wasm", ".js": "text/javascript"}
+
+        def log_message(self, *a):
+            pass
+
+        def end_headers(self):
+            self.send_header("Cache-Control", "no-cache")      # yeniden yapılan sayfa eski kalmasın
+            super().end_headers()
+
+    class Sunucu(http.server.ThreadingHTTPServer):
+        allow_reuse_address = os.name != "nt"                  # Windows'ta dolu kapıyı paylaşırdı
+
+    isleyici = functools.partial(Isleyici, directory=klasor)
+    kapi = 20000 + zlib.crc32(os.path.normcase(os.path.abspath(klasor)).encode("utf-8")) % 20000
+    try:
+        return Sunucu(("127.0.0.1", kapi), isleyici)
+    except OSError:
+        return Sunucu(("127.0.0.1", 0), isleyici)
+
+
+def _sun_ve_ac(klasor, yaz):
+    """Klasörü yerel bir web sunucusuyla açar."""
     import webbrowser
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    isleyici = functools.partial(http.server.SimpleHTTPRequestHandler, directory=klasor)
-    isleyici.log_message = lambda *a: None
-    sunucu = http.server.ThreadingHTTPServer(("127.0.0.1", port), isleyici)
-    adres = f"http://127.0.0.1:{port}/"
+    sunucu = _sunucu_kur(klasor)
+    adres = f"http://127.0.0.1:{sunucu.server_address[1]}/"
     yaz(f"[WEB] Sayfa açılıyor: {adres}  (kapatmak için Ctrl+C)")
     webbrowser.open(adres)
     try:
@@ -257,11 +299,12 @@ def _sun_ve_ac(klasor, yaz):
 
 
 def web_komutu(argv, yaz=print):
-    """turkod web <dosya.tyd> [--ad AD] [--kayit-yeri KLASÖR] [--ac]"""
+    """turkod web <dosya.tyd | yapılmış sayfanın klasörü> [--ad AD] [--kayit-yeri KLASÖR] [--ac]"""
     argv = list(argv)
     if not argv or argv[0] in ("-h", "--help", "--yardim", "--yardım"):
         yaz("Kullanım: turkod web <dosya.tyd> [--ad AD] [--kayit-yeri KLASÖR] [--ac]")
-        yaz("  TYD programını web sayfasına dönüştürür. --ac: yapınca tarayıcıda açar.")
+        yaz("  TYD programını ya da oyununu web sayfasına dönüştürür. --ac: yapınca tarayıcıda açar.")
+        yaz("  Daha önce yapılmış sayfayı açmak için: turkod web <sayfanın klasörü> --ac")
         return 0
     ayar, ac, dosya, i = {}, False, None, 0
     while i < len(argv):
@@ -278,6 +321,13 @@ def web_komutu(argv, yaz=print):
     if dosya is None:
         yaz("[HATA] Dönüştürülecek .tyd dosyası verilmedi.")
         return 1
+    hazir = os.path.abspath(os.path.expanduser(dosya))
+    if os.path.isdir(hazir):                       # daha önce yapılmış sayfa: yeniden yapılmaz
+        if not os.path.isfile(os.path.join(hazir, "index.html")):
+            yaz(f"[HATA] Bu klasörde bir web sayfası (index.html) yok: {hazir}")
+            return 1
+        _sun_ve_ac(hazir, yaz)
+        return 0
     klasor = web_yap(dosya, ayar, yaz)
     if klasor is None:
         return 1

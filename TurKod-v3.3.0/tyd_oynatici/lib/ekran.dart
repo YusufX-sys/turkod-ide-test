@@ -58,7 +58,9 @@ class YorumlayiciEkrani implements EkranKaynagi {
           !y.program.containsKey(sabit)) {
         sonuc[ad] = sabit;
       } else {
-        sonuc[ad] = y.ifade(m['deger'] as Map, o);
+        final v = y.ifade(m['deger'] as Map, o);
+        // yazı olarak görünenler dışında (boyut, genişlik ...) sayı double beklenir
+        sonuc[ad] = v is BigInt && !yaziAyarlari.contains(ad) ? tydCizimSayisi(v) : v;
       }
     }
     return sonuc;
@@ -97,12 +99,13 @@ class YorumlayiciEkrani implements EkranKaynagi {
               sonuc.addAll(_liste(d['govde'] as List, o));
             }
           case 'zamanlayıcı':
+            final sure = y.ifade(d['sure'] as Map, o);
             // Görünmez öğe: çizici zamanlayıcıyı kurar, süre dolunca blok olay gibi çalışır.
             final govde = d['govde'] as List;
             sonuc.add(SanalOge(
               zamanlayiciOgesi,
               null,
-              {'her': d['her'] == true, 'süre': y.ifade(d['sure'] as Map, o)},
+              {'her': d['her'] == true, 'süre': sure is BigInt ? tydCizimSayisi(sure) : sure},
               olaylar: {
                 zamanlayiciOlayi: govde.any((x) => (x as Map)['b'] == true)
                     ? () => y.olayB(govde, Ortam(o)) // eşzamansız köprü komutunu bekliyor
@@ -154,18 +157,24 @@ class YorumlayiciEkrani implements EkranKaynagi {
 
   SanalOge _oge(Map d, Ortam? o, int sira) {
     final bag = d['bag'] as String?;
+    final deger = d.containsKey('deger') ? y.ifade(d['deger'] as Map, o) : null;
     return SanalOge(
       d['ad'] as String,
-      d.containsKey('deger') ? y.ifade(d['deger'] as Map, o) : null,
+      deger,
       ayarlar(d['ayarlar'] as List, o),
-      cocuklar: _liste((d['cocuklar'] as List?) ?? const [], o),
+      // Kapalı ileti kutusunun içi hesaplanmaz (içinde seçili satır gibi daha olmayan şeyler olabilir).
+      cocuklar: d['ad'] == 'ileti' && deger != true
+          ? const []
+          : _liste((d['cocuklar'] as List?) ?? const [], o),
       olaylar: {
         for (final e in ((d['olaylar'] as Map?) ?? const {}).entries)
           e.key as String: (e.value as List).any((x) => (x as Map)['b'] == true)
               ? () => y.olayB(e.value as List, Ortam(o)) // eşzamansız köprü komutunu bekliyor
               : () => y.olay(e.value as List, Ortam(o)),
       },
-      bag: bag == null ? null : (v) => y.program[bag] = tydBag(y.program[bag], v),
+      bag: bag == null
+          ? null
+          : (v) => y.program[bag] = d['ad'] == 'giriş' ? tydBag(y.program[bag], v) : v,
       bagAdi: bag,
       satir: (d['s'] as int?) ?? 0,
       sira: sira,

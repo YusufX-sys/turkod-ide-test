@@ -46,6 +46,20 @@ gerçek insanlarla hiç denenmedi; bu konuda elimizde kanıt yok.
   10-20 kat yavaş.
 - Değer verirken yapılan ad yanlışı (`bakye = bakiye - 30`) hâlâ sessiz.
 
+## 27 Aralık'ta kapatılanlar
+
+Yukarıdaki beş önemli eksik ile 2. hedef (donma) için çalışıldı. Her iş ayrı bir incelemeciyle, birleşmiş hâli de
+bir kez daha sınandı. 66 hedefin tablosu yeniden ölçülmedi; aşağıdakiler kararları kendiliğinden yükseltmez.
+
+| Eksik | Şimdi | Kalan |
+|---|---|---|
+| Büyük sayılar, 0.1 + 0.2 | Çalıştır, önizleme, EXE, web ve npm'de tam sayı tam kalır; 0.1 + 0.2 = 0.3 doğru | Oyunda 19 basamağı aşan sayı Türkçe hata verir; üs ve çok uzun ondalıkların son basamağı yere göre değişebilir |
+| Pencere öğeleri | seçim, kaydırıcı, ilerleme, tablo, sekmeler, menü, ileti, tarih_seç, kısayol | Dosya seçme, ikinci pencere, sağ tık, grafik yok |
+| Oyunda fare, dokunma, web | Fare ve parmak aynı olaylarla çalışır; oyun web sayfası olur | Safari, Firefox ve gerçek telefonda denenmedi; oyun kolu yok |
+| Oyun hızı | 1000 nesneli kare 74 ms'den 5-7 ms'ye indi (çizim hariç); hesapların çoğu elle yazılmış Godot kodunun 1-3 katı | Sıralama ve asal sayma 5-6 kat; 3B nesneler ve köprülü oyun az hızlandı |
+| Sessiz ad yanlışı | bakye = bakiye - 30 ve tırnakta kalan hesap yazarken söylenir | Kısa ve birbirine çok benzeyen adlarda bilerek susar |
+| Olaylar pencereyi dondurmasın | Pencere çizilmeye devam eder, Durdur düğmesi çıkar | Web sayfası bekler; C ya da Dart paketi kullanan EXE donabilir |
+
 ## Son ölçümden sonra düzeltilenler
 
 Aşağıdakiler yeniden ölçülmedi, bu yüzden hiçbir karar yükseltilmedi:

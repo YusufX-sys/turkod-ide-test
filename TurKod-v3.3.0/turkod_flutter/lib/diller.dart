@@ -120,6 +120,15 @@ const tydAnahtarlar = [
 /// Bağlama bağlı sözcükler: yalnızca satırın başında anahtar sözcüktür (tür Ad:, dene:).
 const tydSatirBasiAnahtarlar = ['tür', 'dene', 'sabit', 'test', 'doğrula'];
 
+/// Pencerede öğe, başka yerde sıradan ad olan sözcükler: yalnızca içerideki bir satırın başında
+/// ve ardından bir değer ya da : gelince renklenir (arayuz_sozluk.py YAYGIN_OGELER ile aynı).
+const tydSatirBasiOgeler = [
+  'seçim', 'kaydırıcı', 'tarih_seç', 'ilerleme', 'tablo', 'sekmeler', 'sekme', 'menü',
+  'seçenek', 'ileti',
+];
+
+final RegExp _tydOgeArdi = RegExp(r'^(\s*:|\s+(?!içindeki\b|kez\b)["\wçğıöşüÇĞİÖŞÜ])');
+
 const tydTurler = ['sayı', 'yazı', 'mantık', 'liste', 'sözlük', 'herhangi'];
 
 /// Köprü dosyalarının (.tydk) sözcükleri (turkod_ide/tyd/kopru.py ile aynı).
@@ -221,6 +230,12 @@ List<TydParca> tydParcalari(String satir, {bool kopru = false}) {
       } else if (tydTurler.contains(k)) {
         tur = 'tur';
       } else if (tydYerlesikler.contains(k)) {
+        tur = 'yerlesik';
+      } else if (!kopru &&
+          m.start > 0 &&
+          tydSatirBasiOgeler.contains(k) &&
+          satir.substring(0, m.start).trim().isEmpty &&
+          _tydOgeArdi.hasMatch(satir.substring(m.end))) {
         tur = 'yerlesik';
       } else if (m.end < satir.length && satir[m.end] == '(') {
         tur = 'islev';
